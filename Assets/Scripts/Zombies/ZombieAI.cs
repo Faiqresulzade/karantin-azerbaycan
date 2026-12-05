@@ -55,25 +55,27 @@ namespace BakuQuarantine.Zombies
             ApplySpeed();
         }
 
-        /// <summary>Partlayan: ölüm anında / oyunçuya çatanda partlayır (zombilərə də zərər, öldürənə xal).</summary>
+        /// <summary>Partlayan: ölüm anında / oyunçuya çatanda partlayır - öz bədəni parçalanır, yaxındakı zombilər də ölür
+        /// (öldürənə xal), oyunçulara məsafəyə görə 70-25 zərər (PhD içkisi qoruyur). Zəncirvari partlayış mümkündür.</summary>
         void ServerBloaterBlast(ulong attacker)
         {
             var pos = transform.position + Vector3.up * 0.9f;
+            ServerExplosionDeath(pos - transform.forward * 0.4f, 1.5f);
+            Lost.Value |= LostArmL | LostArmR | LostHead;
             foreach (var p in PlayerHealth.All)
-                if (p != null && p.IsAlive && Vector3.Distance(p.transform.position + Vector3.up, pos) < 3.4f && !Perks.Has(p.PerkMask.Value, Perks.Flopper))
-                    p.ServerDamage(60f, true);
+            {
+                if (p == null || !p.IsAlive || Perks.Has(p.PerkMask.Value, Perks.Flopper)) continue;
+                float d = Vector3.Distance(p.transform.position + Vector3.up, pos);
+                if (d < 3.4f) p.ServerDamage(Mathf.Lerp(70f, 25f, d / 3.4f), true);
+            }
             Combat.ServerExplosion(pos, 4f, 900f, attacker, DamageKind.Explosive, false);
         }
 
-        /// <summary>Oyunçuya çatan partlayan özünü partladır (öldürən yoxdur).</summary>
+        /// <summary>Oyunçuya çatan partlayan özünü partladır: adi ölüm yolu (xal yoxdur), o da partlayışı çağırır.</summary>
         void ServerSelfDetonate()
         {
             if (Dead.Value) return;
-            _hp = 0f;
-            Dead.Value = true; Phase.Value = ZombiePhase.Dead; _deadAt = Time.time;
-            if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
-            GameStateManager.Instance?.OnZombieKilled(this, ulong.MaxValue, HitZone.Torso, DamageKind.Explosive);
-            ServerBloaterBlast(ulong.MaxValue);
+            ServerDamage(_hp + 1f, ulong.MaxValue, HitZone.Torso, DamageKind.Explosive);
         }
         public readonly NetworkVariable<bool> Stunned = new NetworkVariable<bool>(false);
         /// <summary>Boss: kaska hələ başdadır (başa atəşin yalnız 25%-i keçir).</summary>
@@ -149,9 +151,10 @@ namespace BakuQuarantine.Zombies
                 _hp = _maxHp;
                 Lost.Value = 0;
                 DeathPush.Value = Vector3.zero;
-                Special.Value = 0; _fuseAt = -1f; _leaping = false;
+                Special.Value = 0;
                 Variant.Value = (byte)Random.Range(0, 8);
             }
+            _fuseAt = -1f; _leaping = false;
             Gait.Value = IsBoss ? ZombieGait.Run : gait;
             if (IsBoss && !keepHealth)
             {
@@ -411,7 +414,8 @@ namespace BakuQuarantine.Zombies
             }
             // sıçrayan: 3.5-8 m-dən oyunçunun üstünə tullanır
             if (Special.Value == SpecialJumper && Time.time >= _leapAt && dist > 3.5f && dist < 8f && Mathf.Abs(tp.y - transform.position.y) < 1.2f
-                && !Physics.Linecast(transform.position + Vector3.up, tp + Vector3.up, Layers.EnvMask, QueryTriggerInteraction.Ignore))
+                && !Physics.Linecast(transform.position + Vector3.up, tp + Vector3.up, Layers.EnvMask, QueryTriggerInteraction.Ignore)
+                && Throwable.NearestDecoy(transform.position) == null)
             {
                 _leaping = true; _leapStart = Time.time; _leapDur = Mathf.Lerp(0.45f, 0.7f, (dist - 3.5f) / 4.5f);
                 _leapFrom = transform.position; _leapTo = tp - dir.normalized * 1.1f;

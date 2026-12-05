@@ -23,7 +23,8 @@ namespace BakuQuarantine.World
         public static List<ElectricTrap> All => SceneRegistry.Get<ElectricTrap>(t => t.Index);
 
         ulong _activator = ulong.MaxValue;
-        float _nextTick;
+        float _nextTick, _sparkAt;
+        bool _visualOn;
         LineRenderer[] _arcs;
         Light _flash;
         AudioSource _hum;
@@ -80,9 +81,11 @@ namespace BakuQuarantine.World
             if (Indicator) Indicator.color = on ? new Color(0.3f, 0.7f, 1f) : (w != null && Powered(w) && w.TrapReady(Index)) ? new Color(0.2f, 1f, 0.3f) : new Color(1f, 0.15f, 0.1f);
             if (!on)
             {
-                if (_arcs != null && _arcs[0].enabled) { foreach (var a in _arcs) a.enabled = false; if (_flash) _flash.enabled = false; if (_hum) _hum.Stop(); }
+                if (_visualOn && _arcs != null) { foreach (var a in _arcs) a.enabled = false; if (_flash) _flash.enabled = false; if (_hum) _hum.Stop(); }
+                _visualOn = false;
                 return;
             }
+            _visualOn = true;
             if (PostA == null || PostB == null) return;
             if (_arcs == null) BuildArcs();
             if (_hum && !_hum.isPlaying) _hum.Play();
@@ -103,22 +106,31 @@ namespace BakuQuarantine.World
                 }
             }
             if (_flash) { _flash.enabled = true; _flash.intensity = Random.Range(1.5f, 4f); }
+            if (Time.time >= _sparkAt)
+            {
+                _sparkAt = Time.time + Random.Range(0.25f, 0.5f);
+                var post = Random.value < 0.5f ? PostA : PostB;
+                Vfx.Spawn("Zap", post.position + Vector3.up * 2.25f, Quaternion.identity, 0.6f, 0.7f);
+            }
         }
 
         void BuildArcs()
         {
             if (_arcMat == null)
             {
-                var em = Resources.Load<Material>("FX/M_Emissive");
-                _arcMat = em != null ? new Material(em) : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                _arcMat.SetColor("_BaseColor", new Color(0.6f, 0.85f, 1f)); _arcMat.SetColor("_EmissionColor", new Color(0.5f, 0.8f, 1f) * 8f);
+                var em = Resources.Load<Material>("FX/M_Emissive");          // Fx.Chain ildırımı ilə eyni material
+                if (em != null)
+                {
+                    _arcMat = new Material(em);
+                    _arcMat.SetColor("_BaseColor", new Color(0.6f, 0.85f, 1f)); _arcMat.SetColor("_EmissionColor", new Color(0.5f, 0.8f, 1f) * 8f);
+                }
             }
             _arcs = new LineRenderer[3];
             for (int i = 0; i < 3; i++)
             {
                 var g = new GameObject("Arc" + i); g.transform.SetParent(transform, false);
                 var lr = g.AddComponent<LineRenderer>();
-                lr.positionCount = 12; lr.widthMultiplier = 0.045f; lr.sharedMaterial = _arcMat;
+                lr.positionCount = 12; lr.widthMultiplier = 0.045f; if (_arcMat) lr.sharedMaterial = _arcMat;
                 lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.useWorldSpace = true; lr.enabled = false;
                 _arcs[i] = lr;
             }

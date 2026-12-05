@@ -79,6 +79,7 @@ namespace BakuQuarantine.Zombies
             if (!imported) return;
             _model = Instantiate(src, _visual, false);
             _model.name = "Model";
+            _modelBaseScale = _model.transform.localScale; _specialScale = 1f;
             foreach (var c in _model.GetComponentsInChildren<Collider>()) if (c.GetComponent<HitBox>() == null) Destroy(c);
             _anim = _model.GetComponentInChildren<Animator>();
             CacheBones(); _gibShown = 0; _specialShown = 255;
@@ -117,27 +118,45 @@ namespace BakuQuarantine.Zombies
         byte _gibShown; ZombieAI _z;
         RagdollKit.Handle _rag; bool _ragTried;
 
-        // ---- xüsusi düşmənlər: görünüş (miqyas, rəng, alov/parıltı)
+        // ---- xüsusi düşmənlər: görünüş (miqyas, rəng, alov/parıltı, fitil)
         byte _specialShown = 255; GameObject _specialFx; Light _specialLight;
+        Vector3 _modelBaseScale = Vector3.one; float _specialScale = 1f, _fuseCueAt; bool _specialTinted;
+        static readonly int P_BaseColor = Shader.PropertyToID("_BaseColor");
+
+        static float SpecialScaleOf(byte k) => k == ZombieAI.SpecialExploder ? 1.12f : k == ZombieAI.SpecialJumper ? 0.88f : 1f;
+
         void ApplySpecial(ZombieAI z)
         {
             byte k = z.Special.Value;
-            if (k == _specialShown) return;          // model dəyişəndə EnsureModel sıfırlayır
+            if (k == _specialShown) return;          // model dəyişəndə EnsureModel, hovuzdan qayıdanda ResetVisual sıfırlayır
             _specialShown = k;
             if (_specialFx) { Destroy(_specialFx); _specialFx = null; }
             if (_specialLight) { Destroy(_specialLight.gameObject); _specialLight = null; }
-            var root = _model != null ? _model.transform : _visual;
-            if (root == null) return;
-            root.localScale = Vector3.one * (k == ZombieAI.SpecialExploder ? 1.12f : k == ZombieAI.SpecialJumper ? 0.88f : 1f);
-            var tint = k == ZombieAI.SpecialExploder ? new Color(1f, 0.72f, 0.5f) : k == ZombieAI.SpecialBurner ? new Color(0.32f, 0.26f, 0.22f)
-                     : k == ZombieAI.SpecialJumper ? new Color(0.78f, 0.9f, 0.72f) : Color.white;
-            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            if (_model != null)
             {
-                if (r is ParticleSystemRenderer) continue;
-                var mpb = new MaterialPropertyBlock();
-                if (k != 0) mpb.SetColor("_BaseColor", tint);
-                r.SetPropertyBlock(k != 0 ? mpb : null);
+                float s = SpecialScaleOf(k);
+                _model.transform.localScale = _modelBaseScale * s;
+                // klip sürəti modelin ölçüsünə vurulub: miqyas dəyişəndə nominal sürətlər də dəyişir (ayaqlar sürüşməsin)
+                float ratio = s / _specialScale;
+                _nomWalk *= ratio; _nomRun *= ratio; _nomSprint *= ratio; _nomCrawl *= ratio;
+                _specialScale = s;
             }
+            if (k != 0 || _specialTinted)
+            {
+                var root = _model != null ? _model.transform : _visual;
+                MaterialPropertyBlock mpb = null;
+                if (k != 0)
+                {
+                    mpb = new MaterialPropertyBlock();
+                    mpb.SetColor(P_BaseColor, k == ZombieAI.SpecialExploder ? new Color(1f, 0.72f, 0.5f)
+                        : k == ZombieAI.SpecialBurner ? new Color(0.32f, 0.26f, 0.22f) : new Color(0.78f, 0.9f, 0.72f));
+                }
+                if (root != null)
+                    foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                        if (r is MeshRenderer || r is SkinnedMeshRenderer) r.SetPropertyBlock(mpb);
+                _specialTinted = k != 0;
+            }
+            if (k == 0) return;
             if (k == ZombieAI.SpecialBurner) _specialFx = BakuQuarantine.Gameplay.Vfx.Attach("Burn", transform, Vector3.up * 1.0f, 1f);
             if (k == ZombieAI.SpecialExploder || k == ZombieAI.SpecialBurner)
             {
@@ -153,14 +172,23 @@ namespace BakuQuarantine.Zombies
         {
             byte k = z.Special.Value;
             if (k == 0) return;
-            if (_specialLight)
+            bool alive = !z.IsDead;
+            if (_specialLight) _specialLight.enabled = alive;
+            if (!alive) return;
+            if (k == ZombieAI.SpecialExploder)
             {
-                _specialLight.enabled = !z.IsDead;
-                float f = k == ZombieAI.SpecialExploder ? 0.5f + 0.5f * Mathf.Sin(Time.time * 6f) : 0.7f + 0.3f * Mathf.PerlinNoise(Time.time * 7f, GetInstanceID() * 0.01f);
-                _specialLight.intensity = 0.6f + 1.6f * f;
+                // oyunçu yaxındadırsa fitil: sürətli nəbz, güclü işıq, fısıltı (server 1.8 m-də fitili yandırır)
+                float near = float.MaxValue;
+                foreach (var p in BakuQuarantine.Player.PlayerHealth.All)
+                    if (p != null && p.IsAlive) near = Mathf.Min(near, (p.transform.position - transform.position).sqrMagnitude);
+                bool fuse = near < 2.3f * 2.3f;
+                float w = 0.5f + 0.5f * Mathf.Sin(Time.time * (fuse ? 26f : 6f));
+                if (_model != null && _rag == null) _model.transform.localScale = _modelBaseScale * (_specialScale * (1f + (fuse ? 0.07f : 0.035f) * w));
+                if (_specialLight) _specialLight.intensity = 0.6f + (fuse ? 3.4f : 1.6f) * w;
+                if (fuse && Time.time >= _fuseCueAt && _audio != null) { _audio.PlayOneShot(ProcAudio.Fuse(), 0.9f * GameSettings.SfxVolume); _fuseCueAt = Time.time + 1.1f; }
             }
-            if (k == ZombieAI.SpecialExploder && _model != null && !z.IsDead)
-                _model.transform.localScale = Vector3.one * (1.12f + 0.04f * Mathf.Sin(Time.time * 6f));    // şişib-yığılma
+            else if (_specialLight)
+                _specialLight.intensity = 0.8f + 1.4f * Mathf.PerlinNoise(Time.time * 7f, GetInstanceID() * 0.01f);
         }
         static Material _gibMat; static int _gibCount;
 

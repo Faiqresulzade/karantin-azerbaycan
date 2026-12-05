@@ -26,6 +26,8 @@ namespace BakuQuarantine.Networking
         public NetworkList<LobbyPlayer> Players;
         /// <summary>Host-un seçdiyi xəritə (Maps.All indeksi) - otaqdakı hamı görür.</summary>
         public readonly NetworkVariable<int> MapIndex = new NetworkVariable<int>(0);
+        /// <summary>Host-un "Xüsusi düşmənlər" seçimi - otaqdakı hamı görür; oyunda server öz ayarını oxuyur.</summary>
+        public readonly NetworkVariable<bool> SpecialEnemies = new NetworkVariable<bool>(true);
 
         void Awake() { Players = new NetworkList<LobbyPlayer>(); }
 
@@ -35,6 +37,7 @@ namespace BakuQuarantine.Networking
             if (IsServer)
             {
                 MapIndex.Value = RelayManager.SelectedMap;
+                SpecialEnemies.Value = BakuQuarantine.Core.GameSettings.SpecialEnemies;
                 NetworkManager.OnClientConnectedCallback += OnConnected;
                 NetworkManager.OnClientDisconnectCallback += OnDisconnected;
                 foreach (var id in NetworkManager.ConnectedClientsIds) OnConnected(id);

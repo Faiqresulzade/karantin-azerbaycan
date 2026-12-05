@@ -304,7 +304,7 @@ namespace BakuQuarantine.UI
     public class LobbyScreen : MenuScreen
     {
         Text _title, _sub, _code, _status;
-        Selector _map, _mode;
+        Selector _map, _mode, _special;
         MenuEntry _ready, _start;
         readonly (RectTransform rt, Image bar, Text name, Text role, Text state)[] _slots = new (RectTransform, Image, Text, Text, Text)[RelayManager.MaxPlayers];
         int _shownMap = -1;
@@ -312,6 +312,7 @@ namespace BakuQuarantine.UI
 
         static int CurrentMap => LobbyState.Instance != null ? LobbyState.Instance.MapIndex.Value : RelayManager.SelectedMap;
         static bool IsHost => Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsServer;
+        static bool SpecialOn => LobbyState.Instance != null ? LobbyState.Instance.SpecialEnemies.Value : GameSettings.SpecialEnemies;
 
         protected override void Build()
         {
@@ -328,8 +329,13 @@ namespace BakuQuarantine.UI
             }));
             _mode = Stagger(MenuKit.Selector(Root, "Mode", TL, new Vector2(X, -426), 780, Loc.Get("m_mode"), () => Loc.Get("m_mode_survival"), d => R.Toast(Loc.Get("m_mode_grief"))));
             // xüsusi düşmənlər: host seçir (server doğurur); sağda, otaq kodunun altında
-            Stagger(MenuKit.Selector(Root, "Special", TR, new Vector2(-90, -430), 540, Loc.Get("m_special"),
-                () => Loc.Get(GameSettings.SpecialEnemies ? "on" : "off"), d => { if (IsHost) GameSettings.SpecialEnemies = !GameSettings.SpecialEnemies; }));
+            _special = Stagger(MenuKit.Selector(Root, "Special", TR, new Vector2(-90, -430), 540, Loc.Get("m_special"),
+                () => Loc.Get(SpecialOn ? "on" : "off"), d =>
+                {
+                    if (!IsHost) return;
+                    GameSettings.SpecialEnemies = !GameSettings.SpecialEnemies;
+                    if (LobbyState.Instance != null) LobbyState.Instance.SpecialEnemies.Value = GameSettings.SpecialEnemies;
+                }));
             for (int i = 0; i < _slots.Length; i++)
             {
                 var rt = UiKit.At(Root, "Slot" + i, TL, new Vector2(X, -530 - i * 86), new Vector2(780, 76));
@@ -377,6 +383,8 @@ namespace BakuQuarantine.UI
             }
             _map.SetLocked(!IsHost);
             _mode.SetLocked(true);
+            _special.SetLocked(!IsHost);
+            _special.Refresh();
             _code.text = RelayManager.Instance != null && !string.IsNullOrEmpty(RelayManager.Instance.JoinCode) ? RelayManager.Instance.JoinCode : "------";
             var mdef = Maps.Get(map);
             for (int i = 0; i < _slots.Length; i++)

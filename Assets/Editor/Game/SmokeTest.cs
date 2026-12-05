@@ -21,7 +21,7 @@ namespace BakuQuarantine.EditorGame
     {
         static double _t0, _mark;
         static int _step, _killsBefore, _pointsBefore;
-        static ZombieAI _boss, _target;
+        static ZombieAI _boss, _target; static ZombieAI[] _specials;
         static Vector3[] _zpos;
         static double _ik0;
         static float _hp0;
@@ -485,6 +485,33 @@ namespace BakuQuarantine.EditorGame
                     Debug.Log($"[BQ-TEST] Xüsusi düşmənlər tətbiq olundu: {zs.Length} (menyu ayarı: {GameSettings.SpecialEnemies})");
                     var kinds = Object.FindObjectsByType<Throwable>(FindObjectsSortMode.None).Select(t => t.Kind.Value.ToString()).ToArray();
                     Debug.Log($"[BQ-TEST] Atılan avadanlıq: {string.Join(", ", kinds)}");
+                    // elektrik tələsi: adi zombini zonaya köçür, tələni qısa müddətə işə sal
+                    Check(ElectricTrap.All.Count > 0, $"Elektrik tələləri xəritədə ({ElectricTrap.All.Count})");
+                    _target = null;
+                    if (ElectricTrap.All.Count > 0)
+                    {
+                        var trap = ElectricTrap.All[0];
+                        _target = ZombieAI.Active.FirstOrDefault(z => z != null && !z.IsDead && !z.IsBoss && z.Special.Value == 0);
+                        if (_target != null && UnityEngine.AI.NavMesh.SamplePosition(trap.ZoneCenter, out var nh, 3f, UnityEngine.AI.NavMesh.AllAreas))
+                            _target.ServerRelocate(nh.position, null);
+                        else _target = null;
+                        ws.ServerActivateTrap(trap.Index, 3f, 1f);
+                    }
+                    _specials = zs;
+                    _step = 49; _mark = T;
+                    break;
+                }
+                case 49 when T - _mark > 1.2:
+                {
+                    if (ElectricTrap.All.Count > 0)
+                    {
+                        Check(ws.TrapActive(ElectricTrap.All[0].Index), "Elektrik tələsi aktivdir");
+                        if (_target != null) Check(_target.IsDead, "Tələ zonadakı zombini öldürdü");
+                    }
+                    // xüsusi düşmənləri öldür: partlayan partlamalıdır (yaxındakı zombilərə də zərər)
+                    int alive0 = ZombieAI.Active.Count(z => z != null && !z.IsDead);
+                    if (_specials != null) foreach (var z in _specials) if (z != null && !z.IsDead) z.ServerDamage(1e7f, ulong.MaxValue, HitZone.Torso, DamageKind.Bullet);
+                    Debug.Log($"[BQ-TEST] Xüsusi düşmənlər öldürüldü: canlı {alive0} -> {ZombieAI.Active.Count(z => z != null && !z.IsDead)}");
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
                     _step = 30; _mark = T;
                     break;

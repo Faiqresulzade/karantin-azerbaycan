@@ -546,10 +546,6 @@ namespace BakuQuarantine.EditorGame
             // ---- içki maşınları (generator gücü: 0 = birinci, 1 = ikinci, -1 = gücsüz işləyir)
             foreach (var p in lay.PerkPlan) PerkMachine(inter, p.perk, p.f, Mathf.Min(p.gen, gens.Count - 1));
 
-            // ---- elektrik tələləri (BO2): divarda açar, küçənin eni boyu zona, iki tərəfdə dirək
-            int trapIdx = 0;
-            foreach (var (f, gen) in lay.Traps) ElectricTrapAt(inter, trapIdx++, f, Mathf.Min(gen, gens.Count - 1));
-
             // ---- sirli sandığın yerləri və gücləndirici
             int loc = 0;
             foreach (var (f, start) in lay.Boxes) MysteryBox(inter, loc++, f, start);
@@ -564,6 +560,10 @@ namespace BakuQuarantine.EditorGame
             int win = 0;
             foreach (var f in lay.Windows)
                 if (Window(inter, win, f)) win++;
+
+            // ---- elektrik tələləri (BO2): ən sonda - zona bütün maşın/silah/pəncərə/qapılardan aralı seçilir
+            int trapIdx = 0;
+            foreach (var (tf, tgen) in lay.Traps) ElectricTrapAt(inter, trapIdx++, tf, Mathf.Min(tgen, gens.Count - 1));
 
             // ---- güc işıqları (bütün generatorlar yananda)
             var zl = new GameObject("ZoneLights").transform; zl.SetParent(fx, false);
@@ -701,36 +701,76 @@ namespace BakuQuarantine.EditorGame
             it.WeaponId = bowie ? -1 : weaponId; it.Bowie = bowie; it.Cost = cost;
         }
 
-        static void ElectricTrapAt(Transform parent, int index, float f, int gen)
+        /// <summary>BO2 elektrik tələsi: küçənin eni boyu 2.2 m-lik zona, iki tərəfdə dirək, zonadan 3.4 m kənarda divarda açar.
+        /// Bütün digər interaktivlərdən sonra qoyulur: marşrutda ±40 m axtarılır, zona digər əşyalardan küçə boyu ≥3.1 m aralı olur
+        /// (oyunçu maşından/pəncərədən istifadə edəndə tələnin içində dayanmasın).</summary>
+        static void ElectricTrapAt(Transform parent, int index, float f0, int gen)
         {
-            var c = MapMarkers.RoutePoint(f);
-            var c2 = MapMarkers.RoutePoint(Mathf.Min(1f, f + 0.02f));
-            var dir = c2 - c; dir.y = 0; if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward; dir.Normalize();
-            var side = new Vector3(dir.z, 0, -dir.x);
-            var o = c + Vector3.up * 1.0f;
-            float l = Physics.Raycast(o, side, out var hl, 10f, _envMask, QueryTriggerInteraction.Ignore) ? hl.distance : 4f;
-            float r = Physics.Raycast(o, -side, out var hr, 10f, _envMask, QueryTriggerInteraction.Ignore) ? hr.distance : 4f;
-            var center = c + side * ((l - r) * 0.5f);
-            float half = Mathf.Clamp((l + r) * 0.5f - 0.15f, 1.5f, 7f);
-            var t = Spot(parent, $"I_Trap_{index}", f);
+            float len = 0f; var prev = MapMarkers.RoutePoint(0f);
+            for (int i = 1; i <= 200; i++) { var q = MapMarkers.RoutePoint(i / 200f); len += Vector3.Distance(prev, q); prev = q; }
+            float step = 2f / Mathf.Max(50f, len);                       // ~2 m
+            float bestScore = -1f, half = 3f, bestF = f0;
+            Vector3 mid = MapMarkers.RoutePoint(f0), dir = Vector3.forward, side = Vector3.right;
+            for (int k = 0; k < 41; k++)
+            {
+                float tf = Mathf.Clamp(f0 + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * step, 0.02f, 0.98f);
+                var rc = MapMarkers.RoutePoint(tf);
+                var rd = MapMarkers.RoutePoint(Mathf.Min(1f, tf + 0.01f)) - rc; rd.y = 0;
+                if (rd.sqrMagnitude < 1e-4f) continue;
+                rd.Normalize();
+                var rs = new Vector3(rd.z, 0, -rd.x);
+                var ro = rc + Vector3.up * 1.0f;
+                float wl = Physics.Raycast(ro, rs, out var hl, 10f, _envMask, QueryTriggerInteraction.Ignore) ? hl.distance : 4f;
+                float wr = Physics.Raycast(ro, -rs, out var hr, 10f, _envMask, QueryTriggerInteraction.Ignore) ? hr.distance : 4f;
+                var rm = rc + rs * ((wl - wr) * 0.5f);
+                float score = 99f;
+                foreach (var q in Placed)
+                    if ((q - rm).sqrMagnitude < 15f * 15f) score = Mathf.Min(score, Mathf.Abs(Vector3.Dot(q - rm, rd)));
+                if (score > bestScore)
+                {
+                    bestScore = score; bestF = tf; mid = rm; dir = rd; side = rs;
+                    half = Mathf.Clamp((wl + wr) * 0.5f - 0.15f, 1.5f, 7f);
+                }
+                if (score >= 3.1f) break;
+            }
+            Vector3 Ground(Vector3 at0) => Physics.Raycast(at0 + Vector3.up * 1.5f, Vector3.down, out var gh, 4f, _envMask, QueryTriggerInteraction.Ignore) ? gh.point : at0;
+
+            // açar: zonadan küçə boyu 3.4-4.6 m kənarda, divarda, digər əşyalardan 1.6 m aralı
+            bool panelOk = false; Vector3 pp = Ground(mid - dir * 3.4f); var pr = Quaternion.LookRotation(dir);
+            foreach (var along in new[] { -3.4f, 3.4f, -4.6f, 4.6f })
+            {
+                foreach (var sd in new[] { side, -side })
+                {
+                    if (!Physics.Raycast(mid + dir * along + Vector3.up * 1.2f, sd, out var wh, 10f, _envMask, QueryTriggerInteraction.Ignore)) continue;
+                    var wn = wh.normal; wn.y = 0; if (wn.sqrMagnitude < 1e-4f) continue; wn.Normalize();
+                    var cand = Ground(wh.point + wn * 0.05f);
+                    if (Placed.Any(q => Vector3.Distance(q, cand) < 1.6f)) continue;
+                    pp = cand; pr = Quaternion.LookRotation(wn); panelOk = true; break;
+                }
+                if (panelOk) break;
+            }
+            Placed.Add(pp); Placed.Add(mid);
+
+            var t = new GameObject($"I_Trap_{index}").transform; t.SetParent(parent, false); t.SetPositionAndRotation(pp, pr);
             Part(t, "Panel", PrimitiveType.Cube, new Vector3(0, 1.3f, 0.04f), new Vector3(0.45f, 0.6f, 0.08f), M["BossArmor"]);
             Part(t, "Lever", PrimitiveType.Cube, new Vector3(0.1f, 1.35f, 0.1f), new Vector3(0.05f, 0.25f, 0.05f), M["BoardDark"], Quaternion.Euler(-25f, 0, 0));
             Part(t, "Warn", PrimitiveType.Cube, new Vector3(0, 1.67f, 0.045f), new Vector3(0.4f, 0.06f, 0.01f), M["Chalk"]);
             var lamp = PointLight(t, "Indicator", new Vector3(-0.12f, 1.52f, 0.25f), new Color(1f, 0.15f, 0.1f), 1.6f, 1.2f);
             var root = new GameObject($"TrapZone_{index}").transform; root.SetParent(parent, false);
-            root.SetPositionAndRotation(center, Quaternion.LookRotation(dir));
-            Transform Post(string n, Vector3 p)
+            root.SetPositionAndRotation(mid, Quaternion.LookRotation(dir));
+            Transform PostAt(string nm, Vector3 at)
             {
-                var pt = new GameObject(n).transform; pt.SetParent(root, true); pt.position = p;
+                var pt = new GameObject(nm).transform; pt.SetParent(root, true); pt.position = Ground(at);
                 Part(pt, "Pole", PrimitiveType.Cylinder, new Vector3(0, 1.1f, 0), new Vector3(0.12f, 1.1f, 0.12f), M["BossArmor"]);
                 Part(pt, "Coil", PrimitiveType.Cylinder, new Vector3(0, 2.25f, 0), new Vector3(0.22f, 0.06f, 0.22f), M["BoxGlow"]);
                 return pt;
             }
-            var a = Post("PostA", center + side * half); var b = Post("PostB", center - side * half);
+            var postA = PostAt("PostA", mid + side * half); var postB = PostAt("PostB", mid - side * half);
             var it = t.gameObject.AddComponent<ElectricTrap>();
             it.Index = index; it.Cost = 1000; it.RequiredGenerator = gen; it.Indicator = lamp;
-            it.ZoneCenter = center + Vector3.up * 1.1f; it.ZoneHalf = new Vector3(half, 1.2f, 1.1f); it.ZoneRot = Quaternion.LookRotation(dir);
-            it.PostA = a; it.PostB = b;
+            it.ZoneCenter = mid + Vector3.up * 1.1f; it.ZoneHalf = new Vector3(half, 1.2f, 1.1f); it.ZoneRot = Quaternion.LookRotation(dir);
+            it.PostA = postA; it.PostB = postB;
+            Log($"Elektrik tələsi {index}: marşrut {bestF:0.000}, küçə eni {2f * half:0.0} m, ən yaxın əşya {bestScore:0.0} m, açar {(panelOk ? "divarda" : "ehtiyat yerdə")}");
         }
 
         static void PerkMachine(Transform parent, int perk, float f, int gen)
