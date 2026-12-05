@@ -25,6 +25,23 @@ def file_url(page, name):
     return None
 
 
+def archive_files(name, data):
+    """zip və ya 7z arxivindən (ad, baytlar) siyahısı (7z: runner-dəki 7z əmri)."""
+    if name.lower().endswith(".7z"):
+        import subprocess, tempfile
+        d = tempfile.mkdtemp()
+        arc = os.path.join(d, "a.7z"); open(arc, "wb").write(data)
+        subprocess.run(["7z", "x", "-y", "-o" + os.path.join(d, "x"), arc], check=True, stdout=subprocess.DEVNULL)
+        out = []
+        for r, _, fs in os.walk(os.path.join(d, "x")):
+            for f in fs:
+                full = os.path.join(r, f)
+                out.append((os.path.relpath(full, os.path.join(d, "x")), open(full, "rb").read()))
+        return out
+    z = zipfile.ZipFile(io.BytesIO(data))
+    return [(nm, z.read(nm)) for nm in z.namelist()]
+
+
 def main():
     cat = json.load(open(os.path.join(ROOT, "tools", "assets", "sounds_cc0.json"), encoding="utf-8"))
     credits, n = [], 0
@@ -34,17 +51,17 @@ def main():
             print("link tapılmadı:", it["page"], it["file"]); continue
         data = requests.get(url, headers=UA, timeout=120).content
         if "zip" in it:
-            z = zipfile.ZipFile(io.BytesIO(data))
+            files = archive_files(it["file"], data)
             for rule in it["zip"]:
                 os.makedirs(os.path.join(AUD, rule["out"]), exist_ok=True)
                 k = 0
-                for nm in z.namelist():
+                for nm, blob in files:
                     base = os.path.basename(nm)
                     if not re.search(r"\.(ogg|wav|mp3)$", base, re.I) or not re.search(rule["match"], nm):
                         continue
                     k += 1
                     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", base)
-                    open(os.path.join(AUD, rule["out"], safe), "wb").write(z.read(nm))
+                    open(os.path.join(AUD, rule["out"], safe), "wb").write(blob)
                 print(f"{it['title']}: {rule['out']} <- {k} fayl"); n += k
         else:
             out = os.path.join(AUD, it["out"])

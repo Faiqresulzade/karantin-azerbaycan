@@ -387,6 +387,7 @@ namespace BakuQuarantine.EditorGame
             root.AddComponent<PlayerStats>();
             root.AddComponent<PlayerHealth>();
             root.AddComponent<PlayerMotor>();
+            root.AddComponent<PlayerFootsteps>();
             root.AddComponent<WeaponSystem>();
             root.AddComponent<MobileFPSController>();
             root.AddComponent<PlayerVisual>();
