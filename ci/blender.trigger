@@ -1,6 +1,6 @@
 scripts=
 textures=0
 assets=0
-weapons=only:SniperM82,LauncherMGL,KnifeBallistic,KnuckleDusters,RevolverBFR
+weapons=only:SniperM82,LauncherMGL
 ui=0
-# 2026-12-05 (24): 4 model dəyişdirildi (Barrett qutusuz, MGL düz, ballistik bıçaq, tək kastet), BFR gilizsiz
+# 2026-12-05 (25): Barrett fon kürəsiz, MGL lüləsi irəli

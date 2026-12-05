@@ -286,7 +286,8 @@
    "license": "CC-BY-4.0",
    "len": 1.45,
    "maxTris": 40000,
-   "cluster": true
+   "cluster": true,
+   "dropEnclosing": true
   },
   {
    "name": "PistolB93",
@@ -320,7 +321,8 @@
    "author": "TastyTony (@TastyTony)",
    "license": "CC-BY-4.0",
    "len": 0.8,
-   "maxTris": 30000
+   "maxTris": 30000,
+   "flip": true
   },
   {
    "name": "KnifeBallistic",
