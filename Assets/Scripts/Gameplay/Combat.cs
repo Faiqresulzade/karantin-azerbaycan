@@ -49,7 +49,11 @@ namespace BakuQuarantine.Gameplay
                 float d = Vector3.Distance(z.AimPoint, pos);
                 if (d > radius) continue;
                 float dmg = maxDamage * Mathf.Lerp(1f, 0.35f, d / radius);
-                if (DamageZombie(z, dmg, attacker, HitZone.Torso, kind)) kills++;
+                if (DamageZombie(z, dmg, attacker, HitZone.Torso, kind))
+                {
+                    kills++;
+                    if (kind == DamageKind.Explosive || kind == DamageKind.Wonder) z.ServerExplosionDeath(pos, radius);
+                }
                 else if (kind == DamageKind.Explosive) z.ServerTryCrawler(dmg);
             }
             if (hurtAttacker)

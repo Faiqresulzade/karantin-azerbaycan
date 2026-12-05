@@ -452,6 +452,14 @@ namespace BakuQuarantine.EditorGame
                         Debug.Log($"[BQ-TEST] Qumbara: görünən hissə {rends}, uşaqlar: {string.Join(",", th.GetComponentsInChildren<Transform>().Take(6).Select(t => t.name))}");
                         Check(rends >= 1, "Qumbaranın modeli görünür");
                     }
+                    _step = 46; _mark = T;
+                    break;
+                }
+                case 46 when T - _mark > 3.5:          // qumbara partlayandan sonra: havaya atılma və parçalanma
+                {
+                    int pushed = ZombieAI.Active.Count(z => z != null && z.IsDead && z.DeathPush.Value != Vector3.zero);
+                    int gibbed = ZombieAI.Active.Count(z => z != null && z.Lost.Value != 0);
+                    Debug.Log($"[BQ-TEST] Partlayış: atılan cəsəd {pushed}, aktiv ragdoll {RagdollKit.Active}, parçalanmış zombi {gibbed}");
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
                     _step = 30; _mark = T;
                     break;

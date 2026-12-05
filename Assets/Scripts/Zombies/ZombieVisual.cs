@@ -46,6 +46,9 @@ namespace BakuQuarantine.Zombies
 
         public void ResetVisual()
         {
+            if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
+            _ragTried = false;
+            RestoreBones();
             _fall = 0f; _attackAnim = 0f; _lostShown = 255; _lastPos = transform.position;
             _groanAt = Time.time + Random.Range(1f, 6f);
             if (_visual) { _visual.localRotation = Quaternion.identity; _visual.localPosition = Vector3.zero; }
@@ -59,6 +62,7 @@ namespace BakuQuarantine.Zombies
             int v = z.Variant.Value;
             if (_modelVariant == v || _visual == null) return;
             _modelVariant = v;
+            if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
             if (_model) Destroy(_model);
             _model = null; _anim = null;
             GameObject src = null;
@@ -76,6 +80,7 @@ namespace BakuQuarantine.Zombies
             _model.name = "Model";
             foreach (var c in _model.GetComponentsInChildren<Collider>()) if (c.GetComponent<HitBox>() == null) Destroy(c);
             _anim = _model.GetComponentInChildren<Animator>();
+            CacheBones(); _gibShown = 0;
             _hasAnimSpeed = false;
             if (_anim != null && _anim.runtimeAnimatorController != null)
             {
@@ -106,6 +111,96 @@ namespace BakuQuarantine.Zombies
         ZombiePhase _lastPhase = ZombiePhase.Dead;
         float _flinch, _hurtAt, _stepAt; Vector3 _flinchDir; bool _screamed;
 
+        // ---- parçalanma (import olunmuş humanoid model): qopan əzanın sümüyü sıfır miqyas, kəsikdən qan, uçan ət parçası
+        Transform _bHead, _bArmL, _bArmR, _bLegL, _bLegR;
+        byte _gibShown; ZombieAI _z;
+        RagdollKit.Handle _rag; bool _ragTried;
+        static Material _gibMat; static int _gibCount;
+
+        void CacheBones()
+        {
+            _bHead = _bArmL = _bArmR = _bLegL = _bLegR = null;
+            if (_anim == null || !_anim.isHuman) return;
+            _bHead = _anim.GetBoneTransform(HumanBodyBones.Head);
+            _bArmL = _anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            _bArmR = _anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            _bLegL = _anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            _bLegR = _anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+        }
+
+        void RestoreBones()
+        {
+            foreach (var b in new[] { _bHead, _bArmL, _bArmR, _bLegL, _bLegR }) if (b) b.localScale = Vector3.one;
+            _gibShown = 0;
+        }
+
+        void LateUpdate()
+        {
+            if (_model == null || _z == null) return;
+            byte lost = GameSettings.GoreEnabled ? _z.Lost.Value : (byte)(_z.Lost.Value & ZombieAI.LostLegs);
+            // Animator miqyası yazmır, amma sıfırlanma üçün hər kadr tətbiq edirik (ragdoll-da da)
+            if ((lost & ZombieAI.LostHead) != 0 && _bHead) _bHead.localScale = Vector3.zero;
+            if ((lost & ZombieAI.LostArmL) != 0 && _bArmL) _bArmL.localScale = Vector3.zero;
+            if ((lost & ZombieAI.LostArmR) != 0 && _bArmR) _bArmR.localScale = Vector3.zero;
+            if ((lost & ZombieAI.LostLegs) != 0) { if (_bLegL) _bLegL.localScale = Vector3.zero; if (_bLegR) _bLegR.localScale = Vector3.zero; }
+            byte fresh = (byte)(lost & ~_gibShown);
+            if (fresh != 0)
+            {
+                _gibShown |= fresh;
+                if (GameSettings.GoreEnabled)
+                {
+                    if ((fresh & ZombieAI.LostHead) != 0 && _bHead) Gib(_bHead.position, true);
+                    if ((fresh & ZombieAI.LostArmL) != 0 && _bArmL) Gib(_bArmL.position, false);
+                    if ((fresh & ZombieAI.LostArmR) != 0 && _bArmR) Gib(_bArmR.position, false);
+                    if ((fresh & ZombieAI.LostLegs) != 0 && _bLegL) Gib(_bLegL.position, false);
+                }
+            }
+            RagdollKit.Tick(_rag);
+        }
+
+        void Gib(Vector3 pos, bool head)
+        {
+            BakuQuarantine.Gameplay.Vfx.Spawn(head ? "Blood" : "BloodDrops", pos, Quaternion.LookRotation(Vector3.up), 1.5f, head ? 1.3f : 0.9f, 0.03f);
+            var snd = ArtLibrary.RandomSound("Zombies/Gore") ?? ArtLibrary.RandomSound("Zombies/Flesh");
+            if (snd != null) ProcAudio.PlayAt(snd, pos, head ? 1f : 0.8f, 28f);
+            int n = head ? 3 : 1;
+            for (int i = 0; i < n && _gibCount < 24; i++)
+            {
+                var go = GameObject.CreatePrimitive(head ? PrimitiveType.Sphere : PrimitiveType.Capsule);
+                go.name = "Gib"; go.layer = Layers.IgnoreRaycast;
+                go.transform.SetPositionAndRotation(pos + Random.insideUnitSphere * 0.05f, Random.rotation);
+                go.transform.localScale = head ? Vector3.one * Random.Range(0.06f, 0.1f) : new Vector3(0.08f, 0.13f, 0.08f);
+                var mr = go.GetComponent<MeshRenderer>();
+                if (_gibMat == null)
+                {
+                    var b = Resources.Load<Material>("FX/M_Base");
+                    _gibMat = b != null ? new Material(b) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    _gibMat.SetColor("_BaseColor", new Color(0.32f, 0.03f, 0.03f)); _gibMat.SetFloat("_Smoothness", 0.55f);
+                }
+                mr.sharedMaterial = _gibMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var rb = go.AddComponent<Rigidbody>(); rb.mass = 1.5f;
+                var push = _z != null ? _z.DeathPush.Value * 0.5f : Vector3.zero;
+                rb.linearVelocity = (Random.insideUnitSphere + Vector3.up * 1.4f) * 2.6f + push;
+                rb.angularVelocity = Random.insideUnitSphere * 10f;
+                _gibCount++;
+                Destroy(go, 3.5f);
+                GibCountdown();
+            }
+        }
+        static void GibCountdown() { if (_gibTicker == null) { _gibTicker = new GameObject("GibTicker").AddComponent<GibTicker>(); DontDestroyOnLoad(_gibTicker.gameObject); } _gibTicker.Add(); }
+        static GibTicker _gibTicker;
+        sealed class GibTicker : MonoBehaviour
+        {
+            readonly System.Collections.Generic.List<float> _t = new System.Collections.Generic.List<float>();
+            public void Add() => _t.Add(Time.time + 3.5f);
+            void Update() { for (int i = _t.Count - 1; i >= 0; i--) if (Time.time >= _t[i]) { _t.RemoveAt(i); _gibCount = Mathf.Max(0, _gibCount - 1); } }
+        }
+
+        void OnDisable()
+        {
+            if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
+        }
+
         /// <summary>Atan oyunçunun öz ekranında: güllə bu zombiyə dəydi (səs + səndələmə). Server zərəri ayrıca hesablayır.</summary>
         public void OnLocalHit(bool head, Vector3 point, Vector3 dir)
         {
@@ -122,7 +217,14 @@ namespace BakuQuarantine.Zombies
 
         public void Tick(ZombieAI z)
         {
+            _z = z;
             EnsureModel(z);
+            // partlayışla ölüm: ragdoll (limitə görə; olmasa adi ölüm animasiyası)
+            if (z.IsDead && !_ragTried && _anim != null && z.DeathPush.Value != Vector3.zero)
+            {
+                _ragTried = true;
+                _rag = RagdollKit.Build(_anim, z.DeathPush.Value);
+            }
             if (z.IsBoss) UpdateHelmet(z);
             if (z.Phase.Value != _lastPhase)
             {
@@ -172,7 +274,7 @@ namespace BakuQuarantine.Zombies
                     PlayOneShot(z.IsCrawler ? "Zombies/Crawl" : "Zombies/Footstep", null, z.IsCrawler ? 0.5f : 0.32f);
             }
             _flinch = Mathf.MoveTowards(_flinch, 0f, Time.deltaTime * 5f);
-            if (_anim)
+            if (_anim && _rag == null)
             {
                 // yerdən qalxma: model -1.7 m-dən yuxarı çıxır (əvvəl import olunmuş modeldə yerin altında qalırdı)
                 if (_visual)
@@ -206,6 +308,7 @@ namespace BakuQuarantine.Zombies
                 _anim.SetBool(P_Stunned, z.Stunned.Value);
                 return;
             }
+            if (_rag != null) return;                 // ragdoll fizikası idarə edir
             AnimatePrimitive(z, speed);
         }
 

@@ -32,6 +32,8 @@ namespace BakuQuarantine.Zombies
         public readonly NetworkVariable<ZombiePhase> Phase = new NetworkVariable<ZombiePhase>(ZombiePhase.Chasing);
         public readonly NetworkVariable<byte> AttackCount = new NetworkVariable<byte>(0);
         public readonly NetworkVariable<byte> Lost = new NetworkVariable<byte>(0);
+        /// <summary>Partlayışla ölüm: cəsədin atılma sürəti (m/s). Sıfırdırsa adi ölüm animasiyası (client ragdoll qurur).</summary>
+        public readonly NetworkVariable<Vector3> DeathPush = new NetworkVariable<Vector3>(Vector3.zero);
         public readonly NetworkVariable<byte> Variant = new NetworkVariable<byte>(0);
         public readonly NetworkVariable<bool> Stunned = new NetworkVariable<bool>(false);
         /// <summary>Boss: kaska hələ başdadır (başa atəşin yalnız 25%-i keçir).</summary>
@@ -106,6 +108,7 @@ namespace BakuQuarantine.Zombies
                 _maxHp = IsBoss ? BossHealth(_round) : GameConfig.ZombieHealth(_round);
                 _hp = _maxHp;
                 Lost.Value = 0;
+                DeathPush.Value = Vector3.zero;
                 Variant.Value = (byte)Random.Range(0, 8);
             }
             Gait.Value = IsBoss ? ZombieGait.Run : gait;
@@ -188,6 +191,26 @@ namespace BakuQuarantine.Zombies
             return true;
         }
 
+        /// <summary>Partlayışla öldü: cəsəd mərkəzdən uzağa və yuxarı atılır, yaxında olanların əzaları qopur (BO2).</summary>
+        public void ServerExplosionDeath(Vector3 center, float radius)
+        {
+            if (!IsServer || IsBoss) return;
+            var d = AimPoint - center; d.y = 0f;
+            float k = 1f - Mathf.Clamp01(d.magnitude / Mathf.Max(0.5f, radius));
+            if (d.sqrMagnitude < 0.01f) { var r = Random.insideUnitCircle; d = new Vector3(r.x, 0f, r.y); }
+            var dir = d.normalized + Vector3.up * Mathf.Lerp(0.6f, 1.3f, k);
+            DeathPush.Value = dir.normalized * Mathf.Lerp(4.5f, 11f, k);
+            if (k > 0.35f && Random.value < 0.75f)
+            {
+                byte gib = 0;
+                if (Random.value < 0.6f) gib |= LostArmL;
+                if (Random.value < 0.6f) gib |= LostArmR;
+                if (Random.value < 0.45f) gib |= LostLegs;
+                if (k > 0.7f && Random.value < 0.35f) gib |= LostHead;
+                Lost.Value |= gib;
+            }
+        }
+
         /// <summary>BO2: partlayış ayaqları qopara bilər (zombi sürünən olur).</summary>
         public void ServerTryCrawler(float dmg)
         {
@@ -218,7 +241,7 @@ namespace BakuQuarantine.Zombies
         {
             if (Dead.Value)
             {
-                if (Time.time - _deadAt > 2.4f) NetworkObject.Despawn(true);      // hovuz handler qaytarır
+                if (Time.time - _deadAt > (DeathPush.Value != Vector3.zero ? 4.5f : 2.4f)) NetworkObject.Despawn(true);      // hovuz handler qaytarır; havaya atılan cəsəd yerə düşsün
                 return;
             }
             bool stunned = Time.time < _stunUntil;
