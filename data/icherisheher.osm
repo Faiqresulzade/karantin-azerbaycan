@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<osm version="0.6" generator="openstreetmap-cgimap 2.1.1 (2925393 spike-08.openstreetmap.org)" copyright="OpenStreetMap and contributors" attribution="http://www.openstreetmap.org/copyright" license="http://opendatacommons.org/licenses/odbl/1-0/">
+<osm version="0.6" generator="openstreetmap-cgimap 2.1.1 (3565279 spike-06.openstreetmap.org)" copyright="OpenStreetMap and contributors" attribution="http://www.openstreetmap.org/copyright" license="http://opendatacommons.org/licenses/odbl/1-0/">
  <bounds minlat="40.3635000" minlon="49.8320000" maxlat="40.3710000" maxlon="49.8400000"/>
  <node id="243205319" visible="true" version="7" changeset="23405405" timestamp="2014-07-01T07:17:49Z" user="farid336" uid="2141437" lat="40.3654734" lon="49.8377078"/>
  <node id="243205320" visible="true" version="10" changeset="122295147" timestamp="2022-06-12T19:15:08Z" user="MenKauRa" uid="1643499" lat="40.3657626" lon="49.8380002"/>
@@ -24030,7 +24030,7 @@
   <tag k="wikipedia:az" v="az:Buxara karvansarası"/>
   <tag k="wikipedia:en" v="en:Bukhara Caravanserai"/>
  </relation>
- <relation id="3987743" visible="true" version="355" changeset="192116886" timestamp="2026-11-18T08:42:07Z" user="fukejs" uid="25204">
+ <relation id="3987743" visible="true" version="357" changeset="192852745" timestamp="2026-12-04T16:58:14Z" user="TrickyFoxy" uid="11528195">
   <member type="way" ref="1149500155" role="outer"/>
   <member type="way" ref="1149500165" role="outer"/>
   <member type="way" ref="1149500159" role="outer"/>
@@ -24603,10 +24603,7 @@
   <member type="way" ref="933893552" role="inner"/>
   <member type="way" ref="827227617" role="inner"/>
   <member type="way" ref="825217104" role="inner"/>
-  <member type="way" ref="1096506829" role="inner"/>
-  <member type="way" ref="1096506825" role="inner"/>
   <member type="way" ref="825215506" role="inner"/>
-  <member type="way" ref="1096506822" role="inner"/>
   <member type="way" ref="1096506827" role="inner"/>
   <member type="way" ref="825215507" role="inner"/>
   <member type="way" ref="820403841" role="inner"/>
@@ -25234,7 +25231,7 @@
   <tag k="fishing" v="yes"/>
   <tag k="gns:dsg" v="SEA"/>
   <tag k="gns:uni" v="-2149697"/>
-  <tag k="name" v="Каспий теңізі - Hazar deňzi - دریای خزر - Xəzər dənizi - Каспийское море - دریای مازندران"/>
+  <tag k="name" v="Hazar deňzi / Xəzər dənizi / Каспий теңізі / Каспийское море / دریای خزر / دریای مازندران"/>
   <tag k="name:af" v="Kaspiese See"/>
   <tag k="name:am" v="ካስፒያን ባሕር"/>
   <tag k="name:ar" v="بحر قزوين"/>
@@ -28811,7 +28808,7 @@
   <tag k="type" v="route_master"/>
   <tag k="website" v="https://www.safa.az/xaliq"/>
  </relation>
- <relation id="21292447" visible="true" version="20" changeset="191188146" timestamp="2026-10-29T11:08:52Z" user="qwf" uid="20436262">
+ <relation id="21292447" visible="true" version="21" changeset="192827509" timestamp="2026-12-04T06:23:50Z" user="qwf" uid="20436262">
   <member type="node" ref="4163810189" role="platform_entry_only"/>
   <member type="node" ref="3528419510" role="platform"/>
   <member type="node" ref="8595317971" role="platform"/>
@@ -28939,6 +28936,27 @@
   <member type="way" ref="200728448" role=""/>
   <member type="way" ref="1554825770" role=""/>
   <member type="way" ref="361436685" role=""/>
+  <member type="way" ref="1589447481" role=""/>
+  <member type="way" ref="1589447482" role=""/>
+  <member type="way" ref="1589447483" role=""/>
+  <member type="way" ref="1589447484" role=""/>
+  <member type="way" ref="1589447485" role=""/>
+  <member type="way" ref="1589447486" role=""/>
+  <member type="way" ref="1589447487" role=""/>
+  <member type="way" ref="1589447488" role=""/>
+  <member type="way" ref="1589447489" role=""/>
+  <member type="way" ref="1589447490" role=""/>
+  <member type="way" ref="1589447491" role=""/>
+  <member type="way" ref="1589447492" role=""/>
+  <member type="way" ref="1589447493" role=""/>
+  <member type="way" ref="1589447494" role=""/>
+  <member type="way" ref="1589447495" role=""/>
+  <member type="way" ref="1589447496" role=""/>
+  <member type="way" ref="1589447497" role=""/>
+  <member type="way" ref="1589447498" role=""/>
+  <member type="way" ref="1589447499" role=""/>
+  <member type="way" ref="1589447500" role=""/>
+  <member type="way" ref="1589447501" role=""/>
   <member type="way" ref="1216103666" role=""/>
   <tag k="charge" v="0.70 AZN"/>
   <tag k="fee" v="yes"/>
@@ -28951,7 +28969,7 @@
   <tag k="to" v="Lökbatan qəsəbəsi"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21292609" visible="true" version="19" changeset="191498251" timestamp="2026-11-05T07:48:40Z" user="qwf" uid="20436262">
+ <relation id="21292609" visible="true" version="20" changeset="192827509" timestamp="2026-12-04T06:23:50Z" user="qwf" uid="20436262">
   <member type="node" ref="14211296684" role="platform_entry_only"/>
   <member type="node" ref="14209167295" role="platform"/>
   <member type="node" ref="14209167297" role="platform"/>
@@ -28991,6 +29009,27 @@
   <member type="way" ref="1575713120" role=""/>
   <member type="way" ref="1575713119" role=""/>
   <member type="way" ref="1553218936" role=""/>
+  <member type="way" ref="1589447501" role=""/>
+  <member type="way" ref="1589447500" role=""/>
+  <member type="way" ref="1589447499" role=""/>
+  <member type="way" ref="1589447498" role=""/>
+  <member type="way" ref="1589447497" role=""/>
+  <member type="way" ref="1589447496" role=""/>
+  <member type="way" ref="1589447495" role=""/>
+  <member type="way" ref="1589447494" role=""/>
+  <member type="way" ref="1589447493" role=""/>
+  <member type="way" ref="1589447492" role=""/>
+  <member type="way" ref="1589447491" role=""/>
+  <member type="way" ref="1589447490" role=""/>
+  <member type="way" ref="1589447489" role=""/>
+  <member type="way" ref="1589447488" role=""/>
+  <member type="way" ref="1589447487" role=""/>
+  <member type="way" ref="1589447486" role=""/>
+  <member type="way" ref="1589447485" role=""/>
+  <member type="way" ref="1589447484" role=""/>
+  <member type="way" ref="1589447483" role=""/>
+  <member type="way" ref="1589447482" role=""/>
+  <member type="way" ref="1589447481" role=""/>
   <member type="way" ref="361436685" role=""/>
   <member type="way" ref="1554825770" role=""/>
   <member type="way" ref="25908558" role=""/>

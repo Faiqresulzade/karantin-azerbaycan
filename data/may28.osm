@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<osm version="0.6" generator="openstreetmap-cgimap 2.1.1 (2993133 spike-08.openstreetmap.org)" copyright="OpenStreetMap and contributors" attribution="http://www.openstreetmap.org/copyright" license="http://opendatacommons.org/licenses/odbl/1-0/">
+<osm version="0.6" generator="openstreetmap-cgimap 2.1.1 (3615725 spike-06.openstreetmap.org)" copyright="OpenStreetMap and contributors" attribution="http://www.openstreetmap.org/copyright" license="http://opendatacommons.org/licenses/odbl/1-0/">
  <bounds minlat="40.3775000" minlon="49.8430000" maxlat="40.3860000" maxlon="49.8560000"/>
  <node id="224292325" visible="true" version="5" changeset="121490958" timestamp="2022-05-25T19:50:41Z" user="MenKauRa" uid="1643499" lat="40.3906001" lon="49.8663419"/>
  <node id="224292328" visible="true" version="4" changeset="121490958" timestamp="2022-05-25T19:50:41Z" user="MenKauRa" uid="1643499" lat="40.3906071" lon="49.8658258"/>
@@ -4018,11 +4018,12 @@
   <tag k="healthcare" v="clinic"/>
   <tag k="name:en" v="Baku Medical Plaza"/>
  </node>
- <node id="4518474190" visible="true" version="3" changeset="121059471" timestamp="2022-05-16T15:47:53Z" user="mr_anyway" uid="15968797" lat="40.3787868" lon="49.8472794">
-  <tag k="amenity" v="cafe"/>
+ <node id="4518474190" visible="true" version="4" changeset="192843847" timestamp="2026-12-04T13:36:02Z" user="mr_anyway" uid="15968797" lat="40.3787868" lon="49.8472794">
   <tag k="brand" v="Second Cup"/>
   <tag k="brand:wikidata" v="Q862180"/>
+  <tag k="check_date" v="2026-12-04"/>
   <tag k="cuisine" v="coffee_shop"/>
+  <tag k="disused:amenity" v="cafe"/>
   <tag k="internet_access" v="wlan"/>
   <tag k="name" v="Second Cup"/>
   <tag k="name:en" v="Second Cup"/>
@@ -5394,15 +5395,21 @@
   <tag k="name" v="Nərimanov Rayon Hərbi Komissarlığı"/>
   <tag k="office" v="government"/>
  </node>
- <node id="9164891224" visible="true" version="1" changeset="112373751" timestamp="2021-10-11T12:42:29Z" user="Behbudob Anar" uid="14271906" lat="40.3798217" lon="49.8468749">
+ <node id="9164891224" visible="true" version="2" changeset="192843847" timestamp="2026-12-04T13:36:02Z" user="mr_anyway" uid="15968797" lat="40.3798217" lon="49.8468749">
   <tag k="addr:city" v="Baku"/>
   <tag k="addr:housenumber" v="47-55"/>
   <tag k="addr:street" v="Füzuli küçəsi"/>
+  <tag k="check_date" v="2026-12-04"/>
   <tag k="name" v="Kontakt Home &quot;28 may&quot;"/>
   <tag k="opening_hours" v="10:00-21:00"/>
   <tag k="operator" v="Kontakt Home"/>
+  <tag k="payment:cash" v="yes"/>
+  <tag k="payment:credit_cards" v="yes"/>
+  <tag k="payment:debit_cards" v="yes"/>
+  <tag k="payment:mastercard" v="yes"/>
+  <tag k="payment:visa" v="yes"/>
   <tag k="phone" v="*6060"/>
-  <tag k="shop" v="appliance"/>
+  <tag k="shop" v="electronics"/>
  </node>
  <node id="9183938903" visible="true" version="3" changeset="169241528" timestamp="2025-07-21T12:33:40Z" user="OuhamRiver" uid="21527134" lat="40.3844295" lon="49.8436663"/>
  <node id="9183938904" visible="true" version="3" changeset="122687802" timestamp="2022-06-22T00:25:14Z" user="Nurlan151" uid="2634989" lat="40.3848607" lon="49.8438450"/>
@@ -6053,16 +6060,17 @@
   <tag k="pets_allowed" v="yes"/>
   <tag k="toilets" v="yes"/>
  </node>
- <node id="11875831754" visible="true" version="1" changeset="150820871" timestamp="2024-05-03T06:11:01Z" user="Khayal Gulushov" uid="10136133" lat="40.3788461" lon="49.8465906">
+ <node id="11875831754" visible="true" version="2" changeset="192843638" timestamp="2026-12-04T13:30:17Z" user="mr_anyway" uid="15968797" lat="40.3788461" lon="49.8465906">
   <tag k="addr:city" v="Baku"/>
   <tag k="addr:housenumber" v="15A"/>
   <tag k="addr:postcode" v="1014"/>
   <tag k="addr:street" v="Azadlıq prospekti"/>
+  <tag k="check_date" v="2026-12-04"/>
+  <tag k="disused:shop" v="electronics"/>
   <tag k="layer" v="1"/>
   <tag k="name" v="Music Gallarey"/>
   <tag k="opening_hours" v="10:00-22:00"/>
   <tag k="phone" v="(+994 51) 206 89 05/06"/>
-  <tag k="shop" v="electronics"/>
   <tag k="website" v="https://www.mgstore.az/"/>
  </node>
  <node id="11875831755" visible="true" version="1" changeset="150820871" timestamp="2024-05-03T06:11:01Z" user="Khayal Gulushov" uid="10136133" lat="40.3789749" lon="49.8465631">
@@ -28853,7 +28861,7 @@
   <tag k="to" v="Avtovağzal"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21214490" visible="true" version="41" changeset="191373857" timestamp="2026-11-02T15:35:05Z" user="qwf" uid="20436262">
+ <relation id="21214490" visible="true" version="42" changeset="192859165" timestamp="2026-12-04T20:02:23Z" user="qwf" uid="20436262">
   <member type="node" ref="12042337269" role="platform_entry_only"/>
   <member type="node" ref="1808978628" role="platform"/>
   <member type="node" ref="5695774321" role="platform"/>
@@ -28893,6 +28901,7 @@
   <member type="node" ref="11941548370" role="platform"/>
   <member type="node" ref="11941549169" role="platform"/>
   <member type="node" ref="11941549369" role="platform"/>
+  <member type="node" ref="14453939801" role="platform"/>
   <member type="node" ref="12001130869" role="platform"/>
   <member type="node" ref="11431611512" role="platform"/>
   <member type="node" ref="8595317974" role="stop_exit_only"/>
@@ -29164,11 +29173,12 @@
   <tag k="to" v="Dərnəgül m/st"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21214695" visible="true" version="35" changeset="191374809" timestamp="2026-11-02T15:52:10Z" user="qwf" uid="20436262">
+ <relation id="21214695" visible="true" version="36" changeset="192859234" timestamp="2026-12-04T20:04:50Z" user="qwf" uid="20436262">
   <member type="node" ref="8595317974" role="stop_entry_only"/>
   <member type="node" ref="3610932316" role="platform_entry_only"/>
   <member type="node" ref="8594603378" role="platform"/>
   <member type="node" ref="12001130870" role="platform"/>
+  <member type="node" ref="14453939802" role="platform"/>
   <member type="node" ref="8595317972" role="stop"/>
   <member type="node" ref="8594674681" role="platform"/>
   <member type="node" ref="4162457495" role="platform"/>
@@ -29440,10 +29450,11 @@
   <tag k="to" v="Avtovağzal"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21223542" visible="true" version="27" changeset="191410116" timestamp="2026-11-03T11:00:02Z" user="qwf" uid="20436262">
+ <relation id="21223542" visible="true" version="28" changeset="192859288" timestamp="2026-12-04T20:06:27Z" user="qwf" uid="20436262">
   <member type="node" ref="11941557370" role="platform_entry_only"/>
   <member type="node" ref="8594603378" role="platform"/>
   <member type="node" ref="12001130870" role="platform"/>
+  <member type="node" ref="14453939802" role="platform"/>
   <member type="node" ref="8595317972" role="stop"/>
   <member type="node" ref="8594674681" role="platform"/>
   <member type="node" ref="4162457495" role="platform"/>
@@ -29676,7 +29687,7 @@
   <tag k="to" v="28 Mall"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21223552" visible="true" version="28" changeset="191410215" timestamp="2026-11-03T11:02:22Z" user="qwf" uid="20436262">
+ <relation id="21223552" visible="true" version="29" changeset="192859365" timestamp="2026-12-04T20:08:33Z" user="qwf" uid="20436262">
   <member type="node" ref="14091467592" role="platform_entry_only"/>
   <member type="node" ref="11876796969" role="platform"/>
   <member type="node" ref="11876796970" role="platform"/>
@@ -29709,6 +29720,7 @@
   <member type="node" ref="11941548370" role="platform"/>
   <member type="node" ref="11941549169" role="platform"/>
   <member type="node" ref="11941549369" role="platform"/>
+  <member type="node" ref="14453939801" role="platform"/>
   <member type="node" ref="12001130869" role="platform"/>
   <member type="node" ref="11431611512" role="platform"/>
   <member type="node" ref="11941557370" role="platform_exit_only"/>
@@ -34556,7 +34568,7 @@
   <tag k="to" v="Tibb universiteti"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21292447" visible="true" version="20" changeset="191188146" timestamp="2026-10-29T11:08:52Z" user="qwf" uid="20436262">
+ <relation id="21292447" visible="true" version="21" changeset="192827509" timestamp="2026-12-04T06:23:50Z" user="qwf" uid="20436262">
   <member type="node" ref="4163810189" role="platform_entry_only"/>
   <member type="node" ref="3528419510" role="platform"/>
   <member type="node" ref="8595317971" role="platform"/>
@@ -34684,6 +34696,27 @@
   <member type="way" ref="200728448" role=""/>
   <member type="way" ref="1554825770" role=""/>
   <member type="way" ref="361436685" role=""/>
+  <member type="way" ref="1589447481" role=""/>
+  <member type="way" ref="1589447482" role=""/>
+  <member type="way" ref="1589447483" role=""/>
+  <member type="way" ref="1589447484" role=""/>
+  <member type="way" ref="1589447485" role=""/>
+  <member type="way" ref="1589447486" role=""/>
+  <member type="way" ref="1589447487" role=""/>
+  <member type="way" ref="1589447488" role=""/>
+  <member type="way" ref="1589447489" role=""/>
+  <member type="way" ref="1589447490" role=""/>
+  <member type="way" ref="1589447491" role=""/>
+  <member type="way" ref="1589447492" role=""/>
+  <member type="way" ref="1589447493" role=""/>
+  <member type="way" ref="1589447494" role=""/>
+  <member type="way" ref="1589447495" role=""/>
+  <member type="way" ref="1589447496" role=""/>
+  <member type="way" ref="1589447497" role=""/>
+  <member type="way" ref="1589447498" role=""/>
+  <member type="way" ref="1589447499" role=""/>
+  <member type="way" ref="1589447500" role=""/>
+  <member type="way" ref="1589447501" role=""/>
   <member type="way" ref="1216103666" role=""/>
   <tag k="charge" v="0.70 AZN"/>
   <tag k="fee" v="yes"/>
@@ -34696,7 +34729,7 @@
   <tag k="to" v="Lökbatan qəsəbəsi"/>
   <tag k="type" v="route"/>
  </relation>
- <relation id="21292609" visible="true" version="19" changeset="191498251" timestamp="2026-11-05T07:48:40Z" user="qwf" uid="20436262">
+ <relation id="21292609" visible="true" version="20" changeset="192827509" timestamp="2026-12-04T06:23:50Z" user="qwf" uid="20436262">
   <member type="node" ref="14211296684" role="platform_entry_only"/>
   <member type="node" ref="14209167295" role="platform"/>
   <member type="node" ref="14209167297" role="platform"/>
@@ -34736,6 +34769,27 @@
   <member type="way" ref="1575713120" role=""/>
   <member type="way" ref="1575713119" role=""/>
   <member type="way" ref="1553218936" role=""/>
+  <member type="way" ref="1589447501" role=""/>
+  <member type="way" ref="1589447500" role=""/>
+  <member type="way" ref="1589447499" role=""/>
+  <member type="way" ref="1589447498" role=""/>
+  <member type="way" ref="1589447497" role=""/>
+  <member type="way" ref="1589447496" role=""/>
+  <member type="way" ref="1589447495" role=""/>
+  <member type="way" ref="1589447494" role=""/>
+  <member type="way" ref="1589447493" role=""/>
+  <member type="way" ref="1589447492" role=""/>
+  <member type="way" ref="1589447491" role=""/>
+  <member type="way" ref="1589447490" role=""/>
+  <member type="way" ref="1589447489" role=""/>
+  <member type="way" ref="1589447488" role=""/>
+  <member type="way" ref="1589447487" role=""/>
+  <member type="way" ref="1589447486" role=""/>
+  <member type="way" ref="1589447485" role=""/>
+  <member type="way" ref="1589447484" role=""/>
+  <member type="way" ref="1589447483" role=""/>
+  <member type="way" ref="1589447482" role=""/>
+  <member type="way" ref="1589447481" role=""/>
   <member type="way" ref="361436685" role=""/>
   <member type="way" ref="1554825770" role=""/>
   <member type="way" ref="25908558" role=""/>
