@@ -359,7 +359,7 @@ namespace BakuQuarantine.Zombies
                 {
                     float t = Mathf.Clamp01((Time.time - _phaseStart) / Mathf.Max(0.1f, _phaseUntil - _phaseStart));
                     var p = Vector3.Lerp(_climbFrom, _climbTo, t);
-                    p.y += Mathf.Sin(t * Mathf.PI) * 0.6f;
+                    p.y += Mathf.Sin(t * Mathf.PI) * 0.2f;          // hündürlüyü əsasən dırmaşma klipi verir
                     transform.position = p;
                     FaceTowards(_climbTo + (_climbTo - _climbFrom));
                     if (t >= 1f) StartChase(_climbTo);

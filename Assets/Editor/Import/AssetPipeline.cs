@@ -562,12 +562,19 @@ namespace BakuQuarantine.EditorImport
             var sm = ctl.layers[0].stateMachine;
             var a = c.anims;
             AnimationClip cWalk = Clip(a.walk) ?? Clip(a.idle), cRun = Clip(a.run) ?? Clip(a.walk), cSprint = Clip(a.sprint) ?? Clip(a.run) ?? Clip(a.walk), cCrawl = Clip(a.crawl) ?? Clip(a.walk);
+            float Spd(AnimationClip cl) => cl != null ? new Vector2(cl.averageSpeed.x, cl.averageSpeed.z).magnitude : 0f;
+            // sprint klipi qaçışdan yavaşdırsa (Mutant@Run 2.0 < Run 2.65) sprint üçün qaçış klipi (sürətləndirilmiş) daha düz görünür
+            if (cRun != null && Spd(cSprint) < Spd(cRun)) cSprint = cRun;
+            var cIdle = Clip(a.idle);
             var walk = State(sm, "Walk", cWalk);
+            var idle = State(sm, "Idle", cIdle ?? cWalk);
             var run = State(sm, "Run", cRun);
             var sprint = State(sm, "Sprint", cSprint);
             var crawl = State(sm, "Crawl", cCrawl);
             var tear = State(sm, "Tear", Clip(a.tear) ?? Clip(a.attack));
-            var climb = State(sm, "Climb", Clip(a.climb) ?? Clip(a.walk));
+            var cClimb = Clip(a.climb);
+            var climb = State(sm, "Climb", cClimb ?? Clip(a.walk));
+            if (cClimb != null) climb.speed = Mathf.Clamp(cClimb.length / 1.1f, 0.5f, 3f);    // server keçidi ~0.8-1.3 s: klip vaxtında bitsin
             var rise = State(sm, "Rise", Clip(a.rise) ?? Clip(a.idle));
             var attack = State(sm, "Attack", Clip(a.attack));
             var death = State(sm, "Death", Clip(a.death));
@@ -611,6 +618,14 @@ namespace BakuQuarantine.EditorImport
                 back.hasExitTime = false; back.duration = 0.2f;
             }
             var atkBack = attack.AddTransition(walk); atkBack.hasExitTime = true; atkBack.exitTime = 0.85f; atkBack.duration = 0.15f;
+            // dayanan zombi yerində "yerimir": Speed < 0.2 -> Idle, > 0.35 -> yerişə (Gait keçidləri uyğun yerişə aparır)
+            foreach (var (st, _) in loco)
+            {
+                var toIdle = st.AddTransition(idle); toIdle.AddCondition(AnimatorConditionMode.Less, 0.2f, "Speed");
+                toIdle.hasExitTime = false; toIdle.duration = 0.3f;
+            }
+            var fromIdle = idle.AddTransition(walk); fromIdle.AddCondition(AnimatorConditionMode.Greater, 0.35f, "Speed");
+            fromIdle.hasExitTime = false; fromIdle.duration = 0.25f;
             EditorUtility.SetDirty(ctl);
             return ctl;
         }

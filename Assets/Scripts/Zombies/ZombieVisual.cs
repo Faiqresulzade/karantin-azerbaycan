@@ -370,8 +370,10 @@ namespace BakuQuarantine.Zombies
                 if (_hasAnimSpeed)
                 {
                     float nom = z.IsCrawler ? _nomCrawl : z.Gait.Value == ZombieGait.Sprint ? _nomSprint : z.Gait.Value == ZombieGait.Run ? _nomRun : _nomWalk;
-                    float target = nom > 0.05f ? Mathf.Clamp(_smoothSpeed / nom, 0.55f, 1.8f) : 1f;
-                    if (_smoothSpeed < 0.15f) target = 0.7f;      // yerində (pəncərədə/hücumda) - yavaş, amma donmuş deyil
+                    // yavaş Mixamo klipləri (yeriş ~0.4, sürünmə ~0.12 m/s) daha çox sürətləndirilə bilər, qaçış az
+                    float hi = z.IsCrawler ? 3.2f : z.Gait.Value == ZombieGait.Walk ? 2.4f : z.Gait.Value == ZombieGait.Sprint ? 2.2f : 1.8f;
+                    float target = nom > 0.05f ? Mathf.Clamp(_smoothSpeed / nom, 0.55f, hi) : 1f;
+                    if (_smoothSpeed < 0.15f) target = 1f;        // dayanıb: kontroller Idle-a keçir
                     _animSpeed = Mathf.Lerp(_animSpeed, target, 1f - Mathf.Exp(-Time.deltaTime * 4f));
                     _anim.SetFloat(P_AnimSpeed, _animSpeed);
                 }

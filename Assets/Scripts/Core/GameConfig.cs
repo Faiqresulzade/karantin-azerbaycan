@@ -83,7 +83,7 @@ namespace BakuQuarantine.Core
         public const int PoolSize = 26;
         public const float ZombieHitDamage = 50f;
         public const float ZombieAttackRange = 1.45f, ZombieAttackCooldown = 1.0f;
-        public const float WalkerSpeed = 1.5f, RunnerSpeed = 4.0f, SprinterSpeed = 5.9f, CrawlerSpeed = 0.8f;   // m/san
+        public const float WalkerSpeed = 1.1f, RunnerSpeed = 4.0f, SprinterSpeed = 5.2f, CrawlerSpeed = 0.45f;   // klip sürətlərinə yaxın (ayaq sürüşməsin)   // m/san
         public const float ZombieRelocateDistance = 48f, ZombieRelocateTime = 14f;
         public const float CrawlerDamageFrac = 0.1f, CrawlerChance = 0.5f;   // partlayış ayaqları qopara bilər
         public const int BoardsPerWindow = 6;
