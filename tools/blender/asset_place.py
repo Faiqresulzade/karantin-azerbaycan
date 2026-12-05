@@ -57,7 +57,7 @@ def dress(wall_points, clear, rng, budget):
     placed = {k: 0 for k in budget}
     order = [k for k in budget for _ in range(budget[k])]
     rng.shuffle(order)
-    pts = wall_points(len(order) * 3)
+    pts = wall_points(len(order) * 6)
     i = 0
     for kind in order:
         if not has(kind):
@@ -66,12 +66,13 @@ def dress(wall_points, clear, rng, budget):
             base, n_, t_ = pts[i]; i += 1
             off = {"car_covered": 2.4, "military": 4.5, "debris": 1.0, "sandbag": 0.7}.get(kind, 0.55)
             p = base + n_ * off
-            if not clear(p, 2.0 if off < 1 else 6.0, 3.0, 0.3 if off < 1 else 1.6):
+            big = off >= 2.0
+            if not clear(p, 6.0 if big else (2.8 if kind == "debris" else 2.0), 3.0, 1.6 if big else (0.9 if kind == "debris" else 0.3)):
                 continue
             face = math.atan2(n_.y, n_.x)
             if kind in ("car_covered", "military"):
                 ang = math.atan2(t_.y, t_.x) + rng.uniform(-0.15, 0.15)
-            elif kind == "clutter":
+            elif kind in ("clutter", "debris"):
                 ang = rng.uniform(0, math.tau)
             else:
                 ang = face + math.pi / 2 + rng.uniform(-0.1, 0.1)
