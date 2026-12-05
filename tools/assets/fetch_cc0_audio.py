@@ -15,6 +15,13 @@ def file_url(page, name):
         m = re.search(r'href="([^"]*/sites/default/files/[^"]*' + e + r')"', html)
         if m:
             return urllib.parse.urljoin(page, m.group(1))
+    # OpenGameArt təkrar adlara _0/_1 şəkilçisi əlavə edir: kök + istəyə bağlı şəkilçi + uzantı
+    stem, ext = os.path.splitext(name)
+    m = re.search(r'href="([^"]*/sites/default/files/[^"]*' + re.escape(urllib.parse.quote(stem)) + r'(?:_\d+)?' + re.escape(ext) + r')"', html)
+    if m:
+        return urllib.parse.urljoin(page, m.group(1))
+    links = re.findall(r'href="([^"]*/sites/default/files/[^"]+)"', html)
+    print("   səhifədəki fayllar:", [l.rsplit("/", 1)[-1] for l in links][:8])
     return None
 
 
