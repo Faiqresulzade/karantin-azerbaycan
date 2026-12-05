@@ -76,6 +76,10 @@ namespace BakuQuarantine.Player
         }
 
         public void SetFov(float fov) => _fov = fov;
+        /// <summary>Bu kadrda tətbiq olunan baxış dəyişməsi (dərəcə) - silah ətaləti üçün.</summary>
+        public Vector2 LastLook { get; private set; }
+        /// <summary>Yerə enmə əyilməsi (m, mənfi) - silah da enir.</summary>
+        public float LandDip => _landDip;
 
         void Update()
         {
@@ -100,6 +104,7 @@ namespace BakuQuarantine.Player
             // ---- baxış
             var look = GameInput.ConsumeLook(ads);
             look = AimAssist(look, ads, downed || ended);
+            LastLook = look;
             _yaw += look.x;
             _pitch = Mathf.Clamp(_pitch - look.y, -GameConfig.MaxLookPitch, GameConfig.MaxLookPitch);
             transform.rotation = Quaternion.Euler(0, _yaw, 0);

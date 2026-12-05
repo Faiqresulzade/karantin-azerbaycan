@@ -18,6 +18,7 @@ namespace BakuQuarantine.Player
         FpArms _arms; bool _armsPistol;
         Light _flash;
         float _flashUntil, _bobPhase, _sprintBlend;
+        Vector2 _sway;
         bool _animReloading;
         static Material _baseMat, _emisMat;
         static readonly int P_Fire = Animator.StringToHash("Fire"), P_Reload = Animator.StringToHash("Reload"),
@@ -266,6 +267,14 @@ namespace BakuQuarantine.Player
                 rot *= Quaternion.Euler(25f * down, 0f, 0f);
             }
             UpdateBottle(du, drinking);
+            // silah ətaləti: baxış dönəndə silah bir az geri qalır (çəki hissi); yerə enəndə silah da enir
+            var ld = _ctrl != null ? _ctrl.LastLook : Vector2.zero;
+            float swayK = 1f - _adsBlend * 0.8f;
+            var swayT = new Vector2(Mathf.Clamp(-ld.x * 0.6f, -4f, 4f), Mathf.Clamp(ld.y * 0.6f, -4f, 4f)) * swayK;
+            _sway = Vector2.Lerp(_sway, swayT, 1f - Mathf.Exp(-dt * 10f));
+            rot *= Quaternion.Euler(_sway.y, _sway.x, _sway.x * 0.5f);
+            pos += new Vector3(_sway.x * 0.0025f, _sway.y * 0.002f, 0f);
+            if (_ctrl != null) pos.y += _ctrl.LandDip * 0.35f;
             _view.localPosition = pos;
             _view.localRotation = rot;
             if (_viewL != null)
