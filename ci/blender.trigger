@@ -1,6 +1,7 @@
 scripts=
-textures=hdri
+textures=0
 assets=0
 weapons=0
 ui=0
-# 2026-12-05 (26): gecə səması HDRI (Poly Haven CC0) - İçərişəhər kloppenheim_07, 28 May kloppenheim_02
+audio=1
+# 2026-12-06 (27): CC0 ətraf səslər (OpenGameArt)
