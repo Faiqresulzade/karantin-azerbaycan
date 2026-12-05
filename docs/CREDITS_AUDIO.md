@@ -7,3 +7,4 @@ OpenGameArt.org-dan, ictimai mülkiyyət (CC0). İstinad tələb olunmur, təş�
 - **Storm & Siren** — TinyWorlds, CC0 — https://opengameart.org/content/storm-siren
 - **Fire Crackling** — AntumDeluge, CC0 — https://opengameart.org/content/fire-crackling
 - **100 CC0 metal and wood SFX** — rubberduck, CC0 — https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- **Fantozzi's Footsteps (Grass/Sand & Stone)** — Fantozzi (qubodup), CC0 — https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
