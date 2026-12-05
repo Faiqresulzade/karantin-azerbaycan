@@ -41,6 +41,8 @@ case "${1:-}" in
     git add --renormalize Assets preview 2>/dev/null || true
     if git diff --cached --quiet; then echo "Private: dəyişiklik yoxdur"; exit 0; fi
     git commit -q -m "$MSG [skip ci]"
+    # izlənməyən kod nüsxələri (public hissə) rebase-də "untracked would be overwritten" xətası verir - işçi qovluqdan sil
+    git clean -fdq -- Assets preview 2>/dev/null || true
     for attempt in 1 2 3; do
       if git push -q origin HEAD:main; then echo "Private push OK: $(git diff --shortstat HEAD~1)"; exit 0; fi
       echo "Private push rədd edildi, yenidən ($attempt)"; sleep 5
