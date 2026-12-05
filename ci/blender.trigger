@@ -1,7 +1,7 @@
-scripts=
+scripts=build_map.py data/icherisheher.osm;build_may28.py data/may28.osm
 textures=0
-assets=0
+assets=1
 weapons=0
 ui=0
-audio=1
-# 2026-12-06 (28): CC0 səslər - od və alçaq külək (link axtarışı genişləndirildi)
+audio=0
+# 2026-12-06 (29): qum kisələri + qırıntı yığınları, xəritələr yenidən
