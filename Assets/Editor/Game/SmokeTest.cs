@@ -460,6 +460,27 @@ namespace BakuQuarantine.EditorGame
                     int pushed = ZombieAI.Active.Count(z => z != null && z.IsDead && z.DeathPush.Value != Vector3.zero);
                     int gibbed = ZombieAI.Active.Count(z => z != null && z.Lost.Value != 0);
                     Debug.Log($"[BQ-TEST] Partlayış: atılan cəsəd {pushed}, aktiv ragdoll {RagdollKit.Active}, parçalanmış zombi {gibbed}");
+                    weap.GrantClaymoreRpc(); weap.GrantSemtexRpc(); weap.GrantTacticalKindRpc(1, 1);
+                    _step = 47; _mark = T;
+                    break;
+                }
+                case 47 when T - _mark > 1:            // avadanlıq: Claymore, Semtex, EMP
+                {
+                    Check(weap.HasClaymore.Value && weap.Mines.Value == GameConfig.MaxMines, $"Claymore alındı (mina {weap.Mines.Value})");
+                    Check(weap.LethalKind.Value == 1, "Semtex alındı");
+                    Check(weap.TacticalKind.Value == 1 && weap.Tactical.Value > 0, "EMP verildi");
+                    var bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                    typeof(WeaponSystem).GetMethod("PlaceMine", bf)?.Invoke(weap, null);
+                    typeof(WeaponSystem).GetMethod("Throw", bf)?.Invoke(weap, new object[] { ThrowableKind.Semtex, GameConfig.SemtexFuse, false });
+                    typeof(WeaponSystem).GetMethod("Throw", bf)?.Invoke(weap, new object[] { ThrowableKind.Emp, GameConfig.EmpFuse, false });
+                    _step = 48; _mark = T;
+                    break;
+                }
+                case 48 when T - _mark > 0.8:
+                {
+                    Check(Throwable.ActiveMines.Count > 0, $"Mina yerə qoyuldu ({Throwable.ActiveMines.Count})");
+                    var kinds = Object.FindObjectsByType<Throwable>(FindObjectsSortMode.None).Select(t => t.Kind.Value.ToString()).ToArray();
+                    Debug.Log($"[BQ-TEST] Atılan avadanlıq: {string.Join(", ", kinds)}");
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
                     _step = 30; _mark = T;
                     break;

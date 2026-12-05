@@ -175,6 +175,10 @@ namespace BakuQuarantine.Core
         public const float DecoyLifetime = 8f, DecoyRadius = 18f, DecoyBlastRadius = 4.5f, DecoyBlastDamage = 1500f;
         public const float KnifeDamage = 150f, BowieDamage = 1000f, KnifeRange = 1.8f, KnifeLungeRange = 3.2f, KnifeCooldown = 0.55f;
         public const int BowieCost = 3000;
+        // BO2 avadanlığı: Semtex (yapışan, divardan), EMP (sandıqdan, zombiləri dondurur), Claymore (divardan mina, raundda +2)
+        public const int SemtexCost = 250, ClaymoreCost = 1000, MaxMines = 2;
+        public const float SemtexFuse = 2.4f, EmpFuse = 1.4f, EmpRadius = 9f, EmpStun = 5f;
+        public const float ClaymoreArm = 1f, ClaymoreTrigger = 2.6f, ClaymoreRadius = 4.5f, ClaymoreDamage = 1600f;
         public const float PenetrationFalloff = 0.75f;
         public const float FlopperBlastRadius = 5f, FlopperBlastDamage = 1500f;
         public const float CherryRadius = 4f, CherryMaxDamage = 1000f, CherryCooldown = 3f;

@@ -21,7 +21,8 @@ namespace BakuQuarantine.Player
             bool canThrow = !IsSwitching && !IsKnifing && !_motor.IsDiving && !_health.IsDowned;
             if (held && !_grenadeWasHeld && canThrow && Lethal.Value > 0 && !_cooking)
             {
-                _cooking = true; _cookStart = Time.time; _reloadEnd = 0; _burstLeft = 0;
+                if (LethalKind.Value == 1) Throw(ThrowableKind.Semtex, GameConfig.SemtexFuse, false);   // Semtex bişirilmir
+                else { _cooking = true; _cookStart = Time.time; _reloadEnd = 0; _burstLeft = 0; }
             }
             if (_cooking)
             {
@@ -31,7 +32,38 @@ namespace BakuQuarantine.Player
             _grenadeWasHeld = held;
 
             if (GameInput.ConsumeTactical() && canThrow && !_cooking && Tactical.Value > 0)
-                Throw(ThrowableKind.Decoy, GameConfig.DecoyLifetime, false);
+            {
+                if (TacticalKind.Value == 1) Throw(ThrowableKind.Emp, GameConfig.EmpFuse, false);
+                else Throw(ThrowableKind.Decoy, GameConfig.DecoyLifetime, false);
+            }
+            if (GameInput.ConsumeMine() && canThrow && !_cooking && Mines.Value > 0) PlaceMine();
+        }
+
+        /// <summary>Claymore: oyunçunun 1 m qarşısında yerə, baxdığı istiqamətə.</summary>
+        void PlaceMine()
+        {
+            var cam = _ctrl.Cam.transform;
+            var f = cam.forward; f.y = 0f; if (f.sqrMagnitude < 0.01f) f = transform.forward; f.Normalize();
+            var start = transform.position + f * 1.0f + Vector3.up * 1.2f;
+            var p = Physics.Raycast(start, Vector3.down, out var hit, 3f, Layers.EnvMask, QueryTriggerInteraction.Ignore) ? hit.point : transform.position + f * 1.0f;
+            Mines.Value = Mathf.Max(0, Mines.Value - 1);
+            _throwUntil = Time.time + 0.45f;
+            OnThrowAnim();
+            PlaceMineRpc(p, f);
+        }
+
+        [Rpc(SendTo.Server)]
+        void PlaceMineRpc(Vector3 pos, Vector3 forward)
+        {
+            if (!_health.IsAlive) return;
+            if (Vector3.Distance(pos, transform.position) > 3f) return;
+            var gs = GameStateManager.Instance;
+            if (gs == null || gs.ThrowablePrefab == null) return;
+            Throwable.ServerLimitMines(OwnerClientId, GameConfig.MaxMines - 1);
+            forward.y = 0f; if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            var go = Instantiate(gs.ThrowablePrefab, pos + Vector3.up * 0.02f, Quaternion.LookRotation(forward.normalized));
+            go.GetComponent<Throwable>().ServerInit(ThrowableKind.Claymore, OwnerClientId, Vector3.zero, 600f);
+            go.GetComponent<NetworkObject>().Spawn(true);
         }
 
         void Throw(ThrowableKind kind, float fuseLeft, bool inHand)
@@ -39,7 +71,7 @@ namespace BakuQuarantine.Player
             _cooking = false;
             _throwUntil = Time.time + 0.45f;
             OnThrowAnim();
-            if (kind == ThrowableKind.Frag) Lethal.Value = Mathf.Max(0, Lethal.Value - 1);
+            if (kind == ThrowableKind.Frag || kind == ThrowableKind.Semtex) Lethal.Value = Mathf.Max(0, Lethal.Value - 1);
             else Tactical.Value = Mathf.Max(0, Tactical.Value - 1);
             var cam = _ctrl.Cam.transform;
             var origin = cam.position + cam.forward * 0.4f + cam.right * 0.15f - cam.up * 0.1f;
@@ -57,7 +89,7 @@ namespace BakuQuarantine.Player
             var go = Instantiate(gs.ThrowablePrefab, origin, Quaternion.identity);
             var t = go.GetComponent<Throwable>();
             t.ServerInit(kind, OwnerClientId, Mathf.Clamp(velocity.magnitude, 0f, 25f) > 0f ? Vector3.ClampMagnitude(velocity, 25f) : Vector3.zero,
-                         Mathf.Clamp(fuseLeft, 0.05f, kind == ThrowableKind.Decoy ? GameConfig.DecoyLifetime : GameConfig.GrenadeFuse));
+                         Mathf.Clamp(fuseLeft, 0.05f, kind == ThrowableKind.Decoy ? GameConfig.DecoyLifetime : kind == ThrowableKind.Semtex ? GameConfig.SemtexFuse : kind == ThrowableKind.Emp ? GameConfig.EmpFuse : GameConfig.GrenadeFuse));
             go.GetComponent<NetworkObject>().Spawn(true);
         }
     }

@@ -19,6 +19,7 @@ namespace BakuQuarantine.World
     public partial class WorldState : NetworkBehaviour
     {
         public const int ItemDecoy = -2;      // sandıqdan sirena çıxır
+        public const int ItemEmp = -3;        // sandıqdan EMP qumbarası
 
         public static WorldState Instance { get; private set; }
 
@@ -198,7 +199,7 @@ namespace BakuQuarantine.World
             if (total <= 0) return pool.Count > 0 ? pool[0].Id : Weapons.Qala14;
             int r = Random.Range(0, total);
             foreach (var w in pool) { if (r < w.BoxWeight) return w.Id; r -= w.BoxWeight; }
-            return ItemDecoy;
+            return Random.value < 0.4f ? ItemEmp : ItemDecoy;
         }
 
         public bool ServerTakeBoxItem(MysteryBoxSpot spot, PlayerHealth ph, WeaponSystem ws)
@@ -206,7 +207,8 @@ namespace BakuQuarantine.World
             if (!IsServer || Box.Value != BoxPhase.Result || BoxSpot.Value != spot.Location) return false;
             if (ph.OwnerClientId != BoxUser.Value) return false;
             int item = BoxWeapon.Value;
-            if (item == ItemDecoy) ws.GrantTacticalRpc(GameConfig.MaxTactical);
+            if (item == ItemDecoy) ws.GrantTacticalKindRpc(GameConfig.MaxTactical, 0);
+            else if (item == ItemEmp) ws.GrantTacticalKindRpc(GameConfig.MaxTactical, 1);
             else if (item >= 0) ws.GrantWeaponRpc(item, false);
             Box.Value = BoxPhase.Idle; BoxSpot.Value = -1; BoxWeapon.Value = -1; BoxUser.Value = ulong.MaxValue;
             ph.VoiceRpc(item >= 0 && Weapons.Get(item).IsWonder ? "box_wonder" : "box_weapon");

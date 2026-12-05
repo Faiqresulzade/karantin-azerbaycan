@@ -26,6 +26,11 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<bool> HasBowie = new NetworkVariable<bool>(false, AllR, OwnerW);
         public readonly NetworkVariable<int> Lethal = new NetworkVariable<int>(GameConfig.StartGrenades, AllR, OwnerW);
         public readonly NetworkVariable<int> Tactical = new NetworkVariable<int>(0, AllR, OwnerW);
+        // BO2 avadanlığı: öldürücü növü (0 qumbara, 1 Semtex), taktiki növü (0 sirena, 1 EMP), Claymore minaları
+        public readonly NetworkVariable<byte> LethalKind = new NetworkVariable<byte>(0, AllR, OwnerW);
+        public readonly NetworkVariable<byte> TacticalKind = new NetworkVariable<byte>(0, AllR, OwnerW);
+        public readonly NetworkVariable<bool> HasClaymore = new NetworkVariable<bool>(false, AllR, OwnerW);
+        public readonly NetworkVariable<int> Mines = new NetworkVariable<int>(0, AllR, OwnerW);
 
         // ---- vəziyyət (HUD və hərəkət üçün)
         public bool IsAds { get; private set; }
@@ -168,6 +173,7 @@ namespace BakuQuarantine.Player
         {
             for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), true);
             Lethal.Value = GameConfig.MaxGrenades;
+            if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;
         }
 
         /// <summary>Kərkəs Şərbəti düşməsi: əldəki silaha bir az ehtiyat patron.</summary>
@@ -179,7 +185,24 @@ namespace BakuQuarantine.Player
         }
 
         [Rpc(SendTo.Owner)]
-        public void GrantGrenadesRpc(int n) => Lethal.Value = Mathf.Min(GameConfig.MaxGrenades, Lethal.Value + n);
+        public void GrantGrenadesRpc(int n)
+        {
+            Lethal.Value = Mathf.Min(GameConfig.MaxGrenades, Lethal.Value + n);
+            if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;          // BO2: hər raund minalar tamamlanır
+        }
+
+        [Rpc(SendTo.Owner)]
+        public void GrantSemtexRpc() { LethalKind.Value = 1; Lethal.Value = GameConfig.MaxGrenades; }
+
+        [Rpc(SendTo.Owner)]
+        public void GrantClaymoreRpc() { HasClaymore.Value = true; Mines.Value = GameConfig.MaxMines; }
+
+        [Rpc(SendTo.Owner)]
+        public void GrantTacticalKindRpc(int n, byte kind)
+        {
+            if (TacticalKind.Value != kind) { TacticalKind.Value = kind; Tactical.Value = 0; }
+            Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n);
+        }
 
         [Rpc(SendTo.Owner)]
         public void GrantTacticalRpc(int n) => Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n);
@@ -214,7 +237,11 @@ namespace BakuQuarantine.Player
             Slot0.Value = startWeapon; Slot1.Value = -1; Slot2.Value = -1; Active.Value = 0;
             UpgradeMask.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
             Refill(startWeapon, false);
-            if (resetEquipment) { Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; HasBowie.Value = false; }
+            if (resetEquipment)
+            {
+                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; HasBowie.Value = false;
+                LethalKind.Value = 0; TacticalKind.Value = 0; HasClaymore.Value = false; Mines.Value = 0;
+            }
             _reloadEnd = 0; _cooking = false;
         }
 

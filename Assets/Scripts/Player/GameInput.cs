@@ -12,7 +12,7 @@ namespace BakuQuarantine.Player
         public static Vector2 TouchMove;
         public static bool TouchFire, TouchAds, TouchInteract, TouchCrouch, TouchGrenade, TouchSprint;
         static Vector2 _touchLook;
-        static bool _reload, _swap, _jump, _knife, _tactical, _prone;
+        static bool _reload, _swap, _jump, _knife, _tactical, _prone, _mine;
         /// <summary>Joystiki yuxarı itələyib kilidə buraxanda: avtomatik qaçış (Böyük Qayıdış / PUBG).</summary>
         public static bool AutoRun;
 
@@ -22,6 +22,7 @@ namespace BakuQuarantine.Player
         public static void PressJump() => _jump = true;
         public static void PressKnife() => _knife = true;
         public static void PressTactical() => _tactical = true;
+        public static void PressMine() => _mine = true;
         public static void PressProne() => _prone = true;
 
         public static bool UsingTouch => Input.touchSupported && Application.isMobilePlatform;
@@ -35,7 +36,7 @@ namespace BakuQuarantine.Player
         {
             TouchMove = Vector2.zero; _touchLook = Vector2.zero;
             TouchFire = TouchAds = TouchInteract = TouchCrouch = TouchGrenade = TouchSprint = false;
-            _reload = _swap = _jump = _knife = _tactical = _prone = false; AutoRun = false;
+            _reload = _swap = _jump = _knife = _tactical = _prone = _mine = false; AutoRun = false;
         }
 
         public static Vector2 Move
@@ -91,6 +92,7 @@ namespace BakuQuarantine.Player
         public static bool ConsumeKnife() { bool r = _knife || Input.GetKeyDown(KeyCode.V) || (Locked && Input.GetMouseButtonDown(2)); _knife = false; return r; }
         public static bool ConsumeProne() { bool r = _prone || Input.GetKeyDown(KeyCode.Z); _prone = false; return r; }
         public static bool ConsumeTactical() { bool r = _tactical || Input.GetKeyDown(KeyCode.F); _tactical = false; return r; }
+        public static bool ConsumeMine() { bool r = _mine || Input.GetKeyDown(KeyCode.Alpha4); _mine = false; return r; }
 
         public static bool ConsumeSwap()
         {

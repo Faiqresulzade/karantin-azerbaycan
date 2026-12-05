@@ -40,7 +40,7 @@ namespace BakuQuarantine.EditorGame
         class MapLayout
         {
             public string Key, Scene;
-            public (int weapon, float f)[] WallBuys;            // weapon -1 = Xəncər (Bowie)
+            public (int weapon, float f)[] WallBuys;            // weapon -1 = Xəncər (Bowie), -2 = Claymore, -3 = Semtex
             public (int perk, float f, int gen)[] PerkPlan;      // gen: 0/1 generator, -1 gücsüz
             public (float f, bool start)[] Boxes;
             public float Pap = 0.955f;
@@ -56,7 +56,7 @@ namespace BakuQuarantine.EditorGame
             {
                 Key = "icherisheher", Scene = "Assets/Scenes/02_Map_Icherisheher.unity",
                 WallBuys = new[] { (Weapons.Qala14, 0.05f), (Weapons.Olimp, 0.09f), (Weapons.Simsek, 0.33f), (Weapons.Baki74, 0.42f),
-                                   (Weapons.Sahdag, 0.56f), (Weapons.Abseron, 0.66f), (-1, 0.47f) },
+                                   (Weapons.Sahdag, 0.56f), (Weapons.Abseron, 0.66f), (-1, 0.47f), (-2, 0.30f), (-3, 0.80f) },
                 PerkPlan = new[]
                 {
                     (Perks.Revive, 0.12f, -1), (Perks.Armor, 0.21f, 0), (Perks.Speed, 0.26f, 0), (Perks.DoubleTap, 0.37f, 0),
@@ -73,7 +73,7 @@ namespace BakuQuarantine.EditorGame
                 // 28 May: zona 1 küçə, zona 2 metro meydanı + Vağzal meydanı, zona 3 vağzal və perronlar (qatarla evakuasiya)
                 Key = "may28", Scene = "Assets/Scenes/03_Map_28May.unity",
                 WallBuys = new[] { (Weapons.Olimp, 0.06f), (Weapons.Qala14, 0.14f), (Weapons.Simsek, 0.36f), (Weapons.Sahdag, 0.44f),
-                                   (Weapons.Baki74, 0.58f), (Weapons.Abseron, 0.74f), (-1, 0.52f) },
+                                   (Weapons.Baki74, 0.58f), (Weapons.Abseron, 0.74f), (-1, 0.52f), (-2, 0.20f), (-3, 0.66f) },
                 PerkPlan = new[]
                 {
                     (Perks.Revive, 0.10f, -1), (Perks.Armor, 0.33f, 0), (Perks.Speed, 0.39f, 0), (Perks.DoubleTap, 0.47f, 0),
@@ -653,10 +653,30 @@ namespace BakuQuarantine.EditorGame
         // ================================================================ interaktivlərin qurulması
         static void WallBuy(Transform parent, float f, int weaponId)
         {
-            bool bowie = weaponId < 0;
-            var t = Spot(parent, bowie ? "I_Wall_Bowie" : $"I_Wall_{Weapons.Get(weaponId).Key}", f);
+            bool bowie = weaponId == -1, claymore = weaponId == -2, semtex = weaponId == -3;
+            var t = Spot(parent, bowie ? "I_Wall_Bowie" : claymore ? "I_Wall_Claymore" : semtex ? "I_Wall_Semtex" : $"I_Wall_{Weapons.Get(weaponId).Key}", f);
             Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.02f), new Vector3(1.5f, 0.75f, 0.04f), M["BoardDark"]);
             string name; int cost; float len;
+            if (claymore || semtex)
+            {
+                // təbaşir çertyojları: mina (əyri lövhə + ayaqlar), Semtex (yumru kütlə + detonator)
+                name = claymore ? Loc.Get("claymore") : Loc.Get("semtex");
+                cost = claymore ? GameConfig.ClaymoreCost : GameConfig.SemtexCost;
+                if (claymore)
+                {
+                    Part(t, "ChalkBody", PrimitiveType.Cube, new Vector3(0, 1.52f, 0.05f), new Vector3(0.5f, 0.24f, 0.01f), M["Chalk"]);
+                    Part(t, "ChalkLegL", PrimitiveType.Cube, new Vector3(-0.15f, 1.33f, 0.05f), new Vector3(0.04f, 0.16f, 0.01f), M["Chalk"]);
+                    Part(t, "ChalkLegR", PrimitiveType.Cube, new Vector3(0.15f, 1.33f, 0.05f), new Vector3(0.04f, 0.16f, 0.01f), M["Chalk"]);
+                }
+                else
+                {
+                    Part(t, "ChalkBody", PrimitiveType.Sphere, new Vector3(0, 1.48f, 0.05f), new Vector3(0.3f, 0.22f, 0.01f), M["Chalk"]);
+                    Part(t, "ChalkDet", PrimitiveType.Cube, new Vector3(0.05f, 1.63f, 0.05f), new Vector3(0.05f, 0.1f, 0.01f), M["Chalk"]);
+                }
+                var eq = t.gameObject.AddComponent<WallBuy>();
+                eq.WeaponId = -1; eq.Bowie = false; eq.Equip = claymore ? 1 : 2; eq.Cost = cost;
+                return;
+            }
             if (bowie)
             {
                 name = Loc.Get("bowie"); cost = GameConfig.BowieCost; len = 0.5f;

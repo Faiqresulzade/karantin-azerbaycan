@@ -33,6 +33,7 @@ namespace BakuQuarantine.UI
                 new Spec { id = "grenade", side = 1, x = 269, y = 117, size = 50 },
                 new Spec { id = "knife", side = 1, x = 259, y = 189, size = 42 },
                 new Spec { id = "tactical", side = 1, x = 200, y = 224, size = 44 },
+                new Spec { id = "mine", side = 1, x = 140, y = 236, size = 44 },
                 new Spec { id = "interact", side = 1, x = 338, y = 164, size = 62 },
                 new Spec { id = "fire2", side = 0, x = 54, y = 266, size = 68 },
             }
@@ -299,6 +300,7 @@ namespace BakuQuarantine.UI
             Add("knife", "knife", tap: GameInput.PressKnife);
             Add("grenade", "frag", hold: v => GameInput.TouchGrenade = v, badge: true);
             Add("tactical", "siren", tap: GameInput.PressTactical, badge: true);
+            Add("mine", "frag", tap: GameInput.PressMine, badge: true);
             Add("interact", "hand", hold: v => GameInput.TouchInteract = v);
 
             // fasilə (yuxarı sol, BQ #tb-pause: kvadrat)
@@ -437,6 +439,8 @@ namespace BakuQuarantine.UI
                 SetCount("grenade", ws.Lethal.Value);
                 SetCount("tactical", ws.Tactical.Value);
                 SetVisible("tactical", Editing || ws.Tactical.Value > 0);
+                SetCount("mine", ws.Mines.Value);
+                SetVisible("mine", Editing || ws.Mines.Value > 0);
             }
             SetOn("ads", GameInput.TouchAds || (ws != null && ws.IsAds && GameSettings.AdsToggle));
             SetOn("crouch", motor != null && motor.Stance == Stance.Crouch);
@@ -537,6 +541,7 @@ namespace BakuQuarantine.UI
             SetCount("grenade", 2);
             SetVisible("interact", true);
             SetVisible("tactical", true); SetCount("tactical", 1);
+            SetVisible("mine", true); SetCount("mine", 2);
         }
 
         void SetVisible(string id, bool on)

@@ -23,7 +23,7 @@ namespace BakuQuarantine.World
         float _cycleAt;
         TextMesh _label;
 
-        static string ItemName(int item) => item == WorldState.ItemDecoy ? Equipment.Name(ThrowableKind.Decoy) : item >= 0 ? Weapons.Get(item).Name : "";
+        static string ItemName(int item) => item == WorldState.ItemDecoy ? Equipment.Name(ThrowableKind.Decoy) : item == WorldState.ItemEmp ? Equipment.Name(ThrowableKind.Emp) : item >= 0 ? Weapons.Get(item).Name : "";
 
         public override bool Lockable => true;
         public override bool BossTargetable(WorldState w) => w != null && !w.FireSale && w.BoxLocation.Value == Location && w.Box.Value == BoxPhase.Idle;
@@ -106,6 +106,7 @@ namespace BakuQuarantine.World
             GameObject vis;
             if (show == -50) vis = Teddy(_float);
             else if (show == WorldState.ItemDecoy) vis = Prim(_float, PrimitiveType.Cylinder, new Vector3(0.12f, 0.08f, 0.12f), new Color(0.7f, 0.1f, 0.08f));
+            else if (show == WorldState.ItemEmp) vis = Prim(_float, PrimitiveType.Cylinder, new Vector3(0.1f, 0.06f, 0.1f), new Color(0.2f, 0.45f, 0.9f));
             else
             {
                 var d = Weapons.Get(show);

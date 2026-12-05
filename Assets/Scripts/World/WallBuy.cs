@@ -8,12 +8,15 @@ namespace BakuQuarantine.World
     {
         public int WeaponId;
         public bool Bowie;
+        public int Equip;          // 0 silah/xəncər, 1 Claymore (mina), 2 Semtex (yapışan qumbara)
 
         int AmmoCost(InteractContext c) => c.Weapons.IsUpgraded(WeaponId) ? GameConfig.UpgradedAmmoCost : Mathf.Max(10, Cost / 2);
 
         public override string Prompt(InteractContext c)
         {
             if (c.Weapons == null) return "";
+            if (Equip == 1) return c.Weapons.HasClaymore.Value && c.Weapons.Mines.Value >= GameConfig.MaxMines ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("claymore")}", Cost);
+            if (Equip == 2) return c.Weapons.LethalKind.Value == 1 && c.Weapons.Lethal.Value >= GameConfig.MaxGrenades ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("semtex")}", Cost);
             if (Bowie) return c.Weapons.HasBowie.Value ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("bowie")}", Cost);
             var w = Weapons.Get(WeaponId);
             if (c.Weapons.HasWeapon(WeaponId)) return Price($"{Loc.Get("ammo")}: {Weapons.DisplayName(WeaponId, c.Weapons.IsUpgraded(WeaponId))}", AmmoCost(c));
@@ -23,6 +26,18 @@ namespace BakuQuarantine.World
         public override bool ServerUse(InteractContext c)
         {
             if (c.Weapons == null || c.Stats == null) return false;
+            if (Equip == 1)
+            {
+                if ((c.Weapons.HasClaymore.Value && c.Weapons.Mines.Value >= GameConfig.MaxMines) || !c.Stats.TrySpend(Cost)) return false;
+                c.Weapons.GrantClaymoreRpc();
+                return true;
+            }
+            if (Equip == 2)
+            {
+                if ((c.Weapons.LethalKind.Value == 1 && c.Weapons.Lethal.Value >= GameConfig.MaxGrenades) || !c.Stats.TrySpend(Cost)) return false;
+                c.Weapons.GrantSemtexRpc();
+                return true;
+            }
             if (Bowie)
             {
                 if (c.Weapons.HasBowie.Value || !c.Stats.TrySpend(Cost)) return false;

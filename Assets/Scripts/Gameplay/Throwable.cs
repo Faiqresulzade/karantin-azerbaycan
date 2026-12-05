@@ -1,5 +1,7 @@
 // Baku Quarantine - atılmış qumbara / sirena (server fizikası, NetworkTransform ilə client-lərə).
 // Sirena: 8 san ərzində radiusdakı zombiləri özünə çəkir (BO2 "monkey bomb" mexanikası), sonra partlayır.
+// Semtex: ilk toxunduğu yerə (zombiyə də) yapışır, 2.4 s sonra partlayır. EMP: radiusdakı zombiləri 5 s dondurur (xal vermir).
+// Claymore: yerdə durur, 1 s sonra silahlanır, qarşısındakı konusa zombi girəndə istiqamətli partlayır; oyunçu başına 2.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using Unity.Netcode;
@@ -15,6 +17,17 @@ namespace BakuQuarantine.Gameplay
         public readonly NetworkVariable<ThrowableKind> Kind = new NetworkVariable<ThrowableKind>(ThrowableKind.Frag);
 
         public bool IsDecoy => Kind.Value == ThrowableKind.Decoy;
+        public bool IsMine => Kind.Value == ThrowableKind.Claymore;
+        public static readonly List<Throwable> ActiveMines = new List<Throwable>();
+        public ulong Owner => _owner;
+        Transform _stuckTo; Vector3 _stuckLocal; Quaternion _stuckRot; bool _stuck; float _spawnedAt;
+
+        /// <summary>Server: oyunçunun minası limiti keçirsə ən köhnəsini sil.</summary>
+        public static void ServerLimitMines(ulong owner, int keep)
+        {
+            var mine = ActiveMines.FindAll(m => m != null && m._owner == owner);
+            for (int i = 0; i < mine.Count - keep; i++) if (mine[i] != null && mine[i].IsSpawned) mine[i].NetworkObject.Despawn(true);
+        }
 
         ulong _owner;
         Vector3 _initVel;
@@ -31,24 +44,47 @@ namespace BakuQuarantine.Gameplay
         public override void OnNetworkSpawn()
         {
             _rb = GetComponent<Rigidbody>();
-            if (IsServer)
+            _spawnedAt = Time.time;
+            if (IsServer && !IsMine)
             {
                 _rb.isKinematic = false;
                 _rb.linearVelocity = _initVel;
                 _rb.angularVelocity = Random.insideUnitSphere * 8f;
                 _explodeAt = Time.time + _fuse;
             }
-            else _rb.isKinematic = true;
+            else
+            {
+                _rb.isKinematic = true;
+                if (IsServer) _explodeAt = Time.time + _fuse;
+            }
             if (IsDecoy) ActiveDecoys.Add(this);
+            if (IsMine) ActiveMines.Add(this);
             BuildVisual();
         }
 
-        public override void OnNetworkDespawn() => ActiveDecoys.Remove(this);
+        public override void OnNetworkDespawn() { ActiveDecoys.Remove(this); ActiveMines.Remove(this); }
+
+        // Semtex: ilk toqquşmada yapışır (zombiyə dəyibsə onunla hərəkət edir)
+        void OnCollisionEnter(Collision c)
+        {
+            if (!IsServer || _stuck) return;
+            if (Kind.Value == ThrowableKind.Semtex)
+            {
+                _stuck = true;
+                _rb.isKinematic = true;
+                var z = c.collider.GetComponentInParent<BakuQuarantine.Zombies.ZombieAI>();
+                _stuckTo = z != null ? z.transform : null;
+                if (_stuckTo != null) { _stuckLocal = _stuckTo.InverseTransformPoint(transform.position); _stuckRot = Quaternion.Inverse(_stuckTo.rotation) * transform.rotation; }
+                ProcAudio.PlayAt(ProcAudio.Hitmarker(), transform.position, 0.6f, 15f);
+            }
+            else if (Kind.Value == ThrowableKind.Emp && Time.time - _spawnedAt > 0.2f) _explodeAt = Mathf.Min(_explodeAt, Time.time + 0.15f);
+        }
 
         void BuildVisual()
         {
             var mat = Resources.Load<Material>("FX/M_Base");
             var emis = Resources.Load<Material>("FX/M_Emissive");
+            if (IsMine || Kind.Value == ThrowableKind.Semtex || Kind.Value == ThrowableKind.Emp) { BuildGadget(mat, emis); return; }
             var model = ArtLibrary.Equipment(IsDecoy ? "decoy" : "frag");
             if (model != null)
             {
@@ -78,18 +114,92 @@ namespace BakuQuarantine.Gameplay
             }
         }
 
+        /// <summary>Semtex / EMP / Claymore görünüşü (sadə hissələr + yanıb-sönən işıq).</summary>
+        void BuildGadget(Material mat, Material emis)
+        {
+            void Part(PrimitiveType t, Vector3 p, Vector3 sc, Color c, bool glow = false)
+            {
+                var g = GameObject.CreatePrimitive(t); Destroy(g.GetComponent<Collider>());
+                g.transform.SetParent(transform, false); g.transform.localPosition = p; g.transform.localScale = sc;
+                var r = g.GetComponent<Renderer>();
+                if (glow && emis) { var m = new Material(emis); m.SetColor("_EmissionColor", c * 5f); r.sharedMaterial = m; }
+                else if (mat) { r.sharedMaterial = mat; var mpb = new MaterialPropertyBlock(); mpb.SetColor("_BaseColor", c); r.SetPropertyBlock(mpb); }
+            }
+            Color led;
+            switch (Kind.Value)
+            {
+                case ThrowableKind.Claymore:
+                    Part(PrimitiveType.Cube, new Vector3(0, 0.09f, 0), new Vector3(0.22f, 0.13f, 0.04f), new Color(0.24f, 0.27f, 0.17f));      // gövdə
+                    Part(PrimitiveType.Cylinder, new Vector3(-0.08f, 0.02f, -0.02f), new Vector3(0.012f, 0.03f, 0.012f), new Color(0.15f, 0.15f, 0.15f));
+                    Part(PrimitiveType.Cylinder, new Vector3(0.08f, 0.02f, -0.02f), new Vector3(0.012f, 0.03f, 0.012f), new Color(0.15f, 0.15f, 0.15f));
+                    led = new Color(1f, 0.1f, 0.05f);
+                    Part(PrimitiveType.Sphere, new Vector3(0, 0.17f, 0.0f), Vector3.one * 0.02f, led, true);
+                    break;
+                case ThrowableKind.Semtex:
+                    Part(PrimitiveType.Sphere, Vector3.zero, new Vector3(0.08f, 0.06f, 0.08f), new Color(0.75f, 0.68f, 0.5f));
+                    led = new Color(1f, 0.1f, 0.05f);
+                    Part(PrimitiveType.Sphere, new Vector3(0, 0.03f, 0), Vector3.one * 0.022f, led, true);
+                    break;
+                default:   // EMP
+                    Part(PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.07f, 0.05f, 0.07f), new Color(0.2f, 0.22f, 0.26f));
+                    led = new Color(0.2f, 0.6f, 1f);
+                    Part(PrimitiveType.Cylinder, new Vector3(0, 0.052f, 0), new Vector3(0.05f, 0.004f, 0.05f), led, true);
+                    break;
+            }
+            _light = gameObject.AddComponent<Light>();
+            _light.type = LightType.Point; _light.range = IsMine ? 1.5f : 2.5f; _light.intensity = 2f; _light.color = led; _light.shadows = LightShadows.None;
+        }
+
         void Update()
         {
-            if (_light) _light.enabled = Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
+            if (_light) _light.enabled = Mathf.Repeat(Time.time * (IsMine ? 1.2f : 3f), 1f) < (IsMine ? 0.15f : 0.5f);
             if (!IsSpawned || !IsServer) return;
+            if (_stuck && _stuckTo != null)
+            {
+                var z = _stuckTo.GetComponent<BakuQuarantine.Zombies.ZombieAI>();
+                transform.SetPositionAndRotation(_stuckTo.TransformPoint(_stuckLocal), _stuckTo.rotation * _stuckRot);
+                if (z != null && z.IsDead && Time.time < _explodeAt - 0.6f) _stuckTo = null;     // zombi ölüb - yerə düşdüyü yerdə qalır
+            }
+            if (IsMine)
+            {
+                if (Time.time - _spawnedAt < GameConfig.ClaymoreArm) return;
+                foreach (var z in BakuQuarantine.Zombies.ZombieAI.Active)
+                {
+                    if (z == null || z.IsDead) continue;
+                    var d = z.transform.position - transform.position;
+                    if (Mathf.Abs(d.y) > 1.6f) continue;
+                    d.y = 0f;
+                    if (d.sqrMagnitude > GameConfig.ClaymoreTrigger * GameConfig.ClaymoreTrigger) continue;
+                    if (d.sqrMagnitude > 0.25f && Vector3.Dot(transform.forward, d.normalized) < 0.35f) continue;   // yalnız qarşısındakı konus
+                    _explodeAt = Mathf.Min(_explodeAt, Time.time + 0.12f);
+                    break;
+                }
+            }
             if (!IsDecoy && Time.time > _beep) { _beep = Time.time + 0.5f; }
             if (Time.time >= _explodeAt) Explode();
         }
 
         void Explode()
         {
-            if (IsDecoy) Combat.ServerExplosion(transform.position, GameConfig.DecoyBlastRadius, GameConfig.DecoyBlastDamage, _owner, DamageKind.Explosive, false);
-            else Combat.ServerExplosion(transform.position, GameConfig.GrenadeRadius, GameConfig.GrenadeMaxDamage, _owner, DamageKind.Explosive, true);
+            var pos = transform.position;
+            switch (Kind.Value)
+            {
+                case ThrowableKind.Decoy:
+                    Combat.ServerExplosion(pos, GameConfig.DecoyBlastRadius, GameConfig.DecoyBlastDamage, _owner, DamageKind.Explosive, false);
+                    break;
+                case ThrowableKind.Emp:
+                    foreach (var z in BakuQuarantine.Zombies.ZombieAI.Active.ToArray())
+                        if (z != null && !z.IsDead && Vector3.Distance(z.AimPoint, pos) <= GameConfig.EmpRadius) z.ServerStun(GameConfig.EmpStun);
+                    BakuQuarantine.Networking.GameStateManager.Instance?.ShockFxRpc(pos, GameConfig.EmpRadius);
+                    break;
+                case ThrowableKind.Claymore:
+                    // istiqamətli: partlayış mərkəzi minanın 1.4 m qarşısında
+                    Combat.ServerExplosion(pos + transform.forward * 1.4f + Vector3.up * 0.5f, GameConfig.ClaymoreRadius, GameConfig.ClaymoreDamage, _owner, DamageKind.Explosive, false);
+                    break;
+                default:   // qumbara, Semtex
+                    Combat.ServerExplosion(pos, GameConfig.GrenadeRadius, GameConfig.GrenadeMaxDamage, _owner, DamageKind.Explosive, true);
+                    break;
+            }
             NetworkObject.Despawn(true);
         }
 

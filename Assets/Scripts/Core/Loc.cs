@@ -240,6 +240,10 @@ namespace BakuQuarantine.Core
             { "generator", new[] { "Generatoru işə sal (saxla)", "Start generator (hold)" } },
             { "frag", new[] { "Qumbara", "Grenade" } },
             { "decoy", new[] { "Sirena", "Siren" } },
+            { "semtex", new[] { "Yapışan qumbara", "Sticky grenade" } },
+            { "emp", new[] { "EMP qumbarası", "EMP grenade" } },
+            { "claymore", new[] { "Mina", "Claymore" } },
+            { "btn_mine", new[] { "MİNA", "MINE" } },
             { "no_points", new[] { "Xal çatmır", "Not enough points" } },
             // ---- toxunma düymələri
             { "btn_fire", new[] { "ATƏŞ", "FIRE" } },
