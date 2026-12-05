@@ -127,6 +127,32 @@ jobs:
           key: Library-${{ steps.img.outputs.tag }}-${{ hashFiles('Packages/manifest.json', 'Assets/Art/Textures/**') }}
           restore-keys: Library-${{ steps.img.outputs.tag }}-
 
+      # video build bitməsini gözləmir: arxa fon izləyicisi video keçidi bitən kimi MP4-ləri private "video" budağına yazır
+      - name: Video izləyicisi (arxa fon)
+        if: env.BQ_VIDEO != '0'
+        run: |
+          cat > /tmp/vwatch.sh <<'EOW'
+          #!/bin/bash
+          W="$GITHUB_WORKSPACE"; L="$W/ci-logs"
+          for i in $(seq 1 1440); do   # ≤4 saat
+            # video keçidindən sonrakı mərhələ başlayıbsa video bitib
+            if [ -f "$L/2c3_video.log" ] && { [ -f "$L/2c2_smoke_may28.log" ] || ls "$L"/2g_bake_* "$L/2e_occlusion.log" >/dev/null 2>&1; }; then break; fi
+            sleep 10
+          done
+          ls "$W"/Shots/video/fp/f_*.jpg >/dev/null 2>&1 || { echo "[video] kadr yoxdur"; exit 0; }
+          which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          rm -rf /tmp/vb && mkdir -p /tmp/vb
+          for v in fp tp; do
+            ffmpeg -v error -y -framerate 4 -i "$W/Shots/video/$v/f_%05d.jpg" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p "/tmp/vb/smoke_$v.mp4"
+          done
+          cd /tmp/vb && git init -q && git checkout -q -b video && echo "$GITHUB_SHA" > COMMIT
+          git add . && git -c user.name=shot-bot -c user.email=shot-bot@users.noreply.github.com commit -qm "video @ ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" video && echo "[video] göndərildi" && ls -la /tmp/vb
+          EOW
+          chmod +x /tmp/vwatch.sh
+          nohup /tmp/vwatch.sh > /tmp/vwatch.log 2>&1 &
+          echo "video izləyicisi işə düşdü"
+
       - name: Unity - paketlər, quraşdırma, build
         run: |
           IMG="unityci/editor:${{ steps.img.outputs.tag }}"
