@@ -91,6 +91,53 @@ namespace BakuQuarantine.EditorGame
                 if (z != null && !z.IsDead && !z.IsBoss) Combat.DamageZombie(z, 1e7f, attacker, zone, DamageKind.Bullet);
         }
 
+        // ---- video (BQ_VIDEO=1, xvfb + OpenGL): oyunçu kamerası + kənardan zombi kamerası, kadrlar Shots/video/<fp|tp>/
+        static readonly bool Video = System.Environment.GetEnvironmentVariable("BQ_VIDEO") == "1";
+        static double _nextFrame; static int _frame; static Camera _tpCam; static RenderTexture _rt;
+        const int VideoMaxFrames = 2400;
+
+        static void CaptureVideo(PlayerHealth ph)
+        {
+            if (!Video || ph == null || _frame >= VideoMaxFrames || T < _nextFrame) return;
+            _nextFrame = T + 0.25;
+            var cam = ph.GetComponent<MobileFPSController>()?.Cam;
+            if (cam == null) return;
+            try
+            {
+                if (_rt == null) _rt = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32);
+                Grab(cam, $"Shots/video/fp/f_{_frame:00000}.jpg");
+                // kənar kamera: ən yaxın canlı zombiyə 3.5 m yandan-arxadan (animasiyanı görmək üçün)
+                var z = ZombieAI.Active.Where(a => a != null && !a.IsDead).OrderBy(a => (a.transform.position - ph.transform.position).sqrMagnitude).FirstOrDefault();
+                if (_tpCam == null)
+                {
+                    _tpCam = new GameObject("BQ_VideoCam").AddComponent<Camera>();
+                    _tpCam.fieldOfView = 55f; _tpCam.nearClipPlane = 0.1f; _tpCam.farClipPlane = 300f; _tpCam.enabled = false;
+                }
+                Vector3 focus = z != null ? z.transform.position + Vector3.up * 1.0f : ph.transform.position + Vector3.up * 1.2f;
+                Vector3 fwd = z != null ? z.transform.forward : ph.transform.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                var side = Vector3.Cross(Vector3.up, fwd.normalized);
+                _tpCam.transform.position = focus + side * 2.8f + fwd.normalized * 2.2f + Vector3.up * 0.6f;
+                _tpCam.transform.LookAt(focus);
+                Grab(_tpCam, $"Shots/video/tp/f_{_frame:00000}.jpg");
+                _frame++;
+            }
+            catch (System.Exception e) { Debug.Log("[BQ-TEST] video kadrı alınmadı: " + e.Message); _frame = VideoMaxFrames; }
+        }
+
+        static void Grab(Camera cam, string path)
+        {
+            var dir = System.IO.Path.GetDirectoryName(path);
+            if (!System.IO.Directory.Exists(dir)) System.IO.Directory.CreateDirectory(dir);
+            var prevT = cam.targetTexture;
+            cam.targetTexture = _rt; cam.Render(); cam.targetTexture = prevT;
+            var prev = RenderTexture.active; RenderTexture.active = _rt;
+            var tex = new Texture2D(_rt.width, _rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, _rt.width, _rt.height), 0, 0); tex.Apply();
+            RenderTexture.active = prev;
+            System.IO.File.WriteAllBytes(path, tex.EncodeToJPG(80));
+            Object.DestroyImmediate(tex);
+        }
+
         static void Tick()
         {
             if (!EditorApplication.isPlaying) { if (T > 20 && _step < 99) Finish("Play rejimi dayandı"); return; }
@@ -98,6 +145,7 @@ namespace BakuQuarantine.EditorGame
             var ws = WorldState.Instance;
             var ph = PlayerHealth.Local;
             var st = PlayerStats.Local;
+            CaptureVideo(ph);
             var nm = NetworkManager.Singleton;
             var weap = ph != null ? ph.GetComponent<WeaponSystem>() : null;
 
@@ -459,6 +507,7 @@ namespace BakuQuarantine.EditorGame
             EditorApplication.update -= Tick;
             Application.logMessageReceived -= OnLog;
             Debug.Log($"[BQ-TEST] Son: {why}. Uğursuz yoxlama: {Fails.Count}, xəta/istisna: {Errors.Count}");
+            if (Video) Debug.Log($"[BQ-TEST] Video kadrları: {_frame}");
             foreach (var e in Errors.Distinct().Take(25)) Debug.Log("[BQ-TEST] XƏTA " + e);
             foreach (var f in Fails) Debug.Log("[BQ-TEST] UĞURSUZ " + f);
             EditorApplication.isPlaying = false;

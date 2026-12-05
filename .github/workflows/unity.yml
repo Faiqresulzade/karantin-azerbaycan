@@ -91,6 +91,7 @@ jobs:
           fi
           SH=$(get shots); echo "BQ_SHOTS=${SH:-1}" >> $GITHUB_ENV
           CO=$(get compile); echo "BQ_COMPILE=${CO:-0}" >> $GITHUB_ENV
+          VI=$(get video); echo "BQ_VIDEO=${VI:-1}" >> $GITHUB_ENV
           AB=$(get aab); echo "BQ_AAB=${AB:-0}" >> $GITHUB_ENV
           echo "BQ_BUILD=${B:-0}" >> $GITHUB_ENV; echo "BQ_BAKE=${K:-0}" >> $GITHUB_ENV; echo "BQ_BACKEND=${BE:-mono}" >> $GITHUB_ENV
           echo "build=${B:-0} bake=${K:-0} backend=${BE:-mono}"
@@ -178,6 +179,14 @@ jobs:
           run 2b_game    -executeMethod BakuQuarantine.EditorGame.GameSetup.RunBatch
           echo "===== 2c_smoke"
           $U -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch -logFile /project/ci-logs/2c_smoke.log; SC=$?
+          if [ "$BQ_VIDEO" = "1" ]; then
+            # video üçün ayrıca keçid (virtual ekran, OpenGL proqram renderi - yavaşdır, nəticəsi build-i dayandırmır)
+            echo "===== 2c3_video"
+            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"
+            BQ_VIDEO=1 timeout 25m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
+              -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch -logFile /project/ci-logs/2c3_video.log || echo "video keçidi: kod $? (build davam edir)"
+            grep -E "\[BQ-TEST\] (Son|Video|video)" /project/ci-logs/2c3_video.log | tail -5
+          fi
           grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -60
           [ $SC -eq 0 ] || echo "!!! Tüstü testi uğursuz (kod $SC) - build davam edir"
           if [ -f /project/Assets/Scenes/03_Map_28May.unity ]; then
@@ -232,7 +241,7 @@ jobs:
           if [ "$BQ_AAB" = "1" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks
           fi
-          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE \
+          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks
 
@@ -269,7 +278,16 @@ jobs:
         if: always() && env.BQ_SHOTS == '1'
         run: |
           [ -d Shots ] && ls Shots/*.jpg >/dev/null 2>&1 || { echo "şəkil yoxdur"; exit 0; }
-          rm -rf /tmp/shb && mkdir -p /tmp/shb && cp Shots/*.jpg /tmp/shb/ && cd /tmp/shb
+          rm -rf /tmp/shb && mkdir -p /tmp/shb && cp Shots/*.jpg /tmp/shb/
+          # tüstü testinin videosu (BQ_VIDEO): kadrlar -> MP4 (4 kadr/s = real vaxt)
+          if ls Shots/video/fp/f_*.jpg >/dev/null 2>&1; then
+            which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+            for v in fp tp; do
+              ffmpeg -v error -y -framerate 4 -i "Shots/video/$v/f_%05d.jpg" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p "/tmp/shb/smoke_$v.mp4" \
+                && echo "video $v: $(ls Shots/video/$v | wc -l) kadr, $(du -h /tmp/shb/smoke_$v.mp4 | cut -f1)"
+            done
+          fi
+          cd /tmp/shb
           git init -q && git checkout -q -b shots
           echo "${{ github.sha }}" > COMMIT
           git add . && git -c user.name=shot-bot -c user.email=shot-bot@users.noreply.github.com commit -qm "shots @ ${GITHUB_SHA::7}"
