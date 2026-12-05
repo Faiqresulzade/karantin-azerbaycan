@@ -58,6 +58,12 @@
   },
   "bush": {
    "collider": "none"
+  },
+  "sandbag": {
+   "collider": "box"
+  },
+  "debris": {
+   "collider": "box"
   }
  },
  "assets": [
@@ -458,6 +464,76 @@
     1.2
    ],
    "maxTris": 60000
+  },
+  {
+   "name": "SandbagBarrier",
+   "kind": "sandbag",
+   "source": "sketchfab",
+   "uid": "593800671c8e45eca93b8b7c765c0f77",
+   "title": "Sandbag Barrier (Ready for Unreal Engine)",
+   "author": "G4AGamingLabs (@G4AGamingLabs)",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    2.2
+   ],
+   "maxTris": 20000
+  },
+  {
+   "name": "Sandbags",
+   "kind": "sandbag",
+   "source": "sketchfab",
+   "uid": "8cda4370170746d393aa311a7c080c50",
+   "title": "Sandbags",
+   "author": "Evanz (@Evanz)",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    1.4
+   ],
+   "maxTris": 8000
+  },
+  {
+   "name": "RubblePile",
+   "kind": "debris",
+   "source": "sketchfab",
+   "uid": "5986d1487d9443b883d67b121c2c903c",
+   "title": "Rubble Pile - Photoscan (Optimized)",
+   "author": "GameDevNick (@GameDevNick)",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    2.6
+   ],
+   "maxTris": 25000
+  },
+  {
+   "name": "TirePile",
+   "kind": "debris",
+   "source": "sketchfab",
+   "uid": "3ee27bba4aa7400aac276fb07d47cb21",
+   "title": "Pile of Old Tires",
+   "author": "orphanrtg (@orphanrtg)",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    1.8
+   ],
+   "maxTris": 20000
+  },
+  {
+   "name": "TrashPile",
+   "kind": "debris",
+   "source": "sketchfab",
+   "uid": "30ceaf9c8dda4a67aafc544345a5400e",
+   "title": "Literal Pile of Trash",
+   "author": "vtomioka (@vtomioka)",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    2.0
+   ],
+   "maxTris": 20000
   }
  ]
 }

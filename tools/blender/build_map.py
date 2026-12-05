@@ -1330,7 +1330,7 @@ for _ in range(400):
 for key, bmx in decor_bms.items():
     o = new_obj(f"DecorTmp_{key[0]}_{key[1]}", bmx, DMATS); finalize(o)
     decor_objs.append(o)
-AP.dress(wall_points, clear, DR, {"trash": 14, "utility": 10, "hydrant": 4, "clutter": 26, "car_covered": 3})
+AP.dress(wall_points, clear, DR, {"trash": 14, "utility": 10, "hydrant": 4, "clutter": 26, "car_covered": 3, "sandbag": 8, "debris": 12})
 print(f"Xarabalıq: yığın {piles}, ot {wc}, od {fires}, tüstü {min(7, len(collapsed))}, qan {bl}, uçuq bina {len(collapsed)}")
 
 # ------------------------------------------------------------------ Şablonları sil, chunk-lara birləşdir

@@ -64,7 +64,7 @@ def dress(wall_points, clear, rng, budget):
             continue
         while i < len(pts):
             base, n_, t_ = pts[i]; i += 1
-            off = {"car_covered": 2.4, "military": 4.5}.get(kind, 0.55)
+            off = {"car_covered": 2.4, "military": 4.5, "debris": 1.0, "sandbag": 0.7}.get(kind, 0.55)
             p = base + n_ * off
             if not clear(p, 2.0 if off < 1 else 6.0, 3.0, 0.3 if off < 1 else 1.6):
                 continue

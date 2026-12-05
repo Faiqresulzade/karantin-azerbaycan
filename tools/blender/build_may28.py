@@ -1108,7 +1108,7 @@ for _ in range(400):
 for key, bmx in decor_bms.items():
     o = new_obj(f"DecorTmp_{key[0]}_{key[1]}", bmx, DMATS); finalize(o)
     decor_objs.append(o)
-AP.dress(wall_points, clear, DR, {"trash": 22, "utility": 16, "hydrant": 10, "clutter": 30, "car_covered": 6, "military": 3, "barrier": 8})
+AP.dress(wall_points, clear, DR, {"trash": 22, "utility": 16, "hydrant": 10, "clutter": 30, "car_covered": 6, "military": 3, "barrier": 8, "sandbag": 12, "debris": 16})
 print(f"Xarabalıq: yığın {piles}, ot {wc}, od {fires}, qan {bl}")
 
 # evakuasiya qatarı üçün ayrıca prop modelləri (Unity GameSetup: Assets/Models/Props/SM_Locomotive, SM_Wagon)
