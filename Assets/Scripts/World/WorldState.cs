@@ -56,6 +56,8 @@ namespace BakuQuarantine.World
             Locked = new NetworkList<int>();
             SealState = new NetworkList<byte>();
             SealSouls = new NetworkList<byte>();
+            TrapEnd = new NetworkList<double>();
+            TrapReadyAt = new NetworkList<double>();
         }
 
         public override void OnNetworkSpawn()
@@ -70,6 +72,7 @@ namespace BakuQuarantine.World
             for (int i = 0; i < EggSeal.All.Count; i++) { SealState.Add((byte)SealPhase.Dormant); SealSouls.Add(0); }
             Boards.Clear();
             foreach (var w in BarricadeWindow.All) Boards.Add((byte)GameConfig.BoardsPerWindow);
+            InitTraps();
             GenState.Clear(); GenProgress.Clear();
             foreach (var g in GeneratorPoint.All) { GenState.Add((byte)GenPhase.Off); GenProgress.Add(0f); }
             var spots = MysteryBoxSpot.All;
@@ -91,6 +94,7 @@ namespace BakuQuarantine.World
             PapEnd.Value = GamePause.Shift(PapEnd.Value, at, secs);
             ContestEnd.Value = GamePause.Shift(ContestEnd.Value, at, secs);
             RitualEnd.Value = GamePause.Shift(RitualEnd.Value, at, secs);
+            ShiftTraps(at, secs);
         }
 
         // ================================================================ zonalar və qapılar
