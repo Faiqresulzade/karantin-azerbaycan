@@ -3,6 +3,7 @@ Xarici modelləri yükləyir (CI): Poly Haven (CC0, açıq API) və Sketchfab (C
 Nəticə: cache/assets/<Name>/ (glTF/GLB + teksturalar) və meta.json. tools/blender/import_assets.py bunları FBX-ə çevirir.
 İstifadə: SKETCHFAB_TOKEN=... python3 tools/assets/fetch_assets.py [--catalog tools/assets/weapons.json] [--only Ad1,Ad2]
 """
+import shutil
 import io, json, os, sys, time, urllib.request, urllib.error, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -76,8 +77,14 @@ def main():
         out = os.path.join(CACHE, a["name"])
         meta_p = os.path.join(out, "meta.json")
         if os.path.exists(meta_p):
-            skip += 1
-            continue
+            try:
+                same = json.load(open(meta_p, encoding="utf-8")).get("uid") == a.get("uid")
+            except Exception:
+                same = False
+            if same:
+                skip += 1
+                continue
+            shutil.rmtree(out, ignore_errors=True)          # kataloqda model dəyişib: köhnə keşi at
         os.makedirs(out, exist_ok=True)
         try:
             if a["source"] == "polyhaven":

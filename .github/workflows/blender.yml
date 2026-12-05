@@ -95,9 +95,9 @@ jobs:
           SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
         run: |
           W=$(grep -v '^#' ci/blender.trigger | grep -oP '^weapons=\K.*' | head -1)
-          if [ "$W" = "1" ] || [ "$W" = "force" ]; then
+          if [ "$W" = "1" ] || [ "$W" = "force" ] || [[ "$W" == only:* ]]; then
             python tools/assets/fetch_assets.py --catalog tools/assets/weapons.json
-            F=""; [ "$W" = "force" ] && F="--force"
+            F=""; [ "$W" = "force" ] && F="--force"; [[ "$W" == only:* ]] && F="--only ${W#only:}"
             set +e
             python tools/blender/import_weapons.py $F 2>&1 | tee /tmp/weapons.log | grep -vE "^(Fra:|Saved:|Time:)" | tail -200
             code=${PIPESTATUS[0]}; set -e
