@@ -191,6 +191,17 @@ namespace BakuQuarantine.EditorGame
                                       $"AnimSpeed {an.GetFloat("AnimSpeed"):0.00}, NomWalk {an.GetFloat("NomWalk"):0.00}, humanScale {an.humanScale:0.00}, model y {(vis ? vis.localPosition.y : 0f):0.00}");
                         }
                         else Debug.Log("[BQ-TEST] Zombi animator: YOXDUR (primitiv model)");
+                        // zombilər ağ/solğun görünür: bütün zombi modellərinin materiallarını yaz (diaqnoz)
+                        foreach (var zm in ArtLibrary.ZombieModels())
+                            foreach (var r in zm.GetComponentsInChildren<Renderer>(true))
+                                foreach (var m in r.sharedMaterials)
+                                    if (m != null)
+                                        Debug.Log($"[BQ-TEST] Zombi materialı {zm.name}/{m.name}: shader {m.shader.name}, " +
+                                                  $"baza {(m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") ? m.GetTexture("_BaseMap").name : "YOX")}, " +
+                                                  $"rəng {(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor").ToString() : "-")}, " +
+                                                  $"emissiya {(m.IsKeywordEnabled("_EMISSION") && m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor").ToString() : "yox")}, " +
+                                                  $"hamarlıq {(m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : -1f):0.00}, metal {(m.HasProperty("_Metallic") ? m.GetFloat("_Metallic") : -1f):0.00}, " +
+                                                  $"səth {(m.HasProperty("_Surface") ? m.GetFloat("_Surface") : -1f):0}");
                     }
                     st.Points.Value = 60000;
                     _pointsBefore = st.Points.Value;
@@ -408,9 +419,20 @@ namespace BakuQuarantine.EditorGame
                     Check(tex != null, $"AKM teksturası: {(tex != null ? tex.name : "yox")}");
                     if (vm != null)
                     {
-                        var b = new Bounds(vm.position, Vector3.zero);
-                        foreach (var r in vm.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
-                        var lb = cam.transform.InverseTransformVector(b.size);
+                        // ölçü görünüş modelinin öz oxlarında (kamera əyiləndə dünya AABB-si yanlış nəticə verirdi)
+                        bool anyB = false; var bl = new Bounds();
+                        foreach (var mf in vm.GetComponentsInChildren<MeshFilter>())
+                        {
+                            if (mf.sharedMesh == null) continue;
+                            var mb = mf.sharedMesh.bounds;
+                            for (int c = 0; c < 8; c++)
+                            {
+                                var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
+                                var lp = vm.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                                if (!anyB) { bl = new Bounds(lp, Vector3.zero); anyB = true; } else bl.Encapsulate(lp);
+                            }
+                        }
+                        var lb = bl.size;
                         Debug.Log($"[BQ-TEST] AKM görünüş ölçüsü (kamera oxlarında): {Mathf.Abs(lb.x):0.00} x {Mathf.Abs(lb.y):0.00} x {Mathf.Abs(lb.z):0.00} m");
                         Check(Mathf.Abs(lb.z) > 0.5f && Mathf.Abs(lb.z) > Mathf.Abs(lb.x) * 2f, "AKM lüləsi irəli baxır");
                     }
@@ -427,7 +449,7 @@ namespace BakuQuarantine.EditorGame
                     _step = 44; _mark = T;
                     break;
                 }
-                case 44 when T - _mark > 0.5:
+                case 44 when T - _mark > 1.8:          // zombi yerdən tam çıxsın (qalxarkən vuruş zonaları yerin altındadır)
                 {
                     var shoot = typeof(WeaponSystem).GetMethod("Shoot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                     var d = Weapons.Get(Weapons.Xezer);
