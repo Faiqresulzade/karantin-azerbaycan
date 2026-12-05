@@ -53,6 +53,8 @@ namespace BakuQuarantine.Gameplay
                     // ekran təhrifi (_CameraOpaqueTexture) mobil URP-də söndürülüb - belə shaderlər boz/bənövşəyi çıxır
                     bool needsOpaque = m.shader.name.Contains("Distortion") || m.shader.name.Contains("Heat_Haze");
                     if (needsOpaque) { mats[i] = null; changed = true; r.enabled = false; continue; }
+                    var safe = SafeReplacement(m);
+                    if (safe != null) { mats[i] = safe; changed = true; continue; }
                     if (m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader") continue;
                     if (!_fallback.TryGetValue(m, out var fb))
                     {
@@ -75,6 +77,38 @@ namespace BakuQuarantine.Gameplay
                 }
                 if (changed) r.sharedMaterials = mats;
             }
+        }
+
+        // ---- Vefects Flipbook/Erosion şeyderləri GL cihazlarında (Android build yalnız GLES3) tərtib olunmur və
+        //      "FallbackError" (bənövşəyi) ilə çəkilir: eyni xüsusiyyət adlı sadə əvəzlərə keçirik.
+        static readonly Dictionary<Material, Material> _safe = new Dictionary<Material, Material>();
+        static Material SafeReplacement(Material m)
+        {
+            string n = m.shader.name;
+            bool combat = n.Contains("Combat_Flipbook"), flip = combat || n.Contains("Flipbook_URP"), ero = n.Contains("Particles_Erosion");
+            if (!flip && !ero) return null;
+            var api = SystemInfo.graphicsDeviceType;
+            bool gl = api == UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 || api == UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore;
+            if (!gl && HasUrpPass(m.shader)) return null;
+            if (_safe.TryGetValue(m, out var s)) return s;
+            var sh = Shader.Find(ero ? "BakuQuarantine/VfxSafeErosion" : "BakuQuarantine/VfxSafeFlipbook");
+            if (sh == null) { _safe[m] = null; return null; }
+            s = new Material(sh) { name = m.name + "_safe", renderQueue = m.renderQueue };
+            s.CopyPropertiesFromMaterial(m);
+            if (flip) s.SetFloat("_Combat", combat ? 1f : 0f);
+            _safe[m] = s;
+            return s;
+        }
+
+        static bool HasUrpPass(Shader sh)
+        {
+            var tag = new UnityEngine.Rendering.ShaderTagId("LightMode");
+            for (int i = 0; i < sh.passCount; i++)
+            {
+                var v = sh.FindPassTagValue(i, tag).name;
+                if (v == "UniversalForward" || v == "UniversalForwardOnly" || v == "SRPDefaultUnlit") return true;
+            }
+            return false;
         }
 
         /// <summary>Davamlı (dövrlü) effekt obyektə bağlanır: bonus parıltısı, sandıq. Səs mənbələri susdurulur.</summary>

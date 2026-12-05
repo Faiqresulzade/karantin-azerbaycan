@@ -313,6 +313,7 @@ namespace BakuQuarantine.EditorTools
             AssetDatabase.SaveAssets();
 
             GraphicsSettings.defaultRenderPipeline = assets[2];
+            AlwaysInclude("BakuQuarantine/VfxSafeFlipbook", "BakuQuarantine/VfxSafeErosion");   // Vfx.cs Shader.Find ilə yükləyir
 
             // QualitySettings: 4 səviyyə, hər birinə öz URP asset-i
             var qs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
@@ -366,6 +367,24 @@ namespace BakuQuarantine.EditorTools
                 }
             }
             return f;
+        }
+
+        /// <summary>Yalnız koddan (Shader.Find) istifadə olunan şeyderlər build-ə düşsün.</summary>
+        static void AlwaysInclude(params string[] names)
+        {
+            var gs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
+            var arr = gs.FindProperty("m_AlwaysIncludedShaders");
+            foreach (var n in names)
+            {
+                var sh = Shader.Find(n);
+                if (sh == null) { Debug.LogWarning("[BQ] şeyder tapılmadı: " + n); continue; }
+                bool has = false;
+                for (int i = 0; i < arr.arraySize; i++) if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) { has = true; break; }
+                if (has) continue;
+                arr.arraySize++;
+                arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+            }
+            gs.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void Set(SerializedObject so, string prop, object v)
