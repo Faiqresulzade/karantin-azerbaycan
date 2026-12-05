@@ -42,7 +42,7 @@ jobs:
           restore-keys: lfs-art-
       - name: Teksturalar (LFS, yalnız Assets/Art/Textures) + yerləşdir
         run: |
-          git -C _private lfs pull --include="Assets/Art/Textures/**" || echo "LFS teksturaları alınmadı - önizləmələr teksturasız olacaq"
+          git -C _private lfs pull --include="Assets/Art/Textures/**,preview/weapons/**" || echo "LFS teksturaları alınmadı - önizləmələr teksturasız olacaq"
           bash ci/private.sh overlay
       - uses: actions/setup-python@v5
         with:

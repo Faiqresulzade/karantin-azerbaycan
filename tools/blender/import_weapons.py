@@ -325,7 +325,10 @@ def contact_sheet(entries):
     for e in entries:
         p = os.path.join(PREV, e["name"] + ".png")
         if os.path.exists(p):
-            tiles.append((e, Image.open(p).convert("RGB")))
+            try:
+                tiles.append((e, Image.open(p).convert("RGB")))
+            except Exception as ex:                       # LFS göstəricisi və ya pozuq fayl: vərəqdə keçilir
+                print(f"   önizləmə oxunmadı ({e['name']}): {ex}")
     if not tiles:
         return
     tw, th, cols = 560, 320, 4
