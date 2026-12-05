@@ -195,9 +195,72 @@ namespace BakuQuarantine.UI
         static string[] BuildNums() { var a = new string[1000]; for (int i = 0; i < a.Length; i++) a[i] = i.ToString(); return a; }
         static string Num(int v) => v >= 0 && v < Nums.Length ? Nums[v] : v.ToString();
 
+        // ---- co-op: yıxılmış yoldaşın üstündə diriltmə işarəsi (divardan görünür; ekrandan kənardadırsa kənarda istiqamət)
+        sealed class ReviveMarker { public RectTransform Rt; public Image Ring, Fill, Icon; public Text Dist; }
+        readonly List<ReviveMarker> _revive = new List<ReviveMarker>();
+
+        ReviveMarker NewReviveMarker()
+        {
+            var rt = UiKit.At(_c.transform, "ReviveMarker", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84, 84));
+            var m = new ReviveMarker { Rt = rt };
+            m.Fill = UiKit.Image(UiKit.Stretch(rt, "Fill"), new Color(0.85f, 0.1f, 0.08f, 0.55f), UiKit.Circle);
+            m.Fill.type = Image.Type.Filled; m.Fill.fillMethod = Image.FillMethod.Radial360; m.Fill.fillOrigin = (int)Image.Origin360.Top;
+            m.Ring = UiKit.Image(UiKit.Stretch(rt, "Ring"), Color.white, UiKit.Ring);
+            var ic = UiKit.Icon("heart");
+            m.Icon = UiKit.Image(UiKit.At(rt, "Icon", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44, 44)), Color.white, ic != null ? ic : UiKit.Circle);
+            m.Dist = UiKit.Label(rt, "Dist", new Vector2(0.5f, 0f), new Vector2(0, -22), new Vector2(200, 34), "", 26, Color.white, TextAnchor.MiddleCenter, true, UiKit.Mono);
+            _revive.Add(m);
+            return m;
+        }
+
+        void UpdateReviveMarkers()
+        {
+            var cam = Camera.main;
+            var me = PlayerHealth.Local;
+            var canvas = (RectTransform)_c.transform;
+            int n = 0;
+            if (cam != null)
+            {
+                foreach (var p in PlayerHealth.All)
+                {
+                    if (p == null || p == me || !p.IsDowned) continue;
+                    var m = n < _revive.Count ? _revive[n] : NewReviveMarker();
+                    n++;
+                    var wp = p.transform.position + Vector3.up * 1.1f;
+                    var sp = cam.WorldToScreenPoint(wp);
+                    bool behind = sp.z < 0f;
+                    if (behind) { sp.x = Screen.width - sp.x; sp.y = Screen.height - sp.y; }
+                    float mg = Screen.height * 0.07f;
+                    bool off = behind || sp.x < mg || sp.x > Screen.width - mg || sp.y < mg || sp.y > Screen.height - mg;
+                    if (off)
+                    {
+                        // ekranın kənarına sıx (mərkəzdən istiqamət)
+                        var c = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+                        var d = new Vector2(sp.x, sp.y) - c; if (behind && d.sqrMagnitude < 1f) d = Vector2.down;
+                        float kx = (Screen.width * 0.5f - mg) / Mathf.Max(1e-3f, Mathf.Abs(d.x)), ky = (Screen.height * 0.5f - mg) / Mathf.Max(1e-3f, Mathf.Abs(d.y));
+                        var e = c + d * Mathf.Min(kx, ky);
+                        sp.x = e.x; sp.y = e.y;
+                    }
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, new Vector2(sp.x, sp.y), null, out var lp);
+                    m.Rt.anchoredPosition = lp;
+                    m.Rt.localScale = Vector3.one * (off ? 0.8f : 1f);
+                    float bleed = Mathf.Clamp01(p.BleedLeft / Mathf.Max(1f, GameConfig.BleedOutTime));
+                    m.Fill.fillAmount = bleed;
+                    bool flash = Mathf.Repeat(Time.time * (bleed < 0.3f ? 3f : 1.6f), 1f) < 0.5f;
+                    m.Ring.color = flash ? Color.white : new Color(1f, 0.35f, 0.3f);
+                    m.Icon.color = flash ? new Color(1f, 0.3f, 0.25f) : Color.white;
+                    float dist = me != null ? Vector3.Distance(me.transform.position, p.transform.position) : 0f;
+                    m.Dist.text = $"{dist:0} m";
+                    if (!m.Rt.gameObject.activeSelf) m.Rt.gameObject.SetActive(true);
+                }
+            }
+            for (int i = n; i < _revive.Count; i++) if (_revive[i].Rt.gameObject.activeSelf) _revive[i].Rt.gameObject.SetActive(false);
+        }
+
         void Update()
         {
             if (_c == null) return;
+            UpdateReviveMarkers();
             _fpsAcc += Time.unscaledDeltaTime; _fpsFrames++;
             if (_fpsAcc >= 0.5f)
             {

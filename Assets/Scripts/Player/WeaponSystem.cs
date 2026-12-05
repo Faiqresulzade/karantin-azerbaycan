@@ -277,7 +277,8 @@ namespace BakuQuarantine.Player
             var a = Ammo(id);
             int perks = _health.PerkMask.Value;
 
-            if (!blocked)
+            DetectPerkDrink();
+            if (!blocked && !IsDrinking)
             {
                 if (!LastStand && GameInput.ConsumeSwap()) CycleWeapon();
                 if (GameInput.ConsumeKnife()) TryKnife();
@@ -285,7 +286,7 @@ namespace BakuQuarantine.Player
             }
             else { GameInput.ConsumeSwap(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); }
 
-            bool busy = IsSwitching || IsKnifing || IsThrowing || blocked;
+            bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked;
 
             // ---- nişan (ADS)
             IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving;
@@ -422,6 +423,7 @@ namespace BakuQuarantine.Player
             OnFiredAnim();
             { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.Class), fc != null ? 0.85f : d.Class == WeaponClass.Shotgun ? 0.9f : 0.7f); }
             FireTailAndShell(d);
+            if (upg && !d.IsWonder) ProcAudio.PlayUi(ProcAudio.UpgradeShot(), 0.26f);
             _flashUntil = Time.time + 0.05f;
             _kick = Mathf.Min(1f, _kick + 0.5f);
             float rec = d.Recoil * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
@@ -431,15 +433,15 @@ namespace BakuQuarantine.Player
         }
 
         // ---- atəşin "çəkisi": dar küçədə əks-səda (uzaq 3p səsi gecikmə ilə), gilizin daşa düşməsi, divara dəyən güllə
-        AudioClip _tailClip; float _shellNext, _impactNext;
+        AudioClip _tailClip; float _shellSoundNext, _impactSoundNext;
         void FireTailAndShell(WeaponDef d)
         {
             if (d.IsWonder) return;
             _tailClip = ArtLibrary.WeaponSound(d, "Fire3p");
             if (_tailClip != null) Invoke(nameof(PlayTail), 0.07f + Random.Range(0f, 0.04f));
-            if (d.Class != WeaponClass.Shotgun && d.Class != WeaponClass.Launcher && Time.time >= _shellNext)
+            if (d.Class != WeaponClass.Shotgun && d.Class != WeaponClass.Launcher && Time.time >= _shellSoundNext)
             {
-                _shellNext = Time.time + 0.16f;                       // avtomatda hər güllə üçün yox - qulaq yorulmasın
+                _shellSoundNext = Time.time + 0.16f;                       // avtomatda hər güllə üçün yox - qulaq yorulmasın
                 Invoke(nameof(PlayShell), 0.32f + Random.Range(0f, 0.15f));
             }
         }
@@ -456,8 +458,8 @@ namespace BakuQuarantine.Player
         }
         void WorldImpactSound(Vector3 p)
         {
-            if (Time.time < _impactNext) return;
-            _impactNext = Time.time + 0.07f;
+            if (Time.time < _impactSoundNext) return;
+            _impactSoundNext = Time.time + 0.07f;
             var s = Random.value < 0.18f ? ArtLibrary.RandomSound("FX/Ricochet") : ArtLibrary.RandomSound("FX/Impact");
             if (s != null) ProcAudio.PlayAt(s, p, 0.5f, 24f);
         }

@@ -59,6 +59,21 @@ namespace BakuQuarantine.Core
             return (Mathf.Sin(2 * Mathf.PI * 52f * t) + Mathf.Sin(2 * Mathf.PI * 78f * t) * 0.4f) * (a + b) * 0.9f;
         });
 
+        /// <summary>Təkmil silahın atəşinə əlavə qat: qısa enən elektron "zəng".</summary>
+        public static AudioClip UpgradeShot() => Make("upgshot", 0.16f, (t, r) =>
+        {
+            float f = Mathf.Lerp(2600f, 520f, Mathf.Sqrt(t / 0.16f));
+            return (Mathf.Sin(2 * Mathf.PI * f * t) * 0.7f + Mathf.Sin(2 * Mathf.PI * f * 1.5f * t) * 0.25f + r * 0.08f) * Mathf.Exp(-t * 22f) * 0.6f;
+        });
+        /// <summary>Şüşə qapağının açılması.</summary>
+        public static AudioClip BottlePop() => Make("pop", 0.18f, (t, r) => (r * 0.7f + Mathf.Sin(2 * Mathf.PI * 900f * t) * 0.5f) * Mathf.Exp(-t * 45f) * 0.8f);
+        /// <summary>Qurtum (aşağı "qlup").</summary>
+        public static AudioClip Gulp() => Make("gulp", 0.22f, (t, r) =>
+        {
+            float f = Mathf.Lerp(260f, 140f, t / 0.22f);
+            return (Mathf.Sin(2 * Mathf.PI * f * t) + r * 0.15f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.22f)) * 0.55f;
+        });
+
         public static AudioClip Hitmarker() => Make("hit", 0.06f, (t, r) => Mathf.Sin(2 * Mathf.PI * 2400 * t) * Mathf.Exp(-t * 60) * 0.5f);
         public static AudioClip Purchase() => Make("buy", 0.5f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 880 * t) + Mathf.Sin(2 * Mathf.PI * 1320 * t)) * 0.25f * Mathf.Exp(-t * 6));
         public static AudioClip Denied() => Make("deny", 0.25f, (t, r) => Mathf.Sign(Mathf.Sin(2 * Mathf.PI * 140 * t)) * 0.25f * Mathf.Exp(-t * 8));

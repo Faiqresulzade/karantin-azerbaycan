@@ -52,11 +52,7 @@ namespace BakuQuarantine.Player
                 foreach (var r in vm.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _viewAnim = vm.GetComponentInChildren<Animator>();
                 if (!imported) Recolor(vm, tint, upg);
-                else if (upg) foreach (var r in vm.GetComponentsInChildren<Renderer>())
-                {
-                    var mpb = new MaterialPropertyBlock(); r.GetPropertyBlock(mpb);
-                    mpb.SetColor("_EmissionColor", new Color(0.5f, 0.15f, 0.9f) * 0.6f); r.SetPropertyBlock(mpb);
-                }
+                if (upg) AddCamo(vm);                       // BO2: təkmilləşdirilmiş silahın canlı kamuflyajı
                 var mz = vm.GetComponentsInChildren<Transform>(true);
                 foreach (var t in mz) if (t.name == "Muzzle" || t.name == "muzzle") { _muzzle = t; break; }
                 // birinci şəxs qollar (oyunçunun öz personajı) - əllər silahın tutacaqlarına IK ilə
@@ -68,6 +64,7 @@ namespace BakuQuarantine.Player
                     {
                         bool pistolPose = d.Class == WeaponClass.Pistol || d.Class == WeaponClass.Wonder && d.Key.StartsWith("plazma");
                         FpArms.MakeGrips(_view, pistolPose, out var gr, out var gl);
+                        _wGripR = gr;
                         _arms = FpArms.Rig(armsPf, _viewPivot);
                         if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.SetPose(pistolPose, false); _armsPistol = pistolPose; }
                     }
@@ -200,6 +197,16 @@ namespace BakuQuarantine.Player
                 }
                 if (gVis) pos += new Vector3(0, -0.15f, 0);
             }
+            // içki: silah aşağı enir, şüşə ağıza qalxır (sağ əl IK ilə şüşədə)
+            float du = DrinkProgress;
+            bool drinking = du >= 0f && du < 1f;
+            if (drinking)
+            {
+                float down = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(du / 0.15f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((du - 0.85f) / 0.15f)));
+                pos += new Vector3(0.02f, -0.42f, -0.08f) * down;
+                rot *= Quaternion.Euler(25f * down, 0f, 0f);
+            }
+            UpdateBottle(du, drinking);
             _view.localPosition = pos;
             _view.localRotation = rot;
 
@@ -221,6 +228,87 @@ namespace BakuQuarantine.Player
                     _viewAnim.SetFloat(P_ReloadSpeed, rl ? CurrentDef.Reload / Mathf.Max(0.05f, _reloadDur) : 1f);
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- təkmil kamuflyaj
+        static Material _camoMat;
+        static void AddCamo(GameObject root)
+        {
+            if (_camoMat == null) _camoMat = Resources.Load<Material>("FX/M_UpgradeCamo");
+            if (_camoMat == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                var mats = r.sharedMaterials;
+                if (System.Array.IndexOf(mats, _camoMat) >= 0) continue;
+                var list = new Material[mats.Length + 1];
+                mats.CopyTo(list, 0); list[mats.Length] = _camoMat;
+                r.sharedMaterials = list;
+            }
+        }
+
+        // ---------------------------------------------------------------- içki içmə (BO2): perk alananda
+        public const float DrinkTime = 2.1f;
+        float _drinkStart = -100f; int _drinkPerk = -1, _lastPerkSeen = -1;
+        Transform _bottle, _bottleGrip, _wGripR;
+        bool _gulped1, _gulped2;
+        public bool IsDrinking => Time.time - _drinkStart < DrinkTime;
+        float DrinkProgress => (Time.time - _drinkStart) / DrinkTime;
+
+        void DetectPerkDrink()
+        {
+            int mask = _health != null ? _health.PerkMask.Value : 0;
+            if (_lastPerkSeen < 0 || _health.Life.Value != LifeState.Alive) { _lastPerkSeen = mask; return; }
+            int added = mask & ~_lastPerkSeen;
+            _lastPerkSeen = mask;
+            if (added == 0 || (added & (added - 1)) != 0) return;      // yalnız tək yeni içki (Who's Who/Tombstone bərpası deyil)
+            int perk = 0; while ((added >> perk) != 1) perk++;
+            _drinkStart = Time.time; _drinkPerk = perk; _gulped1 = _gulped2 = false;
+            _reloadEnd = 0; IsAds = false;
+            BuildBottle(perk);
+            ProcAudio.PlayUi(ProcAudio.BottlePop(), 0.8f);
+        }
+
+        void BuildBottle(int perk)
+        {
+            if (_viewPivot == null) return;
+            if (_bottle) Destroy(_bottle.gameObject);
+            _bottle = new GameObject("PerkBottle").transform; _bottle.SetParent(_viewPivot, false);
+            var c = perk >= 0 && perk < Perks.Colors.Length ? Perks.Colors[perk] : new Color(0.8f, 0.2f, 0.2f);
+            var glass = new Material(BaseMat); glass.SetColor("_BaseColor", Color.Lerp(c, Color.black, 0.35f)); glass.SetFloat("_Smoothness", 0.92f); glass.SetFloat("_Metallic", 0.1f);
+            var label = new Material(EmisMat); label.SetColor("_BaseColor", c); label.SetColor("_EmissionColor", c * 1.4f);
+            var cap = new Material(BaseMat); cap.SetColor("_BaseColor", new Color(0.75f, 0.72f, 0.65f)); cap.SetFloat("_Metallic", 0.9f); cap.SetFloat("_Smoothness", 0.7f);
+            void P(PrimitiveType t, Vector3 lp, Vector3 ls, Material m)
+            {
+                var g = GameObject.CreatePrimitive(t); g.transform.SetParent(_bottle, false);
+                g.transform.localPosition = lp; g.transform.localScale = ls;
+                Destroy(g.GetComponent<Collider>());
+                var mr = g.GetComponent<MeshRenderer>(); mr.sharedMaterial = m; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            P(PrimitiveType.Cylinder, new Vector3(0, 0, 0), new Vector3(0.055f, 0.065f, 0.055f), glass);          // gövdə (13 sm)
+            P(PrimitiveType.Cylinder, new Vector3(0, 0.005f, 0), new Vector3(0.057f, 0.03f, 0.057f), label);       // etiket
+            P(PrimitiveType.Cylinder, new Vector3(0, 0.085f, 0), new Vector3(0.025f, 0.025f, 0.025f), glass);      // boğaz
+            P(PrimitiveType.Cylinder, new Vector3(0, 0.112f, 0), new Vector3(0.028f, 0.006f, 0.028f), cap);        // qapaq
+            _bottleGrip = new GameObject("BottleGrip").transform; _bottleGrip.SetParent(_bottle, false);
+            _bottleGrip.localPosition = new Vector3(0.03f, -0.01f, 0f);
+            _bottle.gameObject.SetActive(false);
+        }
+
+        void UpdateBottle(float du, bool drinking)
+        {
+            if (_bottle == null) return;
+            if (_bottle.gameObject.activeSelf != drinking) _bottle.gameObject.SetActive(drinking);
+            if (_arms != null) _arms.GripR = drinking && _bottleGrip ? _bottleGrip : _wGripR;
+            if (!drinking) return;
+            // yol: aşağıdan ağıza (0-0.3), içmə - əyilmə (0.3-0.78), atılır (0.8-1)
+            Vector3 low = new Vector3(0.2f, -0.34f, 0.3f), mouth = new Vector3(0.045f, -0.085f, 0.17f), away = new Vector3(0.28f, -0.42f, 0.22f);
+            float a = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(du / 0.3f));
+            float tilt = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((du - 0.3f) / 0.2f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((du - 0.72f) / 0.1f)));
+            float b = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((du - 0.8f) / 0.2f));
+            _bottle.localPosition = Vector3.Lerp(Vector3.Lerp(low, mouth, a), away, b) + new Vector3(0f, 0.012f, 0f) * Mathf.Sin(du * 40f) * tilt;
+            _bottle.localRotation = Quaternion.Euler(-72f * tilt, -10f, 12f - 25f * b);
+            if (!_gulped1 && du > 0.45f) { _gulped1 = true; ProcAudio.PlayUi(ProcAudio.Gulp(), 0.7f); }
+            if (!_gulped2 && du > 0.62f) { _gulped2 = true; ProcAudio.PlayUi(ProcAudio.Gulp(), 0.7f); }
         }
 
         void AnimTrigger(int id) { if (_viewAnim) _viewAnim.SetTrigger(id); }

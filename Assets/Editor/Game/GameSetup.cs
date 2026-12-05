@@ -143,6 +143,17 @@ namespace BakuQuarantine.EditorGame
         {
             Mat("M_Base", Color.white, 0.4f, 0f, null, ResDir + "/FX");
             Mat("M_Emissive", Color.white, 0.5f, 0f, Color.white * 2f, ResDir + "/FX");
+            {   // təkmilləşdirilmiş silahın kamuflyaj örtüyü (Assets/Shaders/UpgradeCamo.shader) - runtime ikinci material kimi əlavə edir
+                string cp = ResDir + "/FX/M_UpgradeCamo.mat";
+                var csh = Shader.Find("BakuQuarantine/UpgradeCamo");
+                if (csh != null)
+                {
+                    var cm = AssetDatabase.LoadAssetAtPath<Material>(cp);
+                    if (cm == null) { cm = new Material(csh) { name = "M_UpgradeCamo" }; AssetDatabase.CreateAsset(cm, cp); }
+                    cm.shader = csh; EditorUtility.SetDirty(cm);
+                }
+                else Debug.LogWarning("[BQ] UpgradeCamo shader tapılmadı");
+            }
             Mat("ZombieSkin", new Color(0.42f, 0.48f, 0.38f), 0.35f);
             Mat("ZombieShirt", new Color(0.28f, 0.22f, 0.18f), 0.15f);
             Mat("ZombiePants", new Color(0.16f, 0.2f, 0.28f), 0.15f);
