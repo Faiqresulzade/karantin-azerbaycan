@@ -29,8 +29,44 @@ namespace BakuQuarantine.Gameplay
                 var m = ps.main; m.loop = false; m.stopAction = ParticleSystemStopAction.None;
             }
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            SafeMaterials(go);
             Object.Destroy(go, life);
             return go;
+        }
+
+        // ---- cihaz shader-i dəstəkləmirsə (bənövşəyi kvadrat) sadə URP partikl materialına keç
+        static readonly Dictionary<Material, Material> _fallback = new Dictionary<Material, Material>();
+        static readonly HashSet<string> _warned = new HashSet<string>();
+        static void SafeMaterials(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials; bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null || m.shader == null || (m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader")) continue;
+                    if (!_fallback.TryGetValue(m, out var fb))
+                    {
+                        var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                        if (sh == null) continue;
+                        fb = new Material(sh) { name = m.name + "_fallback" };
+                        Texture tex = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+                        if (tex != null) fb.SetTexture("_BaseMap", tex);
+                        var col = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white;
+                        fb.SetColor("_BaseColor", col);
+                        // şəffaf, əlavə qarışdırma (parıltı effektləri)
+                        fb.SetFloat("_Surface", 1f); fb.SetFloat("_Blend", 2f);
+                        fb.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha); fb.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                        fb.SetInt("_ZWrite", 0); fb.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        fb.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                        _fallback[m] = fb;
+                        if (_warned.Add(m.shader.name)) Debug.LogWarning($"[BQ] VFX shader dəstəklənmir, sadə materiala keçildi: {m.shader.name} ({m.name})");
+                    }
+                    mats[i] = fb; changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
         }
 
         /// <summary>Davamlı (dövrlü) effekt obyektə bağlanır: bonus parıltısı, sandıq. Səs mənbələri susdurulur.</summary>
@@ -43,6 +79,7 @@ namespace BakuQuarantine.Gameplay
             if (!Mathf.Approximately(scale, 1f)) go.transform.localScale *= scale;
             foreach (var a in go.GetComponentsInChildren<AudioSource>()) a.enabled = false;
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            SafeMaterials(go);
             return go;
         }
     }

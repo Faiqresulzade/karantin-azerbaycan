@@ -44,7 +44,13 @@ namespace BakuQuarantine.Player
             get
             {
                 if (AutoRun) return Vector2.up;
-                if (TouchMove.sqrMagnitude > 0.0001f) return Vector2.ClampMagnitude(TouchMove, 1f);
+                if (TouchMove.sqrMagnitude > 0.0001f)
+                {
+                    // ölü zona (yüngül toxunuş titrətməsin) + yenidən miqyas: 0.12..1 -> 0..1
+                    float m = TouchMove.magnitude;
+                    if (m < 0.12f) return Vector2.zero;
+                    return TouchMove / m * Mathf.Clamp01((m - 0.12f) / 0.88f);
+                }
                 var v = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
                 return Vector2.ClampMagnitude(v, 1f);
             }

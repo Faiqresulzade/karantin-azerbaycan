@@ -24,6 +24,13 @@ namespace BakuQuarantine.Player
         public float EyeHeight => _eye;
         public Vector3 Velocity { get; private set; }
         public float MoveAmount { get; private set; }     // 0..1, kamera yırğalanması üçün
+        /// <summary>Yerə enmə zərbəsi (0..1, kamera əyilməsi üçün; MobileFPSController azaldır).</summary>
+        public float LandImpact { get; set; }
+
+        // hərəkət hissi: ani sürət dəyişməsi əvəzinə sürətlənmə/yavaşlama, havada az idarə
+        const float AccelGround = 32f, DecelGround = 42f, AccelAir = 7f;
+        const float CoyoteTime = 0.12f, JumpBuffer = 0.15f, SnapDistance = 0.45f;
+        Vector3 _hVel; float _lastGroundedAt = -9f, _jumpQueuedAt = -9f; bool _jumped;
 
         CharacterController _cc;
         PlayerHealth _health;
@@ -51,7 +58,7 @@ namespace BakuQuarantine.Player
             _cc.enabled = false;
             transform.position = pos;
             _cc.enabled = was && _health.Life.Value != LifeState.Dead;
-            _vy = 0f; _diveAir = false; _wasGrounded = true; _apexY = pos.y;
+            _vy = 0f; _diveAir = false; _wasGrounded = true; _apexY = pos.y; _hVel = Vector3.zero; _jumped = false;
         }
 
         /// <summary>Sahib hər kadr çağırır (MobileFPSController).</summary>
@@ -72,7 +79,8 @@ namespace BakuQuarantine.Player
             else if (!blocked)
             {
                 HandleStanceInput();
-                if (GameInput.ConsumeJump()) TryJump();
+                if (GameInput.ConsumeJump()) _jumpQueuedAt = Time.time;          // tullanma buferi: yerə dəyməzdən az əvvəl basılsa da işləsin
+                if (Time.time - _jumpQueuedAt <= JumpBuffer && TryJump()) _jumpQueuedAt = -9f;
             }
             else { GameInput.ConsumeJump(); GameInput.ConsumeProne(); }
 
@@ -108,7 +116,12 @@ namespace BakuQuarantine.Player
             if (Time.time < _diveRecoverUntil) speed *= 0.2f;
             var mv = blocked ? Vector2.zero : move;
             var dir = transform.right * mv.x + transform.forward * mv.y;
-            Vector3 horiz = _diveAir ? _diveVel : dir * speed;
+            var want = dir * speed;
+            bool onGround = _cc.isGrounded;
+            bool slowing = want.sqrMagnitude < _hVel.sqrMagnitude - 0.01f || Vector3.Dot(want, _hVel) < 0f;
+            float rate = !onGround ? AccelAir : slowing ? DecelGround : AccelGround;
+            _hVel = Vector3.MoveTowards(_hVel, want, rate * dt);
+            Vector3 horiz = _diveAir ? _diveVel : _hVel;
             if (Time.time < _lungeUntil) horiz += _lungeVel;
             if (_diveAir) _diveVel = Vector3.MoveTowards(_diveVel, Vector3.zero, dt * 2f);
 
@@ -122,6 +135,14 @@ namespace BakuQuarantine.Player
             MoveAmount = Mathf.Clamp01(new Vector2(Velocity.x, Velocity.z).magnitude / GameConfig.SprintSpeed);
 
             grounded = _cc.isGrounded;
+            // yerə yapışma: enişdə/pilləkəndə aşağı düşəndə qısa "uçuş" olmasın (titrəmə və düşmə səsi)
+            if (!grounded && _wasGrounded && !_jumped && !_diveAir && _vy <= 0f &&
+                Physics.SphereCast(transform.position + Vector3.up * (_cc.radius + 0.05f), _cc.radius * 0.9f, Vector3.down, out var gh, SnapDistance + 0.05f, Layers.EnvMask, QueryTriggerInteraction.Ignore))
+            {
+                _cc.Move(Vector3.down * (gh.distance + 0.02f));
+                grounded = _cc.isGrounded;
+            }
+            if (grounded) { _lastGroundedAt = Time.time; _jumped = false; }
             if (!grounded) _apexY = _wasGrounded ? transform.position.y : Mathf.Max(_apexY, transform.position.y);
             if (grounded && !_wasGrounded) OnLanded(_apexY - transform.position.y, perks);
             _wasGrounded = grounded;
@@ -167,11 +188,14 @@ namespace BakuQuarantine.Player
             _crouchWasHeld = held;
         }
 
-        void TryJump()
+        bool TryJump()
         {
-            if (_stance != Stance.Stand) { TrySetStance(_stance == Stance.Prone ? Stance.Crouch : Stance.Stand); return; }
-            if (!_cc.isGrounded || IsDiving) return;
+            if (_stance != Stance.Stand) { TrySetStance(_stance == Stance.Prone ? Stance.Crouch : Stance.Stand); return true; }
+            // coyote: kənardan yenicə düşübsə də tullana bilər
+            if (_jumped || IsDiving || (!_cc.isGrounded && Time.time - _lastGroundedAt > CoyoteTime)) return false;
             _vy = Mathf.Sqrt(2f * -Physics.gravity.y * GameConfig.JumpHeight);
+            _jumped = true;
+            return true;
         }
 
         void StartDive()
@@ -184,6 +208,7 @@ namespace BakuQuarantine.Player
 
         void OnLanded(float drop, int perks)
         {
+            LandImpact = Mathf.Max(LandImpact, Mathf.Clamp01((drop + (_jumped ? 0.4f : 0f)) / 3f));
             if (_diveAir)
             {
                 _diveAir = false;

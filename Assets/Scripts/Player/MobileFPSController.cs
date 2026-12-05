@@ -24,6 +24,10 @@ namespace BakuQuarantine.Player
         PlayerHealth _health;
         WeaponSystem _weapons;
         float _yaw, _pitch, _fov = 72f;
+        // kamera hissi: baş yırğalanması, yerə enmə əyilməsi, yan addımda meyl
+        float _bobPhase, _bobAmt, _landDip, _landVel, _strafeRoll;
+        // nişan yardımı (toxunma)
+        bool _wasAds; float _snapUntil; BakuQuarantine.Zombies.ZombieAI _assistTarget; float _assistScanAt;
         float _interactHeld, _interactCooldown, _repeatAt;
         PlayerHealth _reviveTarget;
         float _selfBodyHold;
@@ -95,19 +99,96 @@ namespace BakuQuarantine.Player
             bool ads = _weapons != null && _weapons.IsAds;
             // ---- baxış
             var look = GameInput.ConsumeLook(ads);
+            look = AimAssist(look, ads, downed || ended);
             _yaw += look.x;
             _pitch = Mathf.Clamp(_pitch - look.y, -GameConfig.MaxLookPitch, GameConfig.MaxLookPitch);
             transform.rotation = Quaternion.Euler(0, _yaw, 0);
 
             // ---- hərəkət
-            _motor.Tick(ended ? Vector2.zero : GameInput.Move, ended || IsInteractBusy && !downed);
-            float roll = _motor.IsSprinting ? Mathf.Sin(Time.time * 13f) * 0.6f : 0f;
-            Cam.transform.localPosition = new Vector3(0, _motor.EyeHeight, 0);
-            Cam.transform.localRotation = Quaternion.Euler(_pitch, 0, roll);
+            var mv = ended ? Vector2.zero : GameInput.Move;
+            _motor.Tick(mv, ended || IsInteractBusy && !downed);
+            UpdateCameraFeel(mv, ads);
             float targetFov = _fov + (_motor.IsSprinting ? 6f : 0f);
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, targetFov, Time.deltaTime * 12f);
 
             UpdateInteraction(downed || ended);
+        }
+
+        // ================================================================ kamera hissi
+        void UpdateCameraFeel(Vector2 mv, bool ads)
+        {
+            float dt = Time.deltaTime;
+            var hv = _motor.Velocity; hv.y = 0f;
+            float spd = hv.magnitude;
+            bool moving = _motor.IsGrounded && spd > 0.4f;
+            // addım tezliyi sürətə bağlı (yeriş ~1.9 Hz, qaçış ~2.6 Hz)
+            _bobPhase += dt * Mathf.Lerp(7.5f, 10.5f, Mathf.InverseLerp(GameConfig.WalkSpeed, GameConfig.SprintSpeed, spd)) * (moving ? 1f : 0f);
+            float amt = moving ? Mathf.Clamp01(spd / GameConfig.WalkSpeed) * (_motor.IsSprinting ? 1.6f : 1f) * (ads ? 0.15f : 1f) : 0f;
+            _bobAmt = Mathf.Lerp(_bobAmt, amt, dt * 8f);
+            float bobY = Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.028f * _bobAmt;            // hər addımda aşağı-yuxarı
+            float bobRoll = Mathf.Sin(_bobPhase) * 0.45f * _bobAmt;                       // addımda yüngül yan meyl
+            // yerə enmə: kamera yay kimi aşağı enib qayıdır
+            if (_motor.LandImpact > 0.01f) { _landVel -= _motor.LandImpact * 2.2f; _motor.LandImpact = 0f; }
+            _landVel += (-_landDip * 140f - _landVel * 16f) * dt;
+            _landDip = Mathf.Clamp(_landDip + _landVel * dt, -0.22f, 0.05f);
+            // yan addımda kamera meyli (strafe tilt)
+            _strafeRoll = Mathf.Lerp(_strafeRoll, -mv.x * (ads ? 0.4f : 1.4f), dt * 6f);
+            Cam.transform.localPosition = new Vector3(0, _motor.EyeHeight - bobY + _landDip, 0);
+            Cam.transform.localRotation = Quaternion.Euler(_pitch - _landDip * 12f, 0, bobRoll + _strafeRoll);
+        }
+
+        // ================================================================ nişan yardımı (toxunma)
+        /// <summary>CoD Mobile tipli: (1) hədəf üzərində baxış yavaşlayır, (2) oyunçu hərəkət edəndə/atəş açanda nişan
+        /// hədəfi yumşaq izləyir, (3) nişan almağa başlayanda yaxın hədəfə tez çəkilir. Yalnız görünən, menzildəki zombilər.</summary>
+        Vector2 AimAssist(Vector2 look, bool ads, bool blocked)
+        {
+            bool startedAds = ads && !_wasAds; _wasAds = ads;
+            if (blocked || !GameSettings.AimAssist || !GameInput.UsingTouch && !Application.isEditor || _weapons == null) { _assistTarget = null; return look; }
+            var d = _weapons.CurrentDef;
+            var cam = Cam.transform;
+            if (Time.time >= _assistScanAt || _assistTarget == null || _assistTarget.IsDead)
+            {
+                _assistScanAt = Time.time + 0.1f;
+                _assistTarget = null;
+                float best = ads ? 14f : 9f, range = Mathf.Min(d.Range, 45f);
+                foreach (var z in BakuQuarantine.Zombies.ZombieAI.Active)
+                {
+                    if (z == null || z.IsDead) continue;
+                    var to = z.AimPoint - cam.position;
+                    float dist = to.magnitude;
+                    if (dist > range || dist < 0.5f) continue;
+                    float ang = Vector3.Angle(cam.forward, to);
+                    if (ang >= best) continue;
+                    if (Physics.Linecast(cam.position, z.AimPoint, Layers.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                    best = ang; _assistTarget = z;
+                }
+            }
+            var t = _assistTarget;
+            if (t == null) return look;
+            var dir = t.AimPoint - cam.position;
+            float yawTo = Mathf.DeltaAngle(_yaw, Quaternion.LookRotation(dir).eulerAngles.y);
+            float pitchTo = Mathf.DeltaAngle(_pitch, Quaternion.LookRotation(dir).eulerAngles.x);
+            float off = new Vector2(yawTo, pitchTo).magnitude;
+            // 3) nişan başlayanda çəkilmə (0.12 s ərzində fərqin ~75%-i)
+            if (startedAds && off < 14f) _snapUntil = Time.time + 0.12f;
+            if (Time.time < _snapUntil)
+            {
+                float k = 1f - Mathf.Exp(-Time.deltaTime * 22f);
+                look.x += yawTo * k; look.y -= pitchTo * k;
+                return look;
+            }
+            // 1) yavaşlama: nişan hədəfin üstündə/yanındadırsa barmaq hərəkəti zəifləyir
+            float near = ads ? 4.5f : 3.5f;
+            if (off < near) look *= Mathf.Lerp(ads ? 0.45f : 0.55f, 1f, off / near);
+            // 2) izləmə: oyunçu hərəkət edir, baxır və ya atəş açırsa hədəfə yumşaq çəkilmə (dərəcə/s, fərqlə mütənasib)
+            bool active = GameInput.Move.sqrMagnitude > 0.04f || look.sqrMagnitude > 0.0001f || GameInput.Fire;
+            if (active && off < (ads ? 8f : 6f))
+            {
+                float pull = (ads ? 9f : 5f) * Time.deltaTime * Mathf.Clamp01(off / 1.5f);
+                var v = new Vector2(yawTo, -pitchTo).normalized * Mathf.Min(pull, off);
+                look += v;
+            }
+            return look;
         }
 
         // ================================================================ interaktivlər / diriltmə

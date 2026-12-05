@@ -118,7 +118,17 @@ namespace BakuQuarantine.EditorGame
                 Vector3 focus = z != null ? z.transform.position + Vector3.up * 1.0f : ph.transform.position + Vector3.up * 1.2f;
                 Vector3 fwd = z != null ? z.transform.forward : ph.transform.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
                 var side = Vector3.Cross(Vector3.up, fwd.normalized);
-                _tpCam.transform.position = focus + side * 2.8f + fwd.normalized * 2.2f + Vector3.up * 0.6f;
+                // divara girməsin: bir neçə istiqamətdən ən açığını seç, maneə varsa kamera onun önünə çəkilir
+                Vector3 bestPos = focus + Vector3.up * 2f; float bestD = -1f;
+                foreach (var o in new[] { side * 2.8f + fwd.normalized * 2.2f, -side * 2.8f + fwd.normalized * 2.2f, fwd.normalized * 3.4f, side * 3f - fwd.normalized * 1.5f, -side * 3f - fwd.normalized * 1.5f })
+                {
+                    var off = o + Vector3.up * 0.6f;
+                    float dmax = off.magnitude, dd = dmax;
+                    if (Physics.SphereCast(focus, 0.25f, off.normalized, out var ch, dmax, Layers.EnvMask, QueryTriggerInteraction.Ignore)) dd = ch.distance - 0.1f;
+                    if (dd > bestD) { bestD = dd; bestPos = focus + off.normalized * Mathf.Max(0.8f, dd); }
+                    if (dd >= dmax - 0.01f) break;
+                }
+                _tpCam.transform.position = bestPos;
                 _tpCam.transform.LookAt(focus);
                 Grab(_tpCam, $"Shots/video/tp/f_{_frame:00000}.jpg");
                 _frame++;
