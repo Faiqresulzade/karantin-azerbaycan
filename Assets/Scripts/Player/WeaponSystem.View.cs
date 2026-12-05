@@ -11,6 +11,9 @@ namespace BakuQuarantine.Player
     {
         int _viewWeapon = -99; bool _viewUpg;
         Transform _view, _viewPivot, _muzzle, _knifeModel, _grenadeModel, _flashMesh;
+        // qoşa tapança (gücləndirilmiş Ko-9): sol əldə ikinci nüsxə, öz lüləsi, alovu və geri təpməsi
+        Transform _viewL, _muzzleL, _flashMeshL; Light _flashL;
+        float _kickL, _flashUntilL; bool _fireLeft, _viewGalva;
         Animator _viewAnim;
         FpArms _arms; bool _armsPistol;
         Light _flash;
@@ -27,9 +30,10 @@ namespace BakuQuarantine.Player
         void EnsureViewmodel()
         {
             int id = CurrentWeaponId; bool upg = CurrentUpgraded;
-            if (_view != null && _viewWeapon == id && _viewUpg == upg) return;
+            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewGalva == HasGalva.Value) return;
             if (_viewPivot != null) Destroy(_viewPivot.gameObject);
-            _viewWeapon = id; _viewUpg = upg;
+            _viewWeapon = id; _viewUpg = upg; _viewGalva = HasGalva.Value;
+            _viewL = null; _muzzleL = null; _flashMeshL = null; _flashL = null; _kickL = 0f;
             _arms = null;
             var d = Weapons.Get(id);
 
@@ -69,6 +73,26 @@ namespace BakuQuarantine.Player
                         if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.SetPose(pistolPose, false); _armsPistol = pistolPose; }
                     }
                 }
+                // BO2 qoşa tapança: gücləndirilmiş Ko-9 - sol əldə eyni model, sol əl onun tutacağında
+                if (upg && d.DualWieldUpg)
+                {
+                    _viewL = new GameObject("ViewmodelL_" + d.Key).transform;
+                    _viewL.SetParent(_viewPivot, false);
+                    var vl = Instantiate(model, _viewL, false);
+                    vl.transform.localPosition = Vector3.zero; vl.transform.localRotation = Quaternion.identity;
+                    foreach (var cl in vl.GetComponentsInChildren<Collider>()) Destroy(cl);
+                    foreach (var rr in vl.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    foreach (var an in vl.GetComponentsInChildren<Animator>()) an.enabled = false;
+                    if (!imported) Recolor(vl, tint, upg);
+                    AddCamo(vl);
+                    foreach (var tr in vl.GetComponentsInChildren<Transform>(true)) if (tr.name == "Muzzle" || tr.name == "muzzle") { _muzzleL = tr; break; }
+                    if (_arms != null && _wGripR != null)
+                    {
+                        var gl2 = new GameObject("GripL2").transform; gl2.SetParent(_viewL, false);
+                        gl2.localPosition = _wGripR.localPosition;
+                        _arms.GripL = gl2;
+                    }
+                }
             }
             else
             {
@@ -100,11 +124,34 @@ namespace BakuQuarantine.Player
             _flash.shadows = LightShadows.None; _flash.enabled = false;
             flashQuad.SetActive(false);
             _flashMesh = flashQuad.transform;
+            if (_viewL != null)
+            {
+                if (_muzzleL == null)
+                {
+                    _muzzleL = new GameObject("MuzzleL").transform; _muzzleL.SetParent(_viewL, false);
+                    _muzzleL.localPosition = _view.InverseTransformPoint(_muzzle.position);
+                }
+                _flashMeshL = Instantiate(flashQuad, _muzzleL, false).transform;
+                var lfl = new GameObject("FlashL"); lfl.transform.SetParent(_muzzleL, false);
+                _flashL = lfl.AddComponent<Light>();
+                _flashL.type = LightType.Point; _flashL.range = 6f; _flashL.intensity = 3f; _flashL.color = _flash.color;
+                _flashL.shadows = LightShadows.None; _flashL.enabled = false;
+            }
 
             // bıçaq və qumbara (görünüşdə ayrıca, animasiya ilə çıxır)
             // real modellər (Resources/Weapons/Equip): bıçaq tiyəsi +Z, qumbara ~9 sm; yoxdursa primitiv
             _knifeModel = new GameObject("Knife").transform; _knifeModel.SetParent(_viewPivot, false);
-            if (!AttachEquip(_knifeModel, "knife", new Vector3(0, 0, 0.1f)))
+            if (_viewGalva)
+            {
+                // elektrik kasteti: model (Weapons/Equip/knuckles) yoxdursa dörd halqa; mavi parıltı
+                if (!AttachEquip(_knifeModel, "knuckles", Vector3.zero))
+                    for (int i = 0; i < 4; i++)
+                        PartOn(_knifeModel, PrimitiveType.Cylinder, new Vector3(0f, 0f, -0.033f + i * 0.022f), new Vector3(0.024f, 0.006f, 0.024f), new Color(0.78f, 0.62f, 0.3f), Quaternion.Euler(0, 0, 90), false, 0.85f);
+                var glow = new GameObject("GalvaGlow").AddComponent<Light>();
+                glow.transform.SetParent(_knifeModel, false);
+                glow.type = LightType.Point; glow.range = 1.3f; glow.intensity = 2.2f; glow.color = new Color(0.4f, 0.7f, 1f); glow.shadows = LightShadows.None;
+            }
+            else if (!AttachEquip(_knifeModel, "knife", new Vector3(0, 0, 0.1f)))
             {
                 PartOn(_knifeModel, PrimitiveType.Cube, new Vector3(0, 0, 0.12f), new Vector3(0.012f, 0.03f, 0.2f), HasBowie.Value ? new Color(0.75f, 0.75f, 0.78f) : new Color(0.55f, 0.56f, 0.58f), Quaternion.identity, false, 0.8f);
                 PartOn(_knifeModel, PrimitiveType.Cube, new Vector3(0, 0, -0.02f), new Vector3(0.025f, 0.035f, 0.1f), new Color(0.12f, 0.08f, 0.05f), Quaternion.identity, false, 0.1f);
@@ -148,6 +195,7 @@ namespace BakuQuarantine.Player
             if (_viewPivot == null) return;
             float dt = Time.deltaTime;
             _kick = Mathf.MoveTowards(_kick, 0f, dt * 6f);
+            _kickL = Mathf.MoveTowards(_kickL, 0f, dt * 6f);
             bool sprint = _motor != null && _motor.IsSprinting;
             float move = _motor != null ? _motor.MoveAmount : 0f;
             // qaçışa yumşaq keçid (əvvəl silah bir kadrda 28° fırlanırdı, qollar ayrı pozaya keçib qırılırdı)
@@ -155,7 +203,9 @@ namespace BakuQuarantine.Player
             float sb = Mathf.SmoothStep(0f, 1f, _sprintBlend);
             _bobPhase += dt * Mathf.Lerp(8f, 12f, sb) * Mathf.Max(0.15f, move);
 
-            var hip = new Vector3(0.2f, -0.2f, 0.42f); var ads = new Vector3(0f, -0.11f, 0.3f);
+            bool dual = _viewL != null;      // qoşa tapança: nişanda da mərkəzə gəlmir, iki silah yan-yana
+            var hip = dual ? new Vector3(0.17f, -0.19f, 0.4f) : new Vector3(0.2f, -0.2f, 0.42f);
+            var ads = dual ? new Vector3(0.12f, -0.15f, 0.36f) : new Vector3(0f, -0.11f, 0.3f);
             var pos = Vector3.Lerp(hip, ads, _adsBlend) + new Vector3(0, 0, -_kick * 0.06f);
             float bobAmp = (1f - _adsBlend * 0.85f) * move;
             pos += new Vector3(Mathf.Sin(_bobPhase) * 0.012f, Mathf.Abs(Mathf.Cos(_bobPhase)) * 0.01f, 0) * bobAmp;
@@ -181,8 +231,17 @@ namespace BakuQuarantine.Player
                 if (knifeVis)
                 {
                     float a = Mathf.Sin(k * Mathf.PI);
-                    _knifeModel.localPosition = new Vector3(0.12f - 0.2f * k, -0.12f + 0.05f * a, 0.25f + 0.18f * a);
-                    _knifeModel.localRotation = Quaternion.Euler(10f, -60f + 120f * k, -20f);
+                    if (_viewGalva)
+                    {
+                        // kastet: düz irəli yumruq (halqalar sırası üfüqi)
+                        _knifeModel.localPosition = new Vector3(0.1f - 0.07f * a, -0.13f + 0.05f * a, 0.2f + 0.32f * a);
+                        _knifeModel.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    }
+                    else
+                    {
+                        _knifeModel.localPosition = new Vector3(0.12f - 0.2f * k, -0.12f + 0.05f * a, 0.25f + 0.18f * a);
+                        _knifeModel.localRotation = Quaternion.Euler(10f, -60f + 120f * k, -20f);
+                    }
                 }
             }
             // qumbara
@@ -209,10 +268,21 @@ namespace BakuQuarantine.Player
             UpdateBottle(du, drinking);
             _view.localPosition = pos;
             _view.localRotation = rot;
+            if (_viewL != null)
+            {
+                // sol tapança: sağın güzgü yerində, öz geri təpməsi ilə
+                _viewL.localPosition = new Vector3(-pos.x, pos.y, pos.z + (_kick - _kickL) * 0.06f);
+                var rotL = Quaternion.Euler(-_kickL * 6f, 0f, 0f);
+                if (sb > 0f) rotL *= Quaternion.Euler(22f * sb, 12f * sb, -16f * sb);
+                _viewL.localRotation = rotL;
+            }
 
             bool flashOn = Time.time < _flashUntil;
             if (_flash && _flash.enabled != flashOn) _flash.enabled = flashOn;
             if (_flashMesh && _flashMesh.gameObject.activeSelf != flashOn) _flashMesh.gameObject.SetActive(flashOn);
+            bool flashOnL = Time.time < _flashUntilL;
+            if (_flashL && _flashL.enabled != flashOnL) _flashL.enabled = flashOnL;
+            if (_flashMeshL && _flashMeshL.gameObject.activeSelf != flashOnL) _flashMeshL.gameObject.SetActive(flashOnL);
 
             if (_arms != null) _arms.SetPose(_armsPistol, false);   // qollar həmişə nişan pozasında - qaçışı silahın hərəkəti + IK verir
             if (_viewAnim)
@@ -344,6 +414,7 @@ namespace BakuQuarantine.Player
 
         void EjectShell(WeaponDef d)
         {
+            if (d.Ballistic) return;
             var (key, len) = ShellFor(d);
             if (key == null || _view == null || _ctrl == null) return;
             var mesh = ShellMesh(key);
@@ -520,6 +591,42 @@ namespace BakuQuarantine.Player
                     if (_tracers[i] != null && _tracers[i].enabled && now >= _tracerUntil[i]) _tracers[i].enabled = false;
             }
             void OnDestroy() { if (_fxRoot == gameObject) _fxRoot = null; }
+        }
+
+        // ---------------------------------------------------------------- atılan bıçaq: tiyə uçur, divara sancılır
+        static void BladeFx(Vector3 a, Vector3 b)
+        {
+            var go = new GameObject("FlyingBlade");
+            var dir = b - a; if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
+            go.transform.SetPositionAndRotation(a, Quaternion.LookRotation(dir));
+            if (!AttachEquip(go.transform, "knife", Vector3.zero))
+            {
+                PartOn(go.transform, PrimitiveType.Cube, new Vector3(0, 0, 0.08f), new Vector3(0.012f, 0.03f, 0.16f), new Color(0.6f, 0.62f, 0.65f), Quaternion.identity, false, 0.8f);
+                PartOn(go.transform, PrimitiveType.Cube, new Vector3(0, 0, -0.03f), new Vector3(0.022f, 0.03f, 0.06f), new Color(0.1f, 0.1f, 0.1f), Quaternion.identity, false, 0.1f);
+            }
+            go.AddComponent<FlyingBlade>().Init(a, b);
+        }
+
+        sealed class FlyingBlade : MonoBehaviour
+        {
+            Vector3 _a, _b; float _t0, _dur; bool _landed;
+            public void Init(Vector3 a, Vector3 b) { _a = a; _b = b; _t0 = Time.time; _dur = Mathf.Max(0.03f, Vector3.Distance(a, b) / 70f); }
+            void Update()
+            {
+                if (_landed) return;
+                float t = Mathf.Clamp01((Time.time - _t0) / _dur);
+                transform.position = Vector3.Lerp(_a, _b, t);
+                if (t < 1f) return;
+                _landed = true;
+                var dir = (_b - _a).normalized;
+                // divara/yerə dəydisə 8 s sancılı qalır; zombiyə dəydisə (bədənə girdi) yox olur
+                if (Physics.Raycast(_b - dir * 0.4f, dir, out var h, 0.8f, Layers.EnvMask, QueryTriggerInteraction.Ignore))
+                {
+                    transform.position = h.point - dir * 0.11f;
+                    Destroy(gameObject, 8f);
+                }
+                else Destroy(gameObject);
+            }
         }
 
         static bool AttachEquip(Transform parent, string key, Vector3 pos)

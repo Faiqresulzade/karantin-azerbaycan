@@ -94,7 +94,7 @@ namespace BakuQuarantine.Core
         public static AudioClip WeaponSound(WeaponDef d, string kind)
         {
             if (d == null) return null;
-            var c = RandomSound($"Weapons/{d.Key}/{kind}") ?? RandomSound($"Weapons/_{d.Class}/{kind}");
+            var c = RandomSound($"Weapons/{d.Key}/{kind}") ?? RandomSound($"Weapons/_{d.SoundAs}/{kind}");
             if (c == null && kind == "Fire3p") c = WeaponSound(d, "Fire");
             return c;
         }

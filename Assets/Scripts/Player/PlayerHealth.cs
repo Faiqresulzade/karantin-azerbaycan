@@ -169,6 +169,13 @@ namespace BakuQuarantine.Player
             GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(_savedSlots[0], _savedSlots[1], _savedSlots[2], _savedUpg);
         }
 
+        /// <summary>Diriltmə Bıçağı (gücləndirilmiş atılan bıçaq): yıxılmış yoldaş uzaqdan dərhal dirilir.</summary>
+        public void ServerReviveBy(PlayerHealth by)
+        {
+            if (!IsServer || !IsDowned) return;
+            Revive(by);
+        }
+
         void Revive(PlayerHealth by)
         {
             Life.Value = LifeState.Alive;

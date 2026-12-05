@@ -277,7 +277,7 @@ namespace BakuQuarantine.EditorImport
             const string mk2 = "Assets/Imported/Weapons/ChamferZone/WPN_MK2Grenade.FBX";
             bool hasMk2 = AssetDatabase.LoadAssetAtPath<GameObject>(mk2) != null;
             if (hasMk2) n += WrapPrefab(mk2, "Weapons/Equip/frag", Vector3.zero, Vector3.zero, 1f, null, true, 0.115f, true);
-            foreach (var key in new[] { "frag", "knife", "decoy" })
+            foreach (var key in new[] { "frag", "knife", "decoy", "knuckles" })
             {
                 if (key == "frag" && hasMk2) continue;
                 var it = cat?.weapons?.FirstOrDefault(x => x.key == key);

@@ -1,5 +1,5 @@
 {
- "_doc": "Silahlar, bıçaq, qumbara, sirena və birinci şəxs qollar (Sketchfab, hamısı CC-BY 4.0; 2026-12-04 Chrome-da seçildi, lisenziya API ilə yoxlandı). CI: ci/blender.trigger weapons=1 -> fetch_assets.py --catalog tools/assets/weapons.json + tools/blender/import_weapons.py. len = real ümumi uzunluq (m), 0 = olduğu kimi. Əl ilə düzəliş (preview/weapons/_sheet.png-ə bax): flip (ön/arxa), upside (alt/üst), rot [x,y,z] dərəcə (avtomatikdən əvvəl), cluster (vitrin modellərində yalnız ən böyük hissə: məs. yanında güllələr), dropEnclosing (hamısını əhatə edən fon kürəsini at), round (yuvarlaq: qumbara, sirena).",
+ "_doc": "Silahlar, bıçaq, qumbara, sirena və birinci şəxs qollar (Sketchfab, hamısı CC-BY 4.0; 2026-12-04 Chrome-da seçildi; 2026-12-05 yeni 9 model API ilə seçildi, lisenziya API ilə yoxlandı). CI: ci/blender.trigger weapons=1 -> fetch_assets.py --catalog tools/assets/weapons.json + tools/blender/import_weapons.py. len = real ümumi uzunluq (m), 0 = olduğu kimi. Əl ilə düzəliş (preview/weapons/_sheet.png-ə bax): flip (ön/arxa), upside (alt/üst), rot [x,y,z] dərəcə (avtomatikdən əvvəl), cluster (vitrin modellərində yalnız ən böyük hissə: məs. yanında güllələr), dropEnclosing (hamısını əhatə edən fon kürəsini at), round (yuvarlaq: qumbara, sirena).",
  "items": [
   {
    "name": "Pistol1911",
@@ -242,6 +242,106 @@
    "license": "CC-BY-4.0",
    "len": 0,
    "maxTris": 8000
+  },
+  {
+   "name": "ShotgunSaiga",
+   "key": "qobustan",
+   "source": "sketchfab",
+   "uid": "2bd3f94f5ba34188a7dfb02fe45445c1",
+   "title": "KOMRAD 12 SAIGA 12",
+   "author": "Danya (@dsamuta)",
+   "license": "CC-BY-4.0",
+   "len": 0.9,
+   "maxTris": 30000
+  },
+  {
+   "name": "RifleFamas",
+   "key": "sirvan",
+   "source": "sketchfab",
+   "uid": "7d35e14ad8874d148ce9cc46e5765a6b",
+   "title": "FAMAS",
+   "author": "Frostoise (@Frostoise)",
+   "license": "CC-BY-4.0",
+   "len": 0.757,
+   "maxTris": 30000
+  },
+  {
+   "name": "LmgM249",
+   "key": "lenkeran",
+   "source": "sketchfab",
+   "uid": "75cacc16a52640c7adb100d7294da244",
+   "title": "M249 light machine gun",
+   "author": "AK (@skaf13)",
+   "license": "CC-BY-4.0",
+   "len": 1.0,
+   "maxTris": 20000
+  },
+  {
+   "name": "SniperM82",
+   "key": "susa",
+   "source": "sketchfab",
+   "uid": "69d12bfd535248838e245afb66f94836",
+   "title": "Barrett M82 .50 BMG sniper rifle.",
+   "author": "Aid (@aid2901)",
+   "license": "CC-BY-4.0",
+   "len": 1.45,
+   "maxTris": 40000
+  },
+  {
+   "name": "PistolB93",
+   "key": "xinaliq",
+   "source": "sketchfab",
+   "uid": "f1e3734ed6a049a48ead5ef840772f5d",
+   "title": "B93 burst",
+   "author": "TORI106 (@TORI106)",
+   "license": "CC-BY-4.0",
+   "len": 0.24,
+   "maxTris": 15000
+  },
+  {
+   "name": "RevolverBFR",
+   "key": "hakim",
+   "source": "sketchfab",
+   "uid": "181bf675a15d499da7387c4d1431c0f9",
+   "title": "Magnum Research BFR .410 5\"",
+   "author": "White-Horse (@white-horse)",
+   "license": "CC-BY-4.0",
+   "len": 0.3,
+   "maxTris": 15000
+  },
+  {
+   "name": "LauncherMGL",
+   "key": "goygol",
+   "source": "sketchfab",
+   "uid": "01361ceb1af44bd0b3630f3ed9fd2f41",
+   "title": "Grenade launcher - Milkor MGL",
+   "author": "Valo (@Valo__)",
+   "license": "CC-BY-4.0",
+   "len": 0.8,
+   "maxTris": 30000
+  },
+  {
+   "name": "KnifeBallistic",
+   "key": "balistik",
+   "source": "sketchfab",
+   "uid": "63609be908294998847daf0e9e914c5e",
+   "title": "Balistic Knife",
+   "author": "TiSzma (@TiSzma)",
+   "license": "CC-BY-4.0",
+   "len": 0.31,
+   "maxTris": 20000
+  },
+  {
+   "name": "KnuckleDusters",
+   "key": "knuckles",
+   "source": "sketchfab",
+   "uid": "7d4e69caea6b42a49d3db76ef2494228",
+   "title": "Knuckle Dusters",
+   "author": "vmatthew (@vmatthew)",
+   "license": "CC-BY-4.0",
+   "len": 0.11,
+   "maxTris": 10000,
+   "cluster": true
   }
  ]
 }

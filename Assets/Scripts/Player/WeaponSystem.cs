@@ -24,6 +24,8 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<int> Active = new NetworkVariable<int>(0, AllR, OwnerW);
         public readonly NetworkVariable<int> UpgradeMask = new NetworkVariable<int>(0, AllR, OwnerW);
         public readonly NetworkVariable<bool> HasBowie = new NetworkVariable<bool>(false, AllR, OwnerW);
+        /// <summary>Elektrik kasteti (BO2 Galvaknuckles, divardan 6000): bıçaq zərbəsi 3000 + elektrik, yaxındakıları sərsəmlədir.</summary>
+        public readonly NetworkVariable<bool> HasGalva = new NetworkVariable<bool>(false, AllR, OwnerW);
         public readonly NetworkVariable<int> Lethal = new NetworkVariable<int>(GameConfig.StartGrenades, AllR, OwnerW);
         public readonly NetworkVariable<int> Tactical = new NetworkVariable<int>(0, AllR, OwnerW);
         // BO2 avadanlığı: öldürücü növü (0 qumbara, 1 Semtex), taktiki növü (0 sirena, 1 EMP), Claymore minaları
@@ -210,6 +212,9 @@ namespace BakuQuarantine.Player
         [Rpc(SendTo.Owner)]
         public void GrantBowieRpc() => HasBowie.Value = true;
 
+        [Rpc(SendTo.Owner)]
+        public void GrantGalvaRpc() => HasGalva.Value = true;
+
         /// <summary>Yıxıldı: Dəvə Yükünün 3-cü silahı itir; solo + Dirilmə İçkisi -> gücləndirilmiş tapança.</summary>
         [Rpc(SendTo.Owner)]
         public void DownedRpc(bool soloQuickRevive)
@@ -239,7 +244,7 @@ namespace BakuQuarantine.Player
             Refill(startWeapon, false);
             if (resetEquipment)
             {
-                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; HasBowie.Value = false;
+                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; HasBowie.Value = false; HasGalva.Value = false;
                 LethalKind.Value = 0; TacticalKind.Value = 0; HasClaymore.Value = false; Mines.Value = 0;
             }
             _reloadEnd = 0; _cooking = false;
@@ -338,7 +343,7 @@ namespace BakuQuarantine.Player
             bool held = GameInput.Fire;
             bool auto = GameInput.AutoFire && GameInput.UsingTouch && AimOnTarget;
             bool want = (held || auto) && !busy && !IsReloading && a.clip > 0 && !_motor.IsSprinting;
-            float rate = d.FireRate * Perks.FireRateMul(perks);
+            float rate = d.FireRate * Perks.FireRateMul(perks) * (_viewL != null ? 1.6f : 1f);     // qoşa tapança: iki lülə növbə ilə
             switch (d.Mode)
             {
                 case FireMode.Auto:
@@ -448,22 +453,54 @@ namespace BakuQuarantine.Player
 
             // yerli effektlər
             OnFiredAnim();
-            { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.Class), fc != null ? 0.85f : d.Class == WeaponClass.Shotgun ? 0.9f : 0.7f); }
+            if (d.Ballistic) ProcAudio.PlayUi(ProcAudio.BladeLaunch(), 0.85f);
+            else { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), fc != null ? 0.85f : d.SoundAs == WeaponClass.Shotgun ? 0.9f : 0.7f); }
             FireTailAndShell(d);
             if (upg && !d.IsWonder) ProcAudio.PlayUi(ProcAudio.UpgradeShot(), 0.26f);
-            _flashUntil = Time.time + 0.05f;
-            _kick = Mathf.Min(1f, _kick + 0.5f);
+            // qoşa tapança: növbə ilə sol/sağ - alov, geri təpmə və iz həmin lülədən
+            bool leftShot = false;
+            if (_viewL != null) { _fireLeft = !_fireLeft; leftShot = _fireLeft; }
+            if (leftShot) { _flashUntilL = Time.time + 0.05f; _kickL = Mathf.Min(1f, _kickL + 0.5f); }
+            else { _flashUntil = Time.time + 0.05f; _kick = Mathf.Min(1f, _kick + 0.5f); }
             float rec = d.Recoil * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
             _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
-            Tracer(_muzzle ? _muzzle.position : cam.position, lastEnd, d.IsWonder, d.Tint);
+            var mzl = leftShot && _muzzleL != null ? _muzzleL : _muzzle;
+            var src = mzl ? mzl.position : cam.position;
+            if (d.Ballistic) BladeFx(src, lastEnd); else Tracer(src, lastEnd, d.IsWonder, d.Tint);
+            if (d.Ballistic && upg) TryReviveShot(cam);
             FireFxRpc(cam.position, lastEnd, d.Id);
+        }
+
+        /// <summary>Diriltmə Bıçağı: nişan xəttində (6°, 35 m, görünən) yıxılmış yoldaş varsa server onu dərhal diriltir.</summary>
+        void TryReviveShot(Transform cam)
+        {
+            foreach (var p in PlayerHealth.All)
+            {
+                if (p == null || p == _health || !p.IsDowned) continue;
+                var at = p.transform.position + Vector3.up * 0.4f;
+                var to = at - cam.position;
+                if (to.magnitude > 35f || Vector3.Angle(cam.forward, to) > 6f) continue;
+                if (Physics.Linecast(cam.position, at, Layers.EnvMask, QueryTriggerInteraction.Ignore)) continue;
+                ReviveShotRpc(p.NetworkObject);
+                return;
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReviveShotRpc(NetworkObjectReference target)
+        {
+            if (!target.TryGet(out var no) || _health == null || !_health.IsAlive) return;
+            var p = no.GetComponent<PlayerHealth>();
+            if (p == null || p == _health || !p.IsDowned || !IsUpgraded(Weapons.UcanBicaq)) return;
+            if (Vector3.Distance(p.transform.position, transform.position) > 40f) return;
+            p.ServerReviveBy(_health);
         }
 
         // ---- atəşin "çəkisi": dar küçədə əks-səda (uzaq 3p səsi gecikmə ilə), gilizin daşa düşməsi, divara dəyən güllə
         AudioClip _tailClip; float _shellSoundNext, _impactSoundNext;
         void FireTailAndShell(WeaponDef d)
         {
-            if (d.IsWonder) return;
+            if (d.IsWonder || d.Ballistic) return;
             _tailClip = ArtLibrary.WeaponSound(d, "Fire3p");
             if (_tailClip != null) Invoke(nameof(PlayTail), 0.07f + Random.Range(0f, 0.04f));
             if (d.Class != WeaponClass.Shotgun && d.Class != WeaponClass.Launcher && Time.time >= _shellSoundNext)
@@ -545,7 +582,8 @@ namespace BakuQuarantine.Player
         void FireFxRpc(Vector3 from, Vector3 to, int weaponId)
         {
             var d = Weapons.Get(weaponId);
-            { var fc = ArtLibrary.WeaponSound(d, "Fire3p"); ProcAudio.PlayAt(fc != null ? fc : ProcAudio.Gunshot(d.Class), from, 0.8f, 70f); }
+            if (d.Ballistic) { ProcAudio.PlayAt(ProcAudio.BladeLaunch(), from, 0.8f, 30f); BladeFx(from + (to - from).normalized * 0.8f, to); return; }
+            { var fc = ArtLibrary.WeaponSound(d, "Fire3p"); ProcAudio.PlayAt(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), from, 0.8f, 70f); }
             Tracer(from + (to - from).normalized * 0.8f, to, d.IsWonder, d.Tint);
         }
     }

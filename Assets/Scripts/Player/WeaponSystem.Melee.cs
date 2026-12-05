@@ -63,7 +63,16 @@ namespace BakuQuarantine.Player
             if (z == null || z.IsDead || !_health.IsAlive) return;
             if (Vector3.Distance(z.transform.position, transform.position) > GameConfig.KnifeLungeRange + 1.5f) return;
             float dmg = HasBowie.Value ? GameConfig.BowieDamage : GameConfig.KnifeDamage;
-            Combat.DamageZombie(z, dmg, OwnerClientId, zone, DamageKind.Melee);
+            if (CurrentDef.Ballistic) dmg = Mathf.Max(dmg, GameConfig.BowieDamage);      // atılan bıçaq əldədirsə zərbə Xəncər qədər
+            bool galva = HasGalva.Value;
+            if (galva) dmg = Mathf.Max(dmg, GameConfig.GalvaDamage);
+            bool killed = Combat.DamageZombie(z, dmg, OwnerClientId, zone, DamageKind.Melee);
+            if (!galva) return;
+            // elektrik kasteti: qığılcım, sağ qalanı və yanındakıları sərsəmlədir (BO2 kimi geri itələyir)
+            BakuQuarantine.Networking.GameStateManager.Instance?.ShockFxRpc(z.AimPoint, 1.1f);
+            if (!killed) z.ServerStun(1.0f);
+            foreach (var o in ZombieAI.Active)
+                if (o != null && o != z && !o.IsDead && Vector3.Distance(o.transform.position, z.transform.position) < 1.8f) o.ServerStun(0.7f);
         }
     }
 }

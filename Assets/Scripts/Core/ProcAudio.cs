@@ -74,6 +74,9 @@ namespace BakuQuarantine.Core
             return (Mathf.Sin(2 * Mathf.PI * f * t) + r * 0.15f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.22f)) * 0.55f;
         });
 
+        /// <summary>Atılan bıçaq: yay zərbəsi (boğuq tıqqıltı + metal cingilti).</summary>
+        public static AudioClip BladeLaunch() => Make("blade", 0.3f, (t, r) =>
+            Mathf.Sin(2 * Mathf.PI * 170 * t) * Mathf.Exp(-t * 32) * 0.6f + r * 0.3f * Mathf.Exp(-t * 70) + Mathf.Sin(2 * Mathf.PI * 1450 * t) * Mathf.Exp(-t * 16) * 0.14f);
         /// <summary>Partlayan zombinin fitili: fısıltı + yüksələn ton (0.9 s).</summary>
         public static AudioClip Fuse() => Make("fuse", 0.9f, (t, r) =>
             r * 0.22f * (0.6f + 0.4f * Mathf.Sin(2 * Mathf.PI * 30 * t)) + Mathf.Sin(2 * Mathf.PI * (300f + 900f * t) * t) * 0.2f * (t / 0.9f));
@@ -159,7 +162,7 @@ namespace BakuQuarantine.Core
             EnsurePool();
             foreach (WeaponClass wc in System.Enum.GetValues(typeof(WeaponClass))) Gunshot(wc);
             for (int v = 0; v < 3; v++) Groan(v);
-            Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli(); Fuse();
+            Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli(); Fuse(); BladeLaunch();
             UiMove(); UiSelect(); UiBack();
         }
     }

@@ -237,6 +237,7 @@ namespace BakuQuarantine.Core
             { "buy", new[] { "Al", "Buy" } },
             { "ammo", new[] { "Patron", "Ammo" } },
             { "bowie", new[] { "Xəncər", "Dagger" } },
+            { "galva", new[] { "Elektrik Kastet", "Shock Knuckles" } },
             { "box", new[] { "Sirli Qutu", "Mystery Box" } },
             { "take", new[] { "Götür", "Take" } },
             { "upgrade", new[] { "Gücləndir", "Upgrade" } },

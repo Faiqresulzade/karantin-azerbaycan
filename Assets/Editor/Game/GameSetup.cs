@@ -40,7 +40,7 @@ namespace BakuQuarantine.EditorGame
         class MapLayout
         {
             public string Key, Scene;
-            public (int weapon, float f)[] WallBuys;            // weapon -1 = Xəncər (Bowie), -2 = Claymore, -3 = Semtex
+            public (int weapon, float f)[] WallBuys;            // weapon -1 = Xəncər (Bowie), -2 = Claymore, -3 = Semtex, -4 = elektrik kasteti
             public (int perk, float f, int gen)[] PerkPlan;      // gen: 0/1 generator, -1 gücsüz
             public (float f, bool start)[] Boxes;
             public float Pap = 0.955f;
@@ -57,7 +57,7 @@ namespace BakuQuarantine.EditorGame
             {
                 Key = "icherisheher", Scene = "Assets/Scenes/02_Map_Icherisheher.unity",
                 WallBuys = new[] { (Weapons.Qala14, 0.05f), (Weapons.Olimp, 0.09f), (Weapons.Simsek, 0.33f), (Weapons.Baki74, 0.42f),
-                                   (Weapons.Sahdag, 0.56f), (Weapons.Abseron, 0.66f), (-1, 0.47f), (-2, 0.30f), (-3, 0.80f) },
+                                   (Weapons.Sahdag, 0.56f), (Weapons.Abseron, 0.66f), (-1, 0.47f), (-2, 0.30f), (-3, 0.80f), (-4, 0.64f) },
                 PerkPlan = new[]
                 {
                     (Perks.Revive, 0.12f, -1), (Perks.Armor, 0.21f, 0), (Perks.Speed, 0.26f, 0), (Perks.DoubleTap, 0.37f, 0),
@@ -74,7 +74,7 @@ namespace BakuQuarantine.EditorGame
                 // 28 May: zona 1 küçə, zona 2 metro meydanı + Vağzal meydanı, zona 3 vağzal və perronlar (qatarla evakuasiya)
                 Key = "may28", Scene = "Assets/Scenes/03_Map_28May.unity",
                 WallBuys = new[] { (Weapons.Olimp, 0.06f), (Weapons.Qala14, 0.14f), (Weapons.Simsek, 0.36f), (Weapons.Sahdag, 0.44f),
-                                   (Weapons.Baki74, 0.58f), (Weapons.Abseron, 0.74f), (-1, 0.52f), (-2, 0.20f), (-3, 0.66f) },
+                                   (Weapons.Baki74, 0.58f), (Weapons.Abseron, 0.74f), (-1, 0.52f), (-2, 0.20f), (-3, 0.66f), (-4, 0.60f) },
                 PerkPlan = new[]
                 {
                     (Perks.Revive, 0.10f, -1), (Perks.Armor, 0.33f, 0), (Perks.Speed, 0.39f, 0), (Perks.DoubleTap, 0.47f, 0),
@@ -658,9 +658,20 @@ namespace BakuQuarantine.EditorGame
         // ================================================================ interaktivlərin qurulması
         static void WallBuy(Transform parent, float f, int weaponId)
         {
-            bool bowie = weaponId == -1, claymore = weaponId == -2, semtex = weaponId == -3;
-            var t = Spot(parent, bowie ? "I_Wall_Bowie" : claymore ? "I_Wall_Claymore" : semtex ? "I_Wall_Semtex" : $"I_Wall_{Weapons.Get(weaponId).Key}", f);
+            bool bowie = weaponId == -1, claymore = weaponId == -2, semtex = weaponId == -3, galva = weaponId == -4;
+            var t = Spot(parent, bowie ? "I_Wall_Bowie" : claymore ? "I_Wall_Claymore" : semtex ? "I_Wall_Semtex" : galva ? "I_Wall_Galva" : $"I_Wall_{Weapons.Get(weaponId).Key}", f);
             Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.02f), new Vector3(1.5f, 0.75f, 0.04f), M["BoardDark"]);
+            if (galva)
+            {
+                // təbaşir çertyoju: kastet (dörd halqa + ovuc tutacağı) və ildırım
+                for (int i = 0; i < 4; i++)
+                    Part(t, "ChalkRing" + i, PrimitiveType.Cylinder, new Vector3(-0.18f + i * 0.12f, 1.56f, 0.05f), new Vector3(0.1f, 0.005f, 0.1f), M["Chalk"], Quaternion.Euler(90f, 0f, 0f));
+                Part(t, "ChalkGrip", PrimitiveType.Cube, new Vector3(0f, 1.44f, 0.05f), new Vector3(0.46f, 0.07f, 0.01f), M["Chalk"]);
+                Part(t, "ChalkBolt", PrimitiveType.Cube, new Vector3(0.32f, 1.62f, 0.05f), new Vector3(0.04f, 0.2f, 0.01f), M["Chalk"], Quaternion.Euler(0f, 0f, 25f));
+                var gv = t.gameObject.AddComponent<WallBuy>();
+                gv.WeaponId = -1; gv.Bowie = false; gv.Equip = 3; gv.Cost = GameConfig.GalvaCost;
+                return;
+            }
             string name; int cost; float len;
             if (claymore || semtex)
             {

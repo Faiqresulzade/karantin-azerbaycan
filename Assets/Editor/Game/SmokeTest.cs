@@ -512,6 +512,34 @@ namespace BakuQuarantine.EditorGame
                     int alive0 = ZombieAI.Active.Count(z => z != null && !z.IsDead);
                     if (_specials != null) foreach (var z in _specials) if (z != null && !z.IsDead) z.ServerDamage(1e7f, ulong.MaxValue, HitZone.Torso, DamageKind.Bullet);
                     Debug.Log($"[BQ-TEST] Xüsusi düşmənlər öldürüldü: canlı {alive0} -> {ZombieAI.Active.Count(z => z != null && !z.IsDead)}");
+                    // silah çeşidi: yeni silahların modelləri, qoşa tapança (gücləndirilmiş Ko-9), elektrik kasteti
+                    foreach (var wid in new[] { Weapons.Qobustan, Weapons.Sirvan, Weapons.Lenkeran, Weapons.Susa, Weapons.Xinaliq, Weapons.Hakim, Weapons.Goygol, Weapons.UcanBicaq })
+                    {
+                        var wd = Weapons.Get(wid);
+                        Debug.Log($"[BQ-TEST] Silah {wd.Key}: model {(ArtLibrary.HasImportedView(wd) ? "var" : "YOX")}, sandıqda {(Maps.Current.InBox(wd) ? "bəli" : "xeyr")}");
+                    }
+                    weap.HasGalva.Value = true;
+                    weap.GrantWeaponRpc(Weapons.Ko9, true);
+                    _step = 50; _mark = T;
+                    break;
+                }
+                case 50 when T - _mark > 1.0:
+                {
+                    var cam5 = ph.GetComponent<MobileFPSController>()?.Cam;
+                    var leftGun = cam5 != null ? cam5.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "ViewmodelL_ko9") : null;
+                    Check(weap.CurrentWeaponId == Weapons.Ko9 && weap.CurrentUpgraded, "Gücləndirilmiş Ko-9 əldə");
+                    Check(leftGun != null, "Qoşa tapança: sol əldə ikinci Ko-9");
+                    // elektrik kasteti: qarşıya köçürülən zombiyə zərbə (kamera həmin kadrda ona yönəldilir)
+                    var zg = ZombieAI.Active.FirstOrDefault(z => z != null && !z.IsDead && !z.IsBoss);
+                    if (zg != null && cam5 != null)
+                    {
+                        var fw = cam5.transform.forward; fw.y = 0; fw.Normalize();
+                        zg.ServerRelocate(ph.transform.position + fw * 1.4f, null);
+                        cam5.transform.rotation = Quaternion.LookRotation(zg.AimPoint - cam5.transform.position);
+                        var knife = typeof(WeaponSystem).GetMethod("TryKnife", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                        knife?.Invoke(weap, null);
+                        Debug.Log($"[BQ-TEST] Elektrik kasteti zərbəsi: zombi {(zg.IsDead ? "öldü" : "sağ (can " + zg.Health.ToString("0") + ")")}");
+                    }
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
                     _step = 30; _mark = T;
                     break;

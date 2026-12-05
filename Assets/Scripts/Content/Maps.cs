@@ -32,7 +32,7 @@ namespace BakuQuarantine.Core
         public string BossName => Loc.IsEnglish ? BossNameEn : BossNameAz;
         public CharacterDef[] Crew => Characters.All.Where(c => c.MapKey == Key).OrderBy(c => c.Id).ToArray();
 
-        public bool InBox(WeaponDef w) => w.InBox || w.Id == WonderWeapon || ExtraBoxWeapons.Contains(w.Id);
+        public bool InBox(WeaponDef w) => (w.InBox && (!w.ModelRequired || ArtLibrary.HasImportedView(w))) || w.Id == WonderWeapon || ExtraBoxWeapons.Contains(w.Id);
     }
 
     public static class Maps
