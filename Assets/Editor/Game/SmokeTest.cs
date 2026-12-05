@@ -145,6 +145,39 @@ namespace BakuQuarantine.EditorGame
             catch (System.Exception e) { Debug.Log("[BQ-TEST] video kadrı alınmadı: " + e.Message); _frame = VideoMaxFrames; }
         }
 
+        /// <summary>Hər FX prefabını göydə kameranın önündə oynadıb bənövşəyi (xətalı shader) piksel payını yazır.</summary>
+        static void VfxMagentaCheck()
+        {
+            if (_rt == null) _rt = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32);
+            var cam = new GameObject("BQ_VfxCam").AddComponent<Camera>();
+            cam.enabled = false; cam.fieldOfView = 60f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 100f;
+            var at = new Vector3(0f, 220f, 0f);
+            cam.transform.position = at + new Vector3(0f, 2.2f, -3.2f); cam.transform.LookAt(at + Vector3.up * 0.6f);
+            var tex = new Texture2D(_rt.width, _rt.height, TextureFormat.RGB24, false);
+            foreach (var p in Resources.LoadAll<GameObject>("FX").OrderBy(g => g.name))
+            {
+                var go = Vfx.Spawn(p.name, at, Quaternion.identity, 10f);
+                if (go == null) continue;
+                int worst = 0; string worstAt = "";
+                foreach (float t in new[] { 0.15f, 0.5f, 1.2f })
+                {
+                    foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true)) ps.Simulate(t, false, true, true);
+                    cam.targetTexture = _rt; cam.Render(); cam.targetTexture = null;
+                    var prev = RenderTexture.active; RenderTexture.active = _rt;
+                    tex.ReadPixels(new Rect(0, 0, _rt.width, _rt.height), 0, 0); tex.Apply();
+                    RenderTexture.active = prev;
+                    int n = 0;
+                    foreach (var c in tex.GetPixels32()) if (c.r > 200 && c.b > 200 && c.g < 80) n++;
+                    if (n > worst) { worst = n; worstAt = t.ToString("0.00"); }
+                }
+                var bad = go.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled).SelectMany(r => r.sharedMaterials)
+                    .Where(m => m != null && m.shader != null).Select(m => m.shader.name).Distinct();
+                Debug.Log($"[BQ-VFXCHK] {p.name}: bənövşəyi {worst * 100f / (tex.width * tex.height):0.00}% (t={worstAt}) | {string.Join(", ", bad)}");
+                Object.DestroyImmediate(go);
+            }
+            Object.DestroyImmediate(tex); Object.DestroyImmediate(cam.gameObject);
+        }
+
         static void Grab(Camera cam, string path)
         {
             var dir = System.IO.Path.GetDirectoryName(path);
@@ -639,6 +672,7 @@ namespace BakuQuarantine.EditorGame
             Application.logMessageReceived -= OnLog;
             Debug.Log($"[BQ-TEST] Son: {why}. Uğursuz yoxlama: {Fails.Count}, xəta/istisna: {Errors.Count}");
             if (Video) Debug.Log($"[BQ-TEST] Video kadrları: {_frame}");
+            if (Video) { try { VfxMagentaCheck(); } catch (System.Exception e) { Debug.Log("[BQ-VFXCHK] alınmadı: " + e.Message); } }
             foreach (var e in Errors.Distinct().Take(25)) Debug.Log("[BQ-TEST] XƏTA " + e);
             foreach (var f in Fails) Debug.Log("[BQ-TEST] UĞURSUZ " + f);
             EditorApplication.isPlaying = false;
