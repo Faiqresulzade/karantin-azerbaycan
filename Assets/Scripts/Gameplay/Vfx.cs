@@ -10,6 +10,9 @@ namespace BakuQuarantine.Gameplay
     {
         static readonly Dictionary<string, float> _next = new Dictionary<string, float>();
 
+        /// <summary>Test/diaqnostika: hər Spawn/Attach-da çağırılır (açar, obyekt).</summary>
+        public static System.Action<string, GameObject> SpawnHook;
+
         public static bool Has(string key) => ArtLibrary.Load<GameObject>("FX/" + key) != null;
 
         /// <param name="minInterval">eyni effekt üçün minimum fasilə (s); 0 = limitsiz</param>
@@ -30,6 +33,7 @@ namespace BakuQuarantine.Gameplay
             }
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             SafeMaterials(go);
+            SpawnHook?.Invoke(key, go);
             Object.Destroy(go, life);
             return go;
         }
@@ -45,7 +49,11 @@ namespace BakuQuarantine.Gameplay
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var m = mats[i];
-                    if (m == null || m.shader == null || (m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader")) continue;
+                    if (m == null || m.shader == null) continue;
+                    // ekran təhrifi (_CameraOpaqueTexture) mobil URP-də söndürülüb - belə shaderlər boz/bənövşəyi çıxır
+                    bool needsOpaque = m.shader.name.Contains("Distortion") || m.shader.name.Contains("Heat_Haze");
+                    if (needsOpaque) { mats[i] = null; changed = true; r.enabled = false; continue; }
+                    if (m.shader.isSupported && m.shader.name != "Hidden/InternalErrorShader") continue;
                     if (!_fallback.TryGetValue(m, out var fb))
                     {
                         var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -80,6 +88,7 @@ namespace BakuQuarantine.Gameplay
             foreach (var a in go.GetComponentsInChildren<AudioSource>()) a.enabled = false;
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             SafeMaterials(go);
+            SpawnHook?.Invoke(key, go);
             return go;
         }
     }

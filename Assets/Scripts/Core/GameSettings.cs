@@ -15,7 +15,7 @@ namespace BakuQuarantine.Core
         static float _sens, _adsSens, _gyroSens, _music, _sfx, _voice;
         static GyroMode _gyro;
         static GoreLevel _gore;
-        static bool _autoFire, _invertY, _showFps, _adsToggle, _crouchToggle, _specialEnemies, _aimAssist;
+        static bool _autoFire, _invertY, _showFps, _adsToggle, _crouchToggle, _specialEnemies, _aimAssist, _lookAccel;
         static string _layout;
 
         static void Ensure()
@@ -28,6 +28,7 @@ namespace BakuQuarantine.Core
             _gyroSens = PlayerPrefs.GetFloat("bq_gyro_sens", 1f);
             _autoFire = PlayerPrefs.GetInt("bq_autofire", 1) == 1;
             _aimAssist = PlayerPrefs.GetInt("bq_aim_assist", 1) == 1;
+            _lookAccel = PlayerPrefs.GetInt("bq_look_accel", 1) == 1;
             _gore = (GoreLevel)PlayerPrefs.GetInt("bq_gore", (int)GoreLevel.Full);
             _invertY = PlayerPrefs.GetInt("bq_invert_y", 0) == 1;
             _showFps = PlayerPrefs.GetInt("bq_fps", 1) == 1;
@@ -47,6 +48,7 @@ namespace BakuQuarantine.Core
         public static GyroMode Gyro { get { Ensure(); return _gyro; } set { Ensure(); _gyro = value; PlayerPrefs.SetInt("bq_gyro", (int)value); Changed(); } }
         public static float GyroSensitivity { get { Ensure(); return _gyroSens; } set { Ensure(); _gyroSens = Mathf.Clamp(value, 0.2f, 3f); PlayerPrefs.SetFloat("bq_gyro_sens", _gyroSens); Changed(); } }
         /// <summary>Nişan yardımı (toxunma): hədəf üzərində yavaşlama, izləmə, nişan alanda hədəfə çəkilmə.</summary>
+        public static bool LookAccel { get { Ensure(); return _lookAccel; } set { Ensure(); _lookAccel = value; PlayerPrefs.SetInt("bq_look_accel", value ? 1 : 0); Changed(); } }
         public static bool AimAssist { get { Ensure(); return _aimAssist; } set { Ensure(); _aimAssist = value; PlayerPrefs.SetInt("bq_aim_assist", value ? 1 : 0); Changed(); } }
         public static bool AutoFire { get { Ensure(); return _autoFire; } set { Ensure(); _autoFire = value; PlayerPrefs.SetInt("bq_autofire", value ? 1 : 0); Changed(); } }
         public static GoreLevel Gore { get { Ensure(); return _gore; } set { Ensure(); _gore = value; PlayerPrefs.SetInt("bq_gore", (int)value); Changed(); } }

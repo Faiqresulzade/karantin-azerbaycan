@@ -57,8 +57,10 @@ namespace BakuQuarantine.UI
         Text _autorun;
 
         // ================================================================ joystik
-        class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+        class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IInitializePotentialDragHandler
         {
+            // EventSystem-in 10 px sürükləmə həddi barmağın ilk hərəkətini udurdu (çubuq gec cavab verirdi)
+            public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
             public RectTransform Base, Knob, Lock; public Image BaseImg, KnobImg, LockImg;
             public TouchControlsUI Owner;
             public float Radius = 62f;
@@ -113,14 +115,17 @@ namespace BakuQuarantine.UI
         static Color Brass(float a) => new Color(UiKit.Brass.r, UiKit.Brass.g, UiKit.Brass.b, a);
 
         // ================================================================ baxış sahəsi
-        class LookArea : MonoBehaviour, IDragHandler
+        class LookArea : MonoBehaviour, IDragHandler, IInitializePotentialDragHandler
         {
+            // həddsiz: incə nişan alma (kiçik sürüşdürmə) itmir
+            public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
             public void OnDrag(PointerEventData e) { if (!Editing) GameInput.AddLook(e.delta); }
         }
 
         // ================================================================ dairəvi düymə
-        class TouchButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
+        class TouchButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IInitializePotentialDragHandler
         {
+            public void OnInitializePotentialDrag(PointerEventData e) { if (LookWhileHeld || Editing) e.useDragThreshold = false; }
             public string Id;
             public Action<bool> OnHold; public Action OnTap; public bool LookWhileHeld;
             public Image Bg, Ring, Icon; public Text Badge; public GameObject BadgeGo;

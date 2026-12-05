@@ -239,6 +239,7 @@ namespace BakuQuarantine.Core
             { "bowie", new[] { "Xəncər", "Dagger" } },
             { "galva", new[] { "Elektrik Kastet", "Shock Knuckles" } },
             { "aim_assist", new[] { "Nişan yardımı", "Aim assist" } },
+            { "look_accel", new[] { "Baxış sürətlənməsi", "Look acceleration" } },
             { "box", new[] { "Sirli Qutu", "Mystery Box" } },
             { "take", new[] { "Götür", "Take" } },
             { "upgrade", new[] { "Gücləndir", "Upgrade" } },

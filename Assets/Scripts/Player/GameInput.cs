@@ -62,7 +62,7 @@ namespace BakuQuarantine.Player
             if (GamePause.Paused) { _touchLook = Vector2.zero; return Vector2.zero; }
             float sens = GameSettings.LookSensitivity * (ads ? GameSettings.AdsSensitivity : 1f);
             float pxToDeg = 0.12f * sens * (1080f / Mathf.Max(400f, Screen.height));
-            var v = _touchLook * pxToDeg;
+            var v = TouchLookFilter(_touchLook) * pxToDeg;
             _touchLook = Vector2.zero;
             if (Locked)
                 v += new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 2.2f * sens;
@@ -72,6 +72,24 @@ namespace BakuQuarantine.Player
         }
 
         public static Vector2 ConsumeLook() => ConsumeLook(false);
+
+        // ---- toxunma baxışı: yavaş sürüşdürmədə kadr titrəməsi hamarlanır (incə nişan), sürətli
+        //      sürüşdürmədə qazanc artır (180° dönüş üçün ekranı dəfələrlə silmək lazım deyil) - CODM/BO2 mobil hissi
+        static Vector2 _prevLook;
+        static Vector2 TouchLookFilter(Vector2 px)
+        {
+            float dt = Mathf.Max(Time.unscaledDeltaTime, 1f / 240f);
+            if (px == Vector2.zero) { _prevLook = Vector2.zero; return px; }
+            float h = 1080f / Mathf.Max(400f, Screen.height);
+            float speed = px.magnitude * h / dt;            // 1080p ekran pikseli / s
+            // yavaş: əvvəlki kadrla yarı-yarıya qarışdır (sensor küyü), sürətli: xam
+            float smooth = Mathf.InverseLerp(900f, 250f, speed) * 0.5f;
+            var outPx = Vector2.Lerp(px, (px + _prevLook) * 0.5f, smooth * 2f);
+            _prevLook = px;
+            if (GameSettings.LookAccel)
+                outPx *= 1f + 0.6f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1400f, 4200f, speed));
+            return outPx;
+        }
 
         static bool _gyroOn;
         static Vector2 GyroLook(bool ads)

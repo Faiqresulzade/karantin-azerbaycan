@@ -68,6 +68,7 @@ namespace BakuQuarantine.UI
             c.Slider(Loc.Get("m_gyro_sens"), 0.2f, 3f, () => GameSettings.GyroSensitivity, v => GameSettings.GyroSensitivity = v, v => v.ToString("0.00"));
             c.Toggle(Loc.Get("m_invert_y"), () => GameSettings.InvertY, v => GameSettings.InvertY = v);
             c.Toggle(Loc.Get("aim_assist"), () => GameSettings.AimAssist, v => GameSettings.AimAssist = v);
+            c.Toggle(Loc.Get("look_accel"), () => GameSettings.LookAccel, v => GameSettings.LookAccel = v);
             c.Toggle(Loc.Get("autofire"), () => GameSettings.AutoFire, v => GameSettings.AutoFire = v);
             c.Selector(Loc.Get("m_ads_mode"), () => Loc.Get(GameSettings.AdsToggle ? "m_tap" : "m_hold"), d => GameSettings.AdsToggle = !GameSettings.AdsToggle);
             c.Selector(Loc.Get("m_crouch_mode"), () => Loc.Get(GameSettings.CrouchToggle ? "m_tap" : "m_hold"), d => GameSettings.CrouchToggle = !GameSettings.CrouchToggle);

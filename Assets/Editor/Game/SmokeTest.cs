@@ -45,6 +45,15 @@ namespace BakuQuarantine.EditorGame
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             Errors.Clear(); Fails.Clear(); _step = 0;
+            var vfxSeen = new HashSet<string>();
+            Vfx.SpawnHook = (k, go) =>
+            {
+                string sh = "";
+                if (vfxSeen.Add(k))
+                    sh = " | " + string.Join(", ", go.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+                        .Where(m => m != null && m.shader != null).Select(m => $"{m.name}:{m.shader.name}{(m.shader.isSupported ? "" : "(DƏSTƏKSİZ)")}").Distinct());
+                Debug.Log($"[BQ-VFX] kadr {_frame} {k} @{go.transform.position}{sh}");
+            };
             Application.SetStackTraceLogType(LogType.Exception, StackTraceLogType.Full);
             Application.SetStackTraceLogType(LogType.Error, StackTraceLogType.Full);
             Application.logMessageReceived += OnLog;
