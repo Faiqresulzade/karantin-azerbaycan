@@ -233,10 +233,12 @@ namespace BakuQuarantine.UI
             BackButton();
             _map = Stagger(MenuKit.Selector(Root, "Map", TL, new Vector2(X, -330), 780, Loc.Get("m_map"), () => Maps.Get(RelayManager.SelectedMap).Name, ChangeMap));
             Stagger(MenuKit.Selector(Root, "Mode", TL, new Vector2(X, -426), 780, Loc.Get("m_mode"), () => Loc.Get("m_mode_survival"), d => R.Toast(Loc.Get("m_mode_grief"))));
-            _char = Info(-540, Loc.Get("m_character"), "");
-            _crew = Info(-590, Loc.Get("m_crew"), "");
-            _record = Info(-640, Loc.Get("m_record"), "");
-            Stagger(MenuKit.Primary(Root, "Start", TL, new Vector2(X, -730), new Vector2(560, 104), Loc.Get("m_start"), Begin, 46));
+            Stagger(MenuKit.Selector(Root, "Special", TL, new Vector2(X, -522), 780, Loc.Get("m_special"),
+                () => Loc.Get(GameSettings.SpecialEnemies ? "on" : "off"), d => GameSettings.SpecialEnemies = !GameSettings.SpecialEnemies));
+            _char = Info(-630, Loc.Get("m_character"), "");
+            _crew = Info(-680, Loc.Get("m_crew"), "");
+            _record = Info(-730, Loc.Get("m_record"), "");
+            Stagger(MenuKit.Primary(Root, "Start", TL, new Vector2(X, -815), new Vector2(560, 104), Loc.Get("m_start"), Begin, 46));
         }
 
         void ChangeMap(int d)
@@ -325,6 +327,9 @@ namespace BakuQuarantine.UI
                 LobbyState.Instance?.SetMapRpc(m);
             }));
             _mode = Stagger(MenuKit.Selector(Root, "Mode", TL, new Vector2(X, -426), 780, Loc.Get("m_mode"), () => Loc.Get("m_mode_survival"), d => R.Toast(Loc.Get("m_mode_grief"))));
+            // xüsusi düşmənlər: host seçir (server doğurur); sağda, otaq kodunun altında
+            Stagger(MenuKit.Selector(Root, "Special", TR, new Vector2(-90, -430), 540, Loc.Get("m_special"),
+                () => Loc.Get(GameSettings.SpecialEnemies ? "on" : "off"), d => { if (IsHost) GameSettings.SpecialEnemies = !GameSettings.SpecialEnemies; }));
             for (int i = 0; i < _slots.Length; i++)
             {
                 var rt = UiKit.At(Root, "Slot" + i, TL, new Vector2(X, -530 - i * 86), new Vector2(780, 76));

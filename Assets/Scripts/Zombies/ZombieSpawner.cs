@@ -126,6 +126,17 @@ namespace BakuQuarantine.Zombies
             if (z == null) return false;
             z.ServerInit(this, _round, _special ? ZombieGait.Sprint : GameConfig.RollGait(_round), window);
             if (_special) z.ServerScaleHealth(0.55f);       // sürü: tez gəlir, tez ölür
+            else if (GameSettings.SpecialEnemies && _round >= 4)
+            {
+                // xüsusi düşmənlər (ana menyuda açılıb): raund 4-dən, şans raundla artır (maks 18%)
+                float chance = Mathf.Min(0.18f, 0.05f + 0.01f * (_round - 4));
+                if (Random.value < chance)
+                {
+                    float r = Random.value;
+                    byte kind = r < 0.4f ? ZombieAI.SpecialExploder : r < 0.75f ? ZombieAI.SpecialJumper : ZombieAI.SpecialBurner;
+                    z.ServerMakeSpecial(kind);
+                }
+            }
             return true;
         }
 

@@ -479,6 +479,10 @@ namespace BakuQuarantine.EditorGame
                 case 48 when T - _mark > 0.8:
                 {
                     Check(Throwable.ActiveMines.Count > 0, $"Mina yerə qoyuldu ({Throwable.ActiveMines.Count})");
+                    // xüsusi düşmənlər: hər növü bir zombiyə tətbiq et, server davranışı xətasız işləsin
+                    var zs = ZombieAI.Active.Where(z => z != null && !z.IsDead && !z.IsBoss).Take(3).ToArray();
+                    for (int i = 0; i < zs.Length; i++) zs[i].ServerMakeSpecial((byte)(i + 1));
+                    Debug.Log($"[BQ-TEST] Xüsusi düşmənlər tətbiq olundu: {zs.Length} (menyu ayarı: {GameSettings.SpecialEnemies})");
                     var kinds = Object.FindObjectsByType<Throwable>(FindObjectsSortMode.None).Select(t => t.Kind.Value.ToString()).ToArray();
                     Debug.Log($"[BQ-TEST] Atılan avadanlıq: {string.Join(", ", kinds)}");
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);

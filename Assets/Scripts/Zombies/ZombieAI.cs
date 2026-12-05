@@ -35,6 +35,46 @@ namespace BakuQuarantine.Zombies
         /// <summary>Partlayışla ölüm: cəsədin atılma sürəti (m/s). Sıfırdırsa adi ölüm animasiyası (client ragdoll qurur).</summary>
         public readonly NetworkVariable<Vector3> DeathPush = new NetworkVariable<Vector3>(Vector3.zero);
         public readonly NetworkVariable<byte> Variant = new NetworkVariable<byte>(0);
+        /// <summary>Xüsusi düşmən: 0 adi, 1 partlayan, 2 sıçrayan, 3 yanıq (ana menyuda açılır).</summary>
+        public readonly NetworkVariable<byte> Special = new NetworkVariable<byte>(0);
+        public const byte SpecialExploder = 1, SpecialJumper = 2, SpecialBurner = 3;
+        float _fuseAt = -1f, _leapAt, _leapStart, _leapDur; Vector3 _leapFrom, _leapTo; bool _leaping;
+
+        /// <summary>Server: spawnerdən sonra xüsusi düşmən et (can, sürət).</summary>
+        public void ServerMakeSpecial(byte kind)
+        {
+            if (!IsServer || IsBoss) return;
+            Special.Value = kind;
+            switch (kind)
+            {
+                case SpecialExploder: _maxHp *= 0.8f; Gait.Value = ZombieGait.Run; break;
+                case SpecialJumper: _maxHp *= 0.6f; Gait.Value = ZombieGait.Sprint; _speedMul *= 1.12f; break;
+                case SpecialBurner: _maxHp *= 1.4f; Gait.Value = ZombieGait.Run; break;
+            }
+            _hp = _maxHp; _fuseAt = -1f; _leaping = false; _leapAt = Time.time + Random.Range(2f, 4f);
+            ApplySpeed();
+        }
+
+        /// <summary>Partlayan: ölüm anında / oyunçuya çatanda partlayır (zombilərə də zərər, öldürənə xal).</summary>
+        void ServerBloaterBlast(ulong attacker)
+        {
+            var pos = transform.position + Vector3.up * 0.9f;
+            foreach (var p in PlayerHealth.All)
+                if (p != null && p.IsAlive && Vector3.Distance(p.transform.position + Vector3.up, pos) < 3.4f && !Perks.Has(p.PerkMask.Value, Perks.Flopper))
+                    p.ServerDamage(60f, true);
+            Combat.ServerExplosion(pos, 4f, 900f, attacker, DamageKind.Explosive, false);
+        }
+
+        /// <summary>Oyunçuya çatan partlayan özünü partladır (öldürən yoxdur).</summary>
+        void ServerSelfDetonate()
+        {
+            if (Dead.Value) return;
+            _hp = 0f;
+            Dead.Value = true; Phase.Value = ZombiePhase.Dead; _deadAt = Time.time;
+            if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
+            GameStateManager.Instance?.OnZombieKilled(this, ulong.MaxValue, HitZone.Torso, DamageKind.Explosive);
+            ServerBloaterBlast(ulong.MaxValue);
+        }
         public readonly NetworkVariable<bool> Stunned = new NetworkVariable<bool>(false);
         /// <summary>Boss: kaska hələ başdadır (başa atəşin yalnız 25%-i keçir).</summary>
         public readonly NetworkVariable<bool> Helmet = new NetworkVariable<bool>(true);
@@ -109,6 +149,7 @@ namespace BakuQuarantine.Zombies
                 _hp = _maxHp;
                 Lost.Value = 0;
                 DeathPush.Value = Vector3.zero;
+                Special.Value = 0; _fuseAt = -1f; _leaping = false;
                 Variant.Value = (byte)Random.Range(0, 8);
             }
             Gait.Value = IsBoss ? ZombieGait.Run : gait;
@@ -174,6 +215,7 @@ namespace BakuQuarantine.Zombies
                 }
                 else if (zone != HitZone.Head && kind == DamageKind.Bullet) dmg *= GameConfig.BossBodyArmor;   // gövdə zirehi
             }
+            if (Special.Value == SpecialBurner && kind == DamageKind.Fire) dmg *= 0.1f;      // yanıq oda davamlıdır
             _hp -= dmg;
             if (_hp > 0f)
             {
@@ -188,6 +230,7 @@ namespace BakuQuarantine.Zombies
             _deadAt = Time.time;
             if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
             GameStateManager.Instance?.OnZombieKilled(this, attacker, zone, kind);
+            if (Special.Value == SpecialExploder) ServerBloaterBlast(attacker);
             return true;
         }
 
@@ -321,6 +364,21 @@ namespace BakuQuarantine.Zombies
                 }
             }
 
+            // ---- sıçrayışın uçuşu (agent söndürülüb)
+            if (_leaping)
+            {
+                float lt = Mathf.Clamp01((Time.time - _leapStart) / Mathf.Max(0.1f, _leapDur));
+                var lp = Vector3.Lerp(_leapFrom, _leapTo, lt); lp.y += Mathf.Sin(lt * Mathf.PI) * 1.3f;
+                transform.position = lp;
+                if (lt >= 1f)
+                {
+                    _leaping = false; _leapAt = Time.time + Random.Range(4f, 6.5f);
+                    EnableAgentAt(_leapTo);
+                    foreach (var p in PlayerHealth.All)
+                        if (p != null && p.IsAlive && Vector3.Distance(p.transform.position, _leapTo) < 1.7f) { p.ServerDamage(GameConfig.ZombieHitDamage); break; }
+                }
+                return;
+            }
             // ---- təqib
             if (!_agent.enabled || !_agent.isOnNavMesh) { EnableAgentAt(transform.position); return; }
             if (IsBoss) { BossTick(); return; }
@@ -345,12 +403,28 @@ namespace BakuQuarantine.Zombies
             var dir = tp - transform.position; dir.y = 0;
             float dist = dir.magnitude;
             if (dist < 3f) FaceTowards(tp);
+            // partlayan: oyunçuya çatanda fitil (0.9 s), sonra partlayır
+            if (Special.Value == SpecialExploder)
+            {
+                if (_fuseAt < 0f && dist < 1.8f && Mathf.Abs(tp.y - transform.position.y) < 1.8f) { _fuseAt = Time.time + 0.9f; AttackCount.Value++; }
+                if (_fuseAt > 0f && Time.time >= _fuseAt) { ServerSelfDetonate(); return; }
+            }
+            // sıçrayan: 3.5-8 m-dən oyunçunun üstünə tullanır
+            if (Special.Value == SpecialJumper && Time.time >= _leapAt && dist > 3.5f && dist < 8f && Mathf.Abs(tp.y - transform.position.y) < 1.2f
+                && !Physics.Linecast(transform.position + Vector3.up, tp + Vector3.up, Layers.EnvMask, QueryTriggerInteraction.Ignore))
+            {
+                _leaping = true; _leapStart = Time.time; _leapDur = Mathf.Lerp(0.45f, 0.7f, (dist - 3.5f) / 4.5f);
+                _leapFrom = transform.position; _leapTo = tp - dir.normalized * 1.1f;
+                if (NavMesh.SamplePosition(_leapTo, out var lh, 1.5f, NavMesh.AllAreas)) _leapTo = lh.position; else _leaping = false;
+                if (_leaping) { _agent.enabled = false; AttackCount.Value++; FaceTowards(tp); return; }
+                _leapAt = Time.time + 1.5f;
+            }
             float range = GameConfig.ZombieAttackRange * (IsBoss ? 1.5f : IsCrawler ? 0.8f : 1f);
             if (dist <= range && Mathf.Abs(tp.y - transform.position.y) < 1.8f && Time.time >= _attackAt)
             {
                 _attackAt = Time.time + GameConfig.ZombieAttackCooldown * (IsBoss ? 1.4f : 1f);
                 AttackCount.Value++;
-                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHitDamage);
+                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHitDamage * (Special.Value == SpecialBurner ? 1.6f : 1f));
             }
         }
 
