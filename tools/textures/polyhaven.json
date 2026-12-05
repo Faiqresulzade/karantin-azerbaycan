@@ -26,5 +26,9 @@
   "MetalRust": "rusty_metal_04",
   "Wood": "brown_planks_05",
   "Rubble": "concrete_debris",
-  "Iron": "metal_plate_02"
+  "Iron": "metal_plate_02",
+  "_hdri": {
+    "icherisheher": "kloppenheim_07_puresky",
+    "may28": "kloppenheim_02_puresky"
+  }
 }

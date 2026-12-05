@@ -51,6 +51,7 @@ namespace BakuQuarantine.EditorImport
             int mats = ConvertMaterials();
             int mix = ConfigureHumanoids();
             RepairAvatars();
+            FixCharacterTextures();
             AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
             var b = LoadBindings();
             int made = 0;
@@ -424,9 +425,9 @@ namespace BakuQuarantine.EditorImport
             var ctrl = kind == CharKind.Zombie ? ZombieController(c) : kind == CharKind.Player ? PlayerController(c) : ArmsController(c);
             if (ctrl != null) anim.runtimeAnimatorController = ctrl;
             if (kind == CharKind.Zombie) AddHitBoxes(anim);
-            if (kind != CharKind.Zombie)
+            if (kind == CharKind.Arms || (kind == CharKind.Player && inst.GetComponentsInChildren<Renderer>().Any(r => r.sharedMaterials.Any(m => m != null && (!m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") == null)))))
             {
-                // Mixamo FBX-lərində tekstura yoxdur (ağ görünür): qollara qara taktiki əlcək, oyunçulara xaki forma rəngi
+                // qollara qara taktiki əlcək; teksturası bağlanmayan oyunçu modelinə xaki forma rəngi
                 var tint = TintMaterial(kind == CharKind.Arms ? "FP_Gloves" : "Player_Uniform",
                                         kind == CharKind.Arms ? new Color(0.13f, 0.14f, 0.12f) : new Color(0.30f, 0.32f, 0.24f), kind == CharKind.Arms ? 0.3f : 0.2f);
                 foreach (var r in inst.GetComponentsInChildren<Renderer>())
@@ -440,6 +441,85 @@ namespace BakuQuarantine.EditorImport
                 r.shadowCastingMode = kind == CharKind.Arms ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
             if (kind == CharKind.Zombie) foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Zombie;
             return SavePrefab(root, resPath);
+        }
+
+        // ================================================================ Mixamo teksturaları
+        /// <summary>Mixamo FBX-lərinin teksturaları FBX-in içindədir, amma URP materiallarına bağlanmırdı (zombilər ağ görünürdü):
+        /// 1) teksturaları Textures/&lt;model&gt;-ə çıxar və yenidən import et (material təsviri onları tapır);
+        /// 2) yenə də teksturasız qalan materialları Materials/&lt;model&gt;-ə çıxarıb diffuse/normal-ı adla bağla.</summary>
+        static void FixCharacterTextures()
+        {
+            const string chars = ImportRoot + "/Mixamo/Characters";
+            if (!AssetDatabase.IsValidFolder(chars)) return;
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { chars }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is ModelImporter mi)) continue;
+                string name = Path.GetFileNameWithoutExtension(path);
+                string texDir = $"{chars}/Textures/{name}";
+                bool hadTex = AssetDatabase.IsValidFolder(texDir) && AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }).Length > 0;
+                if (!hadTex)
+                {
+                    Directory.CreateDirectory(texDir); AssetDatabase.Refresh();
+                    bool ok = mi.ExtractTextures(texDir);
+                    AssetDatabase.Refresh();
+                    // normal xəritələr NormalMap kimi
+                    foreach (var tg in AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }))
+                    {
+                        var tp = AssetDatabase.GUIDToAssetPath(tg);
+                        if (tp.ToLowerInvariant().Contains("normal") && AssetImporter.GetAtPath(tp) is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap)
+                        { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
+                    }
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                    Debug.Log($"[BQ-IMPORT] {name}: teksturalar çıxarıldı ({(ok ? "ok" : "alınmadı")}, {AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }).Length} fayl)");
+                }
+                var texs = AssetDatabase.FindAssets("t:Texture2D", new[] { texDir }).Select(AssetDatabase.GUIDToAssetPath).ToList();
+                if (texs.Count == 0) continue;
+                var embedded = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().ToArray();
+                bool missing = embedded.Any(m => !m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") == null);
+                if (!missing && embedded.Length > 0) { Debug.Log($"[BQ-IMPORT] {name}: materiallar teksturalıdır ({embedded.Length})"); continue; }
+                // ehtiyat: materialları çıxar və adla bağla
+                string matDir = $"{chars}/Materials/{name}";
+                Directory.CreateDirectory(matDir); AssetDatabase.Refresh();
+                foreach (var m in embedded)
+                {
+                    string mp = $"{matDir}/{m.name}.mat";
+                    if (AssetDatabase.LoadAssetAtPath<Material>(mp) != null) continue;
+                    var err = AssetDatabase.ExtractAsset(m, mp);
+                    if (!string.IsNullOrEmpty(err)) Debug.LogWarning($"[BQ-IMPORT] {name}/{m.name}: material çıxarılmadı - {err}");
+                }
+                AssetDatabase.WriteImportSettingsIfDirty(path);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var urp = Shader.Find("Universal Render Pipeline/Lit");
+                string Pick(string matName, string kind)
+                {
+                    var cands = texs.Where(t => Path.GetFileNameWithoutExtension(t).ToLowerInvariant().Contains(kind)).ToList();
+                    if (cands.Count == 0) return null;
+                    bool body = matName.ToLowerInvariant().Contains("body");
+                    var pref = cands.Where(t => Path.GetFileName(t).ToLowerInvariant().Contains("body") == body).ToList();
+                    return (pref.Count > 0 ? pref : cands)[0];
+                }
+                foreach (var mg in AssetDatabase.FindAssets("t:Material", new[] { matDir }))
+                {
+                    var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(mg));
+                    if (m == null) continue;
+                    if (urp != null && m.shader != urp) m.shader = urp;
+                    if (m.GetTexture("_BaseMap") == null)
+                    {
+                        var d = Pick(m.name, "diffuse") ?? Pick(m.name, "albedo") ?? Pick(m.name, "basecolor");
+                        if (d != null) { m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(d)); m.SetColor("_BaseColor", Color.white); }
+                    }
+                    if (m.GetTexture("_BumpMap") == null)
+                    {
+                        var n = Pick(m.name, "normal");
+                        if (n != null) { m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(n)); m.EnableKeyword("_NORMALMAP"); }
+                    }
+                    m.SetFloat("_Smoothness", 0.25f); m.SetFloat("_Metallic", 0f);
+                    EditorUtility.SetDirty(m);
+                    Debug.Log($"[BQ-IMPORT] {name}/{m.name}: baza={(m.GetTexture("_BaseMap") ? m.GetTexture("_BaseMap").name : "YOX")}, normal={(m.GetTexture("_BumpMap") ? "var" : "yox")}");
+                }
+                AssetDatabase.SaveAssets();
+            }
         }
 
         static Material TintMaterial(string name, Color col, float smooth)

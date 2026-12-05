@@ -118,8 +118,33 @@ def convert(name, aid, size, wet=0.0):
 ONLY = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
 
 
+def hdris(cfg):
+    """Gecə səması: Poly Haven CC0 HDRI (2k .hdr) -> Assets/Art/Sky/HDRI_<xəritə>.hdr (ProjectSetup skybox kubu edir)."""
+    out = os.path.join(ROOT, "Assets", "Art", "Sky")
+    os.makedirs(out, exist_ok=True)
+    n = 0
+    for key, aid in cfg.get("_hdri", {}).items():
+        r = get(f"https://api.polyhaven.com/files/{aid}")
+        if r is None:
+            continue
+        try:
+            url = r.json()["hdri"]["2k"]["hdr"]["url"]
+        except Exception as e:
+            print("HDRI faylı tapılmadı", aid, e); continue
+        f = get(url)
+        if f is None:
+            continue
+        open(os.path.join(out, f"HDRI_{key}.hdr"), "wb").write(f.content)
+        print(f"HDRI {key}: {aid} ({len(f.content) // 1024} KB)")
+        n += 1
+    return n
+
+
 def main():
     cfg = json.load(open(os.path.join(ROOT, "tools", "textures", "polyhaven.json"), encoding="utf-8"))
+    if ONLY and "hdri" in ONLY:
+        print(f"HDRI: {hdris(cfg)}")
+        return
     scales_path = os.path.join(OUT, "scales.json")
     scales = json.load(open(scales_path)) if os.path.exists(scales_path) else {}
     credits = []

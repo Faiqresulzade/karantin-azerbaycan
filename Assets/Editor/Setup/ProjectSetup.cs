@@ -1022,6 +1022,27 @@ namespace BakuQuarantine.EditorTools
             skyMat.SetColor("_SkyTint", new Color(0.25f, 0.32f, 0.5f));
             skyMat.SetColor("_GroundColor", new Color(0.05f, 0.05f, 0.06f));
             skyMat.SetFloat("_Exposure", 0.6f);
+            // Poly Haven CC0 gecə HDRI-si varsa (tools/textures/polyhaven.json "_hdri"): real səma - bulud, ay, ulduz
+            string hdr = $"Assets/Art/Sky/HDRI_{spec.Key}.hdr";
+            if (AssetImporter.GetAtPath(hdr) is TextureImporter hi)
+            {
+                if (hi.textureShape != TextureImporterShape.TextureCube || hi.maxTextureSize != 1024)
+                {
+                    hi.textureShape = TextureImporterShape.TextureCube; hi.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap;
+                    hi.maxTextureSize = 1024; hi.mipmapEnabled = false; hi.SaveAndReimport();
+                }
+                var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(hdr);
+                var cs = Shader.Find("Skybox/Cubemap");
+                if (cube != null && cs != null)
+                {
+                    skyMat = new Material(cs) { name = "SKY_" + spec.Key };
+                    skyMat.SetTexture("_Tex", cube);
+                    skyMat.SetColor("_Tint", new Color(0.62f, 0.66f, 0.78f));    // soyuq, bir az tutqun
+                    skyMat.SetFloat("_Exposure", spec.Key == "may28" ? 0.75f : 0.6f);
+                    skyMat.SetFloat("_Rotation", spec.Key == "may28" ? 140f : 35f);
+                    Debug.Log($"[BQ] Səma: HDRI {hdr}");
+                }
+            }
             Directory.CreateDirectory(SettingsDir);
             AssetDatabase.DeleteAsset(SettingsDir + $"/SKY_{spec.Key}.mat");
             AssetDatabase.CreateAsset(skyMat, SettingsDir + $"/SKY_{spec.Key}.mat");

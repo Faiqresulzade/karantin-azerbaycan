@@ -92,7 +92,9 @@ namespace BakuQuarantine.EditorGame
         }
 
         // ---- video (BQ_VIDEO=1, xvfb + OpenGL): oyunçu kamerası + kənardan zombi kamerası, kadrlar Shots/video/<fp|tp>/
-        static readonly bool Video = System.Environment.GetEnvironmentVariable("BQ_VIDEO") == "1";
+        // -nographics keçidində Camera.Render çökür: video yalnız qrafik cihazı olan (xvfb) keçiddə
+        static readonly bool Video = System.Environment.GetEnvironmentVariable("BQ_VIDEO") == "1"
+                                     && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
         static double _nextFrame; static int _frame; static Camera _tpCam; static RenderTexture _rt;
         const int VideoMaxFrames = 2400;
 

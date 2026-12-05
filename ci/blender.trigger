@@ -1,6 +1,6 @@
 scripts=
-textures=0
+textures=hdri
 assets=0
-weapons=only:SniperM82,LauncherMGL
+weapons=0
 ui=0
-# 2026-12-05 (25): Barrett fon kürəsiz, MGL lüləsi irəli
+# 2026-12-05 (26): gecə səması HDRI (Poly Haven CC0) - İçərişəhər kloppenheim_07, 28 May kloppenheim_02
