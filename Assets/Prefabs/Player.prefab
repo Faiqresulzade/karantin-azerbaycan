@@ -410,6 +410,7 @@ GameObject:
   - component: {fileID: 5620915363443438870}
   - component: {fileID: 3542864685228818530}
   - component: {fileID: 3129147545764291236}
+  - component: {fileID: 6195636717548938942}
   - component: {fileID: 5229081578196700604}
   - component: {fileID: 8537963614116166166}
   - component: {fileID: 1647965668963978455}
@@ -572,6 +573,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62ba85ddd2634146957071e9a88dbcfb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BakuQuarantine.Player.PlayerMotor
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &6195636717548938942
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7559096183949856041}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca38cce9b62125d08914e2d8bf946d57, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BakuQuarantine.Player.PlayerFootsteps
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &5229081578196700604
 MonoBehaviour:
