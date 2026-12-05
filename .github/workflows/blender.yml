@@ -59,6 +59,10 @@ jobs:
           if [ "$T" = "1" ]; then pip install -q requests && python tools/textures/polyhaven_import.py
           elif [ -n "$T" ] && [ "$T" != "0" ]; then pip install -q requests && python tools/textures/polyhaven_import.py --only "$T"
           else echo "keçildi"; fi
+      - name: CC0 səslər (audio=1; OpenGameArt)
+        run: |
+          A=$(grep -v '^#' ci/blender.trigger | grep -oP '^audio=\K.*' | head -1)
+          if [ "$A" = "1" ]; then pip install -q requests && python tools/assets/fetch_cc0_audio.py; else echo "keçildi"; fi
       - name: UI ikonları və şriftlər (ui=1; Böyük Qayıdış üslubu)
         run: |
           U=$(grep -v '^#' ci/blender.trigger | grep -oP '^ui=\K.*' | head -1)
@@ -125,7 +129,7 @@ jobs:
           # Yaradılan faylları kənara qoy -> ən son remote-a keç -> üstünə yaz (stash/merge yoxdur, konflikt ola bilməz).
           # LFS filtrləri aktivdir (git lfs install --local): binar fayllar pointer kimi commit olunur, push obyektləri yükləyir.
           # public hissə: yalnız sənəd; modellər/teksturalar/preview növbəti addımda private repoya
-          PATHS="docs/CREDITS_TEXTURES.md"
+          PATHS="docs/CREDITS_TEXTURES.md docs/CREDITS_AUDIO.md"
           git add -A -- $PATHS 2>/dev/null || true
           git diff --cached --name-only --diff-filter=ACMRT > /tmp/changed.txt
           git diff --cached --name-only --diff-filter=D > /tmp/deleted.txt

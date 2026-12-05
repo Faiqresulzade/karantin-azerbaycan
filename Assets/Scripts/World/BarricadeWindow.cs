@@ -59,7 +59,7 @@ namespace BakuQuarantine.World
                     else
                     {
                         // qoparıldı: quru çatlama, taxta zombinin tərəfinə (binaya) atılır
-                        ProcAudio.PlayAt(ProcAudio.WoodCrack(), transform.position + Vector3.up * 1.1f, 0.9f, 28f);
+                        ProcAudio.PlayAt(ArtLibrary.RandomSound("World/WoodBreak") ?? ProcAudio.WoodCrack(), transform.position + Vector3.up * 1.1f, 0.9f, 28f);
                         for (int i = n; i < _shown && i < Boards.Length; i++) TearDebris(Boards[i]);
                     }
                 }
@@ -90,7 +90,7 @@ namespace BakuQuarantine.World
                 if (_slam[i] && _anim[i] <= 0f)
                 {
                     _slam[i] = false;
-                    ProcAudio.PlayAt(ProcAudio.BoardSlam(), b.position, 0.8f, 22f);
+                    ProcAudio.PlayAt(ArtLibrary.RandomSound("World/WoodHammer") ?? ProcAudio.BoardSlam(), b.position, 0.8f, 22f);
                     BakuQuarantine.Gameplay.Vfx.Spawn("Dust", b.position, Quaternion.LookRotation(transform.forward), 1.0f, 0.6f, 0.05f);
                 }
             }

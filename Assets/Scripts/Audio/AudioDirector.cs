@@ -21,6 +21,7 @@ namespace BakuQuarantine.Audio
             _ambient = Make("Ambient", true);
             var map = Maps.Current;
             var amb = map != null ? ArtLibrary.RandomSound("Music/Ambient/" + map.Key) : null;
+            if (amb == null) amb = ArtLibrary.RandomSound("Ambience/Wind");          // CC0 külək fonu
             if (amb != null) { _ambient.clip = amb; _ambient.Play(); }
             GameEvents.OnRoundStarted += OnRoundStarted;
             GameEvents.OnRoundEnded += OnRoundEnded;
@@ -77,8 +78,16 @@ namespace BakuQuarantine.Audio
         }
 
         bool _bossMusic;
+        float _distantAt = 25f;
         void Update()
         {
+            // hərdən uzaqdan fırtına/siren (şəhər fəlakətdədir), 50-110 s-dən bir, aşağı səs
+            if (Time.time >= _distantAt)
+            {
+                _distantAt = Time.time + Random.Range(50f, 110f);
+                var c = ArtLibrary.RandomSound("Ambience/Distant");
+                if (c != null && _ambient != null) _ambient.PlayOneShot(c, 0.55f);
+            }
             // boss çıxanda ayrıca musiqi (Audio/Music/Boss), ölüncə sönür
             var gs = BakuQuarantine.Networking.GameStateManager.Instance;
             bool boss = gs != null && gs.BossActive.Value;

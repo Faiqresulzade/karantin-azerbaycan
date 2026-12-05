@@ -1,0 +1,15 @@
+{
+ "_doc": "CC0 səslər (Asset Store olmadan): CI tools/assets/fetch_cc0_audio.py ilə OpenGameArt səhifəsindən faylın həqiqi linkini tapıb yükləyir -> Assets/Resources/Audio/<out>. Yalnız CC0 lisenziya. audio=1 (ci/blender.trigger).",
+ "items": [
+  {"page": "https://opengameart.org/content/wind-whoosh-loop", "file": "wind woosh loop.ogg", "out": "Ambience/Wind/wind_woosh_loop.ogg", "title": "wind whoosh loop", "author": "SketchMan3"},
+  {"page": "https://opengameart.org/content/loopable-dungeon-ambience", "file": "dungeon_ambient_1.ogg", "out": "Ambience/Wind/low_wind_drips.ogg", "title": "Loopable Dungeon Ambience", "author": "JaggedStone"},
+  {"page": "https://opengameart.org/content/storm-siren", "file": "storm_3_siren.ogg", "out": "Ambience/Distant/storm_siren.ogg", "title": "Storm & Siren", "author": "TinyWorlds"},
+  {"page": "https://opengameart.org/content/fire-crackling", "file": "fire-1.ogg", "out": "World/Fire/fire_crackling.ogg", "title": "Fire Crackling", "author": "AntumDeluge"},
+  {"page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx", "file": "100-CC0-wood-metal-SFX.zip", "title": "100 CC0 metal and wood SFX", "author": "rubberduck",
+   "zip": [
+    {"match": "(?i)wood.*(break|crack)", "out": "World/WoodBreak"},
+    {"match": "(?i)wood.*(hammer|hit|slam)", "out": "World/WoodHammer"},
+    {"match": "(?i)metal.*(hit|slam|fall)", "out": "World/MetalHit"}
+   ]}
+ ]
+}

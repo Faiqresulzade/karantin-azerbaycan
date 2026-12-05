@@ -1047,6 +1047,9 @@ namespace BakuQuarantine.EditorGame
                 l.type = LightType.Point; l.range = 8f; l.intensity = 4f; l.color = new Color(1f, 0.5f, 0.18f);
                 l.shadows = LightShadows.None; l.lightmapBakeType = LightmapBakeType.Realtime;
                 var fl = l.gameObject.AddComponent<LightFlicker>(); fl.Kind = LightFlicker.Mode.Fire; fl.BaseIntensity = 4f;
+                var snd = new GameObject("FireSound").AddComponent<AmbientLoop>();          // CC0 od çatırtısı (varsa)
+                snd.transform.SetParent(root, false); snd.transform.position = m.position + Vector3.up * 0.6f;
+                snd.Key = "World/Fire"; snd.Volume = 0.55f; snd.MaxDistance = 14f;
                 fires++;
             }
 
