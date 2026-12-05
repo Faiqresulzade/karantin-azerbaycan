@@ -85,7 +85,7 @@ namespace BakuQuarantine.Gameplay
         static Material SafeReplacement(Material m)
         {
             string n = m.shader.name;
-            bool combat = n.Contains("Combat_Flipbook"), flip = combat || n.Contains("Flipbook_URP"), ero = n.Contains("Particles_Erosion");
+            bool combat = n.Contains("Combat_Flipbook"), blood = n.Contains("Free_Blood"), flip = combat || blood || n.Contains("Flipbook_URP"), ero = n.Contains("Particles_Erosion");
             if (!flip && !ero) return null;
             var api = SystemInfo.graphicsDeviceType;
             bool gl = api == UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 || api == UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore;
@@ -95,7 +95,7 @@ namespace BakuQuarantine.Gameplay
             if (sh == null) { _safe[m] = null; return null; }
             s = new Material(sh) { name = m.name + "_safe", renderQueue = m.renderQueue };
             s.CopyPropertiesFromMaterial(m);
-            if (flip) s.SetFloat("_Combat", combat ? 1f : 0f);
+            if (flip) s.SetFloat("_Mode", blood ? 2f : combat ? 1f : 0f);
             _safe[m] = s;
             return s;
         }

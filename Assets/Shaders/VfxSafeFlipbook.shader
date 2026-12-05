@@ -1,7 +1,9 @@
 // Baku Quarantine - Vefects "Flipbook" və "Combat Flipbook" hissəcik şeyderlərinin sadə, mobil-təhlükəsiz əvəzi.
 // Orijinallar bəzi GL cihazlarında (GLES3/GLCore) tərtib olunmur və bənövşəyi "FallbackError" ilə çəkilir.
 // Xüsusiyyət adları orijinallarla eynidir: Vfx.cs Material.CopyPropertiesFromMaterial ilə bütün dəyərləri köçürür.
-// RGB maska -> rəng (_R/_G/_B/_Outline), alfa: _MainTexture.a + eroziya (TEXCOORD0.z) və ya _AlphaTexture (Combat).
+// _Mode 0: Flipbook - RGB maska -> rəng (_R/_G/_B/_Outline), alfa _MainTexture.a + eroziya (TEXCOORD0.z)
+// _Mode 1: Combat Flipbook - maska _MaskTexture, alfa _AlphaTexture
+// _Mode 2: Free Blood (yerdəki qan gölməçəsi) - _ErosionTexture.g eroziya ilə alfa, rəng _LUT-dan
 Shader "BakuQuarantine/VfxSafeFlipbook"
 {
     Properties
@@ -18,7 +20,9 @@ Shader "BakuQuarantine/VfxSafeFlipbook"
         _FlatColor ("Flat", Float) = 0
         _ErosionSmoothness ("Erosion smooth", Float) = 0.1
         _AlphaGlow ("Alpha glow (Combat)", Float) = 0
-        _Combat ("Combat rejimi", Float) = 0
+        _ErosionTexture ("Erosion (Blood)", 2D) = "white" {}
+        _LUT ("LUT (Blood)", 2D) = "white" {}
+        _Mode ("Rejim", Float) = 0
         _Src ("Src", Float) = 5
         _Dst ("Dst", Float) = 10
     }
@@ -41,8 +45,10 @@ Shader "BakuQuarantine/VfxSafeFlipbook"
             TEXTURE2D(_MainTexture); SAMPLER(sampler_MainTexture);
             TEXTURE2D(_MaskTexture); SAMPLER(sampler_MaskTexture);
             TEXTURE2D(_AlphaTexture); SAMPLER(sampler_AlphaTexture);
+            TEXTURE2D(_ErosionTexture); SAMPLER(sampler_ErosionTexture);
+            TEXTURE2D(_LUT); SAMPLER(sampler_LUT);
             CBUFFER_START(UnityPerMaterial)
-                half4 _R, _G, _B, _Outline; half _Intensity, _Emissive, _FlatColor, _ErosionSmoothness, _AlphaGlow, _Combat, _Src, _Dst;
+                half4 _R, _G, _B, _Outline; half _Intensity, _Emissive, _FlatColor, _ErosionSmoothness, _AlphaGlow, _Mode, _Src, _Dst;
             CBUFFER_END
 
             struct A { float4 positionOS : POSITION; float4 uv : TEXCOORD0; half4 color : COLOR; };
@@ -61,7 +67,14 @@ Shader "BakuQuarantine/VfxSafeFlipbook"
             {
                 half4 t; half a;
                 half gain;
-                if (_Combat > 0.5)
+                if (_Mode > 1.5)
+                {
+                    half e = SAMPLE_TEXTURE2D(_ErosionTexture, sampler_ErosionTexture, i.uv.xy).g;
+                    half ea = smoothstep(i.uv.z, i.uv.z + max(_ErosionSmoothness - i.uv.w, 0.02), e) * i.color.a;
+                    half3 lut = SAMPLE_TEXTURE2D(_LUT, sampler_LUT, float2(e, 0.5)).rgb * i.color.rgb * 0.7;
+                    return half4(MixFog(lut, i.fog), saturate(ea));
+                }
+                if (_Mode > 0.5)
                 {
                     t = SAMPLE_TEXTURE2D(_MaskTexture, sampler_MaskTexture, i.uv.xy);
                     half4 at = SAMPLE_TEXTURE2D(_AlphaTexture, sampler_AlphaTexture, i.uv.xy);
