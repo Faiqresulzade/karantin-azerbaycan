@@ -1,0 +1,66 @@
+{
+ "_doc": "OSM way id (relation: r<id>_<halqa>) -> fasad spec. Istinad: refs budagindaki may28 sekilleri (#17 tarixi vagzal - ablaq zolaqli das, #16 qulle+podium, #11 Demiryol muzeyi 1926).",
+ "249188770": {
+  "style": "moorish",
+  "floors": 2,
+  "wall": "BANDED"
+ },
+ "1374974685": {
+  "style": "moorish",
+  "floors": 2,
+  "wall": "BANDED"
+ },
+ "1374974686": {
+  "style": "moorish",
+  "floors": 2,
+  "portal": true,
+  "wall": "BANDED",
+  "landmark": "HistoricStation"
+ },
+ "1374974687": {
+  "style": "moorish",
+  "floors": 2,
+  "wall": "BANDED"
+ },
+ "1374974688": {
+  "style": "moorish",
+  "floors": 2,
+  "wall": "BANDED"
+ },
+ "195589273": {
+  "style": "moorish",
+  "floors": 3,
+  "fh": 4.4,
+  "gh": 4.8,
+  "portal": true,
+  "portal_kind": "pishtaq",
+  "wall": "LIME_W",
+  "arch": "round",
+  "parapet": "solid",
+  "landmark": "RailwayMuseum"
+ },
+ "r3983639_0": {
+  "style": "podium",
+  "floors": 3,
+  "wall": "PLAS_W",
+  "landmark": "Station"
+ },
+ "188605208": {
+  "style": "podium",
+  "floors": 1,
+  "gh": 6.5
+ },
+ "249192721": {
+  "style": "grid_tower",
+  "floors": 18
+ },
+ "249187124": {
+  "style": "grid_tower",
+  "floors": 12
+ },
+ "1378423613": {
+  "style": "podium",
+  "floors": 1,
+  "gh": 4.0
+ }
+}

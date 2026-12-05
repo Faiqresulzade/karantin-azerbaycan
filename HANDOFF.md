@@ -1,0 +1,91 @@
+# Növbəti sessiya üçün qeyd (2026-12-04)
+
+> Dizayn qərarları (BO2 mexanikaları, qrafika, realizm, asset-lər, lisenziya): əvvəlcə `docs/DESIGN.md`-ni oxu.
+> Asset-lərin oyuna bağlanması: `docs/ASSETS.md`.
+
+## Son vəziyyət
+- BO2 mexanikaları (fazalar 1–10) hazırdır; İçərişəhər tam tüstü testi keçir (boss, Easter egg, evakuasiya daxil). 28 May qısa tüstü testi + Pantoqraf (zəncirvari ildırım) yoxlaması; `MapDef.Available = true`.
+- Realizm (Faig: "binalar bire bir realda olanla eyni olmalıdır"):
+  - Kub doldurma və fon qutuları silindi. Binalar yalnız real konturlarla: OSM + Microsoft ML bina konturları (`data/<ad>_ms.geojson`, `tools/blender/msgaps.py`).
+  - Üsluba görə fasad generatoru `tools/blender/facades.py` (12 üslub, 3 LOD, fon binaları `detail="far"`).
+  - Abidələr `tools/blender/maps/<xəritə>_specs.json`-da (OSM id → üslub/parametr, `landmark` → `Landmark_<ad>` markeri).
+  - İçərişəhər: Xan bağı və parklar (ot, cığır, ağaclar - `vegetation.py`), həyət divarları, arxeoloji sahələr, Xan sarayı hasarı, karvansaralar, hamamlar, Cümə məscidi minarəsi; uydurma məscid silindi.
+  - 28 May: A* ilə planlaşdırılmış marşrut (binalardan ≥2.8 m), tarixi vağzal ablaq zolaqlı daşla, Dəmiryol muzeyi, dayanacaq örtükləri, fon binaları fasadlı.
+  - Zona sərhədləri əlaqəlilik yoxlaması ilə (`tools/blender/zones.py`), əlavə barrikadalar `_Z12`/`_Z23` adı ilə eyni qapıya bağlanır.
+  - Teksturalar: Poly Haven foto-skan (CC0, `tools/textures/polyhaven.json`) + prosedural (`gen_textures.py`: Leaves, Grass, Ablaq).
+- Xarici yüksək poliqonlu modellər (avtomatik, CI): `tools/assets/assets.json` kataloqu → `fetch_assets.py` (Poly Haven API, Sketchfab Download API `SKETCHFAB_TOKEN` secret ilə) → `tools/blender/import_assets.py` (birləşdirmə, real ölçü, LOD0/1/2, URP PBR teksturalar, `Assets/Models/Assets/SM_A_*.fbx`, `Assets/Art/asset_materials.json`, `Assets/Resources/asset_catalog.json`, `credits_assets.txt`, `preview/assets/*.png`).
+  - Xəritələrdə: `tools/blender/asset_place.py` - kataloqda olan növ üçün prosedural prop yerinə `Asset_<növ>[_off]_<n>` markeri (maşın, avtobus, BTR, lampa, çəllək, beton blok, zibil qutusu, kran, elektrik qutusu, xırda əşyalar). İçərişəhərdə fənərlər divara bərkidilir (`mount: wall`).
+  - Unity: `ProjectSetup.PlaceExternalAssets` markerdə variant seçir (indeksə görə), LODGroup, BoxCollider, light probe; `_burnt` → yanmış material variantı, `_off` → emissiyasız. Kreditlər ekranı CC-BY müəlliflərini `credits_assets.txt`-dən göstərir.
+  - Yeni model: kataloqa sətir + `ci/blender.trigger`-də `assets=1` (yalnız yeniləri) və ya `assets=force`.
+- UI (Böyük Qayıdış üslubu, Faig: "silahlar UI-da böyük qayıdış kimi görünsün, UI ordan götür"):
+  - `TouchControlsUI`: BQ düzülüşü "u" vahidində (ekran hündürlüyü/400), ikonlu dairəvi düymələr (`tools/ui/icons.py` → `Resources/UI/Icons`), iri qoşa halqalı atəş, ayrıca UZAN, sirena, qumbara sayğacı, həmişə görünən joystik + avtomatik qaçış kilidi, aşağıda silah yuvaları (siluet `Resources/UI/Weapons` + patron; toxun = keç, aktivə toxun = doldur), can zolağı, yuxarı solda fasilə; redaktor: sürüklə, ölçü, görünmə, ləğv et (layout v2, köhnə saxlanmış düzülüş sıfırlanır).
+  - Doldurma xətası: gizlənən düymə (İSTİFADƏ/QUMBARA) basılı ikən söndürüləndə "buraxıldı" gəlmirdi, giriş ilişirdi və doldurma/atəşi bloklayırdı - `TouchButton.OnDisable` buraxır.
+  - Şriftlər (OFL): Big Shoulders Stencil, Barlow Condensed, JetBrains Mono - `tools/ui/fonts/*.woff2` → CI (`ui=1`) → `Resources/UI/Fonts/*.ttf`; `UiKit.Font/Display/Bold/Mono`, `UiKit.Up` (Az böyük hərf).
+  - HUD: stensil rəqəmlər, panelli təklif + mis irəliləyiş xətti, radial vinyet, BQ hitmarker; menyu düymələri BQ gbtn üslubu. Kadr: `Shots/00_ui_touch.jpg` (`TouchControlsUI.BuildPreview`).
+- Menyu və digər ekranlar (Faig seçdi, bax `docs/DESIGN.md` "UI"): `Scripts/UI/Menu/` - `MenuKit` (bənd, əsas düymə, seçici, sürüşgəc, kart, sürüşən mətn, təsdiq), `MenuScreens` (yönləndirici + ekranlar: ZOMBİLƏR, Tək oyunçu, Onlayn, Otaq, Ayarlar, Nəzarət, Kreditlər, Məxfilik), `MenuBackdrop` (KeyArt fonu + effektlər), `UiTween`; `Networking/LobbyUI` menyunu qurur və şəbəkəyə bağlayır (`LobbyState.MapIndex` - host xəritəni seçir). `UI/LoadingScreen` (məsləhət, irəliləmə, ShaderWarmup bitənə qədər qalır), `UI/PauseMenu`, `UI/EndMatchUI` (BO2 cədvəli, `Core/Records` rekord), `UI/SettingsPanel` (tablar). Kətanlar hündürlüyə görə (1080 vahid) miqyaslanır, təhlükəsiz sahə (`SafeAreaFit`).
+  - KeyArt: `ShotCapture.CaptureKeyArt` hər xəritə üçün `Assets/Resources/UI/KeyArt/<xəritə>_menu|load.jpg` (2560x1280, Ultra) + `.json` (kadrdakı lampalar); menyu kadrları `Shots/m0*_*.jpg`.
+- Qrafika (Faig seçdi: işıq bake, atmosfer, interyerlər, şam/bitkilər):
+  - Pəncərələr: `Assets/Shaders/InteriorWindow.shader` (interior mapping - arxada dərin otaq, pərdə, mebel, bəzi otaqlarda işıq), `M_GlassOld`/`M_Window`.
+  - İçəri girilən otaqlar: `facades.build(interior=door_fn)` - marşruta yaxın 3-4 binada birinci mərtəbə açıq qapı, tunel, otaq divarları, döşəmə/tavan, mebel (kolliziya LOD1-dən), `LampLight_intN` + `Interior_N` markerləri.
+  - Atmosfer: `Assets/Shaders/SoftFx.shader` - lampa halosu, işıq konusu, yerə yayılan duman (Decor layı); `World/RainFx` (Low-da söndürülür); islaq daş/asfalt (`polyhaven.json` "wet"); rəng tonlaması (SMH, xromatik aberrasiya).
+  - Probe-lar: dəhliz boyu light probe şəbəkəsi, hər 25 m qutu proyeksiyalı əks probe-u; `BakeLighting` hər xəritəni ayrıca bake edir (`bake=1`, CPU, 4 teksel/m).
+  - Ağaclar: zeytun, sərv, şam (CC-BY), kollar ağac diblərində; köklər `sink` ilə yerə basdırılır.
+- APK ölçüsü: xarici modellərdə statik birləşdirmə yox idi (hər nüsxə səhnəyə köçürülürdü) - 870 → 335 MB; mesh sıxılması, istifadəsiz vertex kanalları, model teksturaları 1K (`AssetImportRules.GetVersion` artırılanda CI keşi yenidən import edir). Build ölçü hesabatı Unity logunda ("Build ölçüsü").
+- Performans (Faig: "oyun çox donur", 2026-12-04) - bax `docs/DESIGN.md` "Qrafika və performans":
+  - Səviyyə seçimi GPU modelinə görə (`QualityAutoSelector.Detect`: Adreno/Mali/Xclipse/Immortalis + RAM həddi), əvvəl yalnız RAM-a görə idi (8 GB RAM-lı orta telefon High + tam çözünürlük alırdı). Menyuda "Avto" rejimi.
+  - Bütün runtime parametrləri bir cədvəldə: `Core/PerfTiers.cs` (render hündürlüyü 540/720/900/1260p, hədəf FPS, yanan lampa sayı, qat kəsilmə məsafələri, post-effektlər, konus/duman/yağış, kölgə proksiləri). URP asset-ləri: `ProjectSetup.Tiers` (hamısı Forward, LOD keçid animasiyası yox, dərinlik teksturası yalnız High/Ultra, SSAO yalnız Ultra).
+  - `Core/PerfGovernor`: FPS hədəfdən aşağıdırsa render miqyası enir (histerezis), ən aşağıda da çatmırsa Avto rejimdə səviyyə enir (cihaz üçün yadda qalır), Low-da 30 FPS-ə keçir. FPS paneli: FPS, CPU/GPU ms, səviyyə (* = avto), render hündürlüyü, yanan işıq sayı.
+  - `World/MapRuntime` xəritə açılanda əlavə edir: `LightBudget` (yalnız ən yaxın N lampa realtime, kölgəsiz; Ultra-da ən yaxın 1 kölgəli), `TierVisuals` (bloom/dən/xromatik, konuslar, duman, kölgə proksiləri səviyyəyə görə), `ShaderWarmup` (oyunçu kamerası yarananda ~1 s "Yüklənir" pərdəsi altında kamera bir neçə nöqtədən baxır, iz/güllə izi/səslər hazırlanır - ilk atəşdə/döngədə ilişmə olmasın).
+  - Lampa halosu/konusu: 60 m-lik xanalarda birləşdirilmiş meshlər (`ProjectSetup.BuildLampFx`, `SoftFx` `_BQ_COMBINED`), əvvəl hər lampa üçün hissəcik sistemi + mesh idi (~230 obyekt). Xarab lampa naxışı deterministikdir (`LightFlicker.Pattern` = şeyderdə `BqFlicker`).
+  - Kölgə proksiləri: xarici modellərin LOD0/LOD1-i kölgə salmır, əvəzinə LOD2 (ağaclarda LOD1) `_ShadowProxy` (ShadowsOnly); binalarda LOD0 əvəzinə LOD1 meshi. Yer (`Static_Ground`) kölgə salmır.
+  - Occlusion culling CI-da hər dəfə bake olunur (`PerfTools.BakeOcclusionBatch`), audit (`PerfTools.AuditBatch`) hər xəritə/səviyyə üçün görünən üçbucaq, çəkiliş, kölgə, işıq sayını logda `[BQ-PERF]` sətirləri ilə çap edir.
+  - GC/ilişmə: HUD və toxunma idarəsi hər kadr sətir yaratmır, interaktiv axtarışı 12 Hz, iz/güllə izi/3D səs hovuzları, `gcIncremental`, `optimizedFramePacing`, IL2CPP ARM64 (Mono ARMv7 test build-i CPU-da 2-3 dəfə yavaş idi).
+  - Dekor qatı (`Decor`, 14), propslar (`Props`, 9) və ağaclar (`Foliage`, 15) səviyyəyə görə məsafədən kəsilir; uzaq müstəvi duman həddinə görə 160-400 m.
+
+## CI necə işləyir
+- Unity: `ci/unity.trigger` (`build`, `backend`, `bake`, `shots`, `compile`). `compile=1` yalnız kompilyasiyanı yoxlayır. Telefon üçün `backend=il2cpp` (ARM64).
+- Blender: `ci/blender.trigger` (`scripts=ad.py arqumentlər; ...`, `textures=1` Poly Haven, `gentex=Ad1,Ad2` prosedural teksturalar, `assets=1|force` xarici modellər).
+- OSM: `tools/osm/*.overpassql` və ya `tools/osm/ms_buildings.py` dəyişəndə `data/<ad>.osm` və `data/<ad>_ms.geojson` yenilənir.
+- İstinad şəkilləri: `ci/refs.trigger` → `refs` budağı (Commons + Wikidata, Poly Haven namizədləri). Yalnız baxmaq üçün.
+- Nəticələr: `gh run view <id> --log | grep -E "BQ-TEST|error CS|!!!|===== "`. Kadrlar `shots` budağında.
+- Bot commit-ləri (Blender, Unity) konfliktsizdir: nəticə kənara qoyulur, ən son `main`-ə keçilir, üstünə yazılır. LFS düzgün işləyir (pointer + obyekt yüklənir).
+- Sessiyada LFS filtrləri söndürülüb (`clean=cat`): lokal klonda binar fayllar pointer mətni kimi görünür. LFS obyektini oxumaq lazım olsa: `https://github.com/<repo>.git/info/lfs/objects/batch` (download) - `gh auth token` ilə.
+
+## Yoxlanmalı
+- Yeni Blender önizləmələri (`preview/map_*.png`, `preview/may28_*.png`) və Unity kadrları: binalar real şəkillərə nə qədər bənzəyir, zona barrikadaları harda düşüb.
+- Qatar modelinin istiqaməti (Blender +X → Unity, `BuildExtractionTrain`-də -90°).
+
+## Asset-lərin əldə edilməsi (2026-12-04, Claude in Chrome, Faig-in hesabları ilə)
+- Mixamo (Faig-in Downloads qovluğuna, FBX Binary, 30 fps; o söhbətə yükləyir):
+  - Zombilər: Romero, Prisoner B Styperek, Parasite L Starkie, Zombiegirl W Kurniawan, Copzombie L Actisdato, Yaku J Ignite.
+  - Boss `fortress_guard`: Castle Guard 01. `metro_driver` boss hələ seçilməyib (Warzombie F Pedroso - II Dünya müharibəsi zabit formasına bənzədiyi üçün götürülmədi).
+  - Oyunçular: Swat Guy → kamran, Suzie → leyla, Swat → rauf, Martha → nigar, Joe → elchin, Louise → sevda, Pete → tural, Jody → aysel.
+  - Paketlər (.zip, skinsiz animasiyalar + T-poza): Scary Zombie Pack (12), Not So Scary Zombie Pack (24), Pro Rifle Pack (49), Pistol/Handgun Locomotion Pack (20), Creature Pack (19, boss üçün).
+  - Tək (Without Skin): Mutant Run (sprint, In Place), Removing Driver (taxta qoparmaq), Climbing Down (hasardan keçib düşmək) + Climbing (qısa hasara dırmaşmaq) - pəncərədən girmək, Prone Idle, Prone Forward (In Place), Laying Moaning + Laying Idle (yıxılmış oyunçu).
+  - Paketlərdəki animasiyalar In Place deyil: `AssetPipeline` `applyRootMotion=false` qoyur; idxalda kökün XZ hərəkətini pozaya bişirmək (`lockRootPositionXZ`) lazım ola bilər.
+  - Səhvən endi (istifadə etmə): Ninja, Knight D Pelegrini.
+- Asset Store (Faig EULA-nı təsdiqlədi, 15 pulsuz paket "My Assets"-də; Faig Package Manager-dən Download edib `%APPDATA%\Unity\Asset Store-5.x`-dən `.unitypackage` yükləyir):
+  - VFX: War FX (Jean Moreno), Free Blood VFX - URP, Free - URP Flipbook VFX Bundle Lite (Vefects).
+  - Silah səsləri: Weapons of Choice - FREE (Komposite Sound), Post Apocalypse Guns Demo (Sound Earth), Sci-fi Guns SFX Pack (möcüzə silahlar).
+  - Zombi/SFX: Zombie Sound Pack - Free Version (Catastic), Zombie Voice Audio Pack - Free (Tybug), Free Sound Effects Pack Starter (Olivier Girardot).
+  - Musiqi/atmosfer: LAMENT Post-Apocalyptic Horror Music, Atmospheric Horror Music (Moxie), Free Horror Ambience 2 (N91music).
+  - Modellər (ChamferZone): FPS AKM, FPS Grenade, AMMO Types.
+  - Əlavə VFX (Faig təsdiqlədi, 2026-12-04 axşam): Free Fire VFX - URP, Easy Shockwaves VFX - URP (Nuke/qumbara), Distortion VFX - URP, Zap VFX - URP + Lightning Bolt Effect (Digital Ruby; Pantoqraf), Trails VFX - URP (güllə izi), Magic Effects FREE (Hovl; bonus/Pack-a-Punch parıltısı), Simple Fake Volume Fog, Free Game VFX Collection (URP), Free Quick Effects Vol. 1.
+- Sketchfab silahlar (CC-BY, endirmə CI-da): `tools/assets/weapons.json` (22: 13 silah, 4 möcüzə, 2 bıçaq, qumbara, sirena, FP qollar) → `ci/blender.trigger` `weapons=1` → `tools/blender/import_weapons.py` (istiqamət avtomatik: lülə Unity +Z; `preview/weapons/_sheet.png`-də hamısı sağa baxmalıdır, qırmızı nöqtə = Muzzle; səhv olanlara `flip`/`upside`/`rot`).
+  Çıxış: `Assets/Models/Weapons/SM_W_*.fbx` (LOD0/LOD1 + Muzzle), `Assets/Art/weapon_materials.json`, `Resources/weapon_catalog.json`, `credits_weapons.txt` (Kreditlər ekranında).
+
+- Gələn .unitypackage-lər (söhbət yükləməsi, repoda deyil): AMMO Types (patron modelləri - gilizlərin atılması üçün), FPS AKM, FPS Grenade, War FX (köhnə şeyderlər - URP-də çəhrayı), Magic Effects (bonus parıltısı), Trails, Fog, Lightning Bolt, Quick Effects, Game VFX Collection, Distortion VFX. Səslər tools/assets/import_audio.py, VFX tools/assets/unitypackage_pick.py ilə (yalnız seçilmiş + asılılıqlar).
+
+## 2026-12-04 axşam əlavələri
+- Birinci şəxs qollar: `Player/FpArms` (oyunçunun Mixamo personajı, baş gizli, IK ilə əllər silahın GripR/GripL nöqtələrində), `AssetPipeline.ArmsController`; 17 Sketchfab silahı `bindings.json` weapons-da. Önizləmə: `Shots/fp_<silah>.jpg`.
+- Gilizlər (AMMO Types, hovuz), bonus/sandıq parıltısı (`Vfx.Attach`), sürü raundu (`GameStateManager.SpecialRound`), Maşinist bossu (Copzombie 1.4x), raund siqnalları, Qız Qalası qurşaqları.
+- Lightmap bake ayrıca addım (`ProjectSetup.BakeBatch`, xvfb). Play Store: `ci/unity.trigger` `aab=1` + secret-lər ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS, ANDROID_KEY_PASS (Faig yaradır).
+- Səsli replikalar yoxdur (TTS/aktyor lazımdır). Removing Driver oturaq animasiyadır - istifadə olunmur.
+
+## Qalan işlər
+- Yüklənən faylları bağlamaq (`docs/ASSETS.md`): Mixamo → `Assets/Imported/Mixamo/` + `bindings.json` (zombilər eyni animasiya dəstini paylaşır), Asset Store paketləri → `unitypackage.py extract`, səslər → `Audio/...` yolları, Sketchfab silahları → `Weapons/<key>/View|World` (FP qollar: Mixamo personajının qolları + Pro Rifle/Pistol paketi variantı nəzərdən keçirilməli).
+- İşıq bake: `bake=1` ilə 6-9 dəq işləyir, amma 0 lightmap çıxır (ehtimal: `-nographics` rejimində lightmapper işləmir) - bake-i xvfb ilə (shots addımı kimi) işə salmaq lazımdır. İndi binalar realtime ay işığı + light/reflection probe-larla işıqlanır.
+- `ci/unity.trigger`: açarlar AYRI sətirlərdə olmalıdır (`^açar=` oxunur; bir sətirdə yazılanda yalnız birincisi oxunurdu).
+- Zəif telefonda real test: FPS panelindəki CPU/GPU ms rəqəmləri hansının darboğaz olduğunu göstərir; `PerfTiers` cədvəli ilə dəqiqləşdir.
+- Play Store: AAB + asset paketləri, IL2CPP arm64.
+- Sonra: Grief, bank/şkaf/rütbələr, iOS, yeni xəritələr.

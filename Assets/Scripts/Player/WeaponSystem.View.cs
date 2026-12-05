@@ -1,0 +1,470 @@
+// Baku Quarantine - birinci şəxs görünüşü (viewmodel), atəş effektləri, izlər.
+// Model sırası: Resources/Weapons/<key>/View (import olunan əllər+silah, Animator) -> Blender sinif modeli -> primitivlər.
+// Import olunan modelin Animator-u varsa bu parametrlər ötürülür: Fire (trigger), Reload (bool), ReloadSpeed (float),
+// Sprint (bool), Ads (float), Knife (trigger), Throw (trigger), Draw (trigger), Move (float). Bax docs/ASSETS.md.
+using BakuQuarantine.Core;
+using UnityEngine;
+
+namespace BakuQuarantine.Player
+{
+    public partial class WeaponSystem
+    {
+        int _viewWeapon = -99; bool _viewUpg;
+        Transform _view, _viewPivot, _muzzle, _knifeModel, _grenadeModel, _flashMesh;
+        Animator _viewAnim;
+        FpArms _arms; bool _armsPistol;
+        Light _flash;
+        float _flashUntil, _bobPhase, _sprintBlend;
+        bool _animReloading;
+        static Material _baseMat, _emisMat;
+        static readonly int P_Fire = Animator.StringToHash("Fire"), P_Reload = Animator.StringToHash("Reload"),
+            P_ReloadSpeed = Animator.StringToHash("ReloadSpeed"), P_Sprint = Animator.StringToHash("Sprint"), P_Ads = Animator.StringToHash("Ads"),
+            P_Knife = Animator.StringToHash("Knife"), P_Throw = Animator.StringToHash("Throw"), P_Draw = Animator.StringToHash("Draw"), P_Move = Animator.StringToHash("Move");
+
+        static Material BaseMat => _baseMat ? _baseMat : (_baseMat = Resources.Load<Material>("FX/M_Base"));
+        static Material EmisMat => _emisMat ? _emisMat : (_emisMat = Resources.Load<Material>("FX/M_Emissive"));
+
+        void EnsureViewmodel()
+        {
+            int id = CurrentWeaponId; bool upg = CurrentUpgraded;
+            if (_view != null && _viewWeapon == id && _viewUpg == upg) return;
+            if (_viewPivot != null) Destroy(_viewPivot.gameObject);
+            _viewWeapon = id; _viewUpg = upg;
+            _arms = null;
+            var d = Weapons.Get(id);
+
+            _viewPivot = new GameObject("ViewPivot").transform;
+            _viewPivot.SetParent(_ctrl.Cam.transform, false);
+            _view = new GameObject("Viewmodel_" + d.Key).transform;
+            _view.SetParent(_viewPivot, false);
+            _viewAnim = null;
+
+            float len = d.Class switch { WeaponClass.Pistol => 0.2f, WeaponClass.Smg => 0.38f, WeaponClass.Shotgun => 0.7f, WeaponClass.Lmg => 0.75f, WeaponClass.Sniper => 0.85f, WeaponClass.Launcher => 0.8f, WeaponClass.Wonder => 0.3f, _ => 0.65f };
+            float h = d.Class == WeaponClass.Lmg ? 0.11f : 0.08f;
+            var tint = upg ? Color.Lerp(d.Tint, new Color(0.4f, 0.1f, 0.6f), 0.6f) : d.Tint;
+            var model = ArtLibrary.WeaponView(d);
+            bool imported = ArtLibrary.HasImportedView(d);
+            if (model != null)
+            {
+                var vm = Instantiate(model, _view, false);
+                vm.transform.localPosition = Vector3.zero; vm.transform.localRotation = Quaternion.identity;
+                foreach (var c in vm.GetComponentsInChildren<Collider>()) Destroy(c);
+                foreach (var r in vm.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _viewAnim = vm.GetComponentInChildren<Animator>();
+                if (!imported) Recolor(vm, tint, upg);
+                else if (upg) foreach (var r in vm.GetComponentsInChildren<Renderer>())
+                {
+                    var mpb = new MaterialPropertyBlock(); r.GetPropertyBlock(mpb);
+                    mpb.SetColor("_EmissionColor", new Color(0.5f, 0.15f, 0.9f) * 0.6f); r.SetPropertyBlock(mpb);
+                }
+                var mz = vm.GetComponentsInChildren<Transform>(true);
+                foreach (var t in mz) if (t.name == "Muzzle" || t.name == "muzzle") { _muzzle = t; break; }
+                // birinci şəxs qollar (oyunçunun öz personajı) - əllər silahın tutacaqlarına IK ilə
+                if (imported)
+                {
+                    var ph = GetComponent<PlayerHealth>();
+                    var armsPf = ArtLibrary.FirstPersonArms(ph != null ? ph.Character : null);
+                    if (armsPf != null)
+                    {
+                        bool pistolPose = d.Class == WeaponClass.Pistol || d.Class == WeaponClass.Wonder && d.Key.StartsWith("plazma");
+                        FpArms.MakeGrips(_view, pistolPose, out var gr, out var gl);
+                        _arms = FpArms.Rig(armsPf, _viewPivot);
+                        if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.SetPose(pistolPose, false); _armsPistol = pistolPose; }
+                    }
+                }
+            }
+            else
+            {
+                Part(PrimitiveType.Cube, new Vector3(0, 0, len * 0.5f), new Vector3(0.05f, h, len), tint);
+                Part(PrimitiveType.Cube, new Vector3(0, -0.07f, len * 0.25f), new Vector3(0.04f, 0.1f, 0.05f), tint * 0.7f);
+                if (d.Class != WeaponClass.Pistol && d.Class != WeaponClass.Wonder)
+                    Part(PrimitiveType.Cube, new Vector3(0, -0.07f, len * 0.55f), new Vector3(0.035f, 0.12f, 0.06f), tint * 0.6f);
+                Part(PrimitiveType.Cylinder, new Vector3(0, 0.01f, len + 0.06f), new Vector3(0.025f, 0.08f, 0.025f), tint * 0.5f, Quaternion.Euler(90, 0, 0));
+                if (d.IsWonder)
+                    Part(PrimitiveType.Sphere, new Vector3(0, 0.05f, len * 0.4f), Vector3.one * 0.07f, d.Tint, Quaternion.identity, true);
+            }
+            if (_muzzle == null || !_muzzle.IsChildOf(_view))
+            {
+                _muzzle = new GameObject("Muzzle").transform;
+                _muzzle.SetParent(_view, false);
+                _muzzle.localPosition = new Vector3(0, 0.01f, len + 0.14f);
+            }
+            var flashQuad = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(flashQuad.GetComponent<Collider>());
+            flashQuad.name = "Flash";
+            flashQuad.transform.SetParent(_muzzle, false);
+            flashQuad.transform.localScale = new Vector3(0.07f, 0.07f, 0.14f);
+            var fr = flashQuad.GetComponent<Renderer>();
+            fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (EmisMat) { var m = new Material(EmisMat); m.SetColor("_EmissionColor", (d.IsWonder ? d.Tint : new Color(1f, 0.7f, 0.3f)) * 8f); fr.sharedMaterial = m; }
+            _flash = _muzzle.gameObject.GetComponent<Light>();
+            if (_flash == null) _flash = _muzzle.gameObject.AddComponent<Light>();
+            _flash.type = LightType.Point; _flash.range = 6f; _flash.intensity = 3f; _flash.color = d.IsWonder ? d.Tint : new Color(1f, 0.75f, 0.4f);
+            _flash.shadows = LightShadows.None; _flash.enabled = false;
+            flashQuad.SetActive(false);
+            _flashMesh = flashQuad.transform;
+
+            // bıçaq və qumbara (görünüşdə ayrıca, animasiya ilə çıxır)
+            // real modellər (Resources/Weapons/Equip): bıçaq tiyəsi +Z, qumbara ~9 sm; yoxdursa primitiv
+            _knifeModel = new GameObject("Knife").transform; _knifeModel.SetParent(_viewPivot, false);
+            if (!AttachEquip(_knifeModel, "knife", new Vector3(0, 0, 0.1f)))
+            {
+                PartOn(_knifeModel, PrimitiveType.Cube, new Vector3(0, 0, 0.12f), new Vector3(0.012f, 0.03f, 0.2f), HasBowie.Value ? new Color(0.75f, 0.75f, 0.78f) : new Color(0.55f, 0.56f, 0.58f), Quaternion.identity, false, 0.8f);
+                PartOn(_knifeModel, PrimitiveType.Cube, new Vector3(0, 0, -0.02f), new Vector3(0.025f, 0.035f, 0.1f), new Color(0.12f, 0.08f, 0.05f), Quaternion.identity, false, 0.1f);
+            }
+            _knifeModel.gameObject.SetActive(false);
+            _grenadeModel = new GameObject("Grenade").transform; _grenadeModel.SetParent(_viewPivot, false);
+            if (!AttachEquip(_grenadeModel, "frag", Vector3.zero))
+                PartOn(_grenadeModel, PrimitiveType.Sphere, Vector3.zero, new Vector3(0.07f, 0.09f, 0.07f), new Color(0.22f, 0.26f, 0.18f), Quaternion.identity, false, 0.3f);
+            _grenadeModel.gameObject.SetActive(false);
+
+            _switchUntil = Mathf.Max(_switchUntil, Time.time + 0.35f);
+            if (_viewAnim) _viewAnim.SetTrigger(P_Draw);
+        }
+
+        void Recolor(GameObject vm, Color tint, bool upg)
+        {
+            foreach (var r in vm.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string n = mats[i] != null ? mats[i].name : "";
+                    bool glow = n.Contains("Glow");
+                    var src = glow ? EmisMat : BaseMat;
+                    if (!src) continue;
+                    var m = new Material(src);
+                    Color c = n.Contains("GunMetal") ? tint : n.Contains("GunWood") ? new Color(0.3f, 0.16f, 0.07f) : glow ? (upg ? new Color(0.7f, 0.3f, 1f) : new Color(0.2f, 1f, 0.45f)) : new Color(0.06f, 0.06f, 0.065f);
+                    m.SetColor("_BaseColor", c);
+                    if (glow) m.SetColor("_EmissionColor", c * 4f);
+                    m.SetFloat("_Smoothness", n.Contains("GunWood") ? 0.25f : 0.5f);
+                    m.SetFloat("_Metallic", n.Contains("GunWood") ? 0f : 0.65f);
+                    mats[i] = m;
+                }
+                r.sharedMaterials = mats;
+            }
+        }
+
+        /// <summary>Prosedur animasiya (import olunan Animator varsa parametrlər də ötürülür).</summary>
+        void UpdateViewmodel()
+        {
+            if (_viewPivot == null) return;
+            float dt = Time.deltaTime;
+            _kick = Mathf.MoveTowards(_kick, 0f, dt * 6f);
+            bool sprint = _motor != null && _motor.IsSprinting;
+            float move = _motor != null ? _motor.MoveAmount : 0f;
+            // qaçışa yumşaq keçid (əvvəl silah bir kadrda 28° fırlanırdı, qollar ayrı pozaya keçib qırılırdı)
+            _sprintBlend = Mathf.MoveTowards(_sprintBlend, sprint ? 1f : 0f, dt * (sprint ? 5f : 7f));
+            float sb = Mathf.SmoothStep(0f, 1f, _sprintBlend);
+            _bobPhase += dt * Mathf.Lerp(8f, 12f, sb) * Mathf.Max(0.15f, move);
+
+            var hip = new Vector3(0.2f, -0.2f, 0.42f); var ads = new Vector3(0f, -0.11f, 0.3f);
+            var pos = Vector3.Lerp(hip, ads, _adsBlend) + new Vector3(0, 0, -_kick * 0.06f);
+            float bobAmp = (1f - _adsBlend * 0.85f) * move;
+            pos += new Vector3(Mathf.Sin(_bobPhase) * 0.012f, Mathf.Abs(Mathf.Cos(_bobPhase)) * 0.01f, 0) * bobAmp;
+            var rot = Quaternion.Euler(-_kick * 6f, 0, 0);
+            if (IsReloading) pos += new Vector3(0, -0.12f * Mathf.Sin(ReloadProgress * Mathf.PI), 0);
+            if (sb > 0f)
+            {
+                // BO2 qaçışı: silah aşağı və bir az içəri əyilir, lülə yerə baxır; addımla yüngül səkkiz hərəkəti.
+                // Kiçik yan fırlanma - sol əl IK ilə ön tutacağa çatır, qol uzanıb qırılmır.
+                pos += new Vector3(-0.03f, -0.05f, -0.04f) * sb
+                     + new Vector3(Mathf.Sin(_bobPhase) * 0.018f, Mathf.Sin(_bobPhase * 2f) * 0.008f, 0) * sb * move;
+                rot *= Quaternion.Euler(22f * sb, -12f * sb, 16f * sb);
+            }
+            if (IsSwitching) pos += new Vector3(0, -0.25f * Mathf.Clamp01((_switchUntil - Time.time) / 0.45f), 0);
+            if (_ctrl.IsInteractBusy) pos += new Vector3(0, -0.3f, 0);
+            // bıçaq zərbəsi
+            float k = KnifeAnim;
+            bool knifeVis = k < 1f;
+            if (knifeVis) pos += new Vector3(0.05f, -0.18f * Mathf.Sin(k * Mathf.PI), 0);
+            if (_knifeModel)
+            {
+                _knifeModel.gameObject.SetActive(knifeVis);
+                if (knifeVis)
+                {
+                    float a = Mathf.Sin(k * Mathf.PI);
+                    _knifeModel.localPosition = new Vector3(0.12f - 0.2f * k, -0.12f + 0.05f * a, 0.25f + 0.18f * a);
+                    _knifeModel.localRotation = Quaternion.Euler(10f, -60f + 120f * k, -20f);
+                }
+            }
+            // qumbara
+            bool gVis = _cooking || Time.time < _throwUntil;
+            if (_grenadeModel)
+            {
+                _grenadeModel.gameObject.SetActive(gVis);
+                if (gVis)
+                {
+                    float t = _cooking ? 0f : 1f - Mathf.Clamp01((_throwUntil - Time.time) / 0.45f);
+                    _grenadeModel.localPosition = Vector3.Lerp(new Vector3(-0.18f, -0.08f, 0.3f), new Vector3(-0.05f, 0.1f, 0.9f), t);
+                }
+                if (gVis) pos += new Vector3(0, -0.15f, 0);
+            }
+            _view.localPosition = pos;
+            _view.localRotation = rot;
+
+            bool flashOn = Time.time < _flashUntil;
+            if (_flash && _flash.enabled != flashOn) _flash.enabled = flashOn;
+            if (_flashMesh && _flashMesh.gameObject.activeSelf != flashOn) _flashMesh.gameObject.SetActive(flashOn);
+
+            if (_arms != null) _arms.SetPose(_armsPistol, false);   // qollar həmişə nişan pozasında - qaçışı silahın hərəkəti + IK verir
+            if (_viewAnim)
+            {
+                _viewAnim.SetBool(P_Sprint, sprint);
+                _viewAnim.SetFloat(P_Ads, _adsBlend);
+                _viewAnim.SetFloat(P_Move, move);
+                bool rl = IsReloading;
+                if (rl != _animReloading)
+                {
+                    _animReloading = rl;
+                    _viewAnim.SetBool(P_Reload, rl);
+                    _viewAnim.SetFloat(P_ReloadSpeed, rl ? CurrentDef.Reload / Mathf.Max(0.05f, _reloadDur) : 1f);
+                }
+            }
+        }
+
+        void AnimTrigger(int id) { if (_viewAnim) _viewAnim.SetTrigger(id); }
+        void OnFiredAnim() { AnimTrigger(P_Fire); if (CurrentDef != null) EjectShell(CurrentDef); }
+        void OnKnifeAnim() => AnimTrigger(P_Knife);
+        void OnThrowAnim() => AnimTrigger(P_Throw);
+
+        // ---------------------------------------------------------------- gilizlər (AMMO Types, ChamferZone): yalnız yerli oyunçu, hovuz
+        const int ShellPool = 14;
+        static Transform[] _shells; static Vector3[] _shellVel, _shellSpin; static float[] _shellUntil; static int _shellNext;
+        static readonly System.Collections.Generic.Dictionary<string, Mesh> _shellMesh = new System.Collections.Generic.Dictionary<string, Mesh>();
+        static Material _shellMat;
+
+        static (string key, float len) ShellFor(WeaponDef d) => d.Class switch
+        {
+            WeaponClass.Shotgun => ("Shell12G", 0.07f),
+            WeaponClass.Pistol => (d.Key == "beshatan" ? null : "Shell9mm", 0.029f),     // revolver giliz atmır
+            WeaponClass.Smg => ("Shell9mm", 0.029f),
+            WeaponClass.Sniper => ("Shell308", 0.071f),
+            WeaponClass.Rifle or WeaponClass.Lmg => (d.Key == "xezer" || d.Key == "baki74" || d.Key == "bayil" ? "Shell762" : "Shell556", 0.056f),
+            _ => (null, 0f),
+        };
+
+        static Mesh ShellMesh(string key)
+        {
+            if (_shellMesh.TryGetValue(key, out var m)) return m;
+            var go = ArtLibrary.Load<GameObject>("FX/" + key);
+            var mf = go != null ? go.GetComponentInChildren<MeshFilter>() : null;
+            m = mf != null ? mf.sharedMesh : null;
+            _shellMesh[key] = m;
+            return m;
+        }
+
+        void EjectShell(WeaponDef d)
+        {
+            var (key, len) = ShellFor(d);
+            if (key == null || _view == null || _ctrl == null) return;
+            var mesh = ShellMesh(key);
+            if (mesh == null) return;
+            if (_shells == null)
+            {
+                _shells = new Transform[ShellPool]; _shellVel = new Vector3[ShellPool]; _shellSpin = new Vector3[ShellPool]; _shellUntil = new float[ShellPool];
+                var root = new GameObject("Shells"); DontDestroyOnLoad(root); root.AddComponent<ShellTicker>();
+                var baseMat = BaseMat;
+                _shellMat = baseMat != null ? new Material(baseMat) { name = "M_Ammo" } : null;
+                if (_shellMat != null)
+                {
+                    _shellMat.SetColor("_BaseColor", Color.white);
+                    var al = ArtLibrary.Load<Texture2D>("FX/T_Ammo_Albedo"); if (al) _shellMat.SetTexture("_BaseMap", al);
+                    var nm = ArtLibrary.Load<Texture2D>("FX/T_Ammo_Normal"); if (nm) { _shellMat.SetTexture("_BumpMap", nm); _shellMat.EnableKeyword("_NORMALMAP"); }
+                    var ms = ArtLibrary.Load<Texture2D>("FX/T_Ammo_MS"); if (ms) { _shellMat.SetTexture("_MetallicGlossMap", ms); _shellMat.EnableKeyword("_METALLICSPECGLOSSMAP"); _shellMat.SetFloat("_Smoothness", 1f); }
+                }
+                for (int i = 0; i < ShellPool; i++)
+                {
+                    var g = new GameObject("Shell", typeof(MeshFilter), typeof(MeshRenderer));
+                    g.transform.SetParent(root.transform, false);
+                    var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = _shellMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    g.SetActive(false); _shells[i] = g.transform;
+                }
+            }
+            int k = _shellNext; _shellNext = (_shellNext + 1) % ShellPool;
+            var t = _shells[k];
+            t.GetComponent<MeshFilter>().sharedMesh = mesh;
+            float ext = Mathf.Max(mesh.bounds.size.x, Mathf.Max(mesh.bounds.size.y, mesh.bounds.size.z));
+            t.localScale = Vector3.one * (ext > 1e-5f ? len / ext : 1f);
+            var b = FpArms.LocalBounds(_view);
+            var port = _view.TransformPoint(new Vector3(b.center.x + b.extents.x * 0.6f, b.max.y - b.size.y * 0.25f, b.min.z + b.size.z * 0.45f));
+            t.SetPositionAndRotation(port, _view.rotation * Quaternion.Euler(0, 90, 0));
+            var right = _view.right; var up = _view.up;
+            _shellVel[k] = right * Random.Range(1.6f, 2.4f) + up * Random.Range(1.2f, 1.8f) - _view.forward * Random.Range(0f, 0.4f);
+            _shellSpin[k] = new Vector3(Random.Range(-900f, 900f), Random.Range(-300f, 300f), Random.Range(400f, 1200f));
+            _shellUntil[k] = Time.time + 0.9f;
+            t.gameObject.SetActive(true);
+        }
+
+        sealed class ShellTicker : MonoBehaviour
+        {
+            void LateUpdate()
+            {
+                if (_shells == null) return;
+                float dt = Time.deltaTime, now = Time.time;
+                for (int i = 0; i < _shells.Length; i++)
+                {
+                    var t = _shells[i];
+                    if (t == null || !t.gameObject.activeSelf) continue;
+                    if (now >= _shellUntil[i]) { t.gameObject.SetActive(false); continue; }
+                    _shellVel[i] += Physics.gravity * dt;
+                    t.position += _shellVel[i] * dt;
+                    t.rotation *= Quaternion.Euler(_shellSpin[i] * dt);
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- iz və zərbə effektləri (hovuz)
+        // Əvvəl hər güllə üçün yeni GameObject + LineRenderer + Material yaradılıb silinirdi, zərbə izi isə hər dəfə yeni
+        // Quad primitivi idi (8 s yaşayırdı) - avtomatda saniyədə onlarla ayrılma və GC ilişmələri. İndi sabit hovuzlar.
+        const int TracerPool = 16, ImpactPool = 48;
+        static LineRenderer[] _tracers;
+        static float[] _tracerUntil;
+        static int _tracerNext;
+        static Transform[] _impacts;
+        static int _impactNext;
+        static Material _tracerMat, _impactMat;
+        static readonly System.Collections.Generic.Dictionary<int, Material> _wonderMats = new System.Collections.Generic.Dictionary<int, Material>();
+        static GameObject _fxRoot;
+
+        static void EnsureFxPools()
+        {
+            if (_fxRoot != null) return;
+            _fxRoot = new GameObject("WeaponFxPool");             // səhnə ilə birlikdə silinir, növbəti xəritədə yenidən qurulur
+            _tracers = new LineRenderer[TracerPool]; _tracerUntil = new float[TracerPool];
+            if (EmisMat && _tracerMat == null)
+            {
+                _tracerMat = new Material(EmisMat) { name = "Tracer" };
+                var c = new Color(1f, 0.85f, 0.5f);
+                _tracerMat.SetColor("_BaseColor", c); _tracerMat.SetColor("_EmissionColor", c * 3f);
+            }
+            for (int i = 0; i < TracerPool; i++)
+            {
+                var go = new GameObject("Tracer" + i);
+                go.transform.SetParent(_fxRoot.transform, false);
+                var lr = go.AddComponent<LineRenderer>();
+                lr.positionCount = 2; lr.useWorldSpace = true;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows = false;
+                lr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; lr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                lr.sharedMaterial = _tracerMat;
+                lr.enabled = false;
+                _tracers[i] = lr;
+            }
+            if (BaseMat && _impactMat == null)
+            {
+                _impactMat = new Material(BaseMat) { name = "BulletHole" };
+                _impactMat.SetColor("_BaseColor", new Color(0.05f, 0.05f, 0.05f));
+            }
+            var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            _impacts = new Transform[ImpactPool];
+            for (int i = 0; i < ImpactPool; i++)
+            {
+                var go = new GameObject("Hole" + i, typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(_fxRoot.transform, false);
+                go.GetComponent<MeshFilter>().sharedMesh = quad;
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = _impactMat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                go.transform.localScale = Vector3.one * 0.06f;
+                go.SetActive(false);
+                _impacts[i] = go.transform;
+            }
+            _fxRoot.AddComponent<FxPoolTicker>();
+        }
+
+        static Transform _warmHole;
+        static float _warmHoleUntil;
+
+        /// <summary>Hovuzları yaradır və iz/güllə izini bir kadrlıq göstərir ki, şeyderləri isinsin (ShaderWarmup).</summary>
+        public static void WarmupFx(Vector3 a, Vector3 b)
+        {
+            EnsureFxPools();
+            Tracer(a, b, false, Color.white);
+            var n = (a - b).normalized;
+            ImpactFx(a + (b - a).normalized * 1.2f, n);
+            _warmHole = _impacts[(_impactNext + ImpactPool - 1) % ImpactPool];
+            _warmHoleUntil = Time.time + 0.5f;
+        }
+
+        static void Tracer(Vector3 a, Vector3 b, bool wonder, Color wonderTint)
+        {
+            EnsureFxPools();
+            int i = _tracerNext; _tracerNext = (_tracerNext + 1) % TracerPool;
+            var lr = _tracers[i];
+            if (lr == null) return;
+            lr.SetPosition(0, a); lr.SetPosition(1, b);
+            lr.startWidth = wonder ? 0.08f : 0.015f; lr.endWidth = wonder ? 0.05f : 0.01f;
+            if (wonder && EmisMat)
+            {
+                int key = ((int)(wonderTint.r * 255) << 16) | ((int)(wonderTint.g * 255) << 8) | (int)(wonderTint.b * 255);
+                if (!_wonderMats.TryGetValue(key, out var m) || m == null)
+                {
+                    m = new Material(EmisMat) { name = "TracerWonder" };
+                    m.SetColor("_BaseColor", wonderTint); m.SetColor("_EmissionColor", wonderTint * 6f);
+                    _wonderMats[key] = m;
+                }
+                lr.sharedMaterial = m;
+            }
+            else lr.sharedMaterial = _tracerMat;
+            lr.enabled = true;
+            _tracerUntil[i] = Time.time + (wonder ? 0.12f : 0.05f);
+        }
+
+        static void ImpactFx(Vector3 p, Vector3 n)
+        {
+            EnsureFxPools();
+            var t = _impacts[_impactNext]; _impactNext = (_impactNext + 1) % ImpactPool;
+            if (t == null) return;
+            t.SetPositionAndRotation(p + n * 0.01f, Quaternion.LookRotation(-n));
+            if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+        }
+
+        /// <summary>İzlərin vaxtı bitəndə söndürür (hovuz kökündə bir komponent).</summary>
+        sealed class FxPoolTicker : MonoBehaviour
+        {
+            void LateUpdate()
+            {
+                if (_tracers == null) return;
+                float now = Time.time;
+                if (_warmHole != null && now >= _warmHoleUntil) { _warmHole.gameObject.SetActive(false); _warmHole = null; }
+                for (int i = 0; i < _tracers.Length; i++)
+                    if (_tracers[i] != null && _tracers[i].enabled && now >= _tracerUntil[i]) _tracers[i].enabled = false;
+            }
+            void OnDestroy() { if (_fxRoot == gameObject) _fxRoot = null; }
+        }
+
+        static bool AttachEquip(Transform parent, string key, Vector3 pos)
+        {
+            var pf = ArtLibrary.Equipment(key);
+            if (pf == null) return false;
+            var go = Instantiate(pf, parent, false);
+            go.transform.localPosition = pos; go.transform.localRotation = Quaternion.identity;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return true;
+        }
+
+        void Part(PrimitiveType t, Vector3 pos, Vector3 scale, Color c, Quaternion? rot = null, bool glow = false)
+            => PartOn(_view, t, pos, scale, c, rot ?? Quaternion.identity, glow, 0.45f);
+
+        static void PartOn(Transform parent, PrimitiveType t, Vector3 pos, Vector3 scale, Color c, Quaternion rot, bool glow, float smooth)
+        {
+            var go = GameObject.CreatePrimitive(t);
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos; go.transform.localScale = scale; go.transform.localRotation = rot;
+            var r = go.GetComponent<Renderer>();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var src = glow ? EmisMat : BaseMat;
+            if (src)
+            {
+                var m = new Material(src);
+                m.SetColor("_BaseColor", c);
+                if (glow) m.SetColor("_EmissionColor", c * 4f);
+                m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", 0.6f);
+                r.sharedMaterial = m;
+            }
+        }
+    }
+}

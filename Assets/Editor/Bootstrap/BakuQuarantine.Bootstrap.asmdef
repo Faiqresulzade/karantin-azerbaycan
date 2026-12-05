@@ -1,0 +1,12 @@
+{
+    "name": "BakuQuarantine.Bootstrap",
+    "rootNamespace": "BakuQuarantine.EditorTools",
+    "references": [],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

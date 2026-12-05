@@ -1,0 +1,42 @@
+name: İstinad şəkilləri (Commons, tekstura namizədləri)
+# Modelləmə üçün baxılacaq şəkilləri ayrıca 'refs' budağına yazır (oyuna daxil olmur, main-ə qarışmır).
+# İşə salma: ci/refs.trigger (maps=may28 icherisheher, textures=1).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/refs.trigger"
+permissions:
+  contents: write
+jobs:
+  refs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Asılılıqlar
+        run: |
+          pip install -q requests pillow
+          sudo apt-get install -y -qq fonts-dejavu-core > /dev/null || true
+      - name: Şəkilləri yüklə
+        run: |
+          MAPS=$(grep -v '^#' ci/refs.trigger | grep -oP '^maps=\K.*' | head -1)
+          TEX=$(grep -v '^#' ci/refs.trigger | grep -oP '^textures=\K.*' | head -1)
+          ARGS="$MAPS --out /tmp/refs"
+          [ "$TEX" = "1" ] && ARGS="$ARGS --textures"
+          python tools/refs/fetch_refs.py $ARGS
+          du -sh /tmp/refs; find /tmp/refs -name "sheet_*.jpg" | sort | head -60
+      - name: refs budağına yaz
+        run: |
+          cd /tmp/refs
+          git init -q
+          git checkout -q -b refs
+          git config user.name "refs-bot"; git config user.email "refs-bot@users.noreply.github.com"
+          printf "# İstinad şəkilləri\nYalnız modelləmə zamanı baxmaq üçündür; oyuna daxil edilmir.\nMüəllif və lisenziya: hər qovluqdakı index.json.\n" > README.md
+          git add -A
+          git commit -q -m "istinad şəkilləri ($(date -u +%F))"
+          # istinad şəkilləri (müxtəlif lisenziyalar) private repoya
+          git push -q -f "https://x-access-token:${{ secrets.ASSETS_TOKEN }}@github.com/Faiqresulzade/Baku-quarantine.git" refs

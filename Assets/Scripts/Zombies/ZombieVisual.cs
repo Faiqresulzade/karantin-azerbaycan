@@ -1,0 +1,270 @@
+// Baku Quarantine - zombinin görünüşü və səsi (hər peer-də). Import olunmuş model varsa (Resources/Characters/Zombies,
+// Humanoid + Animator) onu işlədir və parametrləri ötürür: Speed (float), Gait (int 0 yeriş/1 qaçış/2 sprint/3 sürünmə),
+// Crawl, Tear, Rise, Climb, Dead, Stunned (bool), Attack (trigger). Yoxdursa primitiv model prosedur animasiya ilə hərəkət edir.
+// Parçalanma (qol/baş) GameSettings.Gore = Full olanda göstərilir.
+using BakuQuarantine.Core;
+using UnityEngine;
+
+namespace BakuQuarantine.Zombies
+{
+    public class ZombieVisual : MonoBehaviour
+    {
+        static readonly int P_Speed = Animator.StringToHash("Speed"), P_Gait = Animator.StringToHash("Gait"), P_Crawl = Animator.StringToHash("Crawl"),
+            P_Tear = Animator.StringToHash("Tear"), P_Rise = Animator.StringToHash("Rise"), P_Climb = Animator.StringToHash("Climb"),
+            P_Dead = Animator.StringToHash("Dead"), P_Stunned = Animator.StringToHash("Stunned"), P_Attack = Animator.StringToHash("Attack"),
+            P_AnimSpeed = Animator.StringToHash("AnimSpeed"), P_NomWalk = Animator.StringToHash("NomWalk"), P_NomRun = Animator.StringToHash("NomRun"),
+            P_NomSprint = Animator.StringToHash("NomSprint"), P_NomCrawl = Animator.StringToHash("NomCrawl");
+
+        Transform _visual, _torso, _head, _armL, _armR, _legL, _legR;
+        Renderer[] _primitiveRenderers;
+        Transform _helmet;
+        bool _helmetShown = true;
+        GameObject _model;
+        Animator _anim;
+        int _modelVariant = -1;
+        AudioSource _audio;
+        float _phase, _attackAnim, _fall, _groanAt;
+        float _smoothSpeed, _animSpeed = 1f;
+        bool _hasAnimSpeed; float _nomWalk, _nomRun, _nomSprint, _nomCrawl;   // klipin öz sürəti (m/s, bu modelin ölçüsündə)
+        int _lastAttack;
+        byte _lostShown = 255;
+        Vector3 _lastPos;
+
+        void Awake()
+        {
+            _audio = GetComponent<AudioSource>();
+            _visual = transform.Find("Visual");
+            if (_visual)
+            {
+                _torso = _visual.Find("Torso"); _head = _visual.Find("Torso/Head");
+                _armL = _visual.Find("Torso/ArmL"); _armR = _visual.Find("Torso/ArmR");
+                _legL = _visual.Find("LegL"); _legR = _visual.Find("LegR");
+                _primitiveRenderers = _visual.GetComponentsInChildren<Renderer>(true);
+            }
+        }
+
+        public void ResetVisual()
+        {
+            _fall = 0f; _attackAnim = 0f; _lostShown = 255; _lastPos = transform.position;
+            _groanAt = Time.time + Random.Range(1f, 6f);
+            if (_visual) { _visual.localRotation = Quaternion.identity; _visual.localPosition = Vector3.zero; }
+            foreach (var t in new[] { _armL, _armR, _head, _legL, _legR }) if (t) t.gameObject.SetActive(true);
+            _helmetShown = true;
+            if (_anim) { _anim.Rebind(); _anim.Update(0f); }
+        }
+
+        void EnsureModel(ZombieAI z)
+        {
+            int v = z.Variant.Value;
+            if (_modelVariant == v || _visual == null) return;
+            _modelVariant = v;
+            if (_model) Destroy(_model);
+            _model = null; _anim = null;
+            GameObject src = null;
+            if (z.IsBoss) src = ArtLibrary.BossModel(Maps.Current.BossKey);
+            else
+            {
+                var set = ArtLibrary.ZombieModels();
+                if (set.Length > 0) src = set[v % set.Length];
+            }
+            bool imported = src != null;
+            // primitiv modelin kolliziyaları (HitBox) qalır, import olunmuş model varsa renderləri gizlənir
+            if (_primitiveRenderers != null) foreach (var r in _primitiveRenderers) if (r) r.enabled = !imported;
+            if (!imported) return;
+            _model = Instantiate(src, _visual, false);
+            _model.name = "Model";
+            foreach (var c in _model.GetComponentsInChildren<Collider>()) if (c.GetComponent<HitBox>() == null) Destroy(c);
+            _anim = _model.GetComponentInChildren<Animator>();
+            _hasAnimSpeed = false;
+            if (_anim != null && _anim.runtimeAnimatorController != null)
+            {
+                foreach (var p in _anim.parameters) if (p.nameHash == P_AnimSpeed) _hasAnimSpeed = true;
+                if (_hasAnimSpeed)
+                {
+                    // humanoid klip sürəti normallaşdırılıb: modelin ölçüsünə (humanScale × miqyas) vurulur
+                    float k = Mathf.Max(0.1f, _anim.humanScale) * Mathf.Max(0.1f, _anim.transform.lossyScale.y);
+                    _nomWalk = _anim.GetFloat(P_NomWalk) * k; _nomRun = _anim.GetFloat(P_NomRun) * k;
+                    _nomSprint = _anim.GetFloat(P_NomSprint) * k; _nomCrawl = _anim.GetFloat(P_NomCrawl) * k;
+                }
+            }
+            SetHitboxes(!z.IsDead);
+        }
+
+        /// <summary>Zərbə zonaları: import olunmuş modelin HitBox-ları varsa onlar, yoxdursa primitiv modelinki işləyir.</summary>
+        public void SetHitboxes(bool on)
+        {
+            bool modelBoxes = _model != null && _model.GetComponentInChildren<HitBox>(true) != null;
+            if (_visual == null) return;
+            foreach (var c in _visual.GetComponentsInChildren<Collider>(true))
+            {
+                bool inModel = _model != null && c.transform.IsChildOf(_model.transform);
+                c.enabled = on && (modelBoxes ? inModel : !inModel);
+            }
+        }
+
+        ZombiePhase _lastPhase = ZombiePhase.Dead;
+
+        public void Tick(ZombieAI z)
+        {
+            EnsureModel(z);
+            if (z.IsBoss) UpdateHelmet(z);
+            if (z.Phase.Value != _lastPhase)
+            {
+                if (z.Phase.Value == ZombiePhase.Rising) StartRise();
+                if (z.Phase.Value == ZombiePhase.Dead && _lastPhase != ZombiePhase.Dead && _audio)
+                {
+                    _audio.pitch = z.IsBoss ? 0.6f : Random.Range(0.9f, 1.1f);
+                    PlayOneShot("Zombies/Death", ProcAudio.Groan(2), 0.9f);
+                    PlayOneShot("Zombies/BodyFall", null, 0.6f);
+                    BakuQuarantine.Gameplay.Vfx.Spawn("BloodPool", transform.position + Vector3.up * 0.05f, Quaternion.Euler(0, Random.Range(0f, 360f), 0), 8f, z.IsBoss ? 1.6f : 1f, 0.15f);
+                }
+                _lastPhase = z.Phase.Value;
+            }
+            var dp = transform.position - _lastPos; dp.y = 0f;
+            float speed = dp.magnitude / Mathf.Max(Time.deltaTime, 1e-4f);
+            _lastPos = transform.position;
+            if (speed > 15f) speed = _smoothSpeed;                 // teleport/hovuzdan çıxma - sıçrayışı sayma
+            _smoothSpeed = Mathf.Lerp(_smoothSpeed, speed, 1f - Mathf.Exp(-Time.deltaTime * 6f));   // şəbəkə titrəməsi
+            if (z.AttackCount.Value != _lastAttack)
+            {
+                _lastAttack = z.AttackCount.Value; _attackAnim = 1f;
+                PlayOneShot("Zombies/Attack", ProcAudio.Swipe(), 0.7f);
+                if (_anim) _anim.SetTrigger(P_Attack);
+            }
+            _attackAnim = Mathf.MoveTowards(_attackAnim, 0f, Time.deltaTime * 2.5f);
+            if (_audio && !z.IsDead && Time.time >= _groanAt)
+            {
+                _groanAt = Time.time + Random.Range(3f, 8f);
+                _audio.pitch = z.IsBoss ? 0.6f : Random.Range(0.85f, 1.15f);
+                string set = z.Gait.Value == ZombieGait.Sprint ? "Zombies/Sprint" : "Zombies/Groan";
+                PlayOneShot(set, ProcAudio.Groan(Random.Range(0, 3)), 0.8f);
+            }
+            ApplyGore(z);
+            if (_anim)
+            {
+                // yerdən qalxma: model -1.7 m-dən yuxarı çıxır (əvvəl import olunmuş modeldə yerin altında qalırdı)
+                if (_visual)
+                {
+                    bool rising = z.Phase.Value == ZombiePhase.Rising;
+                    _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * (rising ? 1.5f : 8f));
+                    if (_visual.localRotation != Quaternion.identity) _visual.localRotation = Quaternion.identity;
+                }
+                if (_hasAnimSpeed)
+                {
+                    float nom = z.IsCrawler ? _nomCrawl : z.Gait.Value == ZombieGait.Sprint ? _nomSprint : z.Gait.Value == ZombieGait.Run ? _nomRun : _nomWalk;
+                    float target = nom > 0.05f ? Mathf.Clamp(_smoothSpeed / nom, 0.55f, 1.8f) : 1f;
+                    if (_smoothSpeed < 0.15f) target = 0.7f;      // yerində (pəncərədə/hücumda) - yavaş, amma donmuş deyil
+                    _animSpeed = Mathf.Lerp(_animSpeed, target, 1f - Mathf.Exp(-Time.deltaTime * 4f));
+                    _anim.SetFloat(P_AnimSpeed, _animSpeed);
+                }
+                _anim.SetFloat(P_Speed, _smoothSpeed);
+                _anim.SetInteger(P_Gait, (int)z.Gait.Value);
+                _anim.SetBool(P_Crawl, z.IsCrawler);
+                _anim.SetBool(P_Tear, z.Phase.Value == ZombiePhase.Tearing || z.Phase.Value == ZombiePhase.Locking);
+                _anim.SetBool(P_Rise, z.Phase.Value == ZombiePhase.Rising);
+                _anim.SetBool(P_Climb, z.Phase.Value == ZombiePhase.Climbing);
+                _anim.SetBool(P_Dead, z.IsDead);
+                _anim.SetBool(P_Stunned, z.Stunned.Value);
+                return;
+            }
+            AnimatePrimitive(z, speed);
+        }
+
+        /// <summary>Boss kaskası: import olunmuş modeldə adında "helmet" olan obyekt, primitivdə kodla yaradılır.</summary>
+        void UpdateHelmet(ZombieAI z)
+        {
+            if (_helmet == null)
+            {
+                if (_model != null)
+                {
+                    foreach (var t in _model.GetComponentsInChildren<Transform>(true))
+                        if (t.name.ToLowerInvariant().Contains("helmet")) { _helmet = t; break; }
+                }
+                else if (_head != null)
+                {
+                    var h = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    Destroy(h.GetComponent<Collider>());
+                    h.name = "Helmet";
+                    h.transform.SetParent(_head, false);
+                    h.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+                    h.transform.localScale = new Vector3(1.12f, 0.3f, 1.12f);
+                    var src = _head.GetComponent<Renderer>();
+                    if (src != null && src.sharedMaterial != null)
+                    {
+                        var m = new Material(src.sharedMaterial);
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.22f, 0.22f, 0.24f));
+                        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.85f);
+                        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.55f);
+                        h.GetComponent<Renderer>().sharedMaterial = m;
+                    }
+                    _helmet = h.transform;
+                }
+            }
+            bool on = z.Helmet.Value && !z.IsDead;
+            if (_helmet != null && _helmet.gameObject.activeSelf != on) _helmet.gameObject.SetActive(on);
+            if (_helmetShown && !z.Helmet.Value) PlayOneShot("Zombies/HelmetOff", ProcAudio.Hitmarker(), 1f);
+            _helmetShown = z.Helmet.Value;
+        }
+
+        void PlayOneShot(string set, AudioClip fallback, float vol)
+        {
+            if (_audio == null) return;
+            var c = ArtLibrary.RandomSound(set);
+            if (c == null) c = fallback;
+            if (c != null) _audio.PlayOneShot(c, vol * GameSettings.SfxVolume);
+        }
+
+        void ApplyGore(ZombieAI z)
+        {
+            byte lost = GameSettings.GoreEnabled ? z.Lost.Value : (byte)(z.Lost.Value & ZombieAI.LostLegs);
+            if (lost == _lostShown) return;
+            _lostShown = lost;
+            if (_armL) _armL.gameObject.SetActive((lost & ZombieAI.LostArmL) == 0);
+            if (_armR) _armR.gameObject.SetActive((lost & ZombieAI.LostArmR) == 0);
+            if (_head) _head.gameObject.SetActive((lost & ZombieAI.LostHead) == 0 || !z.IsDead);
+            if (_legL) _legL.gameObject.SetActive((lost & ZombieAI.LostLegs) == 0);
+            if (_legR) _legR.gameObject.SetActive((lost & ZombieAI.LostLegs) == 0);
+        }
+
+        void AnimatePrimitive(ZombieAI z, float speed)
+        {
+            if (_visual == null) return;
+            var phase = z.Phase.Value;
+            if (z.IsDead)
+            {
+                _fall = Mathf.MoveTowards(_fall, 1f, Time.deltaTime * 2.2f);
+                float e = 1f - (1f - _fall) * (1f - _fall);
+                _visual.localRotation = Quaternion.Euler(-85f * e, 0, 0);
+                _visual.localPosition = new Vector3(0, 0.1f * e, -0.4f * e);
+                return;
+            }
+            if (phase == ZombiePhase.Rising) _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * 1.5f);
+            else _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * 8f);
+            bool crawl = z.IsCrawler;
+            bool tear = phase == ZombiePhase.Tearing || phase == ZombiePhase.Locking;
+            bool run = z.Gait.Value == ZombieGait.Run || z.Gait.Value == ZombieGait.Sprint;
+            _phase += Time.deltaTime * Mathf.Clamp(speed, 0.5f, 6.5f) * (crawl ? 3f : run ? 2.2f : 3.2f);
+            float s = Mathf.Sin(_phase), amp = crawl ? 10f : run ? 40f : 24f;
+            if (_legL) _legL.localRotation = Quaternion.Euler(s * amp, 0, 0);
+            if (_legR) _legR.localRotation = Quaternion.Euler(-s * amp, 0, 0);
+            float armBase = crawl ? -150f : tear ? -100f + Mathf.Sin(Time.time * 9f) * 35f : -80f + Mathf.Sin(_phase * 0.5f) * 6f;
+            float swing = _attackAnim > 0 ? Mathf.Sin(_attackAnim * Mathf.PI) * 70f : 0f;
+            if (_armL) _armL.localRotation = Quaternion.Euler(armBase + s * 8f + swing, 0, 8f);
+            if (_armR) _armR.localRotation = Quaternion.Euler(armBase - s * 8f + swing - (tear ? 40f : 0f), 0, -8f);
+            if (_torso)
+            {
+                float lean = crawl ? 80f : z.Gait.Value == ZombieGait.Sprint ? 30f : run ? 22f : 10f + swing * 0.15f;
+                _torso.localRotation = Quaternion.Euler(lean, Mathf.Sin(_phase) * 6f, Mathf.Sin(_phase * 0.5f) * 5f);
+            }
+            if (crawl) _visual.localPosition = new Vector3(0, -0.55f, 0);
+            if (_head) _head.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 1.7f) * 10f, Mathf.Sin(Time.time * 1.1f) * 15f, Mathf.Sin(Time.time * 2.3f) * 12f);
+            if (z.Stunned.Value && _torso) _torso.localRotation *= Quaternion.Euler(Mathf.Sin(Time.time * 40f) * 6f, 0, Mathf.Sin(Time.time * 33f) * 6f);
+        }
+
+        /// <summary>Server yerdən qalxmanı başlayanda çağırılır ki, model yerin altından çıxsın.</summary>
+        public void StartRise()
+        {
+            if (_visual) _visual.localPosition = new Vector3(0, -1.7f, 0);
+        }
+    }
+}

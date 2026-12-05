@@ -1,0 +1,472 @@
+// Baku Quarantine - CI tüstü testi: xəritəni Play rejimində açır və BO2 axınını avtomatik yoxlayır:
+// solo host, raund 1, divardan silah, pullu keçid, generator, içki, sirli sandıq, gücləndirici, barrikada bərpası,
+// power-up-lar, zombi öldürmə və xal, raund keçidi, solo Dirilmə İçkisi ilə özünü diriltmə, oyunun bitməsi.
+// CI: -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch   (-quit OLMADAN)
+using System.Collections.Generic;
+using System.Linq;
+using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Player;
+using BakuQuarantine.World;
+using BakuQuarantine.Zombies;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace BakuQuarantine.EditorGame
+{
+    public static class SmokeTest
+    {
+        static double _t0, _mark;
+        static int _step, _killsBefore, _pointsBefore;
+        static ZombieAI _boss, _target;
+        static Vector3[] _zpos;
+        static double _ik0;
+        static float _hp0;
+        static readonly List<string> Errors = new List<string>();
+        static readonly List<string> Fails = new List<string>();
+        static bool _batch, _quick;
+        const string IcheriScene = "Assets/Scenes/02_Map_Icherisheher.unity";
+        const string May28Scene = "Assets/Scenes/03_Map_28May.unity";
+
+        [MenuItem("Baku Quarantine/6. Tüstü testi (Play rejimində avtomatik yoxlama)", priority = 6)]
+        public static void Run() { _batch = false; _quick = false; Begin(IcheriScene); }
+
+        public static void RunBatch() { _batch = true; _quick = false; Begin(IcheriScene); }
+
+        /// <summary>28 May üçün qısa yoxlama: obyektlər, raund 1, alışlar, öldürmə, raund keçidi.</summary>
+        public static void RunBatchMay28() { _batch = true; _quick = true; Begin(May28Scene); }
+
+        static void Begin(string scene)
+        {
+            EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
+            EditorSettings.enterPlayModeOptionsEnabled = true;
+            EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
+            Errors.Clear(); Fails.Clear(); _step = 0;
+            Application.SetStackTraceLogType(LogType.Exception, StackTraceLogType.Full);
+            Application.SetStackTraceLogType(LogType.Error, StackTraceLogType.Full);
+            Application.logMessageReceived += OnLog;
+            _t0 = EditorApplication.timeSinceStartup;
+            EditorApplication.update += Tick;
+            EditorApplication.isPlaying = true;
+            Debug.Log("[BQ-TEST] Başladı");
+        }
+
+        static void OnLog(string msg, string stack, LogType type)
+        {
+            if (type == LogType.Exception || type == LogType.Error || type == LogType.Assert)
+            {
+                if (msg.Contains("[BQ-TEST]")) return;
+                // Unity redaktorunun öz daxili xətaları (QuickSearch indeksi və s.) oyun koduna aid deyil
+                if (stack != null && (stack.Contains("UnityEditor.Search.") || stack.Contains("UnityEditor.Search+"))) return;
+                // CI-da səs cihazı yoxdur
+                if (msg.Contains("FMOD") || msg.Contains("audio device")) return;
+                // CI logunda yalnız [BQ-TEST] sətirləri görünür, ona görə mesaj və stack bir sətirdə yazılır
+                string flatMsg = (msg ?? "").Replace("\r", " ").Replace("\n", " ¦ ");
+                string flatStack = string.Join(" <- ", (stack ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(10));
+                Errors.Add($"[t={T:0.0}s, addım {_step}] {type}: {flatMsg} | {flatStack}");
+            }
+        }
+
+        static void Check(bool ok, string what)
+        {
+            Debug.Log($"[BQ-TEST] {(ok ? "OK  " : "FAIL")} {what}");
+            if (!ok) Fails.Add(what);
+        }
+
+        static double T => EditorApplication.timeSinceStartup - _t0;
+
+        static void Use(PlayerHealth ph, Interactable it)
+        {
+            if (it == null) return;
+            TeleportLocal(ph, it.transform.position + it.transform.forward * 1.2f);
+            GameStateManager.Instance.HandleInteract(ph.OwnerClientId, it.Id);
+        }
+
+        static void KillAll(ulong attacker, HitZone zone)
+        {
+            foreach (var z in ZombieAI.Active.ToArray())
+                if (z != null && !z.IsDead && !z.IsBoss) Combat.DamageZombie(z, 1e7f, attacker, zone, DamageKind.Bullet);
+        }
+
+        static void Tick()
+        {
+            if (!EditorApplication.isPlaying) { if (T > 20 && _step < 99) Finish("Play rejimi dayandı"); return; }
+            var gs = GameStateManager.Instance;
+            var ws = WorldState.Instance;
+            var ph = PlayerHealth.Local;
+            var st = PlayerStats.Local;
+            var nm = NetworkManager.Singleton;
+            var weap = ph != null ? ph.GetComponent<WeaponSystem>() : null;
+
+            switch (_step)
+            {
+                case 0 when T > 6:
+                    Check(nm != null && nm.IsListening && nm.IsHost, "Solo host işləyir");
+                    Check(gs != null && ws != null, "GameStateManager + WorldState spawn olundu");
+                    Check(ph != null && st != null && weap != null, "Yerli oyunçu spawn olundu");
+                    Check(ph != null && ph.GetComponent<PlayerMotor>() != null, "PlayerMotor var");
+                    Check(MapMarkers.Find("ZombieSpawn_").Count > 0, "Zombi spawn markerləri");
+                    Check(Interactable.All.Count >= 20, $"İnteraktivlər ({Interactable.All.Count})");
+                    Check(BarricadeWindow.All.Count >= 4, $"Pəncərələr ({BarricadeWindow.All.Count})");
+                    Check(Object.FindObjectsByType<PerkMachine>(FindObjectsSortMode.None).Length == Perks.Count, "12 içki maşını");
+                    Check(MysteryBoxSpot.All.Count >= 2, $"Sandıq yerləri ({MysteryBoxSpot.All.Count})");
+                    Check(ws != null && ws.Boards.Count == BarricadeWindow.All.Count, "Barrikada vəziyyəti sinxron");
+                    _step = 1;
+                    if (gs == null || ph == null || ws == null) { Finish("əsas obyektlər yoxdur"); return; }
+                    break;
+
+                case 1 when gs.State.Value == GameState.RoundActive:
+                    Check(gs.Round.Value == 1, "Raund 1 başladı");
+                    _step = 2; _mark = T;
+                    break;
+                case 1 when T > 45:
+                    Check(false, $"Raund başlamadı (state={gs.State.Value})"); _step = 2; _mark = T;
+                    break;
+
+                case 2 when T - _mark > 7:
+                {
+                    int active = ZombieAI.Active.Count(z => !z.IsDead);
+                    Check(active > 0, $"Zombilər spawn oldu ({active})");
+                    var z0 = ZombieAI.Active.FirstOrDefault(z => !z.IsDead);
+                    if (z0 != null)
+                    {
+                        Debug.Log($"[BQ-TEST] Zombi: faza {z0.Phase.Value}, sürət {z0.Gait.Value}, oyunçuya {Vector3.Distance(z0.transform.position, ph.transform.position):0.0} m");
+                        var an = z0.GetComponentInChildren<Animator>();
+                        var vis = z0.transform.Find("Visual");
+                        if (an != null && an.runtimeAnimatorController != null)
+                        {
+                            var ci = an.GetCurrentAnimatorClipInfo(0);
+                            Debug.Log($"[BQ-TEST] Zombi animator: {an.runtimeAnimatorController.name}, klip {(ci.Length > 0 && ci[0].clip ? ci[0].clip.name : "-")}, " +
+                                      $"AnimSpeed {an.GetFloat("AnimSpeed"):0.00}, NomWalk {an.GetFloat("NomWalk"):0.00}, humanScale {an.humanScale:0.00}, model y {(vis ? vis.localPosition.y : 0f):0.00}");
+                        }
+                        else Debug.Log("[BQ-TEST] Zombi animator: YOXDUR (primitiv model)");
+                    }
+                    st.Points.Value = 60000;
+                    _pointsBefore = st.Points.Value;
+                    Use(ph, Interactable.All.OfType<WallBuy>().FirstOrDefault(w => w.WeaponId == Weapons.Simsek));
+                    Use(ph, DoorBuy.All.FirstOrDefault());
+                    Use(ph, Interactable.All.OfType<PerkMachine>().FirstOrDefault(p => p.Perk == Perks.Revive));
+                    Use(ph, GeneratorPoint.All.FirstOrDefault());
+                    Use(ph, MysteryBoxSpot.All.FirstOrDefault(b => b.Location == ws.BoxLocation.Value));
+                    _step = 3; _mark = T;
+                    break;
+                }
+
+                case 3 when T - _mark > 2:
+                {
+                    Check(weap.HasWeapon(Weapons.Simsek), "Divardan silah alındı (Şimşək SMG)");
+                    Check(DoorBuy.All.Count == 0 || ws.DoorOpen(DoorBuy.All[0].Index), "Pullu keçid açıldı");
+                    Check(Perks.Has(ph.PerkMask.Value, Perks.Revive), "Dirilmə İçkisi alındı (solo 500)");
+                    Check(GeneratorPoint.All.Count == 0 || ws.Gen(0) == GenPhase.Capturing, $"Generator işə düşdü ({(GeneratorPoint.All.Count > 0 ? ws.Gen(0).ToString() : "-")})");
+                    Check(ws.Box.Value != BoxPhase.Idle, $"Sirli sandıq fırlanır ({ws.Box.Value})");
+                    Check(st.Points.Value < _pointsBefore, $"Xal xərcləndi ({_pointsBefore} -> {st.Points.Value})");
+                    // ---- xəritənin möcüzə silahı (28 May: Pantoqraf) - zəncirvari ildırım bir neçə zombiyə keçir
+                    var wdef = Weapons.Get(Maps.Current.WonderWeapon);
+                    if (wdef.Chain > 0)
+                    {
+                        var alive = ZombieAI.Active.Where(z => z != null && !z.IsDead && !z.IsBoss).Take(4).ToList();
+                        Check(wdef.ChainRange > 0f, $"{wdef.Name}: zəncir {wdef.Chain}, məsafə {wdef.ChainRange} m");
+                        if (alive.Count >= 2)
+                        {
+                            var basePos = ph.transform.position + ph.transform.forward * 5f;
+                            for (int i = 0; i < alive.Count; i++) alive[i].ServerRelocate(basePos + ph.transform.right * (i - 1.5f) * 1.4f, null);
+                            int dead0 = alive.Count(z => z.IsDead);
+                            Combat.ServerChain(alive[0], wdef.Chain, wdef.ChainRange, 1e9f, ph.OwnerClientId);
+                            int chained = alive.Count(z => z.IsDead) - dead0;
+                            Check(chained >= 1, $"{wdef.Name} ildırımı zəncirlə keçdi ({chained} zombi)");
+                        }
+                    }
+                    _killsBefore = st.Kills.Value;
+                    int before = st.Points.Value;
+                    KillAll(ph.OwnerClientId, HitZone.Head);
+                    Check(st.Kills.Value > _killsBefore, $"Öldürmələr sayıldı ({st.Kills.Value})");
+                    Check(st.Headshots.Value > 0, "Baş zərbələri sayıldı");
+                    Check(st.Points.Value - before >= GameConfig.KillHead, $"Baş öldürmə xalı ({st.Points.Value - before})");
+                    // bütün generatorları yandır -> içki və gücləndirici
+                    for (int i = 0; i < ws.GenState.Count; i++) { ws.GenState[i] = (byte)GenPhase.On; ws.GenProgress[i] = 1f; }
+                    _step = _quick ? 8 : 4; _mark = T;
+                    break;
+                }
+
+                case 4 when T - _mark > 1:
+                    Check(ws.AllGeneratorsOn, "Güc bərpa olundu");
+                    Use(ph, Interactable.All.OfType<PerkMachine>().FirstOrDefault(p => p.Perk == Perks.Armor));
+                    Use(ph, Object.FindFirstObjectByType<PackAPunch>());          // əldəki silah: Şimşək
+                    if (ws.Boards.Count > 0) ws.ServerTearBoard(0);
+                    _step = 5; _mark = T;
+                    break;
+
+                case 5 when T - _mark > 1.5:
+                    Check(Perks.Has(ph.PerkMask.Value, Perks.Armor) && ph.MaxHp.Value > 200, "Zireh İçkisi alındı (generatorla)");
+                    Check(ws.Pap.Value != PapPhase.Idle, $"Gücləndirici işləyir ({ws.Pap.Value})");
+                    if (BarricadeWindow.All.Count > 0)
+                    {
+                        int b0 = ws.BoardsAt(0);
+                        Use(ph, BarricadeWindow.All[0]);
+                        Check(ws.BoardsAt(0) > b0, $"Barrikada bərpa olundu ({b0} -> {ws.BoardsAt(0)})");
+                    }
+                    gs.SpawnPickup(PickupType.PowerUp, PowerUpKind.InstaKill, ph.transform.position, ulong.MaxValue);
+                    _step = 6; _mark = T;
+                    break;
+
+                case 6 when T - _mark > 4:
+                    Check(ws.Pap.Value == PapPhase.Ready, $"Gücləndirmə hazırdır ({ws.Pap.Value})");
+                    Use(ph, Object.FindFirstObjectByType<PackAPunch>());
+                    Check(gs.InstaKillActive, "Ani Ölüm power-up-ı götürüldü");
+                    _step = 7; _mark = T;
+                    break;
+
+                case 7 when T - _mark > 1.5:
+                    Check(weap.IsUpgraded(Weapons.Simsek), "Silah gücləndirildi");
+                    // ---- Easter egg: möhürlər
+                    Check(EggSeal.All.Count == GameConfig.SealCount && EggRitual.Instance != null, $"Möhürlər ({EggSeal.All.Count}) və ritual nöqtəsi");
+                    if (EggSeal.All.Count > 0) Use(ph, EggSeal.All[0]);
+                    _step = 20; _mark = T;
+                    break;
+
+                case 20 when T - _mark > 0.5:
+                {
+                    if (EggSeal.All.Count == 0) { _step = 23; break; }
+                    Check(ws.Seal(0) == SealPhase.Collecting, $"Möhür oyandı ({ws.Seal(0)})");
+                    for (int i = 0; i < GameConfig.SealSoulsNeeded; i++) ws.ServerZombieDied(EggSeal.All[0].transform.position + Vector3.right);
+                    Check(ws.Seal(0) == SealPhase.Full, $"Möhür ruhla doldu ({ws.SoulsOf(0)})");
+                    Use(ph, EggSeal.All[0]);
+                    _step = 21; _mark = T;
+                    break;
+                }
+
+                case 21 when T - _mark > 0.5:
+                    Check(ws.Seal(0) == SealPhase.Taken, $"Möhür götürüldü ({ws.Seal(0)})");
+                    for (int i = 1; i < ws.SealState.Count; i++) ws.SealState[i] = (byte)SealPhase.Taken;
+                    Use(ph, EggRitual.Instance);
+                    _step = 22; _mark = T;
+                    break;
+
+                case 22 when T - _mark > 0.5:
+                    Check(ws.RitualStarted && gs.EggStage.Value == 3, $"Ritual başladı (mərhələ {gs.EggStage.Value})");
+                    ws.ServerSetRitualEnd(nm.ServerTime.Time + 600);          // raund 2-də bitiriləcək
+                    _step = 23; _mark = T;
+                    break;
+
+                case 23:
+                {
+                    // ---- boss: kilidləmə, kilidi açma, kaska
+                    _boss = gs.Spawner.SpawnBoss(gs.Round.Value);
+                    Check(_boss != null && _boss.IsBoss && _boss.Helmet.Value, "Boss (Qala Keşikçisi) doğuldu");
+                    var machine = Interactable.All.OfType<PerkMachine>().FirstOrDefault(p => p.Perk == Perks.Speed);
+                    if (_boss != null && machine != null)
+                    {
+                        TeleportLocal(ph, MapMarkers.RoutePoint(0.01f) + Vector3.up * 0.2f);
+                        _boss.ServerRelocate(machine.transform.position + machine.transform.forward * 2f, null);
+                        _boss.ServerForceLockRun();
+                    }
+                    _step = 24; _mark = T;
+                    break;
+                }
+
+                case 24 when ws.Locked.Count > 0 || T - _mark > 25:
+                {
+                    Check(ws.Locked.Count > 0, $"Boss obyekt kilidlədi ({ws.Locked.Count})");
+                    if (ws.Locked.Count > 0)
+                    {
+                        var it = Interactable.ById(ws.Locked[0]);
+                        int before = st.Points.Value;
+                        Use(ph, it);
+                        Check(it != null && !it.IsLocked && before - st.Points.Value == GameConfig.BossUnlockCost, $"Kilid açıldı ({before} -> {st.Points.Value})");
+                    }
+                    if (_boss != null && !_boss.IsDead)
+                    {
+                        Combat.DamageZombie(_boss, 10f, ph.OwnerClientId, HitZone.Head, DamageKind.Bullet);
+                        Check(_boss.Health > _boss.MaxHealth - 10f + 0.01f, "Kaska baş zərbəsini udur");
+                        Combat.DamageZombie(_boss, 1e9f, ph.OwnerClientId, HitZone.Head, DamageKind.Bullet);
+                    }
+                    _step = 25; _mark = T;
+                    break;
+                }
+
+                case 24:
+                    KillAll(ph.OwnerClientId, HitZone.Torso);       // gözləyərkən adi zombilər oyunçunu yıxmasın
+                    break;
+
+                case 25 when T - _mark > 1:
+                    Check(_boss != null && _boss.IsDead && !gs.BossActive.Value, "Boss öldürüldü");
+                    _step = 8; _mark = T;
+                    break;
+
+                case 8:
+                    KillAll(ph.OwnerClientId, HitZone.Torso);
+                    if (gs.State.Value == GameState.RoundBreak && gs.Round.Value >= 1)
+                    {
+                        Check(true, "Raund təmizləndi -> raund arası");
+                        _step = 9; _mark = T;
+                    }
+                    else if (T - _mark > 70) { Check(false, $"Raund bitmədi (state={gs.State.Value}, qalan={gs.ZombiesLeft.Value})"); _step = 9; _mark = T; }
+                    break;
+
+                case 9 when gs.State.Value == GameState.RoundActive && gs.Round.Value == 2:
+                    Check(true, "Raund 2 başladı");
+                    Check(weap.Lethal.Value >= GameConfig.StartGrenades, $"Qumbaralar ({weap.Lethal.Value})");
+                    if (_quick) { Finish("tamamlandı (qısa)"); break; }
+                    _step = 40; _mark = T;
+                    break;
+
+                // ---- fasilə (solo): vaxt dayanır, zombilər yerində qalır, şəbəkə son tarixləri sürüşür
+                case 40 when T - _mark > 2:
+                {
+                    var zs = ZombieAI.Active.Where(z => z != null && !z.IsDead).ToArray();
+                    _zpos = zs.Select(z => z.transform.position).ToArray();
+                    gs.InstaKillUntil.Value = nm.ServerTime.Time + 30.0; _ik0 = gs.InstaKillUntil.Value;
+                    var pm = Object.FindFirstObjectByType<BakuQuarantine.UI.PauseMenu>();
+                    if (pm != null) pm.Open();
+                    Debug.Log($"[BQ-TEST] Fasilə menyusu: {(pm != null ? "var" : "yox")}, solo={RelayManager.Instance != null && RelayManager.Instance.IsSolo}, zombi {zs.Length}");
+                    if (!GamePause.Paused) GamePause.Set(true, nm.ServerTime.Time);
+                    _step = 41; _mark = T;
+                    break;
+                }
+                case 41 when T - _mark > 1.5:
+                {
+                    Check(GamePause.Paused && Time.timeScale == 0f, $"Fasilə: vaxt dayandı (timeScale {Time.timeScale})");
+                    var zs = ZombieAI.Active.Where(z => z != null && !z.IsDead).ToArray();
+                    float moved = 0f;
+                    for (int i = 0; i < Mathf.Min(zs.Length, _zpos.Length); i++) moved = Mathf.Max(moved, Vector3.Distance(zs[i].transform.position, _zpos[i]));
+                    Check(zs.Length == 0 || moved < 0.05f, $"Fasilədə zombilər yerində ({moved:0.000} m)");
+                    var pm = Object.FindFirstObjectByType<BakuQuarantine.UI.PauseMenu>();
+                    if (pm != null) pm.Close();
+                    if (GamePause.Paused) GamePause.Set(false, 0);
+                    Check(gs.InstaKillUntil.Value - _ik0 > 1.2, $"Fasilə müddəti son tarixə əlavə olundu (+{gs.InstaKillUntil.Value - _ik0:0.0} s)");
+                    _step = 42; _mark = T;
+                    break;
+                }
+                case 42 when T - _mark > 0.5:
+                    Check(!GamePause.Paused && Time.timeScale == 1f, "Fasilə bitdi, vaxt bərpa olundu");
+                    gs.InstaKillUntil.Value = 0;
+                    weap.GrantWeaponRpc(Weapons.Xezer, false);
+                    _step = 43; _mark = T;
+                    break;
+
+                // ---- Xəzər AR (Asset Store AKM): görünüş modeli teksturalı, atəş zombiyə dəyir; qumbara modeli
+                case 43 when T - _mark > 1.5:
+                {
+                    Check(weap.HasWeapon(Weapons.Xezer), "Xəzər AR verildi");
+                    var ctrl = ph.GetComponent<MobileFPSController>();
+                    var cam = ctrl != null ? ctrl.Cam : null;
+                    var vm = cam != null ? cam.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Viewmodel_xezer") : null;
+                    var tex = vm != null ? vm.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null && m.HasProperty("_BaseMap"))
+                                            .Select(m => m.GetTexture("_BaseMap")).FirstOrDefault(t => t != null) : null;
+                    Check(vm != null, "Xəzər AR görünüş modeli var");
+                    Check(tex != null, $"AKM teksturası: {(tex != null ? tex.name : "yox")}");
+                    if (vm != null)
+                    {
+                        var b = new Bounds(vm.position, Vector3.zero);
+                        foreach (var r in vm.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+                        var lb = cam.transform.InverseTransformVector(b.size);
+                        Debug.Log($"[BQ-TEST] AKM görünüş ölçüsü (kamera oxlarında): {Mathf.Abs(lb.x):0.00} x {Mathf.Abs(lb.y):0.00} x {Mathf.Abs(lb.z):0.00} m");
+                        Check(Mathf.Abs(lb.z) > 0.5f && Mathf.Abs(lb.z) > Mathf.Abs(lb.x) * 2f, "AKM lüləsi irəli baxır");
+                    }
+                    _target = ZombieAI.Active.FirstOrDefault(z => z != null && !z.IsDead && !z.IsBoss);
+                    if (_target != null && cam != null)
+                    {
+                        var f = cam.transform.forward; f.y = 0; f.Normalize();
+                        var p = ph.transform.position + f * 5f;
+                        _target.ServerRelocate(p, null);
+                        _target.transform.rotation = Quaternion.LookRotation(-f);
+                        cam.transform.rotation = Quaternion.LookRotation((p + Vector3.up * 1.3f) - cam.transform.position);
+                        _hp0 = _target.Health;
+                    }
+                    _step = 44; _mark = T;
+                    break;
+                }
+                case 44 when T - _mark > 0.5:
+                {
+                    var shoot = typeof(WeaponSystem).GetMethod("Shoot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    var d = Weapons.Get(Weapons.Xezer);
+                    var cam2 = ph.GetComponent<MobileFPSController>()?.Cam;
+                    if (_target != null && cam2 != null)            // nişan: zombinin sinəsinə (kontroller kameranı hər kadr yeniləyir)
+                        cam2.transform.rotation = Quaternion.LookRotation((_target.transform.position + Vector3.up * 1.3f) - cam2.transform.position);
+                    if (_target != null && shoot != null)
+                        for (int i = 0; i < 6 && !_target.IsDead; i++) shoot.Invoke(weap, new object[] { d, false, 0 });
+                    var thr = typeof(WeaponSystem).GetMethod("Throw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    if (thr != null) thr.Invoke(weap, new object[] { ThrowableKind.Frag, 2.5f, false });
+                    _step = 45; _mark = T;
+                    break;
+                }
+                case 45 when T - _mark > 0.6:
+                {
+                    Check(_target == null || _target.IsDead || _target.Health < _hp0, $"Xəzər AR güllələri zombiyə dəydi ({_hp0:0} -> {(_target != null ? _target.Health : 0):0})");
+                    var th = Object.FindObjectsByType<Throwable>(FindObjectsSortMode.None).FirstOrDefault();
+                    Check(th != null, "Qumbara atıldı");
+                    if (th != null)
+                    {
+                        int rends = th.GetComponentsInChildren<Renderer>().Count(r => r.enabled);
+                        Debug.Log($"[BQ-TEST] Qumbara: görünən hissə {rends}, uşaqlar: {string.Join(",", th.GetComponentsInChildren<Transform>().Take(6).Select(t => t.name))}");
+                        Check(rends >= 1, "Qumbaranın modeli görünür");
+                    }
+                    ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
+                    _step = 30; _mark = T;
+                    break;
+                }
+                case 9 when T - _mark > 20:
+                    Check(false, $"Raund 2 başlamadı (state={gs.State.Value})");
+                    if (_quick) { Finish("raund 2 yoxdur"); break; }
+                    ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
+                    _step = 30; _mark = T;
+                    break;
+
+                case 30 when T - _mark > 2:
+                    Check(gs.State.Value == GameState.Extraction && gs.EggStage.Value == 4, $"Ritual bitdi -> evakuasiya ({gs.State.Value}, mərhələ {gs.EggStage.Value})");
+                    ph.ServerDamage(1e6f);
+                    _step = 10; _mark = T;
+                    break;
+
+                case 10 when T - _mark > 1:
+                    Check(ph.IsDowned && ph.SelfReviving.Value, $"Yıxıldı, solo Dirilmə İçkisi işləyir ({ph.Life.Value})");
+                    _step = 11; _mark = T;
+                    break;
+
+                case 11 when ph.IsAlive || T - _mark > GameConfig.SoloQuickReviveTime + 4:
+                    Check(ph.IsAlive, "Özünü diriltdi");
+                    Check(ph.PerkMask.Value == 0, "Yıxılanda içkilər itdi");
+                    ph.ServerDamage(1e6f);
+                    _step = 12; _mark = T;
+                    break;
+
+                case 12 when T - _mark > 2:
+                    Check(gs.State.Value == GameState.MatchEnded && gs.Result.Value == MatchResult.Defeat, $"Oyun bitdi ({gs.State.Value}/{gs.Result.Value})");
+                    _step = 13; _mark = T;
+                    break;
+
+                case 13 when T - _mark > 1:
+                    Finish("tamamlandı");
+                    break;
+            }
+            if (T > 380 && _step < 99) Finish("vaxt bitdi");
+        }
+
+        static void TeleportLocal(PlayerHealth ph, Vector3 pos)
+        {
+            var cc = ph.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            ph.transform.position = pos;
+            if (cc) cc.enabled = true;
+        }
+
+        static void Finish(string why)
+        {
+            _step = 99;
+            EditorApplication.update -= Tick;
+            Application.logMessageReceived -= OnLog;
+            Debug.Log($"[BQ-TEST] Son: {why}. Uğursuz yoxlama: {Fails.Count}, xəta/istisna: {Errors.Count}");
+            foreach (var e in Errors.Distinct().Take(25)) Debug.Log("[BQ-TEST] XƏTA " + e);
+            foreach (var f in Fails) Debug.Log("[BQ-TEST] UĞURSUZ " + f);
+            EditorApplication.isPlaying = false;
+            if (_batch)
+            {
+                int code = (Fails.Count == 0 && Errors.Count == 0) ? 0 : 1;
+                EditorApplication.delayCall += () => EditorApplication.Exit(code);
+            }
+        }
+    }
+}

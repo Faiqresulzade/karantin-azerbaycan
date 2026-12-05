@@ -1,0 +1,999 @@
+// Baku Quarantine - oyun obyektlərinin avtomatik qurulması (BO2 mexanikaları).
+// Menyu: Baku Quarantine/5. Oyun obyektlərini qur      CI: -executeMethod BakuQuarantine.EditorGame.GameSetup.RunBatch
+// ProjectSetup-dan SONRA işləyir (xəritə səhnəsi və NavMesh hazır olmalıdır).
+//  - Prefablar: Player, Zombie, BossZombie (zərbə zonaları ilə), Throwable, Pickup, GameState (+WorldState), LobbyState
+//  - Resources/NetworkManager.prefab (NetworkManager + UnityTransport + RelayManager), NetworkPrefabsList
+//  - Menyu səhnəsi: LobbyUI;  Xəritə: MapBootstrap, HUD, EndMatch, divardan silahlar (+Xəncər), 12 içki maşını,
+//    sirli sandığın yerləri, silah gücləndirici, pullu keçidlər, pəncərə barrikadaları, generatorlar, güc işıqları,
+//    evakuasiya effekti, helikopter, xarabalıq effektləri
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Player;
+using BakuQuarantine.UI;
+using BakuQuarantine.World;
+using BakuQuarantine.Zombies;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace BakuQuarantine.EditorGame
+{
+    public static class GameSetup
+    {
+        const string PrefabDir = "Assets/Prefabs";
+        const string MatDir = "Assets/Art/Materials/Game";
+        const string ResDir = "Assets/Resources";
+        const string MenuScene = "Assets/Scenes/01_MainMenu.unity";
+
+        /// <summary>Xəritənin BO2 düzülüşü (marşrut faizləri 0..1: başlanğıc -> son). Yeni xəritə = yeni layout.</summary>
+        class MapLayout
+        {
+            public string Key, Scene;
+            public (int weapon, float f)[] WallBuys;            // weapon -1 = Xəncər (Bowie)
+            public (int perk, float f, int gen)[] PerkPlan;      // gen: 0/1 generator, -1 gücsüz
+            public (float f, bool start)[] Boxes;
+            public float Pap = 0.955f;
+            public float[] Windows, Seals;
+            public (int door, int cost)[] DoorCosts = { (0, 1000), (1, 1500) };
+            public bool TrainExtraction;
+            public bool BatteryEgg;          // Easter egg obyektləri: daş möhür (false) və ya akkumulyator + dispetçer pultu (true)
+        }
+
+        static readonly MapLayout[] Layouts =
+        {
+            new MapLayout
+            {
+                Key = "icherisheher", Scene = "Assets/Scenes/02_Map_Icherisheher.unity",
+                WallBuys = new[] { (Weapons.Qala14, 0.05f), (Weapons.Olimp, 0.09f), (Weapons.Simsek, 0.33f), (Weapons.Baki74, 0.42f),
+                                   (Weapons.Sahdag, 0.56f), (Weapons.Abseron, 0.66f), (-1, 0.47f) },
+                PerkPlan = new[]
+                {
+                    (Perks.Revive, 0.12f, -1), (Perks.Armor, 0.21f, 0), (Perks.Speed, 0.26f, 0), (Perks.DoubleTap, 0.37f, 0),
+                    (Perks.Stamina, 0.40f, 0), (Perks.Deadshot, 0.50f, 0), (Perks.Mule, 0.58f, 1), (Perks.Cherry, 0.62f, 1),
+                    (Perks.Vulture, 0.70f, 1), (Perks.Tombstone, 0.74f, 1), (Perks.WhosWho, 0.85f, 1), (Perks.Flopper, 0.89f, 1),
+                },
+                Boxes = new[] { (0.16f, true), (0.52f, true), (0.78f, false), (0.93f, false) },
+                Pap = 0.955f,
+                Windows = new[] { 0.03f, 0.075f, 0.14f, 0.185f, 0.235f, 0.275f, 0.35f, 0.45f, 0.54f, 0.6f, 0.68f, 0.76f, 0.83f, 0.87f, 0.92f },
+                Seals = new[] { 0.22f, 0.48f, 0.86f },
+            },
+            new MapLayout
+            {
+                // 28 May: zona 1 küçə, zona 2 metro meydanı + Vağzal meydanı, zona 3 vağzal və perronlar (qatarla evakuasiya)
+                Key = "may28", Scene = "Assets/Scenes/03_Map_28May.unity",
+                WallBuys = new[] { (Weapons.Olimp, 0.06f), (Weapons.Qala14, 0.14f), (Weapons.Simsek, 0.36f), (Weapons.Sahdag, 0.44f),
+                                   (Weapons.Baki74, 0.58f), (Weapons.Abseron, 0.74f), (-1, 0.52f) },
+                PerkPlan = new[]
+                {
+                    (Perks.Revive, 0.10f, -1), (Perks.Armor, 0.33f, 0), (Perks.Speed, 0.39f, 0), (Perks.DoubleTap, 0.47f, 0),
+                    (Perks.Stamina, 0.25f, -1), (Perks.Deadshot, 0.55f, 0), (Perks.Mule, 0.62f, 1), (Perks.Cherry, 0.70f, 1),
+                    (Perks.Vulture, 0.78f, 1), (Perks.Tombstone, 0.82f, 1), (Perks.WhosWho, 0.88f, 1), (Perks.Flopper, 0.92f, 1),
+                },
+                Boxes = new[] { (0.18f, true), (0.49f, true), (0.72f, false), (0.9f, false) },
+                Pap = 0.95f,
+                Windows = new[] { 0.035f, 0.08f, 0.13f, 0.17f, 0.21f, 0.27f, 0.34f, 0.41f, 0.5f, 0.57f, 0.64f, 0.71f, 0.8f, 0.86f, 0.93f },
+                Seals = new[] { 0.2f, 0.5f, 0.84f },
+                TrainExtraction = true, BatteryEgg = true,
+            },
+        };
+
+        [MenuItem("Baku Quarantine/5. Oyun obyektlərini qur (prefab, şəbəkə, interaktivlər)", priority = 5)]
+        public static void Run()
+        {
+            try
+            {
+                Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
+                Log("Materiallar"); BuildMaterials();
+                Log("Prefablar"); var prefabs = BuildPrefabs();
+                Log("NetworkManager"); BuildNetworkManager(prefabs);
+                Log("Menyu səhnəsi"); SetupMenuScene(prefabs["LobbyState"]);
+                foreach (var lay in Layouts)
+                {
+                    if (!File.Exists(lay.Scene)) { Log("Səhnə yoxdur (xəritə FBX-i hələ qurulmayıb): " + lay.Scene); continue; }
+                    Log("Xəritə səhnəsi: " + lay.Key); SetupMapScene(prefabs["GameState"], lay);
+                }
+                AssetDatabase.SaveAssets();
+                Log("Oyun obyektləri quruldu ✔");
+            }
+            finally { EditorUtility.ClearProgressBar(); }
+        }
+
+        public static void RunBatch()
+        {
+            try { Run(); EditorApplication.Exit(0); }
+            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
+        static void Log(string s) => Debug.Log("[BQ] GameSetup: " + s);
+
+        // ================================================================ materiallar
+        static readonly Dictionary<string, Material> M = new Dictionary<string, Material>();
+
+        static Material Mat(string name, Color c, float smooth = 0.3f, float metal = 0f, Color? emission = null, string dir = MatDir)
+        {
+            string p = $"{dir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            var sh = Shader.Find("Universal Render Pipeline/Lit");
+            if (m == null) { m = new Material(sh) { name = name }; AssetDatabase.CreateAsset(m, p); }
+            m.shader = sh;
+            m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
+            if (emission.HasValue)
+            {
+                m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emission.Value);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+            else m.DisableKeyword("_EMISSION");
+            EditorUtility.SetDirty(m);
+            M[name] = m;
+            return m;
+        }
+
+        static void BuildMaterials()
+        {
+            Mat("M_Base", Color.white, 0.4f, 0f, null, ResDir + "/FX");
+            Mat("M_Emissive", Color.white, 0.5f, 0f, Color.white * 2f, ResDir + "/FX");
+            Mat("ZombieSkin", new Color(0.42f, 0.48f, 0.38f), 0.35f);
+            Mat("ZombieShirt", new Color(0.28f, 0.22f, 0.18f), 0.15f);
+            Mat("ZombiePants", new Color(0.16f, 0.2f, 0.28f), 0.15f);
+            Mat("ZombieBlood", new Color(0.22f, 0.02f, 0.02f), 0.55f);
+            Mat("ZombieHair", new Color(0.07f, 0.06f, 0.05f), 0.15f);
+            Mat("ZombieEyes", new Color(1f, 0.85f, 0.3f), 0.5f, 0f, new Color(1f, 0.6f, 0.1f) * 3f);
+            Mat("BossArmor", new Color(0.22f, 0.23f, 0.24f), 0.55f, 0.85f);
+            Mat("PlayerSuit", new Color(0.22f, 0.26f, 0.18f), 0.2f);
+            Mat("PlayerHelmet", new Color(0.15f, 0.17f, 0.12f), 0.35f, 0.2f);
+            Mat("BoardDark", new Color(0.08f, 0.08f, 0.09f), 0.1f);
+            Mat("Chalk", new Color(1f, 0.95f, 0.8f), 0.1f, 0f, new Color(1f, 0.9f, 0.6f) * 1.6f);
+            Mat("Crate", new Color(0.35f, 0.22f, 0.12f), 0.2f);
+            Mat("BoxGlow", new Color(0.4f, 0.7f, 1f), 0.6f, 0f, new Color(0.3f, 0.6f, 1f) * 4f);
+            Mat("UpgradeBody", new Color(0.18f, 0.15f, 0.22f), 0.5f, 0.7f);
+            Mat("UpgradeGlow", new Color(0.7f, 0.3f, 1f), 0.6f, 0f, new Color(0.6f, 0.2f, 1f) * 5f);
+            Mat("FlareRed", new Color(1f, 0.2f, 0.1f), 0.5f, 0f, new Color(1f, 0.15f, 0.05f) * 8f);
+            Mat("HeliBody", new Color(0.2f, 0.24f, 0.18f), 0.45f, 0.4f);
+            Mat("HeliGlass", new Color(0.05f, 0.08f, 0.1f), 0.9f, 0.2f);
+            Mat("WoodBoard", new Color(0.42f, 0.3f, 0.18f), 0.15f);
+            Mat("WindowHole", new Color(0.01f, 0.01f, 0.012f), 0.05f);
+            Mat("GenBody", new Color(0.25f, 0.28f, 0.2f), 0.35f, 0.5f);
+            Mat("SealStone", new Color(0.36f, 0.33f, 0.29f), 0.25f);
+            Mat("SealGlow", new Color(0.4f, 0.7f, 1f), 0.6f, 0f, new Color(0.35f, 0.65f, 1f) * 4f);
+            Mat("RitualRing", new Color(0.25f, 0.45f, 0.8f), 0.4f, 0f, new Color(0.2f, 0.45f, 1f) * 2f);
+            for (int i = 0; i < Perks.Count; i++)
+            {
+                var c = Perks.Colors[i];
+                Mat("Perk" + i, c * 0.6f, 0.6f, 0.2f);
+                Mat("PerkGlow" + i, c, 0.6f, 0f, c * 4f);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        // ================================================================ Blender modeli (varsa primitivləri gizlədir, kolliziya primitivdə qalır)
+        static bool AttachModel(Transform t, string fbx, Vector3 local, Func<string, Material> map)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Props/{fbx}.fbx");
+            if (src == null) return false;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(src);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            go.name = "Model"; go.transform.SetParent(t, false); go.transform.localPosition = local; go.transform.localRotation = Quaternion.identity;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) UnityEngine.Object.DestroyImmediate(c);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string n = mats[i] != null ? mats[i].name.Replace(" (Instance)", "") : "";
+                    var m = map(n) ?? AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Materials/{n}.mat");
+                    if (m != null) mats[i] = m;
+                }
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = ShadowCastingMode.On;
+            }
+            foreach (Transform c in t)
+                if (c != go.transform && c.GetComponent<MeshRenderer>() != null && c.GetComponent<TextMesh>() == null)
+                    c.GetComponent<MeshRenderer>().enabled = false;
+            return true;
+        }
+
+        // ================================================================ köməkçilər
+        static GameObject Part(Transform parent, string name, PrimitiveType t, Vector3 pos, Vector3 scale, Material mat, Quaternion? rot = null, bool keepCollider = false)
+        {
+            var go = GameObject.CreatePrimitive(t);
+            go.name = name;
+            if (!keepCollider) UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos; go.transform.localScale = scale; go.transform.localRotation = rot ?? Quaternion.identity;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        static Transform Pivot(Transform parent, string name, Vector3 pos)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false); t.localPosition = pos;
+            return t;
+        }
+
+        static void SetLayer(GameObject go, int layer) { foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; }
+
+        static Light PointLight(Transform parent, string name, Vector3 local, Color c, float range, float intensity, LightmapBakeType bake = LightmapBakeType.Realtime)
+        {
+            var l = new GameObject(name).AddComponent<Light>();
+            l.transform.SetParent(parent, false); l.transform.localPosition = local;
+            l.type = LightType.Point; l.range = range; l.intensity = intensity; l.color = c; l.shadows = LightShadows.None;
+            l.lightmapBakeType = bake;
+            return l;
+        }
+
+        // ================================================================ zombi
+        static void HitPart(GameObject go, HitZone zone, ZombieAI owner)
+        {
+            var hb = go.AddComponent<HitBox>(); hb.Zone = zone; hb.Owner = owner;
+        }
+
+        static void BuildZombieVisual(Transform root, bool boss, ZombieAI ai)
+        {
+            var v = Pivot(root, "Visual", Vector3.zero);
+            if (boss) v.localScale = Vector3.one * 1.45f;
+            var legL = Pivot(v, "LegL", new Vector3(-0.12f, 0.9f, 0)); HitPart(Part(legL, "Mesh", PrimitiveType.Cube, new Vector3(0, -0.45f, 0), new Vector3(0.17f, 0.9f, 0.19f), M["ZombiePants"], null, true), HitZone.Leg, ai);
+            var legR = Pivot(v, "LegR", new Vector3(0.12f, 0.9f, 0)); HitPart(Part(legR, "Mesh", PrimitiveType.Cube, new Vector3(0, -0.45f, 0), new Vector3(0.17f, 0.9f, 0.19f), M["ZombiePants"], null, true), HitZone.Leg, ai);
+            var torso = Pivot(v, "Torso", new Vector3(0, 0.9f, 0));
+            HitPart(Part(torso, "Mesh", PrimitiveType.Cube, new Vector3(0, 0.32f, 0), new Vector3(0.46f, 0.64f, 0.26f), M["ZombieShirt"], null, true), HitZone.Torso, ai);
+            HitPart(Part(torso, "Neck", PrimitiveType.Cylinder, new Vector3(0, 0.67f, 0), new Vector3(0.11f, 0.06f, 0.11f), M["ZombieSkin"], null, true), HitZone.Neck, ai);
+            var head = Pivot(torso, "Head", new Vector3(0, 0.7f, 0));
+            var hm = Part(head, "HeadMesh", PrimitiveType.Sphere, new Vector3(0, 0.13f, 0.01f), new Vector3(0.24f, 0.28f, 0.25f), M["ZombieSkin"], null, true);
+            hm.tag = "Head";
+            HitPart(hm, HitZone.Head, ai);
+            Part(head, "EyeL", PrimitiveType.Sphere, new Vector3(-0.05f, 0.15f, 0.115f), Vector3.one * 0.035f, M["ZombieEyes"]);
+            Part(head, "EyeR", PrimitiveType.Sphere, new Vector3(0.05f, 0.15f, 0.115f), Vector3.one * 0.035f, M["ZombieEyes"]);
+            var armL = Pivot(torso, "ArmL", new Vector3(-0.29f, 0.58f, 0)); HitPart(Part(armL, "Mesh", PrimitiveType.Cube, new Vector3(0, -0.3f, 0), new Vector3(0.12f, 0.62f, 0.13f), M["ZombieSkin"], null, true), HitZone.Arm, ai);
+            var armR = Pivot(torso, "ArmR", new Vector3(0.29f, 0.58f, 0)); HitPart(Part(armR, "Mesh", PrimitiveType.Cube, new Vector3(0, -0.3f, 0), new Vector3(0.12f, 0.62f, 0.13f), M["ZombieSkin"], null, true), HitZone.Arm, ai);
+            // Blender zombi modeli (varsa): seqmentlər pivotlara bağlanır, primitivlər gizlənir (kolliziyalar qalır)
+            if (ZombiePart(torso, "Z_Torso") & ZombiePart(head, "Z_Head") & ZombiePart(armL, "Z_ArmL") & ZombiePart(armR, "Z_ArmR")
+                & ZombiePart(legL, "Z_LegL") & ZombiePart(legR, "Z_LegR"))
+            {
+                foreach (var r in v.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.transform.name != "ZModel") r.enabled = false;
+            }
+            if (boss)
+            {
+                Part(torso, "ChestPlate", PrimitiveType.Cube, new Vector3(0, 0.36f, 0.06f), new Vector3(0.52f, 0.5f, 0.2f), M["BossArmor"]);
+                Part(torso, "BackPlate", PrimitiveType.Cube, new Vector3(0, 0.36f, -0.08f), new Vector3(0.52f, 0.55f, 0.14f), M["BossArmor"]);
+                Part(torso, "ShoulderL", PrimitiveType.Sphere, new Vector3(-0.3f, 0.62f, 0), new Vector3(0.24f, 0.18f, 0.24f), M["BossArmor"]);
+                Part(torso, "ShoulderR", PrimitiveType.Sphere, new Vector3(0.3f, 0.62f, 0), new Vector3(0.24f, 0.18f, 0.24f), M["BossArmor"]);
+                Part(head, "Helmet", PrimitiveType.Cylinder, new Vector3(0, 0.22f, 0), new Vector3(0.27f, 0.08f, 0.27f), M["BossArmor"]);
+            }
+        }
+
+        static bool ZombiePart(Transform pivot, string name)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Characters/SM_Zombie.fbx");
+            var t = src != null ? src.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == name) : null;
+            var mf = t != null ? t.GetComponent<MeshFilter>() : null;
+            var mr = t != null ? t.GetComponent<MeshRenderer>() : null;
+            if (mf == null || mr == null) return false;
+            var go = new GameObject("ZModel");
+            go.transform.SetParent(pivot, false);
+            go.transform.localRotation = t.localRotation; go.transform.localScale = t.localScale;
+            go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mr.sharedMaterials.Select(m =>
+            {
+                string n = m != null ? m.name : "";
+                return n.Contains("ZSkin") ? M["ZombieSkin"] : n.Contains("ZShirt") ? M["ZombieShirt"] : n.Contains("ZPants") ? M["ZombiePants"]
+                     : n.Contains("ZEyes") ? M["ZombieEyes"] : n.Contains("ZBlood") ? M["ZombieBlood"] : n.Contains("ZHair") ? M["ZombieHair"] : M["BoardDark"];
+            }).ToArray();
+            return true;
+        }
+
+        // ================================================================ prefablar
+        static Dictionary<string, GameObject> BuildPrefabs()
+        {
+            var res = new Dictionary<string, GameObject>();
+            res["Zombie"] = SaveZombie(false);
+            res["BossZombie"] = SaveZombie(true);
+            res["Player"] = SavePlayer();
+            res["Throwable"] = SaveThrowable();
+            res["Pickup"] = SavePickup();
+
+            var ls = new GameObject("LobbyState");
+            ls.AddComponent<NetworkObject>(); ls.AddComponent<LobbyState>();
+            res["LobbyState"] = Save(ls, "LobbyState");
+
+            var gsGo = new GameObject("GameState");
+            gsGo.AddComponent<NetworkObject>();
+            var gsm = gsGo.AddComponent<GameStateManager>();          // RequireComponent: ZombieSpawner + ZombiePool
+            gsGo.AddComponent<WorldState>();
+            gsm.PlayerPrefab = res["Player"];
+            gsm.ThrowablePrefab = res["Throwable"];
+            gsm.PickupPrefab = res["Pickup"];
+            gsGo.GetComponent<ZombieSpawner>().BossPrefab = res["BossZombie"];
+            gsGo.GetComponent<ZombiePool>().ZombiePrefab = res["Zombie"];
+            res["GameState"] = Save(gsGo, "GameState");
+
+            var hashes = new HashSet<uint>();
+            foreach (var kv in res)
+            {
+                var no = kv.Value.GetComponent<NetworkObject>();
+                uint h = no.PrefabIdHash;
+                Debug.Log($"[BQ] Prefab {kv.Key}: hash {h}");
+                if (h == 0 || !hashes.Add(h)) Debug.LogWarning($"[BQ] {kv.Key} NetworkObject hash problemi ({h})");
+            }
+            return res;
+        }
+
+        static GameObject Save(GameObject go, string name)
+        {
+            var p = $"{PrefabDir}/{name}.prefab";
+            PrefabUtility.SaveAsPrefabAsset(go, p);
+            UnityEngine.Object.DestroyImmediate(go);
+            AssetDatabase.ImportAsset(p, ImportAssetOptions.ForceUpdate);
+            return AssetDatabase.LoadAssetAtPath<GameObject>(p);
+        }
+
+        static GameObject SaveZombie(bool boss)
+        {
+            var root = new GameObject(boss ? "BossZombie" : "Zombie");
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.SyncRotAngleX = false; nt.SyncRotAngleZ = false;
+            nt.SyncScaleX = false; nt.SyncScaleY = false; nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            var agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = boss ? 0.5f : 0.32f; agent.height = boss ? 2.6f : 1.8f;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+            agent.autoBraking = false;
+            agent.enabled = false;
+            var au = root.AddComponent<AudioSource>();
+            au.spatialBlend = 1f; au.rolloffMode = AudioRolloffMode.Linear; au.maxDistance = 28f; au.playOnAwake = false;
+            var ai = root.AddComponent<ZombieAI>();
+            ai.IsBoss = boss;
+            root.AddComponent<ZombieVisual>();
+            BuildZombieVisual(root.transform, boss, ai);
+            SetLayer(root, Layers.Zombie);
+            return Save(root, boss ? "BossZombie" : "Zombie");
+        }
+
+        static GameObject SavePlayer()
+        {
+            var root = new GameObject("Player");
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<ClientNetworkTransform>();
+            nt.SyncRotAngleX = false; nt.SyncRotAngleZ = false;
+            nt.SyncScaleX = false; nt.SyncScaleY = false; nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            var cc = root.AddComponent<CharacterController>();
+            cc.height = GameConfig.StandHeight; cc.radius = 0.35f; cc.center = new Vector3(0, GameConfig.StandHeight * 0.5f, 0); cc.stepOffset = 0.45f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
+            root.AddComponent<PlayerStats>();
+            root.AddComponent<PlayerHealth>();
+            root.AddComponent<PlayerMotor>();
+            root.AddComponent<WeaponSystem>();
+            root.AddComponent<MobileFPSController>();
+            root.AddComponent<PlayerVisual>();
+            var body = Pivot(root.transform, "Body", Vector3.zero);
+            Part(body, "Torso", PrimitiveType.Capsule, new Vector3(0, 0.9f, 0), new Vector3(0.6f, 0.82f, 0.45f), M["PlayerSuit"]);
+            Part(body, "Head", PrimitiveType.Sphere, new Vector3(0, 1.62f, 0), Vector3.one * 0.26f, M["ZombieSkin"]);
+            Part(body, "Helmet", PrimitiveType.Sphere, new Vector3(0, 1.7f, -0.01f), new Vector3(0.3f, 0.2f, 0.32f), M["PlayerHelmet"]);
+            Part(body, "Gun", PrimitiveType.Cube, new Vector3(0.2f, 1.25f, 0.35f), new Vector3(0.07f, 0.1f, 0.55f), M["BossArmor"]);
+            SetLayer(root, Layers.PlayerBody);
+            return Save(root, "Player");
+        }
+
+        static GameObject SaveThrowable()
+        {
+            var root = new GameObject("Throwable");
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.SyncScaleX = false; nt.SyncScaleY = false; nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 0.4f; rb.linearDamping = 0.2f; rb.angularDamping = 1f; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var col = root.AddComponent<SphereCollider>(); col.radius = 0.07f;
+            root.AddComponent<Throwable>();
+            SetLayer(root, Layers.IgnoreRaycast);
+            return Save(root, "Throwable");
+        }
+
+        static GameObject SavePickup()
+        {
+            var root = new GameObject("Pickup");
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<Pickup>();
+            SetLayer(root, Layers.IgnoreRaycast);
+            return Save(root, "Pickup");
+        }
+
+        // ================================================================ NetworkManager
+        static void BuildNetworkManager(Dictionary<string, GameObject> prefabs)
+        {
+            string listPath = "Assets/Settings/NetworkPrefabs.asset";
+            AssetDatabase.DeleteAsset(listPath);
+            var list = ScriptableObject.CreateInstance<NetworkPrefabsList>();
+            AssetDatabase.CreateAsset(list, listPath);
+            foreach (var k in new[] { "Player", "Zombie", "BossZombie", "GameState", "LobbyState", "Throwable", "Pickup" })
+                list.Add(new NetworkPrefab { Prefab = prefabs[k] });
+            EditorUtility.SetDirty(list);
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject("NetworkManager");
+            var nm = go.AddComponent<NetworkManager>();
+            var ut = go.AddComponent<UnityTransport>();
+            go.AddComponent<RelayManager>();
+            nm.NetworkConfig ??= new NetworkConfig();
+            nm.NetworkConfig.NetworkTransport = ut;
+            nm.NetworkConfig.TickRate = 30;
+            nm.NetworkConfig.EnableSceneManagement = true;
+            nm.NetworkConfig.ConnectionApproval = false;
+            nm.NetworkConfig.PlayerPrefab = null;
+            nm.NetworkConfig.Prefabs ??= new NetworkPrefabs();
+            nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Clear();
+            nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
+            ut.DisconnectTimeoutMS = 15000;
+            ut.SetConnectionData("127.0.0.1", 7777, "127.0.0.1");
+            AssetDatabase.DeleteAsset(ResDir + "/NetworkManager.prefab");
+            PrefabUtility.SaveAsPrefabAsset(go, ResDir + "/NetworkManager.prefab");
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        // ================================================================ səhnələr
+        static void SetupMenuScene(GameObject lobbyStatePrefab)
+        {
+            var s = EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Single);
+            foreach (var old in s.GetRootGameObjects().Where(g => g.name == "Menu" || g.name.StartsWith("MenuRoot"))) UnityEngine.Object.DestroyImmediate(old);
+            var go = new GameObject("Menu");
+            go.AddComponent<LobbyUI>().LobbyStatePrefab = lobbyStatePrefab;
+            EditorSceneManager.SaveScene(s);
+        }
+
+        // ---- yerləşdirmə: marşrut boyunca divara söykənən nöqtələr (bir-birinə çox yaxın olmasın)
+        static readonly List<Vector3> Placed = new List<Vector3>();
+        static int _envMask;
+
+        static bool FreeSpot(float f, float minDist, out Vector3 pos, out Quaternion rot)
+        {
+            for (int k = 0; k < 14; k++)
+            {
+                float ff = Mathf.Clamp01(f + (k % 2 == 0 ? 1 : -1) * (k / 2) * 0.012f);
+                for (int side = 0; side < 2; side++)
+                {
+                    var (p, r, ok) = WallSpot(ff, _envMask, side);
+                    if (!ok) continue;
+                    if (Placed.Any(q => Vector3.Distance(q, p) < minDist)) continue;
+                    pos = p; rot = r; Placed.Add(p);
+                    return true;
+                }
+            }
+            var (p2, r2, _) = WallSpot(f, _envMask, 0);
+            pos = p2; rot = r2; Placed.Add(p2);
+            return false;
+        }
+
+        static Transform Spot(Transform parent, string name, float f, float minDist = 3f)
+        {
+            FreeSpot(f, minDist, out var pos, out var rot);
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false); t.SetPositionAndRotation(pos, rot);
+            return t;
+        }
+        static void SetupMapScene(GameObject gameStatePrefab, MapLayout lay)
+        {
+            var s = EditorSceneManager.OpenScene(lay.Scene, OpenSceneMode.Single);
+            foreach (var old in s.GetRootGameObjects().Where(g => g.name == "Game" || g.name == "Interactables" || g.name == "GameFX")) UnityEngine.Object.DestroyImmediate(old);
+            Physics.SyncTransforms();
+            Placed.Clear();
+            _envMask = Layers.EnvMask;
+
+            var game = new GameObject("Game");
+            game.AddComponent<MapBootstrap>().GameStatePrefab = gameStatePrefab;
+            game.AddComponent<HUDManager>();
+            game.AddComponent<EndMatchUI>();
+
+            var inter = new GameObject("Interactables").transform;
+            var fx = new GameObject("GameFX").transform;
+
+            // ---- pullu keçidlər (Blender-dəki zona barrikadaları maneə kimi qalır)
+            int doors = 0;
+            foreach (var (blocker, idx, a, b, cost0) in new[] { ("Barricade_Zone1to2", 0, 1, 2, 1000), ("Barricade_Zone2to3", 1, 2, 3, 1500) })
+            {
+                int cost = lay.DoorCosts.FirstOrDefault(dc => dc.door == idx).cost;
+                if (cost <= 0) cost = cost0;
+                var bt = MapMarkers.First(blocker);
+                if (bt == null || bt.name != blocker) continue;
+                var t = new GameObject($"I_Door_{idx}").transform; t.SetParent(inter, false);
+                t.position = bt.position + Vector3.up * 0.1f;
+                var d = t.gameObject.AddComponent<DoorBuy>();
+                d.Index = idx; d.ZoneA = a; d.ZoneB = b; d.Cost = cost; d.BlockerName = blocker; d.Blocker = bt.gameObject;
+                var vis = Pivot(t, "Visual", Vector3.zero);
+                Placed.Add(t.position);
+                doors++;
+            }
+
+            // ---- generatorlar (Blender markerləri)
+            var gens = MapMarkers.Find("Generator_");
+            for (int i = 0; i < gens.Count && i < 4; i++)
+            {
+                var g = new GameObject($"I_Gen_{i}").transform; g.SetParent(inter, false);
+                g.position = gens[i].position + Vector3.up * 0.8f;
+                var gp = g.gameObject.AddComponent<GeneratorPoint>(); gp.Index = i;
+                gp.Lamp = PointLight(g, "Lamp", new Vector3(0, 1.6f, 0), new Color(1f, 0.75f, 0.35f), 14f, 4f);
+                gp.Lamp.enabled = false;
+                Placed.Add(g.position);
+            }
+
+            // ---- divardan silahlar və Xəncər
+            foreach (var (weapon, f) in lay.WallBuys) WallBuy(inter, f, weapon);
+
+            // ---- içki maşınları (generator gücü: 0 = birinci, 1 = ikinci, -1 = gücsüz işləyir)
+            foreach (var p in lay.PerkPlan) PerkMachine(inter, p.perk, p.f, Mathf.Min(p.gen, gens.Count - 1));
+
+            // ---- sirli sandığın yerləri və gücləndirici
+            int loc = 0;
+            foreach (var (f, start) in lay.Boxes) MysteryBox(inter, loc++, f, start);
+            PackAPunch(inter, lay.Pap);
+
+            // ---- Easter egg: üç möhür (hər zonada bir) və Qız Qalasında ritual nöqtəsi
+            int seal = 0;
+            foreach (var f in lay.Seals) { if (lay.BatteryEgg) Battery(inter, seal++, f); else Seal(inter, seal++, f); }
+            if (lay.BatteryEgg) DispatchConsole(inter); else Ritual(inter);
+
+            // ---- pəncərə barrikadaları (zombilər binaların içindən gəlir)
+            int win = 0;
+            foreach (var f in lay.Windows)
+                if (Window(inter, win, f)) win++;
+
+            // ---- güc işıqları (bütün generatorlar yananda)
+            var zl = new GameObject("ZoneLights").transform; zl.SetParent(fx, false);
+            for (int i = 0; i < 8; i++)
+                PointLight(zl, "ZoneLight_" + i, MapMarkers.RoutePoint(0.32f + i * 0.09f) + Vector3.up * 4.5f, new Color(1f, 0.82f, 0.55f), 13f, 3f);
+            zl.gameObject.SetActive(false);
+            var plT = new GameObject("PowerLightsToggle").AddComponent<WorldToggle>();
+            plT.transform.SetParent(fx, false); plT.When = WorldToggle.Condition.PowerOn; plT.Target = zl.gameObject;
+
+            // ---- evakuasiya effekti və helikopter (Easter egg sonu)
+            var ex = MapMarkers.First("ExtractionZone");
+            var exPos = ex ? ex.position : MapMarkers.RoutePoint(1f);
+            var exRoot = new GameObject("ExtractionFX").transform; exRoot.SetParent(fx, false); exRoot.position = exPos;
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i / 12f * Mathf.PI * 2f;
+                Part(exRoot, "Flare" + i, PrimitiveType.Cylinder, new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * GameConfig.ExtractionRadius, new Vector3(0.12f, 0.12f, 0.12f), M["FlareRed"]);
+            }
+            PointLight(exRoot, "FlareLight", Vector3.up * 3f, new Color(1f, 0.2f, 0.1f), 18f, 6f);
+            exRoot.gameObject.SetActive(false);
+            var exT = new GameObject("ExtractionToggle").AddComponent<WorldToggle>();
+            exT.transform.SetParent(fx, false); exT.When = WorldToggle.Condition.Extraction; exT.Target = exRoot.gameObject;
+
+            var trainStart = MapMarkers.First("ExtractionTrainStart"); var trainStop = MapMarkers.First("ExtractionTrainStop");
+            if (lay.TrainExtraction && trainStart != null && trainStop != null && trainStart.name == "ExtractionTrainStart")
+            {
+                BuildExtractionTrain(fx, trainStart, trainStop);
+                AddRuinFx(fx);
+                foreach (Transform t in inter) SetLayer(t.gameObject, Layers.Interactable);
+                EditorSceneManager.SaveScene(s);
+                Log($"[{lay.Key}] İnteraktivlər: {inter.childCount} (qapı {doors}, pəncərə {win}, generator {Math.Min(4, gens.Count)}), evakuasiya: qatar");
+                return;
+            }
+            var hl = MapMarkers.First("HelicopterLanding");
+            var heli = new GameObject("Helicopter").transform; heli.SetParent(fx, false);
+            heli.position = (hl ? hl.position : exPos) + Vector3.up * 14f;
+            var bob = heli.gameObject.AddComponent<SimpleSpin>(); bob.DegreesPerSecond = new Vector3(0, 4, 0); bob.BobAmplitude = 0.6f; bob.BobSpeed = 0.8f;
+            Part(heli, "Body", PrimitiveType.Capsule, Vector3.zero, new Vector3(2.2f, 1.6f, 2.2f), M["HeliBody"], Quaternion.Euler(90, 0, 0));
+            Part(heli, "Glass", PrimitiveType.Sphere, new Vector3(0, 0.2f, 1.6f), new Vector3(1.8f, 1.3f, 1.4f), M["HeliGlass"]);
+            Part(heli, "Tail", PrimitiveType.Cube, new Vector3(0, 0.3f, -3.8f), new Vector3(0.4f, 0.4f, 4.5f), M["HeliBody"]);
+            Part(heli, "Fin", PrimitiveType.Cube, new Vector3(0, 0.9f, -5.9f), new Vector3(0.1f, 1.4f, 0.8f), M["HeliBody"]);
+            var rotor = Pivot(heli, "Rotor", new Vector3(0, 1.25f, 0));
+            Part(rotor, "BladeA", PrimitiveType.Cube, Vector3.zero, new Vector3(11f, 0.05f, 0.35f), M["HeliBody"]);
+            Part(rotor, "BladeB", PrimitiveType.Cube, Vector3.zero, new Vector3(0.35f, 0.05f, 11f), M["HeliBody"]);
+            rotor.gameObject.AddComponent<SimpleSpin>().DegreesPerSecond = new Vector3(0, 900, 0);
+            var spot = new GameObject("Searchlight").AddComponent<Light>();
+            spot.transform.SetParent(heli, false); spot.transform.localPosition = new Vector3(0, -1f, 1.5f); spot.transform.localRotation = Quaternion.Euler(70, 0, 0);
+            spot.type = LightType.Spot; spot.range = 40f; spot.spotAngle = 35f; spot.intensity = 8f; spot.shadows = LightShadows.None;
+            spot.lightmapBakeType = LightmapBakeType.Realtime;
+            heli.gameObject.SetActive(false);
+            var hT = new GameObject("HeliToggle").AddComponent<WorldToggle>();
+            hT.transform.SetParent(fx, false); hT.When = WorldToggle.Condition.Extraction; hT.Target = heli.gameObject;
+
+            AddRuinFx(fx);
+            foreach (Transform t in inter) SetLayer(t.gameObject, Layers.Interactable);
+            EditorSceneManager.SaveScene(s);
+            Log($"[{lay.Key}] İnteraktivlər: {inter.childCount} (qapı {doors}, pəncərə {win}, generator {Math.Min(4, gens.Count)})");
+        }
+
+        /// <summary>"Son Qatar": evakuasiya başlayanda qatar uzaqdan gəlib perronda dayanır (ExtractionTrain).</summary>
+        static void BuildExtractionTrain(Transform fx, Transform start, Transform stop)
+        {
+            var root = new GameObject("ExtractionTrain").transform; root.SetParent(fx, false);
+            var dir = stop.position - start.position; dir.y = 0f;
+            var rot = dir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(dir.normalized) : Quaternion.identity;
+            root.SetPositionAndRotation(start.position, rot);
+            // lokomotiv + 2 vaqon (Blender modelləri varsa onlar, yoxdursa primitivlər); qatar +Z istiqamətində hərəkət edir
+            for (int i = 0; i < 3; i++)
+            {
+                float z = i == 0 ? 0f : -21.25f - (i - 1) * 24.5f;          // lokomotiv 18.5 m, vaqon 23 m, ara 1 m
+                var car = Pivot(root, i == 0 ? "Locomotive" : "Wagon" + i, new Vector3(0, 0.44f, z));
+                if (!AttachModel(car, i == 0 ? "SM_Locomotive" : "SM_Wagon", Vector3.zero, _ => null))
+                {
+                    Part(car, "Body", PrimitiveType.Cube, new Vector3(0, 2.7f, 0), new Vector3(3.0f, 3.2f, i == 0 ? 18f : 23f), M["HeliBody"]);
+                    Part(car, "Windows", PrimitiveType.Cube, new Vector3(0, 3.1f, 0), new Vector3(3.05f, 0.9f, i == 0 ? 6f : 20f), M["HeliGlass"]);
+                }
+                else
+                {
+                    var model = car.Find("Model");
+                    if (model) model.localRotation = Quaternion.Euler(0, -90, 0);     // Blender +X uzunluq -> Unity +Z
+                }
+            }
+            var head = new GameObject("Headlight").AddComponent<Light>();
+            head.transform.SetParent(root, false); head.transform.localPosition = new Vector3(0, 2.6f, 9.6f);
+            head.type = LightType.Spot; head.range = 60f; head.spotAngle = 40f; head.intensity = 10f; head.shadows = LightShadows.None;
+            head.lightmapBakeType = LightmapBakeType.Realtime;
+            var tr = root.gameObject.AddComponent<ExtractionTrain>();
+            tr.StartPoint = start; tr.StopPoint = stop;
+            root.gameObject.SetActive(true);
+        }
+
+        // ================================================================ interaktivlərin qurulması
+        static void WallBuy(Transform parent, float f, int weaponId)
+        {
+            bool bowie = weaponId < 0;
+            var t = Spot(parent, bowie ? "I_Wall_Bowie" : $"I_Wall_{Weapons.Get(weaponId).Key}", f);
+            Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.02f), new Vector3(1.5f, 0.75f, 0.04f), M["BoardDark"]);
+            string name; int cost; float len;
+            if (bowie)
+            {
+                name = Loc.Get("bowie"); cost = GameConfig.BowieCost; len = 0.5f;
+                Part(t, "ChalkBlade", PrimitiveType.Cube, new Vector3(0.1f, 1.5f, 0.05f), new Vector3(0.45f, 0.07f, 0.01f), M["Chalk"]);
+                Part(t, "ChalkGrip", PrimitiveType.Cube, new Vector3(-0.22f, 1.5f, 0.05f), new Vector3(0.18f, 0.09f, 0.01f), M["Chalk"]);
+            }
+            else
+            {
+                var w = Weapons.Get(weaponId);
+                name = w.Name; cost = w.WallCost;
+                len = w.Class == WeaponClass.Shotgun ? 1.1f : w.Class == WeaponClass.Smg ? 0.7f : 1.0f;
+                Part(t, "ChalkBody", PrimitiveType.Cube, new Vector3(0, 1.5f, 0.05f), new Vector3(len, 0.09f, 0.01f), M["Chalk"]);
+                Part(t, "ChalkGrip", PrimitiveType.Cube, new Vector3(-len * 0.15f, 1.38f, 0.05f), new Vector3(0.07f, 0.18f, 0.01f), M["Chalk"]);
+                Part(t, "ChalkStock", PrimitiveType.Cube, new Vector3(-len * 0.5f, 1.45f, 0.05f), new Vector3(0.12f, 0.16f, 0.01f), M["Chalk"]);
+            }
+            var it = t.gameObject.AddComponent<WallBuy>();
+            it.WeaponId = bowie ? -1 : weaponId; it.Bowie = bowie; it.Cost = cost;
+        }
+
+        static void PerkMachine(Transform parent, int perk, float f, int gen)
+        {
+            var t = Spot(parent, $"I_Perk_{perk:00}_{Perks.Keys[perk]}", f);
+            var vis = Pivot(t, "Visual", Vector3.zero);
+            var body = Part(vis, "Body", PrimitiveType.Cube, new Vector3(0, 1.0f, 0.45f), new Vector3(0.95f, 2.0f, 0.8f), M["Perk" + perk], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(vis, "Panel", PrimitiveType.Cube, new Vector3(0, 1.35f, 0.86f), new Vector3(0.7f, 0.9f, 0.02f), M["PerkGlow" + perk]);
+            Part(vis, "Top", PrimitiveType.Cube, new Vector3(0, 2.05f, 0.45f), new Vector3(1.0f, 0.12f, 0.85f), M["BossArmor"]);
+            AttachModel(vis, "SM_PerkMachine", new Vector3(0, 0, 0.45f), n => n == "M_PerkBody" ? M["Perk" + perk] : n == "M_PerkGlow" ? M["PerkGlow" + perk] : n == "M_Rubber" ? M["BoardDark"] : null);
+            var l = PointLight(vis, "Glow", new Vector3(0, 1.4f, 1.3f), Perks.Colors[perk], 4f, 1.6f, LightmapBakeType.Mixed);
+            var it = t.gameObject.AddComponent<PerkMachine>();
+            it.Perk = perk; it.Cost = Perks.Cost[perk]; it.IndicatorLight = l; it.RequiredGenerator = gen; it.Visual = vis.gameObject;
+        }
+
+        static void MysteryBox(Transform parent, int location, float f, bool start)
+        {
+            var t = Spot(parent, $"I_Box_{location}", f, 4f);
+            var boxRoot = Pivot(t, "BoxVisual", Vector3.zero);
+            var body = Part(boxRoot, "Crate", PrimitiveType.Cube, new Vector3(0, 0.4f, 0.5f), new Vector3(1.7f, 0.8f, 0.8f), M["Crate"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            var lid = Pivot(boxRoot, "Lid", new Vector3(0, 0.82f, 0.1f));
+            Part(lid, "LidMesh", PrimitiveType.Cube, new Vector3(0, 0.02f, 0.4f), new Vector3(1.75f, 0.08f, 0.85f), M["Crate"]);
+            Part(boxRoot, "Glow", PrimitiveType.Cube, new Vector3(0, 0.85f, 0.5f), new Vector3(1.4f, 0.04f, 0.5f), M["BoxGlow"]);
+            AttachModel(boxRoot, "SM_MysteryBox", new Vector3(0, 0, 0.5f), n => n == "M_BoxGlow" ? M["BoxGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
+            var l = PointLight(boxRoot, "Light", new Vector3(0, 2f, 0.6f), new Color(0.4f, 0.7f, 1f), 7f, 3f, LightmapBakeType.Mixed);
+            var empty = Pivot(t, "EmptyVisual", Vector3.zero);
+            Part(empty, "Rubble", PrimitiveType.Cube, new Vector3(0, 0.08f, 0.5f), new Vector3(1.2f, 0.16f, 0.6f), M["BoardDark"]);
+            var it = t.gameObject.AddComponent<MysteryBoxSpot>();
+            it.Location = location; it.StartCandidate = start; it.Cost = GameConfig.BoxCost;
+            it.BoxVisual = boxRoot.gameObject; it.EmptyVisual = empty.gameObject; it.Lid = lid; it.Glow = l;
+        }
+
+        static void Seal(Transform parent, int index, float f)
+        {
+            var t = Spot(parent, $"I_Seal_{index}", f, 4f);
+            var vis = Pivot(t, "Visual", Vector3.zero);
+            Part(vis, "Slab", PrimitiveType.Cube, new Vector3(0, 0.55f, 0.45f), new Vector3(0.9f, 1.1f, 0.22f), M["SealStone"], null, true);
+            Part(vis, "Base", PrimitiveType.Cube, new Vector3(0, 0.06f, 0.45f), new Vector3(1.1f, 0.12f, 0.45f), M["SealStone"]);
+            Part(vis, "Rune", PrimitiveType.Cylinder, new Vector3(0, 0.7f, 0.33f), new Vector3(0.45f, 0.02f, 0.45f), M["SealGlow"], Quaternion.Euler(90, 0, 0));
+            var it = t.gameObject.AddComponent<EggSeal>();
+            it.Index = index; it.Visual = vis;
+            it.Glow = PointLight(t, "Glow", new Vector3(0, 1.2f, 0.9f), new Color(0.35f, 0.6f, 1f), 5f, 1f);
+            it.Glow.enabled = false;
+        }
+
+        /// <summary>28 May: Easter egg akkumulyatoru (EggSeal ilə eyni məntiq, fərqli görünüş).</summary>
+        static void Battery(Transform parent, int index, float f)
+        {
+            var t = Spot(parent, $"I_Seal_{index}", f, 4f);
+            var vis = Pivot(t, "Visual", Vector3.zero);
+            Part(vis, "Cabinet", PrimitiveType.Cube, new Vector3(0, 0.75f, 0.45f), new Vector3(1.0f, 1.5f, 0.6f), M["GenBody"], null, true);
+            Part(vis, "Gauge", PrimitiveType.Cube, new Vector3(0, 1.0f, 0.14f), new Vector3(0.55f, 0.35f, 0.03f), M["SealGlow"]);
+            Part(vis, "Cap", PrimitiveType.Cube, new Vector3(0, 1.53f, 0.45f), new Vector3(1.1f, 0.06f, 0.7f), M["BoardDark"]);
+            for (int k = 0; k < 2; k++)
+                Part(vis, "Cable" + k, PrimitiveType.Cylinder, new Vector3(-0.3f + k * 0.6f, 0.05f, -0.2f), new Vector3(0.06f, 0.5f, 0.06f), M["BoardDark"], Quaternion.Euler(90, 0, 0));
+            var it = t.gameObject.AddComponent<EggSeal>();
+            it.Index = index; it.Visual = vis;
+            it.Glow = PointLight(t, "Glow", new Vector3(0, 1.3f, 0.9f), new Color(0.35f, 0.6f, 1f), 5f, 1f);
+            it.Glow.enabled = false;
+        }
+
+        /// <summary>28 May: dispetçer pultu (ritual nöqtəsi) - perronun yanında, üstündə fırlanan mayak.</summary>
+        static void DispatchConsole(Transform parent)
+        {
+            var ex = MapMarkers.First("ExtractionZone");
+            Vector3 c = ex ? ex.position : MapMarkers.RoutePoint(0.97f);
+            var pos = c + new Vector3(3f, 0f, 0f);
+            if (NavMesh.SamplePosition(pos, out var hit, 4f, NavMesh.AllAreas)) pos = hit.position;
+            var t = new GameObject("I_Ritual").transform; t.SetParent(parent, false); t.position = pos;
+            Part(t, "Desk", PrimitiveType.Cube, new Vector3(0, 0.5f, 0), new Vector3(2.2f, 1.0f, 0.9f), M["UpgradeBody"], null, true);
+            for (int k = 0; k < 3; k++)
+                Part(t, "Screen" + k, PrimitiveType.Cube, new Vector3(-0.7f + k * 0.7f, 1.3f, 0.1f), new Vector3(0.6f, 0.42f, 0.05f), M["SealGlow"], Quaternion.Euler(-15, 0, 0));
+            var circle = Pivot(t, "Circle", new Vector3(0, 1.85f, -0.2f));
+            Part(circle, "Beacon", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.25f, 0.12f, 0.25f), M["FlareRed"]);
+            var beam = new GameObject("BeaconLight").AddComponent<Light>();
+            beam.transform.SetParent(circle, false); beam.transform.localRotation = Quaternion.Euler(10, 0, 0);
+            beam.type = LightType.Spot; beam.range = 14f; beam.spotAngle = 50f; beam.intensity = 6f; beam.color = new Color(1f, 0.45f, 0.1f);
+            beam.shadows = LightShadows.None; beam.lightmapBakeType = LightmapBakeType.Realtime;
+            var it = t.gameObject.AddComponent<EggRitual>();
+            it.Circle = circle;
+            it.Glow = PointLight(t, "Glow", new Vector3(0, 2f, 0.4f), new Color(0.35f, 0.6f, 1f), 7f, 1f);
+            it.Glow.enabled = false;
+            circle.gameObject.SetActive(false);
+        }
+
+        static void Ritual(Transform parent)
+        {
+            var ex = MapMarkers.First("ExtractionZone");
+            Vector3 c = ex ? ex.position : MapMarkers.RoutePoint(0.97f);
+            var pos = c + new Vector3(2.5f, 0f, 0f);
+            if (NavMesh.SamplePosition(pos, out var hit, 4f, NavMesh.AllAreas)) pos = hit.position;
+            var t = new GameObject("I_Ritual").transform; t.SetParent(parent, false); t.position = pos;
+            var circle = Pivot(t, "Circle", new Vector3(0, 0.03f, 0));
+            Part(circle, "Ring", PrimitiveType.Cylinder, Vector3.zero, new Vector3(3.2f, 0.005f, 3.2f), M["RitualRing"]);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i / 3f * Mathf.PI * 2f;
+                Part(circle, "Rune" + i, PrimitiveType.Cylinder, new Vector3(Mathf.Cos(a), 0.01f, Mathf.Sin(a)) * 1.3f, new Vector3(0.5f, 0.01f, 0.5f), M["SealGlow"]);
+            }
+            Part(t, "Altar", PrimitiveType.Cube, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.9f, 0.9f), M["SealStone"], null, true);
+            var it = t.gameObject.AddComponent<EggRitual>();
+            it.Circle = circle;
+            it.Glow = PointLight(t, "Glow", new Vector3(0, 2f, 0), new Color(0.35f, 0.6f, 1f), 9f, 1f);
+            it.Glow.enabled = false;
+            circle.gameObject.SetActive(false);
+        }
+
+        static void PackAPunch(Transform parent, float f)
+        {
+            var t = Spot(parent, "I_Pap", f, 4f);
+            var body = Part(t, "Body", PrimitiveType.Cube, new Vector3(0, 0.7f, 0.55f), new Vector3(1.4f, 1.4f, 1.0f), M["UpgradeBody"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(t, "Core", PrimitiveType.Cylinder, new Vector3(0, 1.45f, 0.55f), new Vector3(0.5f, 0.1f, 0.5f), M["UpgradeGlow"]);
+            AttachModel(t, "SM_UpgradeStation", new Vector3(0, 0, 0.55f), n => n == "M_UpgradeBody" ? M["UpgradeBody"] : n == "M_UpgradeGlow" ? M["UpgradeGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
+            var it = t.gameObject.AddComponent<PackAPunch>();
+            it.Cost = GameConfig.UpgradeCost;
+            it.Glow = PointLight(t, "Glow", new Vector3(0, 2.2f, 0.8f), new Color(0.6f, 0.25f, 1f), 6f, 3f);
+            it.ItemAnchor = Pivot(t, "ItemAnchor", new Vector3(0, 1.75f, 0.55f));
+        }
+
+        /// <summary>Fasad üzərində taxtalı pəncərə: Outside binanın içindədir (zombi doğulur), Inside küçədədir (NavMesh).</summary>
+        static bool Window(Transform parent, int index, float f)
+        {
+            if (!FreeSpot(f, 3.2f, out var pos, out var rot)) return false;
+            var t = new GameObject($"I_Win_{index:00}").transform; t.SetParent(parent, false); t.SetPositionAndRotation(pos, rot);
+            var n = rot * Vector3.forward;                     // küçəyə baxır
+            Part(t, "Hole", PrimitiveType.Cube, new Vector3(0, 1.1f, 0.01f), new Vector3(1.3f, 1.6f, 0.04f), M["WindowHole"]);
+            Part(t, "FrameTop", PrimitiveType.Cube, new Vector3(0, 1.95f, 0.04f), new Vector3(1.5f, 0.12f, 0.1f), M["Crate"]);
+            Part(t, "FrameBot", PrimitiveType.Cube, new Vector3(0, 0.25f, 0.04f), new Vector3(1.5f, 0.12f, 0.1f), M["Crate"]);
+            var boards = new List<Transform>();
+            for (int i = 0; i < GameConfig.BoardsPerWindow; i++)
+            {
+                float y = 0.45f + i * 0.26f;
+                var b = Part(t, "Board" + i, PrimitiveType.Cube, new Vector3(0, y, 0.08f), new Vector3(1.45f, 0.18f, 0.05f), M["WoodBoard"],
+                             Quaternion.Euler(0, 0, (i % 2 == 0 ? 1 : -1) * (4f + i * 1.5f)));
+                boards.Add(b.transform);
+            }
+            var outside = Pivot(t, "Outside", new Vector3(0, 0f, -0.9f));
+            var inside = Pivot(t, "Inside", new Vector3(0, 0f, 1.3f));
+            var ip = inside.position;
+            if (NavMesh.SamplePosition(ip, out var hit, 2.5f, NavMesh.AllAreas)) inside.position = hit.position;
+            var w = t.gameObject.AddComponent<BarricadeWindow>();
+            w.Index = index; w.Zone = MapMarkers.ZoneOf(pos); w.Outside = outside; w.Inside = inside; w.Boards = boards.ToArray();
+            return true;
+        }
+
+        /// <summary>Marşrutun f nöqtəsində divarı tapır (side 0: yaxın tərəf, 1: o biri tərəf); obyekt divara söykənir, üzü küçəyə baxır.</summary>
+        static (Vector3, Quaternion, bool) WallSpot(float f, int mask, int side)
+        {
+            var p = MapMarkers.RoutePoint(f);
+            var p2 = MapMarkers.RoutePoint(Mathf.Min(1f, f + 0.02f));
+            var dir = p2 - p; dir.y = 0; if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward; dir.Normalize();
+            var s = new Vector3(dir.z, 0, -dir.x);
+            var origin = p + Vector3.up * 1.2f;
+            var hits = new List<RaycastHit>();
+            foreach (var d in new[] { s, -s })
+                if (Physics.Raycast(origin, d, out var h, 12f, mask, QueryTriggerInteraction.Ignore)) hits.Add(h);
+            hits.Sort((a, b) => a.distance.CompareTo(b.distance));
+            if (side < hits.Count)
+            {
+                var best = hits[side];
+                var n = best.normal; n.y = 0;
+                if (n.sqrMagnitude < 1e-4f) return (p + s * 2.5f, Quaternion.LookRotation(-s), false);
+                n.Normalize();
+                var pos = best.point + n * 0.05f; pos.y = p.y;
+                return (pos, Quaternion.LookRotation(n), true);
+            }
+            return (p + s * 2.5f, Quaternion.LookRotation(-s), false);
+        }
+
+        // BO2 kimi havada asılı qiymət yazıları yoxdur - təklif yalnız yaxınlaşanda HUD-da çıxır (helper ehtiyat üçün qalır)
+        static TextMesh Label3D(Transform parent, string text, Vector3 local, float size, Color c, bool billboardBoth = false)
+        {
+            var go = new GameObject("Label");
+            go.transform.SetParent(parent, false); go.transform.localPosition = local;
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // TextMesh +Z tərəfdən oxunur; oyunçu qarşıdan baxır
+            var tm = go.AddComponent<TextMesh>();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            tm.font = font; tm.text = text; tm.characterSize = size; tm.fontSize = 64; tm.anchor = TextAnchor.MiddleCenter; tm.color = c;
+            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            // hər tərəfdən oxunan yazı: bir nüsxə kameraya dönür (iki nüsxə arxadan güzgü kimi üst-üstə düşürdü)
+            if (billboardBoth) go.AddComponent<BakuQuarantine.World.FaceCamera>();
+            return tm;
+        }
+
+        // ================================================================ xarabalıq effektləri
+        static Material ParticleMat(string name, Color tint, bool additive)
+        {
+            string p = $"{ResDir}/FX/{name}.mat";
+            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null) { m = new Material(sh) { name = name }; AssetDatabase.CreateAsset(m, p); }
+            m.shader = sh;
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{ResDir}/FX/T_SoftParticle.png"));
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", additive ? 2f : 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static ParticleSystem Particles(Transform parent, string name, Vector3 pos, Material mat, Vector2 life, Vector2 speed, Vector2 size,
+                                        float rate, Gradient col, float sizeGrow, float coneAngle, float radius, int max, float gravity = 0f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);       // konus yuxarı
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+            main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.maxParticles = max;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = gravity;
+            main.playOnAwake = true; main.loop = true; main.prewarm = true;
+            var em = ps.emission; em.rateOverTime = rate;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = coneAngle; sh.radius = radius;
+            var c = ps.colorOverLifetime; c.enabled = true; c.color = new ParticleSystem.MinMaxGradient(col);
+            var sol = ps.sizeOverLifetime; sol.enabled = true; sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, sizeGrow));
+            var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = mat; r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            return ps;
+        }
+
+        static Gradient Grad(Color a, Color b, float aStart, float aMid, float aEnd)
+        {
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(a, 0f), new GradientColorKey(b, 1f) },
+                      new[] { new GradientAlphaKey(aStart, 0f), new GradientAlphaKey(aMid, 0.25f), new GradientAlphaKey(aEnd, 1f) });
+            return g;
+        }
+
+        static void AddRuinFx(Transform fx)
+        {
+            var fireMat = ParticleMat("M_FireAdd", new Color(1f, 0.55f, 0.18f), true);
+            var smokeMat = ParticleMat("M_Smoke", new Color(0.32f, 0.31f, 0.3f), false);
+            var dustMat = ParticleMat("M_Dust", new Color(0.8f, 0.78f, 0.72f), false);
+
+            // yanan çəlləklər
+            int fires = 0;
+            foreach (var m in MapMarkers.Find("FireBarrel_"))
+            {
+                var root = new GameObject(m.name + "_FX").transform; root.SetParent(fx, false); root.position = m.position;
+                Particles(root, "Fire", m.position, fireMat, new Vector2(0.5f, 0.9f), new Vector2(1.0f, 2.0f), new Vector2(0.35f, 0.7f),
+                          28f, Grad(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.25f, 0.05f), 0f, 1f, 0f), 0.3f, 12f, 0.22f, 60);
+                Particles(root, "Smoke", m.position + Vector3.up * 0.6f, smokeMat, new Vector2(3.5f, 5.5f), new Vector2(0.6f, 1.3f), new Vector2(0.5f, 0.9f),
+                          5f, Grad(new Color(0.25f, 0.24f, 0.23f), new Color(0.4f, 0.4f, 0.4f), 0f, 0.55f, 0f), 4f, 8f, 0.2f, 40, -0.02f);
+                var l = new GameObject("FireLight").AddComponent<Light>();
+                l.transform.SetParent(root, false); l.transform.position = m.position + Vector3.up * 0.8f;
+                l.type = LightType.Point; l.range = 8f; l.intensity = 4f; l.color = new Color(1f, 0.5f, 0.18f);
+                l.shadows = LightShadows.None; l.lightmapBakeType = LightmapBakeType.Realtime;
+                var fl = l.gameObject.AddComponent<LightFlicker>(); fl.Kind = LightFlicker.Mode.Fire; fl.BaseIntensity = 4f;
+                fires++;
+            }
+
+            // uçmuş binalardan qalxan tüstü sütunları
+            int smokes = 0;
+            foreach (var m in MapMarkers.Find("SmokeColumn_"))
+            {
+                Particles(fx, m.name + "_FX", m.position, smokeMat, new Vector2(10f, 15f), new Vector2(1.2f, 2.4f), new Vector2(2f, 3.5f),
+                          3.5f, Grad(new Color(0.16f, 0.16f, 0.16f), new Color(0.35f, 0.35f, 0.34f), 0f, 0.5f, 0f), 3.5f, 6f, 1.5f, 70, -0.01f);
+                smokes++;
+            }
+
+            // xarab, yanıb-sönən küçə lampaları (realtime)
+            var lamps = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(r => r.name.Contains("StreetLamp")).ToList();
+            int flick = 0;
+            foreach (var m in MapMarkers.Find("LampFlicker_"))
+            {
+                var l = new GameObject(m.name + "_Light").AddComponent<Light>();
+                l.transform.SetParent(fx, false); l.transform.position = m.position;
+                l.type = LightType.Point; l.range = 11f; l.intensity = 3.5f; l.color = new Color(1f, 0.68f, 0.38f);
+                l.shadows = LightShadows.None; l.lightmapBakeType = LightmapBakeType.Realtime;
+                var fl = l.gameObject.AddComponent<LightFlicker>(); fl.Kind = LightFlicker.Mode.BrokenLamp; fl.BaseIntensity = 3.5f;
+                fl.Seed = LightFlicker.SeedFor(m.name);           // halo (SoftFx) ilə sinxron
+                fl.Emissive = lamps.OrderBy(r => (r.bounds.center - m.position).sqrMagnitude).FirstOrDefault(r => (r.bounds.center - m.position).sqrMagnitude < 9f);
+                flick++;
+            }
+
+            // qan ləkələri (URP decal - Medium+ səviyyələrdə görünür)
+            var decalShader = Shader.Find("Shader Graphs/Decal");
+            int blood = 0;
+            if (decalShader != null)
+            {
+                string mp = $"{MatDir}/M_BloodDecal.mat";
+                var dm = AssetDatabase.LoadAssetAtPath<Material>(mp);
+                if (dm == null) { dm = new Material(decalShader) { name = "M_BloodDecal" }; AssetDatabase.CreateAsset(dm, mp); }
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_Blood_Albedo.png");
+                foreach (var prop in new[] { "Base_Map", "_BaseMap", "_Base_Map" }) if (dm.HasProperty(prop)) dm.SetTexture(prop, tex);
+                EditorUtility.SetDirty(dm);
+                var broot = new GameObject("BloodDecals").transform; broot.SetParent(fx, false);
+                foreach (var m in MapMarkers.Find("Blood_"))
+                {
+                    var d = new GameObject(m.name + "_Decal").AddComponent<DecalProjector>();
+                    d.transform.SetParent(broot, false);
+                    d.transform.position = m.position + Vector3.up * 0.4f;
+                    d.transform.rotation = Quaternion.Euler(90f, m.eulerAngles.y + UnityEngine.Random.Range(0f, 360f), 0f);
+                    float sz = UnityEngine.Random.Range(0.8f, 1.8f);
+                    d.size = new Vector3(sz, sz * UnityEngine.Random.Range(0.6f, 1.2f), 1f);
+                    d.material = dm; d.drawDistance = 35f; d.fadeFactor = 0.9f;
+                    blood++;
+                }
+            }
+            else Debug.LogWarning("[BQ] Decal shader tapılmadı");
+
+            // oyunçu kamerasında havada uçuşan toz/kül (runtime yüklənir)
+            var dust = new GameObject("AmbientDust");
+            var ps = Particles(dust.transform, "Dust", Vector3.zero, dustMat, new Vector2(6f, 10f), new Vector2(0.05f, 0.25f), new Vector2(0.02f, 0.06f),
+                               45f, Grad(Color.white, new Color(0.8f, 0.8f, 0.75f), 0f, 0.45f, 0f), 1f, 180f, 1f, 300);
+            var shp = ps.shape; shp.shapeType = ParticleSystemShapeType.Box; shp.scale = new Vector3(24f, 24f, 10f);
+            ps.transform.localPosition = Vector3.zero; ps.transform.localRotation = Quaternion.identity;
+            var noise = ps.noise; noise.enabled = true; noise.strength = 0.25f; noise.frequency = 0.3f;
+            PrefabUtility.SaveAsPrefabAsset(dust, $"{ResDir}/FX/AmbientDust.prefab");
+            UnityEngine.Object.DestroyImmediate(dust);
+
+            Log($"Xarabalıq FX: od {fires}, tüstü {smokes}, yanıb-sönən lampa {flick}, qan {blood}");
+        }
+
+    }
+}

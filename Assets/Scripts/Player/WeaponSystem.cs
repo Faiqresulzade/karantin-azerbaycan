@@ -1,0 +1,485 @@
+// Baku Quarantine - döyüş (BO2): 2 silah yuvası (Dəvə Yükü ilə 3), atəş rejimləri (tək/avtomat/növbə),
+// nişan (ADS), doldurma (Sürət İçkisi 2×, İldırım Albalısı dalğası), güllə keçməsi və zona zərəri,
+// bıçaq (lunge), qumbara/sirena, son müdafiə (yıxılanda tapança), gücləndirilmiş silah effektləri.
+// Hitscan sahibdə hesablanır (dərhal effekt), zərər server-də Combat vasitəsilə tətbiq olunur.
+// Hissələr: WeaponSystem.cs (əsas), WeaponSystem.Melee.cs, WeaponSystem.Throw.cs, WeaponSystem.View.cs
+using System.Collections.Generic;
+using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Zombies;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace BakuQuarantine.Player
+{
+    public partial class WeaponSystem : NetworkBehaviour
+    {
+        const NetworkVariableWritePermission OwnerW = NetworkVariableWritePermission.Owner;
+        const NetworkVariableReadPermission AllR = NetworkVariableReadPermission.Everyone;
+
+        public readonly NetworkVariable<int> Slot0 = new NetworkVariable<int>(Weapons.StartPistol, AllR, OwnerW);
+        public readonly NetworkVariable<int> Slot1 = new NetworkVariable<int>(-1, AllR, OwnerW);
+        public readonly NetworkVariable<int> Slot2 = new NetworkVariable<int>(-1, AllR, OwnerW);
+        public readonly NetworkVariable<int> Active = new NetworkVariable<int>(0, AllR, OwnerW);
+        public readonly NetworkVariable<int> UpgradeMask = new NetworkVariable<int>(0, AllR, OwnerW);
+        public readonly NetworkVariable<bool> HasBowie = new NetworkVariable<bool>(false, AllR, OwnerW);
+        public readonly NetworkVariable<int> Lethal = new NetworkVariable<int>(GameConfig.StartGrenades, AllR, OwnerW);
+        public readonly NetworkVariable<int> Tactical = new NetworkVariable<int>(0, AllR, OwnerW);
+
+        // ---- vəziyyət (HUD və hərəkət üçün)
+        public bool IsAds { get; private set; }
+        public bool IsFiring { get; private set; }
+        public bool IsReloading => _reloadEnd > 0f && _reloadEnd > Time.time;
+        public float ReloadProgress => IsReloading ? 1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, _reloadDur) : 1f;
+        public bool IsSwitching => Time.time < _switchUntil;
+        public bool IsKnifing => Time.time < _knifeUntil;
+        public bool IsThrowing => _cooking || Time.time < _throwUntil;
+        public bool BlocksSprint => IsFiring || _cooking;
+        public bool LastStand => _health != null && _health.IsDowned;
+        public bool AimOnTarget { get; private set; }
+        public float AdsBlend => _adsBlend;
+
+        public int CurrentWeaponId => LastStand ? LastStandWeapon() : SlotWeapon(Active.Value) >= 0 ? SlotWeapon(Active.Value) : Slot0.Value >= 0 ? Slot0.Value : Weapons.StartPistol;
+        public WeaponDef CurrentDef => Weapons.Get(CurrentWeaponId);
+        public bool CurrentUpgraded => LastStand && _lastStandUpgraded ? true : IsUpgraded(CurrentWeaponId);
+        public int Clip => Ammo(CurrentWeaponId).clip;
+        public int Reserve => Ammo(CurrentWeaponId).reserve;
+        public int SlotCount => Perks.WeaponSlots(_health != null ? _health.PerkMask.Value : 0);
+
+        public int SlotWeapon(int i) => i == 0 ? Slot0.Value : i == 1 ? Slot1.Value : i == 2 ? Slot2.Value : -1;
+        public bool HasWeapon(int id) => id >= 0 && (Slot0.Value == id || Slot1.Value == id || Slot2.Value == id);
+        public bool IsUpgraded(int id) => id >= 0 && id < 32 && (UpgradeMask.Value & (1 << id)) != 0;
+
+        public int ClipOf(int id) => id >= 0 ? Ammo(id).clip : 0;
+        public int ReserveOf(int id) => id >= 0 ? Ammo(id).reserve : 0;
+
+        /// <summary>Toxunma: silah yuvasına toxunuş. Aktiv yuvadırsa - doldur, deyilsə həmin silaha keç (Böyük Qayıdış kimi).</summary>
+        public void TouchSlot(int i)
+        {
+            if (!IsOwner || LastStand) return;
+            if (i == Active.Value) { GameInput.PressReload(); return; }
+            if (i < SlotCount && SlotWeapon(i) >= 0)
+            { Active.Value = i; _reloadEnd = 0; _switchUntil = Time.time + 0.45f; _burstLeft = 0; }
+        }
+
+        class AmmoState { public int clip, reserve; }
+        readonly Dictionary<int, AmmoState> _ammo = new Dictionary<int, AmmoState>();
+
+        MobileFPSController _ctrl;
+        PlayerMotor _motor;
+        PlayerHealth _health;
+        PlayerStats _stats;
+        float _nextFire, _reloadEnd, _reloadDur, _adsBlend, _kick, _switchUntil, _cherryReady;
+        int _burstLeft;
+        bool _fireWasHeld, _lastStandUpgraded, _adsToggleState;
+        int _shotMask;
+
+        public override void OnNetworkSpawn()
+        {
+            _ctrl = GetComponent<MobileFPSController>();
+            _motor = GetComponent<PlayerMotor>();
+            _health = GetComponent<PlayerHealth>();
+            _stats = GetComponent<PlayerStats>();
+            _shotMask = Layers.ShotMask;
+            if (IsOwner) Refill(Weapons.StartPistol, false);
+        }
+
+        // ================================================================ sursat
+        AmmoState Ammo(int id)
+        {
+            if (!_ammo.TryGetValue(id, out var a))
+            {
+                var d = Weapons.Get(id);
+                bool upg = IsUpgraded(id) || (_lastStandUpgraded && id == Weapons.StartPistol);
+                a = new AmmoState { clip = Weapons.MagFor(d, upg), reserve = Weapons.ReserveFor(d, upg) };
+                _ammo[id] = a;
+            }
+            return a;
+        }
+
+        void Refill(int id, bool keepClip)
+        {
+            if (id < 0) return;
+            var d = Weapons.Get(id); var a = Ammo(id);
+            bool upg = IsUpgraded(id);
+            if (!keepClip) a.clip = Weapons.MagFor(d, upg);
+            a.reserve = Weapons.ReserveFor(d, upg);
+        }
+
+        int LastStandWeapon()
+        {
+            if (_lastStandUpgraded) return Weapons.StartPistol;
+            int best = -1; float bestDmg = -1f;
+            for (int i = 0; i < 3; i++)
+            {
+                int w = SlotWeapon(i);
+                if (w < 0) continue;
+                var d = Weapons.Get(w);
+                if (d.Class != WeaponClass.Pistol && !(d.Class == WeaponClass.Wonder && d.Id == Weapons.Plazma)) continue;
+                float score = d.Damage * (IsUpgraded(w) ? 2f : 1f);
+                if (score > bestDmg) { bestDmg = score; best = w; }
+            }
+            return best >= 0 ? best : Weapons.StartPistol;
+        }
+
+        // ================================================================ server -> sahib
+        [Rpc(SendTo.Owner)]
+        public void GrantWeaponRpc(int id, bool upgraded)
+        {
+            if (HasWeapon(id))
+            {
+                if (upgraded) UpgradeMask.Value |= 1 << id;
+                _ammo.Remove(id); Refill(id, false);
+                SelectWeapon(id);
+                GameEvents.LocalWeapon(id, upgraded);
+                return;
+            }
+            int slots = SlotCount;
+            int target = -1;
+            for (int i = 0; i < slots; i++) if (SlotWeapon(i) < 0) { target = i; break; }
+            if (target < 0) target = Mathf.Clamp(Active.Value, 0, slots - 1);     // dolu: əldəkini dəyiş (BO2)
+            int old = SlotWeapon(target);
+            if (old >= 0) { UpgradeMask.Value &= ~(1 << old); _ammo.Remove(old); }
+            SetSlot(target, id);
+            if (upgraded) UpgradeMask.Value |= 1 << id; else UpgradeMask.Value &= ~(1 << id);
+            _ammo.Remove(id);
+            Refill(id, false);
+            Active.Value = target;
+            _reloadEnd = 0; _switchUntil = Time.time + 0.45f;
+            GameEvents.LocalWeapon(id, upgraded);
+        }
+
+        /// <summary>Gücləndiriciyə verilən silah inventardan çıxır.</summary>
+        [Rpc(SendTo.Owner)]
+        public void RemoveWeaponRpc(int id)
+        {
+            for (int i = 0; i < 3; i++)
+                if (SlotWeapon(i) == id) { SetSlot(i, -1); UpgradeMask.Value &= ~(1 << id); _ammo.Remove(id); }
+            CompactSlots();
+        }
+
+        [Rpc(SendTo.Owner)]
+        public void RefillRpc(int id) => Refill(id, false);
+
+        /// <summary>Tam Patron: bütün silahlar + qumbaralar.</summary>
+        [Rpc(SendTo.Owner)]
+        public void RefillAllRpc()
+        {
+            for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), true);
+            Lethal.Value = GameConfig.MaxGrenades;
+        }
+
+        /// <summary>Kərkəs Şərbəti düşməsi: əldəki silaha bir az ehtiyat patron.</summary>
+        [Rpc(SendTo.Owner)]
+        public void VultureAmmoRpc()
+        {
+            int id = CurrentWeaponId; var d = Weapons.Get(id); var a = Ammo(id); bool upg = IsUpgraded(id);
+            a.reserve = Mathf.Min(Weapons.ReserveFor(d, upg), a.reserve + Mathf.Max(1, Weapons.MagFor(d, upg) / 3));
+        }
+
+        [Rpc(SendTo.Owner)]
+        public void GrantGrenadesRpc(int n) => Lethal.Value = Mathf.Min(GameConfig.MaxGrenades, Lethal.Value + n);
+
+        [Rpc(SendTo.Owner)]
+        public void GrantTacticalRpc(int n) => Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n);
+
+        [Rpc(SendTo.Owner)]
+        public void GrantBowieRpc() => HasBowie.Value = true;
+
+        /// <summary>Yıxıldı: Dəvə Yükünün 3-cü silahı itir; solo + Dirilmə İçkisi -> gücləndirilmiş tapança.</summary>
+        [Rpc(SendTo.Owner)]
+        public void DownedRpc(bool soloQuickRevive)
+        {
+            if (Slot2.Value >= 0) { UpgradeMask.Value &= ~(1 << Slot2.Value); _ammo.Remove(Slot2.Value); Slot2.Value = -1; }
+            if (Active.Value > 1) Active.Value = 0;
+            _lastStandUpgraded = soloQuickRevive;
+            if (soloQuickRevive) _ammo.Remove(Weapons.StartPistol);
+            var ls = Ammo(LastStandWeapon());
+            if (ls.clip + ls.reserve == 0) Refill(LastStandWeapon(), false);
+            _reloadEnd = 0; _cooking = false;
+        }
+
+        [Rpc(SendTo.Owner)]
+        public void RevivedRpc()
+        {
+            if (_lastStandUpgraded) { _lastStandUpgraded = false; _ammo.Remove(Weapons.StartPistol); }
+            _reloadEnd = 0;
+        }
+
+        /// <summary>Ölüb qayıtdı və ya Kölgə Əkizi: başlanğıc silah.</summary>
+        [Rpc(SendTo.Owner)]
+        public void ResetLoadoutRpc(int startWeapon, bool resetEquipment)
+        {
+            Slot0.Value = startWeapon; Slot1.Value = -1; Slot2.Value = -1; Active.Value = 0;
+            UpgradeMask.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
+            Refill(startWeapon, false);
+            if (resetEquipment) { Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; HasBowie.Value = false; }
+            _reloadEnd = 0; _cooking = false;
+        }
+
+        [Rpc(SendTo.Owner)]
+        public void RestoreLoadoutRpc(int s0, int s1, int s2, int upg)
+        {
+            Slot0.Value = s0 >= 0 ? s0 : Weapons.StartPistol; Slot1.Value = s1; Slot2.Value = s2;
+            UpgradeMask.Value = upg; Active.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
+            for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), false);
+        }
+
+        void SetSlot(int i, int id)
+        {
+            if (i == 0) Slot0.Value = id; else if (i == 1) Slot1.Value = id; else if (i == 2) Slot2.Value = id;
+        }
+
+        void CompactSlots()
+        {
+            var list = new List<int>();
+            for (int i = 0; i < 3; i++) if (SlotWeapon(i) >= 0) list.Add(SlotWeapon(i));
+            if (list.Count == 0) list.Add(Weapons.StartPistol);
+            for (int i = 0; i < 3; i++) SetSlot(i, i < list.Count ? list[i] : -1);
+            if (SlotWeapon(Active.Value) < 0) Active.Value = 0;
+        }
+
+        void SelectWeapon(int id)
+        {
+            for (int i = 0; i < 3; i++) if (SlotWeapon(i) == id) { Active.Value = i; break; }
+            _reloadEnd = 0; _switchUntil = Time.time + 0.45f;
+        }
+
+        void CycleWeapon()
+        {
+            int slots = SlotCount;
+            for (int k = 1; k <= slots; k++)
+            {
+                int i = (Active.Value + k) % slots;
+                if (SlotWeapon(i) >= 0 && i != Active.Value)
+                {
+                    Active.Value = i; _reloadEnd = 0; _switchUntil = Time.time + 0.45f; _burstLeft = 0;
+                    return;
+                }
+            }
+        }
+
+        // ================================================================ sahib: döyüş döngüsü
+        void Update()
+        {
+            if (!IsSpawned || !IsOwner || _ctrl == null || _ctrl.Cam == null) return;
+            var gs = GameStateManager.Instance;
+            bool blocked = _health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded) || _ctrl.IsInteractBusy;
+            EnsureViewmodel();
+            if (_view) _view.gameObject.SetActive(_health.Life.Value != LifeState.Dead);
+            if (_health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded))
+            { IsFiring = false; IsAds = false; _cooking = false; UpdateViewmodel(); return; }
+
+            int id = CurrentWeaponId;
+            var d = Weapons.Get(id);
+            bool upg = CurrentUpgraded;
+            var a = Ammo(id);
+            int perks = _health.PerkMask.Value;
+
+            if (!blocked)
+            {
+                if (!LastStand && GameInput.ConsumeSwap()) CycleWeapon();
+                if (GameInput.ConsumeKnife()) TryKnife();
+                UpdateThrowables(perks);
+            }
+            else { GameInput.ConsumeSwap(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); }
+
+            bool busy = IsSwitching || IsKnifing || IsThrowing || blocked;
+
+            // ---- nişan (ADS)
+            IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving;
+            _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime * 6f);
+            _ctrl.SetFov(Mathf.Lerp(72f, d.AdsFov, _adsBlend));
+
+            // ---- doldurma
+            int mag = Weapons.MagFor(d, upg);
+            if (!IsReloading && !busy && a.reserve > 0 && a.clip < mag && (GameInput.ConsumeReload() || a.clip == 0))
+                StartReload(d, a, mag, perks);
+            else GameInput.ConsumeReload();
+            if (_reloadEnd > 0 && Time.time >= _reloadEnd)
+            {
+                int take = Mathf.Min(mag - a.clip, a.reserve);
+                a.clip += take; a.reserve -= take; _reloadEnd = 0;
+            }
+
+            // ---- avtomatik atəş / nişan köməyi: nişangah zombinin üzərindədirsə
+            var cam = _ctrl.Cam.transform;
+            AimOnTarget = Physics.SphereCast(cam.position, 0.18f, cam.forward, out var aimHit, d.Range, _shotMask, QueryTriggerInteraction.Ignore)
+                          && aimHit.collider.GetComponentInParent<ZombieAI>() is ZombieAI zt && !zt.IsDead;
+            bool held = GameInput.Fire;
+            bool auto = GameInput.AutoFire && GameInput.UsingTouch && AimOnTarget;
+            bool want = (held || auto) && !busy && !IsReloading && a.clip > 0 && !_motor.IsSprinting;
+            float rate = d.FireRate * Perks.FireRateMul(perks);
+            switch (d.Mode)
+            {
+                case FireMode.Auto:
+                    IsFiring = want;
+                    if (want && Time.time >= _nextFire) { _nextFire = Time.time + 1f / rate; a.clip--; Shoot(d, upg, perks); }
+                    break;
+                case FireMode.Semi:
+                    IsFiring = want && (!_fireWasHeld || auto);
+                    if (IsFiring && Time.time >= _nextFire) { _nextFire = Time.time + 1f / rate; a.clip--; Shoot(d, upg, perks); }
+                    break;
+                case FireMode.Burst:
+                    if (want && _burstLeft == 0 && (!_fireWasHeld || auto) && Time.time >= _nextFire) _burstLeft = d.Burst;
+                    IsFiring = _burstLeft > 0;
+                    if (_burstLeft > 0 && Time.time >= _nextFire && a.clip > 0 && !busy)
+                    {
+                        a.clip--; _burstLeft--; Shoot(d, upg, perks);
+                        _nextFire = Time.time + (_burstLeft > 0 ? 1f / rate : 1f / rate * 2.5f);
+                    }
+                    if (a.clip == 0 || busy) _burstLeft = 0;
+                    break;
+            }
+            _fireWasHeld = held;
+
+            UpdateViewmodel();
+        }
+
+        void StartReload(WeaponDef d, AmmoState a, int mag, int perks)
+        {
+            float t = a.clip == 0 ? d.ReloadEmpty : d.Reload;
+            _reloadDur = t * Perks.ReloadMul(perks);
+            _reloadEnd = Time.time + _reloadDur;
+            { var rc = ArtLibrary.WeaponSound(d, "Reload"); ProcAudio.PlayUi(rc != null ? rc : ProcAudio.Reload(), 0.7f); }
+            if (Perks.Has(perks, Perks.Cherry) && Time.time >= _cherryReady)
+            {
+                _cherryReady = Time.time + GameConfig.CherryCooldown;
+                CherryRpc(1f - a.clip / (float)Mathf.Max(1, mag));
+            }
+        }
+
+        // ================================================================ atış (sahib)
+        struct HitAcc { public int head, neck, torso, limb; public float factor; public HitZone best; public float dist; }
+
+        static int ZoneRank(HitZone z) => z == HitZone.Head ? 4 : z == HitZone.Neck ? 3 : z == HitZone.Torso ? 2 : 1;
+
+        void Shoot(WeaponDef d, bool upg, int perks)
+        {
+            var cam = _ctrl.Cam.transform;
+            float spread = Mathf.Lerp(d.SpreadHip, d.SpreadAds, _adsBlend) * Perks.SpreadMul(perks);
+            if (_motor.Stance == Stance.Crouch) spread *= 0.8f; else if (_motor.Stance == Stance.Prone) spread *= 0.6f;
+            spread *= 1f + _motor.MoveAmount * (1f - _adsBlend) * 0.6f;
+            var hits = new Dictionary<ZombieAI, HitAcc>();
+            Vector3 lastEnd = cam.position + cam.forward * d.Range;
+            Vector3 impact = lastEnd; bool hadImpact = false;
+            for (int p = 0; p < d.Pellets; p++)
+            {
+                var dir = Quaternion.Euler(Random.Range(-spread, spread) * 0.5f, Random.Range(-spread, spread) * 0.5f, 0) * Vector3.forward;
+                dir = cam.TransformDirection(dir);
+                var all = Physics.RaycastAll(cam.position, dir, d.Range, _shotMask, QueryTriggerInteraction.Ignore);
+                System.Array.Sort(all, (x, y) => x.distance.CompareTo(y.distance));
+                int pierced = 0; float pen = 1f;
+                var seen = new HashSet<ZombieAI>();
+                Vector3 end = cam.position + dir * d.Range;
+                foreach (var h in all)
+                {
+                    if (h.collider.gameObject.layer == Layers.Barricade) continue;    // güllə taxtalardan keçir
+                    var hb = h.collider.GetComponent<HitBox>();
+                    var z = hb != null ? hb.Owner : h.collider.GetComponentInParent<ZombieAI>();
+                    if (z != null)
+                    {
+                        if (z.IsDead || seen.Contains(z)) continue;
+                        seen.Add(z);
+                        var zone = hb != null ? hb.Zone : (h.collider.CompareTag("Head") ? HitZone.Head : HitZone.Torso);
+                        hits.TryGetValue(z, out var acc);
+                        bool first = acc.head + acc.neck + acc.torso + acc.limb == 0;
+                        if (first || ZoneRank(zone) > ZoneRank(acc.best)) acc.best = zone;
+                        if (zone == HitZone.Head) acc.head++; else if (zone == HitZone.Neck) acc.neck++; else if (zone == HitZone.Torso) acc.torso++; else acc.limb++;
+                        acc.factor += Weapons.ZoneMult(d, zone) * Weapons.Falloff(d, h.distance) * pen;
+                        acc.dist = h.distance;
+                        hits[z] = acc;
+                        pierced++; pen *= GameConfig.PenetrationFalloff;
+                        if (!hadImpact) { impact = h.point; hadImpact = true; }
+                        if (pierced == 1) BakuQuarantine.Gameplay.Vfx.Spawn(zone == HitZone.Head ? "BloodDrops" : "Blood", h.point, Quaternion.LookRotation(-dir), 1.5f, 0.6f, 0.03f);
+                        if (pierced >= d.Penetration) { end = h.point; break; }
+                        continue;
+                    }
+                    end = h.point;
+                    if (!hadImpact) { impact = h.point; hadImpact = true; }
+                    ImpactFx(h.point, h.normal);
+                    BakuQuarantine.Gameplay.Vfx.Spawn(h.normal.y > 0.7f ? "Dust" : "Impact", h.point + h.normal * 0.02f, Quaternion.LookRotation(h.normal), 1.2f, 0.35f, 0.04f);
+                    break;
+                }
+                lastEnd = end;
+            }
+            foreach (var kv in hits)
+            {
+                var acc = kv.Value;
+                HitRpc(kv.Key.NetworkObject, d.Id, (byte)Mathf.Min(255, acc.head), (byte)Mathf.Min(255, acc.neck), (byte)Mathf.Min(255, acc.torso),
+                       (byte)Mathf.Min(255, acc.limb), acc.factor, acc.best);
+            }
+            float splashR = Weapons.SplashRadius(d, upg);
+            if ((splashR > 0f || Weapons.HasExplosiveRounds(d, upg)) && hadImpact) SplashRpc(impact, d.Id);
+
+            // yerli effektlər
+            OnFiredAnim();
+            { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.Class), fc != null ? 0.85f : d.Class == WeaponClass.Shotgun ? 0.9f : 0.7f); }
+            _flashUntil = Time.time + 0.05f;
+            _kick = Mathf.Min(1f, _kick + 0.5f);
+            float rec = d.Recoil * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
+            _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
+            Tracer(_muzzle ? _muzzle.position : cam.position, lastEnd, d.IsWonder, d.Tint);
+            FireFxRpc(cam.position, lastEnd, d.Id);
+        }
+
+        // ================================================================ server: zərər
+        bool ServerOwns(int weaponId) => HasWeapon(weaponId) || (_health.IsDowned && (weaponId == LastStandWeapon() || weaponId == Weapons.StartPistol));
+        bool ServerUpgraded(int weaponId) => IsUpgraded(weaponId) || (_health.IsDowned && weaponId == Weapons.StartPistol && _health.SelfReviving.Value);
+
+        [Rpc(SendTo.Server)]
+        void HitRpc(NetworkObjectReference zombieRef, int weaponId, byte head, byte neck, byte torso, byte limb, float factor, HitZone best)
+        {
+            if (!ServerOwns(weaponId) || !zombieRef.TryGet(out var no)) return;
+            var z = no.GetComponent<ZombieAI>();
+            if (z == null || z.IsDead) return;
+            var d = Weapons.Get(weaponId);
+            if (Vector3.Distance(z.transform.position, transform.position) > d.Range + 6f) return;
+            float maxFactor = d.Pellets * Mathf.Max(d.HeadMult, 1f) + 0.01f;
+            factor = Mathf.Clamp(factor, 0f, maxFactor);
+            float dmg = d.Damage * factor * Weapons.DamageMul(ServerUpgraded(weaponId)) * Perks.DamageMul(_health.PerkMask.Value);
+            // BO2: Qartal Gözü başa düşən zərbələri gücləndirir
+            if (Perks.Has(_health.PerkMask.Value, Perks.Deadshot) && head > 0) dmg *= 1.25f;
+            var kind = d.Kind == DamageKind.Bullet ? DamageKind.Bullet : d.Kind;
+            if (d.Splash > 0f) kind = DamageKind.Bullet;     // birbaşa zərbə güllə sayılır; partlayış ayrıca
+            Combat.DamageZombie(z, dmg, OwnerClientId, best, kind);
+            if (d.Chain > 0)                                  // Pantoqraf: ildırım növbəti zombilərə keçir
+                Combat.ServerChain(z, ServerUpgraded(weaponId) ? d.UpgChain : d.Chain, d.ChainRange, dmg, OwnerClientId);
+        }
+
+        [Rpc(SendTo.Server)]
+        void SplashRpc(Vector3 point, int weaponId)
+        {
+            if (!ServerOwns(weaponId)) return;
+            var d = Weapons.Get(weaponId);
+            bool upg = ServerUpgraded(weaponId);
+            float r = Weapons.SplashRadius(d, upg);
+            float dmg = Weapons.SplashDamage(d, upg);
+            if (Weapons.HasExplosiveRounds(d, upg)) { r = d.UpgSplash; dmg = d.UpgSplashDamage; }
+            if (r <= 0f || dmg <= 0f) return;
+            if (Vector3.Distance(point, transform.position) > d.Range + 6f) return;
+            var kind = d.IsWonder ? (d.Kind == DamageKind.Fire ? DamageKind.Fire : DamageKind.Wonder) : DamageKind.Explosive;
+            Combat.ServerExplosion(point, r, dmg, OwnerClientId, kind, true);
+        }
+
+        /// <summary>İldırım Albalısı: doldurma anında ətrafdakı zombilərə elektrik (daraq nə qədər boşdursa, o qədər güclü).</summary>
+        [Rpc(SendTo.Server)]
+        void CherryRpc(float emptyFrac)
+        {
+            if (!Perks.Has(_health.PerkMask.Value, Perks.Cherry)) return;
+            emptyFrac = Mathf.Clamp01(emptyFrac);
+            float r = Mathf.Lerp(1.5f, GameConfig.CherryRadius, emptyFrac);
+            float dmg = Mathf.Lerp(100f, GameConfig.CherryMaxDamage, emptyFrac);
+            Combat.ServerShock(transform.position + Vector3.up, r, dmg, OwnerClientId);
+        }
+
+        [Rpc(SendTo.NotOwner)]
+        void FireFxRpc(Vector3 from, Vector3 to, int weaponId)
+        {
+            var d = Weapons.Get(weaponId);
+            { var fc = ArtLibrary.WeaponSound(d, "Fire3p"); ProcAudio.PlayAt(fc != null ? fc : ProcAudio.Gunshot(d.Class), from, 0.8f, 70f); }
+            Tracer(from + (to - from).normalized * 0.8f, to, d.IsWonder, d.Tint);
+        }
+    }
+}

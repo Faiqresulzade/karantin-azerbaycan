@@ -1,0 +1,37 @@
+// Baku Quarantine - xəritə səhnəsi açılanda performans komponentlərini əlavə edir: işıq büdcəsi (LightBudget),
+// səviyyəyə görə vizual ağırlıqlar (TierVisuals) və şeyder isinməsi (ShaderWarmup). Səhnə faylına yazılmır ki,
+// ProjectSetup/GameSetup səhnəni yenidən quranda itməsin.
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BakuQuarantine.World
+{
+    public static class MapRuntime
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Init()
+        {
+            SceneManager.sceneLoaded -= OnLoaded;
+            SceneManager.sceneLoaded += OnLoaded;
+            for (int i = 0; i < SceneManager.sceneCount; i++) OnLoaded(SceneManager.GetSceneAt(i), LoadSceneMode.Additive);
+        }
+
+        static void OnLoaded(Scene s, LoadSceneMode mode)
+        {
+            if (!s.isLoaded) return;
+            bool map = false;
+            foreach (var r in s.GetRootGameObjects())
+            {
+                if (r.name == "MapRuntime") return;                         // artıq var
+                if (r.name == "Atmosphere" || r.name == "StreetLights") map = true;
+            }
+            if (!map) return;
+            var go = new GameObject("MapRuntime");
+            SceneManager.MoveGameObjectToScene(go, s);
+            go.AddComponent<LightBudget>();
+            go.AddComponent<TierVisuals>();
+            go.AddComponent<ShaderWarmup>();
+            Debug.Log("[BQ] MapRuntime: " + s.name);
+        }
+    }
+}

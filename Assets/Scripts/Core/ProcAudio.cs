@@ -1,0 +1,140 @@
+// Baku Quarantine - kodla sintez olunan səslər (səs faylı olmadan işləyir; sonra real SFX ilə əvəz olunacaq).
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BakuQuarantine.Core
+{
+    public static class ProcAudio
+    {
+        const int Rate = 22050;
+        static readonly Dictionary<string, AudioClip> Cache = new Dictionary<string, AudioClip>();
+        static AudioSource _ui;
+
+        static AudioClip Make(string key, float seconds, System.Func<float, float, float> f)
+        {
+            if (Cache.TryGetValue(key, out var c) && c != null) return c;
+            int n = Mathf.CeilToInt(seconds * Rate);
+            var data = new float[n];
+            var rnd = new System.Random(key.GetHashCode());
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                data[i] = Mathf.Clamp(f(t, (float)(rnd.NextDouble() * 2 - 1)), -1f, 1f);
+            }
+            c = AudioClip.Create(key, n, 1, Rate, false);
+            c.SetData(data, 0);
+            Cache[key] = c;
+            return c;
+        }
+
+        public static AudioClip Gunshot(WeaponClass wc)
+        {
+            float len = wc == WeaponClass.Shotgun ? 0.45f : wc == WeaponClass.Pistol ? 0.22f : 0.28f;
+            float body = wc == WeaponClass.Shotgun ? 90f : wc == WeaponClass.Lmg ? 110f : 160f;
+            if (wc == WeaponClass.Wonder)
+                return Make("gun_wonder", 0.5f, (t, r) => Mathf.Sin(2 * Mathf.PI * (900 - 1400 * t) * t) * Mathf.Exp(-t * 7) * 0.7f + r * 0.1f * Mathf.Exp(-t * 20));
+            return Make("gun_" + wc, len, (t, r) =>
+                (r * Mathf.Exp(-t * 28f) * 0.9f) + Mathf.Sin(2 * Mathf.PI * body * t) * Mathf.Exp(-t * 14f) * 0.6f);
+        }
+
+        public static AudioClip Siren() => Make("siren", 3.2f, (t, r) =>
+        {
+            float f = 520f + 260f * Mathf.Sin(2 * Mathf.PI * 0.55f * t);
+            float env = Mathf.Clamp01(t * 3f) * Mathf.Clamp01((3.2f - t) * 2f);
+            return (Mathf.Sin(2 * Mathf.PI * f * t) * 0.5f + Mathf.Sign(Mathf.Sin(2 * Mathf.PI * f * t)) * 0.12f) * env * 0.55f;
+        });
+
+        public static AudioClip Groan(int variant) => Make("groan" + variant, 1.2f, (t, r) =>
+        {
+            float f = 85f + variant * 17f + 25f * Mathf.Sin(t * 6f + variant);
+            float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 1.2f));
+            return (Mathf.Sin(2 * Mathf.PI * f * t) * 0.6f + Mathf.Sin(2 * Mathf.PI * f * 2.02f * t) * 0.25f + r * 0.15f) * env * 0.5f;
+        });
+
+        public static AudioClip Hitmarker() => Make("hit", 0.06f, (t, r) => Mathf.Sin(2 * Mathf.PI * 2400 * t) * Mathf.Exp(-t * 60) * 0.5f);
+        public static AudioClip Purchase() => Make("buy", 0.5f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 880 * t) + Mathf.Sin(2 * Mathf.PI * 1320 * t)) * 0.25f * Mathf.Exp(-t * 6));
+        public static AudioClip Denied() => Make("deny", 0.25f, (t, r) => Mathf.Sign(Mathf.Sin(2 * Mathf.PI * 140 * t)) * 0.25f * Mathf.Exp(-t * 8));
+        public static AudioClip Reload() => Make("reload", 0.35f, (t, r) => r * (Mathf.Exp(-t * 60) + Mathf.Exp(-Mathf.Abs(t - 0.25f) * 80)) * 0.5f);
+        public static AudioClip Hurt() => Make("hurt", 0.3f, (t, r) => (r * 0.5f + Mathf.Sin(2 * Mathf.PI * 180 * t)) * Mathf.Exp(-t * 10) * 0.6f);
+        public static AudioClip Swipe() => Make("swipe", 0.25f, (t, r) => r * Mathf.Sin(Mathf.PI * t / 0.25f) * 0.4f);
+        public static AudioClip Generator() => Make("gen", 2f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 50 * t) * 0.4f + Mathf.Sin(2 * Mathf.PI * 100 * t) * 0.2f + r * 0.08f) * 0.6f);
+        public static AudioClip Heli() => Make("heli", 1f, (t, r) => r * (0.5f + 0.5f * Mathf.Sin(2 * Mathf.PI * 14 * t)) * 0.5f);
+
+        // ---- menyu səsləri (real UI səsləri gələnə qədər)
+        public static AudioClip UiMove() => Make("ui_move", 0.05f, (t, r) => Mathf.Sin(2 * Mathf.PI * 1900 * t) * Mathf.Exp(-t * 90) * 0.35f);
+        public static AudioClip UiSelect() => Make("ui_select", 0.14f, (t, r) =>
+            (r * 0.55f * Mathf.Exp(-t * 80) + Mathf.Sin(2 * Mathf.PI * 150 * t) * Mathf.Exp(-t * 28) + Mathf.Sin(2 * Mathf.PI * 2600 * t) * 0.18f * Mathf.Exp(-t * 60)) * 0.6f);
+        public static AudioClip UiBack() => Make("ui_back", 0.1f, (t, r) => Mathf.Sin(2 * Mathf.PI * (950 - 3200 * t) * t) * Mathf.Exp(-t * 38) * 0.4f);
+        public static AudioClip UiStart() => Make("ui_start", 1.1f, (t, r) =>
+            Mathf.Sin(2 * Mathf.PI * 52 * t) * Mathf.Exp(-t * 3.5f) * 0.8f + r * Mathf.Exp(-t * 22) * 0.35f +
+            Mathf.Sin(2 * Mathf.PI * 233 * t) * Mathf.Exp(-t * 5) * 0.14f + Mathf.Sin(2 * Mathf.PI * 349 * t) * Mathf.Exp(-t * 6) * 0.08f);
+
+        /// <summary>2D (UI) səs - kameraya bağlı mənbə.</summary>
+        public static void PlayUi(AudioClip clip, float vol = 1f)
+        {
+            if (_ui == null)
+            {
+                var go = new GameObject("UiAudio");
+                Object.DontDestroyOnLoad(go);
+                _ui = go.AddComponent<AudioSource>();
+                _ui.spatialBlend = 0f;
+                _ui.ignoreListenerPause = true;      // fasilə menyusunun səsləri işləsin
+            }
+            if (clip != null) _ui.PlayOneShot(clip, vol * GameSettings.SfxVolume);
+        }
+
+        // 3D səslər üçün hovuz: hər səs üçün yeni GameObject + AudioSource yaradıb silmək (atəş zamanı saniyədə onlarla)
+        // GC və native ayrılma ilişmələri yaradırdı. Boş mənbə yoxdursa ən köhnəsi götürülür.
+        const int PoolSize = 28;
+        static AudioSource[] _pool;
+        static float[] _poolStarted;
+        static int _poolNext;
+
+        static void EnsurePool()
+        {
+            if (_pool != null && _pool[0] != null) return;
+            var root = new GameObject("SfxPool");
+            Object.DontDestroyOnLoad(root);
+            _pool = new AudioSource[PoolSize];
+            _poolStarted = new float[PoolSize];
+            for (int i = 0; i < PoolSize; i++)
+            {
+                var go = new GameObject("Sfx" + i);
+                go.transform.SetParent(root.transform, false);
+                var a = go.AddComponent<AudioSource>();
+                a.playOnAwake = false; a.spatialBlend = 1f; a.rolloffMode = AudioRolloffMode.Linear; a.dopplerLevel = 0f;
+                _pool[i] = a;
+            }
+        }
+
+        public static void PlayAt(AudioClip clip, Vector3 pos, float vol = 1f, float maxDist = 60f)
+        {
+            if (clip == null) return;
+            EnsurePool();
+            // boş mənbə; yoxdursa ən köhnə başlayanı kəs
+            int pick = -1; float oldest = float.MaxValue;
+            for (int k = 0; k < PoolSize; k++)
+            {
+                int i = (_poolNext + k) % PoolSize;
+                if (!_pool[i].isPlaying) { pick = i; break; }
+                if (_poolStarted[i] < oldest) { oldest = _poolStarted[i]; pick = i; }
+            }
+            _poolNext = (pick + 1) % PoolSize;
+            var a = _pool[pick];
+            a.transform.position = pos;
+            a.clip = clip; a.volume = vol * GameSettings.SfxVolume; a.maxDistance = maxDist;
+            _poolStarted[pick] = Time.unscaledTime;
+            a.Play();
+        }
+
+        /// <summary>Xəritə yüklənəndə bütün sintez səsləri əvvəlcədən hazırlanır (ilk atəşdə/ilk zombidə ilişmə olmasın).</summary>
+        public static void Prewarm()
+        {
+            EnsurePool();
+            foreach (WeaponClass wc in System.Enum.GetValues(typeof(WeaponClass))) Gunshot(wc);
+            for (int v = 0; v < 3; v++) Groan(v);
+            Siren(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli();
+            UiMove(); UiSelect(); UiBack();
+        }
+    }
+}

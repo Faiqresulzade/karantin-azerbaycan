@@ -1,0 +1,467 @@
+// Baku Quarantine - oyun HUD-u (BO2 üslubu): raund (1-5 təbaşir xətləri, sonra qırmızı rəqəm), xal siyahısı və +xal,
+// içki ikonları, power-up ikonları və taymerləri, silah/patron/qumbara, nişangah + hitmarker (öldürücü - qırmızı),
+// təklif + saxlama zolağı, bildirişlər, can vinyeti, yıxılma/qan itirmə, generator irəliləyişi, Kölgə Əkizi, FPS, fasilə.
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using BakuQuarantine.Core;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Player;
+using BakuQuarantine.World;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BakuQuarantine.UI
+{
+    public class HUDManager : MonoBehaviour
+    {
+        static readonly Color Red = new Color(0.78f, 0.06f, 0.05f);
+
+        Canvas _c;
+        Text _round, _points, _team, _weapon, _ammo, _equip, _timer, _prompt, _announce, _downed, _fps, _reload, _whos, _subtitle, _egg;
+        float _subtitleUntil;
+        Image _vignette, _hurtFlash, _holdBar, _reviveBar, _bleedBar;
+        readonly Image[] _hit = new Image[4];
+        RectTransform _promptPanel, _reloadPanel, _subPanel;
+        Text _mag, _pointsLbl;
+        bool _touch;
+        readonly Image[] _tally = new Image[5];
+        RectTransform[] _cross = new RectTransform[4];
+        readonly List<Image> _perkIcons = new List<Image>();
+        readonly List<Text> _perkLetters = new List<Text>();
+        readonly Image[] _powerIcons = new Image[PowerUps.Count];
+        readonly Text[] _powerTimers = new Text[PowerUps.Count];
+        readonly List<Image> _genBars = new List<Image>();
+        Transform _popupRoot;
+        float _announceUntil, _hitUntil, _fpsAcc; int _fpsFrames;
+        bool _hitLethal;
+        int _roundShown = -1; float _roundPulse;
+        PlayerHealth _boundHealth;
+
+        void Start()
+        {
+            gameObject.AddComponent<TouchControlsUI>();
+            if (GetComponent<PauseMenu>() == null) gameObject.AddComponent<PauseMenu>();
+            Build();
+            GameEvents.OnAnnounce += Announce;
+            GameEvents.OnLocalHitmarker += OnHit;
+            GameEvents.OnLocalPoints += OnPoints;
+            GameEvents.OnRoundStarted += OnRound;
+            GameEvents.OnSubtitle += OnSubtitle;
+            if (GetComponent<BakuQuarantine.Audio.AudioDirector>() == null) gameObject.AddComponent<BakuQuarantine.Audio.AudioDirector>();
+        }
+
+        void OnDestroy()
+        {
+            GameEvents.OnAnnounce -= Announce;
+            GameEvents.OnLocalHitmarker -= OnHit;
+            GameEvents.OnLocalPoints -= OnPoints;
+            GameEvents.OnRoundStarted -= OnRound;
+            GameEvents.OnSubtitle -= OnSubtitle;
+        }
+
+        void OnSubtitle(string who, Color c, string text)
+        {
+            if (_subtitle == null) return;
+            _subtitle.text = $"<color=#{ColorUtility.ToHtmlStringRGB(c)}>{who}:</color> {text}";
+            _subtitleUntil = Time.time + 3.5f;
+        }
+
+        void Build()
+        {
+            _c = UiKit.Canvas("HUD", 1);
+            var r = _c.transform;
+            _touch = GameInput.UsingTouch;
+            float lx = _touch ? 110f : 0f;          // toxunmada yuxarı solda FASİLƏ düyməsi var
+
+            // can vinyeti (BQ: kənarlarda qırmızı radial), zərbə parıltısı
+            _vignette = UiKit.Image(UiKit.Stretch(r, "DamageVignette"), new Color(0.6f, 0, 0, 0), UiKit.Radial);
+            _hurtFlash = UiKit.Image(UiKit.Stretch(r, "HurtFlash"), new Color(1f, 0, 0, 0), UiKit.Radial);
+
+            // yuxarı sol: raund (BO2: 1-5 təbaşir xətləri, sonra qırmızı rəqəm - stensil şrift)
+            _round = UiKit.Label(r, "Round", new Vector2(0, 1), new Vector2(130 + lx, -95), new Vector2(260, 150), "", 130, Red, TextAnchor.MiddleLeft, false, UiKit.Display);
+            for (int i = 0; i < 5; i++)
+            {
+                var t = UiKit.At(r, "Tally" + i, new Vector2(0, 1), i < 4 ? new Vector2(60 + lx + i * 30, -95) : new Vector2(105 + lx, -95), i < 4 ? new Vector2(12, 110) : new Vector2(150, 12));
+                if (i == 4) t.localRotation = Quaternion.Euler(0, 0, 25f);
+                _tally[i] = UiKit.Image(t, Red);
+            }
+            // yuxarı orta: taymer, generatorlar, power-up-lar
+            _timer = UiKit.Label(r, "Timer", new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(800, 50), "", 36, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleCenter, true);
+            for (int i = 0; i < PowerUps.Count; i++)
+            {
+                var rt = UiKit.At(r, "PU" + i, new Vector2(0.5f, 1), new Vector2(-250 + i * 100, -130), new Vector2(76, 76));
+                var icon = ArtLibrary.PowerUpIcon((PowerUpKind)i);
+                _powerIcons[i] = UiKit.Image(rt, icon != null ? Color.white : PowerUps.Colors[i], icon != null ? icon : UiKit.Circle);
+                if (icon == null) UiKit.Text(UiKit.Stretch(rt, "L"), PowerUps.Name((PowerUpKind)i).Substring(0, 1), 34, Color.black, TextAnchor.MiddleCenter, true);
+                _powerTimers[i] = UiKit.Label(rt, "T", new Vector2(0.5f, 0), new Vector2(0, -18), new Vector2(90, 30), "", 22, UiKit.TextMain);
+                rt.gameObject.SetActive(false);
+            }
+            // yuxarı sağ: xal + komanda + içkilər
+            _pointsLbl = UiKit.Label(r, "PointsLbl", new Vector2(1, 1), new Vector2(-180, -28), new Vector2(320, 26), UiKit.Up(Loc.Get("points_lbl")), 20, UiKit.Brass, TextAnchor.MiddleRight, false, UiKit.Mono);
+            _points = UiKit.Label(r, "Points", new Vector2(1, 1), new Vector2(-180, -72), new Vector2(320, 70), "", 64, UiKit.Paper, TextAnchor.MiddleRight, false, UiKit.Display);
+            _popupRoot = UiKit.At(r, "Popups", new Vector2(1, 1), new Vector2(-380, -60), new Vector2(10, 10));
+            _team = UiKit.Label(r, "Team", new Vector2(1, 1), new Vector2(-180, -160), new Vector2(360, 140), "", 28, UiKit.TextMain, TextAnchor.UpperRight);
+            _fps = UiKit.Label(r, "Fps", new Vector2(1, 1), new Vector2(-690, -25), new Vector2(560, 30), "", 20, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
+            // Easter egg: götürülmüş möhürlər/akkumulyatorlar (Origins-dəki hissə ikonları kimi)
+            _egg = UiKit.Label(r, "EggParts", new Vector2(1, 1), new Vector2(-480, -60), new Vector2(320, 32), "", 22, new Color(0.55f, 0.8f, 1f, 0.9f), TextAnchor.MiddleRight);
+            if (!_touch) UiKit.Button(r, "Pause", new Vector2(1, 1), new Vector2(-560, -60), new Vector2(90, 70), "II", TogglePause, 34);
+            // aşağı sağ (PC; toxunmada silah yuvaları göstərir): BQ #ammo - mis rəngli ad, iri daraq rəqəmi, ehtiyat
+            _weapon = UiKit.Label(r, "Weapon", new Vector2(1, 0), new Vector2(-260, 190), new Vector2(480, 44), "", 40, UiKit.Brass, TextAnchor.MiddleRight, true);
+            _mag = UiKit.Label(r, "Mag", new Vector2(1, 0), new Vector2(-200, 110), new Vector2(360, 140), "", 150, UiKit.Paper, TextAnchor.LowerRight, false, UiKit.Display);
+            _ammo = UiKit.Label(r, "Ammo", new Vector2(1, 0), new Vector2(-60, 92), new Vector2(160, 70), "", 66, new Color(1, 1, 1, 0.6f), TextAnchor.LowerLeft, false, UiKit.Display);
+            _equip = UiKit.Label(r, "Equip", new Vector2(1, 0), new Vector2(-260, 36), new Vector2(480, 36), "", 28, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleRight);
+            foreach (var t in new[] { _weapon, _mag, _ammo, _equip }) t.gameObject.SetActive(!_touch);
+            // doldurma xəbərdarlığı (BQ #hint: panel + mis alt xətt)
+            _reloadPanel = UiKit.At(r, "ReloadHint", new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(420, 60));
+            UiKit.Image(_reloadPanel, UiKit.Panel);
+            UiKit.Image(UiKit.Rect(_reloadPanel, "Line", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 5)), UiKit.Brass);
+            _reload = UiKit.Text(UiKit.Stretch(_reloadPanel, "T"), "", 40, UiKit.Paper, TextAnchor.MiddleCenter, true);
+            _reloadPanel.gameObject.SetActive(false);
+            // mərkəz: nişangah, hitmarker, təklif
+            // nişangah (BQ: nazik xətlər, kölgəli)
+            for (int i = 0; i < 4; i++)
+            {
+                _cross[i] = UiKit.At(r, "Cross" + i, new Vector2(0.5f, 0.5f), Vector2.zero, i < 2 ? new Vector2(5, 24) : new Vector2(24, 5));
+                UiKit.Image(_cross[i], new Color(0.95f, 0.94f, 0.9f, 0.9f));
+                var sh = _cross[i].gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = new Vector2(1, -1);
+            }
+            // hitmarker (BQ: mərkəzdə boşluqlu X; öldürücü - qırmızı və qalın)
+            var hm = UiKit.At(r, "Hitmarker", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70, 70));
+            hm.localRotation = Quaternion.Euler(0, 0, 45f);
+            for (int i = 0; i < 4; i++)
+            {
+                var bar = UiKit.At(hm, "H" + i, new Vector2(0.5f, 0.5f), i == 0 ? new Vector2(0, 22) : i == 1 ? new Vector2(0, -22) : i == 2 ? new Vector2(22, 0) : new Vector2(-22, 0), i < 2 ? new Vector2(5, 26) : new Vector2(26, 5));
+                _hit[i] = UiKit.Image(bar, new Color(1, 1, 1, 0));
+            }
+            // təklif (BQ #prompt: panel, altında mis irəliləyiş xətti)
+            _promptPanel = UiKit.At(r, "PromptPanel", new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(800, 70));
+            UiKit.Image(_promptPanel, UiKit.Panel);
+            _prompt = UiKit.Text(UiKit.Rect(_promptPanel, "T", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(0, 3), Vector2.zero), "", 44, UiKit.Paper, TextAnchor.MiddleCenter, true);
+            _holdBar = UiKit.Bar(_promptPanel, "HoldBar", new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(740, 7), new Color(0.95f, 0.94f, 0.9f, 0.15f), UiKit.Brass);
+            _announce = UiKit.Label(r, "Announce", new Vector2(0.5f, 0.5f), new Vector2(0, 250), new Vector2(1700, 130), "", 104, Red, TextAnchor.MiddleCenter, false, UiKit.Display);
+            _downed = UiKit.Label(r, "Downed", new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(1400, 80), "", 64, new Color(1f, 0.4f, 0.35f), TextAnchor.MiddleCenter, false, UiKit.Display);
+            _bleedBar = UiKit.Bar(r, "BleedBar", new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(420, 12), new Color(0, 0, 0, 0.6f), new Color(0.85f, 0.15f, 0.1f));
+            _reviveBar = UiKit.Bar(r, "ReviveBar", new Vector2(0.5f, 0.5f), new Vector2(0, 85), new Vector2(420, 18), new Color(0, 0, 0, 0.6f), new Color(0.3f, 0.8f, 1f));
+            _subPanel = UiKit.At(r, "SubtitlePanel", new Vector2(0.5f, 0), new Vector2(0, _touch ? 330 : 190), new Vector2(1200, 56));
+            UiKit.Image(_subPanel, new Color(0.06f, 0.07f, 0.05f, 0.66f));
+            _subtitle = UiKit.Text(UiKit.Stretch(_subPanel, "T"), "", 34, UiKit.TextMain, TextAnchor.MiddleCenter);
+            _subtitle.supportRichText = true;
+            _whos = UiKit.Label(r, "WhosWho", new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(1200, 44), "", 30, new Color(0.85f, 0.55f, 1f), TextAnchor.MiddleCenter, true);
+
+        }
+
+        /// <summary>Fasilə menyusu (PauseMenu): PC-də "II" düyməsi, toxunmada yuxarı solda, Android "geri" / Esc.</summary>
+        public void TogglePause() => PauseMenu.Instance?.Toggle();
+
+        // ================================================================ hadisələr
+        void Announce(string key, int arg)
+        {
+            string s = Loc.Get(key);
+            if (s.Contains("{0}")) s = string.Format(s, arg);
+            else if (key == "gen_on" || key == "gen_done" || key == "gen_lost" || key == "gen_attack" || key == "gen_defended") s += $" ({arg})";
+            _announce.text = s;
+            _announce.color = key.StartsWith("powerup_") ? new Color(0.5f, 1f, 0.5f) : Red;
+            _announceUntil = Time.time + 3.2f;
+        }
+
+        void OnRound(int r) { _roundPulse = 3f; }
+
+        void OnHit(bool lethal) { _hitUntil = Time.time + (lethal ? 0.25f : 0.15f); _hitLethal = lethal; }
+
+        void OnPoints(int p)
+        {
+            if (_popupRoot == null) return;
+            var t = UiKit.Label(_popupRoot, "Pop", Vector2.zero, new Vector2(Random.Range(-20f, 20f), Random.Range(-10f, 10f)), new Vector2(160, 40), "+" + p, 40, UiKit.Brass, TextAnchor.MiddleRight, false, UiKit.Display);
+            t.gameObject.AddComponent<FloatUp>();
+        }
+
+        // ================================================================ hər kadr
+        // Bütün mətnlər yalnız dəyər dəyişəndə yazılır: əvvəl hər kadr yeni sətirlər yaradılırdı (xal, patron, silah adı,
+        // taymerlər, komanda siyahısı) - bu, bir neçə saniyədən bir GC ilişməsi verirdi. Ölçü hesablamaları (preferredWidth)
+        // da yalnız mətn dəyişəndə edilir.
+        int _lastPoints = int.MinValue, _lastClip = -1, _lastReserve = -1, _lastWeaponId = int.MinValue, _lastLethal = -1, _lastTactical = -1;
+        int _lastPerkMask = -1, _lastWhos = -1, _lastTimer = -1;
+        bool _lastUpg, _lastCross = true, _lastHitOn, _lastHitLethal;
+        float _lastSpread = -1f, _lastVignette = -1f, _teamAt;
+        Color _lastCrossCol;
+        string _lastReload = null, _lastPrompt = null, _lastSubtitle = null;
+        readonly int[] _lastPowerSec = new int[PowerUps.Count];
+        Image[] _crossImg;
+        WeaponSystem _ws; MobileFPSController _ctrl;
+        readonly StringBuilder _sb = new StringBuilder(256);
+        readonly List<PlayerStats> _teamTmp = new List<PlayerStats>();
+        static readonly string[] Nums = BuildNums();
+        static string[] BuildNums() { var a = new string[1000]; for (int i = 0; i < a.Length; i++) a[i] = i.ToString(); return a; }
+        static string Num(int v) => v >= 0 && v < Nums.Length ? Nums[v] : v.ToString();
+
+        void Update()
+        {
+            if (_c == null) return;
+            _fpsAcc += Time.unscaledDeltaTime; _fpsFrames++;
+            if (_fpsAcc >= 0.5f)
+            {
+                _fps.text = GameSettings.ShowFps ? PerfText(_fpsFrames / _fpsAcc) : "";
+                _fpsAcc = 0; _fpsFrames = 0;
+            }
+
+            var gs = GameStateManager.Instance; var h = PlayerHealth.Local; var st = PlayerStats.Local;
+            if (h != _boundHealth)
+            {
+                _boundHealth = h;
+                _ws = h ? h.GetComponent<WeaponSystem>() : null; _ctrl = h ? h.GetComponent<MobileFPSController>() : null;
+                if (h) h.OnHurt += () => { if (_hurtFlash) _hurtFlash.color = new Color(1f, 0, 0, 0.35f); };
+            }
+            var ws = _ws; var ctrl = _ctrl;
+            bool ready = gs != null && h != null;
+            bool show = ready && gs.State.Value != GameState.MatchEnded;
+            if (_c.enabled != show) _c.enabled = show;
+            if (!ready) return;
+
+            UpdateRound(gs);
+            if (gs.State.Value == GameState.Extraction)
+            {
+                int left = Mathf.RoundToInt(gs.TimeLeft);
+                if (left != _lastTimer) { _lastTimer = left; _timer.text = Loc.Get("extraction") + "  " + Num(left); }
+            }
+            else if (_lastTimer != -1) { _lastTimer = -1; _timer.text = ""; }
+
+            // power-up-lar
+            for (int i = 0; i < PowerUps.Count; i++)
+            {
+                float left = gs.PowerUpLeft((PowerUpKind)i);
+                bool on = left > 0f;
+                var go = _powerIcons[i].transform.gameObject;
+                if (go.activeSelf != on) go.SetActive(on);
+                if (on)
+                {
+                    int sec = Mathf.RoundToInt(left);
+                    if (sec != _lastPowerSec[i]) { _lastPowerSec[i] = sec; _powerTimers[i].text = Num(sec); }
+                    var c = _powerIcons[i].color; c.a = left < 5f && Mathf.Repeat(Time.time * 4f, 1f) < 0.5f ? 0.3f : 1f; _powerIcons[i].color = c;
+                }
+                else _lastPowerSec[i] = -1;
+            }
+            UpdateGenerators();
+
+            // xal + komanda (komanda siyahısı saniyədə 4 dəfə)
+            if (st && st.Points.Value != _lastPoints) { _lastPoints = st.Points.Value; _points.text = Num(_lastPoints); }
+            if (Time.unscaledTime >= _teamAt)
+            {
+                _teamAt = Time.unscaledTime + 0.25f;
+                UpdateTeam(st);
+            }
+
+            // silah
+            if (ws)
+            {
+                int id = ws.CurrentWeaponId; bool upg = ws.CurrentUpgraded;
+                if (id != _lastWeaponId || upg != _lastUpg)
+                {
+                    _lastWeaponId = id; _lastUpg = upg;
+                    _weapon.text = UiKit.Up(Weapons.DisplayName(id, upg));
+                    _weapon.color = upg ? new Color(0.8f, 0.55f, 1f) : UiKit.Brass;
+                }
+                int clip = ws.Clip, reserve = ws.Reserve;
+                if (clip != _lastClip) { _lastClip = clip; _mag.text = Num(clip); }
+                if (reserve != _lastReserve) { _lastReserve = reserve; _ammo.text = Num(reserve); }
+                var d = ws.CurrentDef;
+                int quarter = Mathf.Max(1, Weapons.MagFor(d, upg) / 4);
+                _mag.color = clip <= quarter ? UiKit.Danger : UiKit.Paper;
+                int lethal = ws.Lethal.Value, tact = ws.Tactical.Value;
+                if (lethal != _lastLethal || tact != _lastTactical)
+                {
+                    _lastLethal = lethal; _lastTactical = tact;
+                    _equip.text = $"{Loc.Get("frag")} ×{lethal}" + (tact > 0 ? $"   {Loc.Get("decoy")} ×{tact}" : "");
+                }
+                bool lowMag = clip <= quarter && reserve > 0;
+                string rl = ws.IsReloading ? "" : clip == 0 && reserve == 0 ? Loc.Get("no_ammo") : lowMag ? Loc.Get("reload_hint") : "";
+                if (!ReferenceEquals(rl, _lastReload) && rl != _lastReload)
+                {
+                    _lastReload = rl;
+                    _reload.text = rl;
+                    bool vis = rl.Length > 0;
+                    _reloadPanel.gameObject.SetActive(vis);
+                    if (vis) _reloadPanel.sizeDelta = new Vector2(_reload.preferredWidth + 70, 66);
+                }
+                float spread = ws.IsAds ? 6f : 18f + (ws.IsFiring ? 10f : 0f);
+                var col = ws.AimOnTarget ? new Color(1f, 0.25f, 0.2f, 0.9f) : new Color(1, 1, 1, 0.85f);
+                bool showCross = h.Life.Value != LifeState.Dead && ws.AdsBlend < 0.6f;
+                if (spread != _lastSpread)
+                {
+                    _lastSpread = spread;
+                    _cross[0].anchoredPosition = new Vector2(0, spread); _cross[1].anchoredPosition = new Vector2(0, -spread);
+                    _cross[2].anchoredPosition = new Vector2(spread, 0); _cross[3].anchoredPosition = new Vector2(-spread, 0);
+                }
+                if (_crossImg == null) { _crossImg = new Image[4]; for (int i = 0; i < 4; i++) _crossImg[i] = _cross[i].GetComponent<Image>(); }
+                if (showCross != _lastCross || col != _lastCrossCol)
+                {
+                    _lastCross = showCross; _lastCrossCol = col;
+                    for (int i = 0; i < 4; i++) { _cross[i].gameObject.SetActive(showCross); _crossImg[i].color = col; }
+                }
+            }
+            bool hitOn = Time.time < _hitUntil;
+            if (hitOn != _lastHitOn || _hitLethal != _lastHitLethal)
+            {
+                _lastHitOn = hitOn; _lastHitLethal = _hitLethal;
+                var hc = hitOn ? (_hitLethal ? UiKit.Danger : new Color(1, 1, 1, 0.95f)) : new Color(1, 1, 1, 0f);
+                for (int i = 0; i < 4; i++) { _hit[i].color = hc; _hit[i].rectTransform.sizeDelta = i < 2 ? new Vector2(_hitLethal ? 7 : 5, 26) : new Vector2(26, _hitLethal ? 7 : 5); }
+            }
+
+            int perkMask = h.PerkMask.Value;
+            if (perkMask != _lastPerkMask) { _lastPerkMask = perkMask; UpdatePerks(perkMask); }
+
+            // can
+            float hpFrac = h.MaxHp.Value > 0 ? h.Hp.Value / h.MaxHp.Value : 1f;
+            float vig = h.IsAlive ? Mathf.Clamp01((0.75f - hpFrac) * 1.6f) : 0.8f;
+            if (Mathf.Abs(vig - _lastVignette) > 0.004f) { _lastVignette = vig; _vignette.color = new Color(0.6f, 0, 0, vig); }
+            if (_hurtFlash.color.a > 0f) _hurtFlash.color = new Color(1f, 0, 0, Mathf.MoveTowards(_hurtFlash.color.a, 0f, Time.deltaTime * 1.2f));
+
+            // təklif / saxlama
+            string prompt = ctrl ? ctrl.Prompt : "";
+            if (prompt != _lastPrompt)
+            {
+                _lastPrompt = prompt;
+                _prompt.text = prompt;
+                bool hasPrompt = prompt.Length > 0;
+                if (_promptPanel.gameObject.activeSelf != hasPrompt) _promptPanel.gameObject.SetActive(hasPrompt);
+                if (hasPrompt)
+                {
+                    float pw = _prompt.preferredWidth + 70f;
+                    _promptPanel.sizeDelta = new Vector2(pw, 78);
+                    ((RectTransform)_holdBar.transform.parent).sizeDelta = new Vector2(pw - 40f, 7);
+                }
+            }
+            float hold = ctrl ? ctrl.HoldProgress : 0f;
+            bool holdVis = hold > 0.001f;
+            var holdGo = _holdBar.transform.parent.gameObject;
+            if (holdGo.activeSelf != holdVis) holdGo.SetActive(holdVis);
+            if (holdVis) _holdBar.fillAmount = hold;
+
+            // yıxılma / ölüm / kölgə əkiz
+            string downed = h.IsDowned ? (h.SelfReviving.Value ? Loc.Get("self_reviving") : Loc.Get("downed")) : h.IsDead ? Loc.Get("dead") : "";
+            if (_downed.text != downed) _downed.text = downed;
+            bool bleedVis = h.IsDowned && !h.SelfReviving.Value;
+            var bleedGo = _bleedBar.transform.parent.gameObject;
+            if (bleedGo.activeSelf != bleedVis) bleedGo.SetActive(bleedVis);
+            if (bleedVis) _bleedBar.fillAmount = h.BleedLeft / GameConfig.BleedOutTime;
+            bool rev = h.IsDowned && h.ReviveProgress.Value > 0f;
+            var revGo = _reviveBar.transform.parent.gameObject;
+            if (revGo.activeSelf != rev) revGo.SetActive(rev);
+            if (rev) _reviveBar.fillAmount = h.ReviveProgress.Value;
+            int whos = h.WhosWhoActive.Value ? Mathf.RoundToInt(h.BleedLeft) : -1;
+            if (whos != _lastWhos) { _lastWhos = whos; _whos.text = whos >= 0 ? Loc.Get("whoswho") + "  " + Num(whos) : ""; }
+            var wsEgg = WorldState.Instance;
+            if (_egg != null && wsEgg != null && wsEgg.SealState.Count > 0 && Time.frameCount % 15 == 0)
+            {
+                int taken = wsEgg.SealsTaken, total = wsEgg.SealState.Count;
+                string egg = taken == 0 || wsEgg.RitualStarted ? (wsEgg.RitualRunning ? Num(Mathf.RoundToInt(wsEgg.RitualLeft)) : "") : Loc.Format("ritual_need", taken, total);
+                if (_egg.text != egg) _egg.text = egg;
+            }
+
+            float a = Mathf.Clamp01(_announceUntil - Time.time);
+            var ac = _announce.color; if (ac.a != a) { ac.a = a; _announce.color = ac; }
+            if (_subtitle && Time.time > _subtitleUntil && _subtitle.text.Length > 0) _subtitle.text = "";
+            string subText = _subtitle ? _subtitle.text : "";
+            if (subText != _lastSubtitle)
+            {
+                _lastSubtitle = subText;
+                bool sub = subText.Length > 0;
+                if (_subPanel.gameObject.activeSelf != sub) _subPanel.gameObject.SetActive(sub);
+                if (sub) _subPanel.sizeDelta = new Vector2(Mathf.Min(1500f, _subtitle.preferredWidth + 60f), 56);
+            }
+        }
+
+        void UpdateTeam(PlayerStats st)
+        {
+            if (PlayerStats.All.Count <= 1) { if (_team.text.Length > 0) _team.text = ""; return; }
+            _teamTmp.Clear();
+            foreach (var s in PlayerStats.All) if (s != st) _teamTmp.Add(s);
+            _teamTmp.Sort((x, y) => x.OwnerClientId.CompareTo(y.OwnerClientId));
+            _sb.Clear();
+            foreach (var s in _teamTmp)
+            {
+                var ph = PlayerHealth.ForClient(s.OwnerClientId);
+                var ch = ph != null ? ph.Character : null;
+                string col = ch != null ? ColorUtility.ToHtmlStringRGB(ch.Color) : "FFFFFF";
+                string state = ph != null && ph.IsDowned ? " ✚" : ph != null && ph.IsDead ? " ✖" : "";
+                _sb.Append("<color=#").Append(col).Append('>').Append(ch != null ? ch.Name : "P" + (s.OwnerClientId + 1)).Append("</color>  ")
+                   .Append(s.Points.Value).Append(state).Append('\n');
+            }
+            string t = _sb.ToString();
+            if (_team.text != t) { _team.supportRichText = true; _team.text = t; }
+        }
+
+        /// <summary>FPS paneli: kadr tezliyi, CPU/GPU vaxtı (ms), səviyyə və render miqyası.</summary>
+        static string PerfText(float fps)
+        {
+            var sb = new StringBuilder(64);
+            sb.Append(Mathf.RoundToInt(fps)).Append(" FPS");
+            if (PerfGovernor.CpuMs > 0f) sb.Append("  CPU ").Append(PerfGovernor.CpuMs.ToString("0.0"));
+            if (PerfGovernor.GpuMs > 0f) sb.Append("  GPU ").Append(PerfGovernor.GpuMs.ToString("0.0"));
+            if (PerfGovernor.CpuMs > 0f || PerfGovernor.GpuMs > 0f) sb.Append(" ms");
+            sb.Append("  ").Append(QualitySettings.names[PerfTiers.Level]).Append(QualityAutoSelector.IsAuto ? "*" : "")
+              .Append(' ').Append(Mathf.RoundToInt(QualityAutoSelector.RenderScale * Mathf.Min(Screen.width, Screen.height))).Append('p');
+            if (LightBudget.Count > 0) sb.Append("  işıq ").Append(LightBudget.Lit).Append('/').Append(LightBudget.Count);
+            return sb.ToString();
+        }
+
+        void UpdateRound(GameStateManager gs)
+        {
+            int r = gs.Round.Value;
+            bool tally = r >= 1 && r <= 5;
+            if (r != _roundShown)
+            {
+                _roundShown = r;
+                _round.text = tally || r <= 0 ? "" : r.ToString();
+                for (int i = 0; i < 5; i++) _tally[i].gameObject.SetActive(tally && i < r);
+            }
+            // BO2: raund dəyişəndə rəqəm ağdan qırmızıya keçərək yanıb-sönür
+            _roundPulse = Mathf.Max(0f, _roundPulse - Time.deltaTime);
+            var c = _roundPulse > 0f ? Color.Lerp(Red, Color.white, Mathf.PingPong(Time.time * 2f, 1f)) : Red;
+            _round.color = c;
+            foreach (var t in _tally) t.color = c;
+        }
+
+        void UpdatePerks(int mask)
+        {
+            int n = 0;
+            for (int p = 0; p < Perks.Count; p++)
+            {
+                if (!Perks.Has(mask, p)) continue;
+                if (n >= _perkIcons.Count)
+                {
+                    var rt = UiKit.At(_c.transform, "Perk" + n, new Vector2(1, 1), new Vector2(-60 - n * 66, -250), new Vector2(58, 58));
+                    _perkIcons.Add(UiKit.Image(rt, Color.white, UiKit.Circle));
+                    _perkLetters.Add(UiKit.Text(UiKit.Stretch(rt, "L"), "", 28, Color.white, TextAnchor.MiddleCenter, true));
+                }
+                var icon = ArtLibrary.PerkIcon(p);
+                _perkIcons[n].sprite = icon != null ? icon : UiKit.Circle;
+                _perkIcons[n].color = icon != null ? Color.white : Perks.Colors[p];
+                _perkLetters[n].text = icon != null ? "" : Perks.Name(p).Substring(0, 1);
+                _perkIcons[n].gameObject.SetActive(true);
+                n++;
+            }
+            for (int i = n; i < _perkIcons.Count; i++) _perkIcons[i].gameObject.SetActive(false);
+        }
+
+        void UpdateGenerators()
+        {
+            var w = WorldState.Instance;
+            int count = w != null ? w.GenState.Count : 0;
+            while (_genBars.Count < count)
+            {
+                int i = _genBars.Count;
+                _genBars.Add(UiKit.Bar(_c.transform, "Gen" + i, new Vector2(0.5f, 1), new Vector2(-170 + i * 340, -90), new Vector2(300, 14), new Color(0, 0, 0, 0.6f), new Color(1f, 0.8f, 0.2f)));
+            }
+            for (int i = 0; i < _genBars.Count; i++)
+            {
+                var ph = w != null && i < count ? w.Gen(i) : GenPhase.Off;
+                bool vis = ph == GenPhase.Capturing || ph == GenPhase.Contested;
+                _genBars[i].transform.parent.gameObject.SetActive(vis);
+                if (!vis) continue;
+                _genBars[i].fillAmount = w.GenProgressOf(i);
+                _genBars[i].color = ph == GenPhase.Contested ? new Color(1f, 0.3f, 0.2f) : new Color(1f, 0.8f, 0.2f);
+            }
+        }
+    }
+}

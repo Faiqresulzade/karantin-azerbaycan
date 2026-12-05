@@ -1,0 +1,48 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+# Blender
+*.blend1
+__pycache__/
+preview/test_*
+*.blend
+ci-logs/
+[Bb]uild/
+Shots/
+
+# xarici model keşi (CI)
+/cache/
+
+# Play Store imza açarı (CI müvəqqəti)
+.ci-keystore.jks
+*.jks
+*.keystore
+
+# ---- İki repo: lisenziyalı/yaradılan assetlər private repodadır (Faiqresulzade/Baku-quarantine).
+# CI onları ci/private.sh ilə layihəyə yerləşdirir; bu repoya YALNIZ aşağıda icazə verilən Assets qovluqları düşür.
+/Assets/*
+!/Assets/Scripts/
+!/Assets/Scripts.meta
+!/Assets/Editor/
+!/Assets/Editor.meta
+!/Assets/Shaders/
+!/Assets/Shaders.meta
+!/Assets/Settings/
+!/Assets/Settings.meta
+!/Assets/Prefabs/
+!/Assets/Prefabs.meta
+!/Assets/UniversalRenderPipelineGlobalSettings.asset
+!/Assets/UniversalRenderPipelineGlobalSettings.asset.meta
+!/Assets/DefaultVolumeProfile.asset
+!/Assets/DefaultVolumeProfile.asset.meta
+!/Assets/DefaultNetworkPrefabs.asset
+!/Assets/DefaultNetworkPrefabs.asset.meta
+/preview/
+/_private/

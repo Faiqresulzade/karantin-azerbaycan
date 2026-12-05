@@ -1,0 +1,20 @@
+{
+    "name": "BakuQuarantine.Setup",
+    "rootNamespace": "BakuQuarantine.EditorTools",
+    "references": [
+        "BakuQuarantine.Bootstrap",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.AI.Navigation"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": false,
+    "defineConstraints": ["BQ_HAS_URP", "BQ_HAS_NAV"],
+    "versionDefines": [
+        { "name": "com.unity.render-pipelines.universal", "expression": "1.0.0", "define": "BQ_HAS_URP" },
+        { "name": "com.unity.ai.navigation", "expression": "1.0.0", "define": "BQ_HAS_NAV" }
+    ],
+    "noEngineReferences": false
+}

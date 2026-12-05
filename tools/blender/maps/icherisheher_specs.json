@@ -1,0 +1,54 @@
+{
+ "_doc": "OSM way id (və ya name:<ad>) -> fasad spec. landmark = Unity/önizləmə üçün Landmark_<ad> markeri. Istinad: refs budağındakı icherisheher şəkilləri. Karvansaralar (#43): kor daş divar ~7 m, sivri tağlı pештаq portal divarla eyni hündürlükdə.",
+ "299450010": {
+  "style": "caravanserai",
+  "floors": 1,
+  "landmark": "Caravanserai",
+  "gh": 6.8
+ },
+ "299418025": {
+  "style": "caravanserai",
+  "floors": 1,
+  "landmark": "Bukhara",
+  "gh": 6.8
+ },
+ "name:Bukhara Caravanserai": {
+  "style": "caravanserai",
+  "floors": 1,
+  "landmark": "Bukhara",
+  "gh": 6.8
+ },
+ "809349515": {
+  "style": "khan",
+  "floors": 2,
+  "landmark": "KhanPalace"
+ },
+ "809349516": {
+  "style": "khan",
+  "floors": 2
+ },
+ "694786373": {
+  "style": "hamam",
+  "floors": 1
+ },
+ "809349518": {
+  "style": "hamam",
+  "floors": 1
+ },
+ "152191374": {
+  "style": "oilboom",
+  "floors": 4,
+  "corner_dome": 1.0,
+  "landmark": "Hajinski"
+ },
+ "299418022": {
+  "style": "caravanserai",
+  "floors": 1,
+  "gh": 6.8
+ },
+ "299418024": {
+  "style": "mosque",
+  "floors": 1,
+  "landmark": "JumaMosque"
+ }
+}

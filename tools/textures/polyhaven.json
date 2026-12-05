@@ -1,0 +1,30 @@
+{
+  "_doc": "Poly Haven CC0 foto-skan teksturalar -> Assets/Art/Textures/T_<açar>_*.png. Seçim: refs budağındakı namizəd vərəqlərinə baxaraq (Bakı əhəngdaşı - bej blok, köhnə qala daşı - üfüqi qatlar, İçərişəhər küçə daşı - açıq boz kvadrat).",
+  "Limestone": {
+    "id": "large_sandstone_blocks_01",
+    "size": 2048
+  },
+  "FortStone": {
+    "id": "old_stone_wall_02",
+    "size": 2048
+  },
+  "LimestoneRuined": "castle_wall_varriation",
+  "Plaster": "beige_wall_002",
+  "PlasterRuined": "plaster_stone_wall_02",
+  "Cobblestone": {
+    "id": "cobblestone_square",
+    "size": 2048,
+    "wet": 0.75
+  },
+  "Asphalt": {
+    "id": "asphalt_02",
+    "size": 1024,
+    "wet": 0.8
+  },
+  "Concrete": "concrete_floor_worn_001",
+  "RoofTar": "bitumen",
+  "MetalRust": "rusty_metal_04",
+  "Wood": "brown_planks_05",
+  "Rubble": "concrete_debris",
+  "Iron": "metal_plate_02"
+}

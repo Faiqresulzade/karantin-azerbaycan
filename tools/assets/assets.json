@@ -1,0 +1,463 @@
+{
+ "_doc": "Xarici modellər (yalnız kommersiya istifadəsinə icazə verən lisenziyalar: CC0, CC-BY). CI: tools/assets/fetch_assets.py yükləyir, tools/blender/import_assets.py FBX + LOD + tekstura edir. kind = xəritədəki 'Asset_<kind>_<n>' markerinin növü (Unity həmin növdən variant seçir). size = [ox, uzunluq m] ilə real ölçü (Sketchfab modellərinin vahidi fərqli olur). maxTris = LOD0 üçün yuxarı hədd (mobil üçün yüksək poliqonlu, amma idarə olunan).",
+ "kinds": {
+  "car": {
+   "collider": "box"
+  },
+  "car_burnt": {
+   "collider": "box",
+   "fallback": "car",
+   "burnt": true
+  },
+  "car_covered": {
+   "collider": "box"
+  },
+  "bus": {
+   "collider": "box"
+  },
+  "bus_burnt": {
+   "collider": "box",
+   "fallback": "bus",
+   "burnt": true
+  },
+  "military": {
+   "collider": "box"
+  },
+  "barrier": {
+   "collider": "box"
+  },
+  "barrel": {
+   "collider": "box"
+  },
+  "lamp_old": {
+   "collider": "pole"
+  },
+  "lamp_modern": {
+   "collider": "pole"
+  },
+  "trash": {
+   "collider": "box"
+  },
+  "hydrant": {
+   "collider": "box"
+  },
+  "utility": {
+   "collider": "box"
+  },
+  "clutter": {
+   "collider": "box"
+  },
+  "tree_broad": {
+   "collider": "trunk"
+  },
+  "tree_cypress": {
+   "collider": "trunk"
+  },
+  "tree_pine": {
+   "collider": "trunk"
+  },
+  "bush": {
+   "collider": "none"
+  }
+ },
+ "assets": [
+  {
+   "name": "VAZ2107",
+   "kind": "car",
+   "source": "sketchfab",
+   "uid": "55bd23c141284e758e4eacc01df14037",
+   "title": "Lada 2107",
+   "author": "Aslan (@Aslan_)",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    4.145
+   ],
+   "maxTris": 80000
+  },
+  {
+   "name": "GAZ24",
+   "kind": "car",
+   "source": "sketchfab",
+   "uid": "6e87cb4fa6aa4a85b6afd4623a0c2dfb",
+   "title": "Gaz 24 Volga",
+   "author": "assg709",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    4.735
+   ],
+   "maxTris": 80000
+  },
+  {
+   "name": "Sprinter",
+   "kind": "car",
+   "source": "sketchfab",
+   "uid": "152f62800be34652af0545487129ca2e",
+   "title": "Mercedes-Benz Sprinter",
+   "author": "savelliy07",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    5.93
+   ],
+   "maxTris": 80000
+  },
+  {
+   "name": "Ambulance",
+   "kind": "car",
+   "source": "sketchfab",
+   "uid": "e6c4858d34f0440394c2aa772ebaca38",
+   "title": "Rettungswagen / Krankenwagen / Ambulance",
+   "author": "GRIP420",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    6.2
+   ],
+   "maxTris": 80000
+  },
+  {
+   "name": "SedanWreck1",
+   "kind": "car_burnt",
+   "source": "sketchfab",
+   "uid": "6a2169dafc254f399387a679305bb1bf",
+   "title": "Abandoned Generic Sedan 1 - Game Ready",
+   "author": "rashad-brahimli",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    4.5
+   ],
+   "maxTris": 60000
+  },
+  {
+   "name": "SedanWreck2",
+   "kind": "car_burnt",
+   "source": "sketchfab",
+   "uid": "db2df46c49f9441286c84c66208ef7ac",
+   "title": "Abandoned Generic Sedan 2 - Game Ready",
+   "author": "rashad-brahimli",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    4.6
+   ],
+   "maxTris": 60000
+  },
+  {
+   "name": "CarCrashed",
+   "kind": "car_burnt",
+   "source": "sketchfab",
+   "uid": "66ef51a84c9843dda53bf0b4b9020011",
+   "title": "Crashed Abandoned Car - Game Ready",
+   "author": "rashad-brahimli",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    4.4
+   ],
+   "maxTris": 60000
+  },
+  {
+   "name": "BTR80",
+   "kind": "military",
+   "source": "sketchfab",
+   "uid": "32145d6303e5487e9d92097b9845ef02",
+   "title": "Abandoned Soviet BTR - 80",
+   "author": "GameDevNick",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    7.65
+   ],
+   "maxTris": 90000
+  },
+  {
+   "name": "CityBus",
+   "kind": "bus",
+   "source": "sketchfab",
+   "uid": "d1b260bf1af646d5a1f81921c7eae6f3",
+   "title": "City bus",
+   "author": "MaG80",
+   "license": "CC-BY-4.0",
+   "size": [
+    "length",
+    12.0
+   ],
+   "maxTris": 80000
+  },
+  {
+   "name": "CoveredCar",
+   "kind": "car_covered",
+   "source": "polyhaven",
+   "id": "covered_car",
+   "title": "Covered Car",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 60000
+  },
+  {
+   "name": "RoadBarrier1",
+   "kind": "barrier",
+   "source": "polyhaven",
+   "id": "concrete_road_barrier",
+   "title": "Concrete Road Barrier",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 30000
+  },
+  {
+   "name": "RoadBarrier2",
+   "kind": "barrier",
+   "source": "polyhaven",
+   "id": "concrete_road_barrier_02",
+   "title": "Concrete Road Barrier 02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 30000
+  },
+  {
+   "name": "Barrel1",
+   "kind": "barrel",
+   "source": "polyhaven",
+   "id": "Barrel_01",
+   "title": "Barrel 01",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "Barrel2",
+   "kind": "barrel",
+   "source": "polyhaven",
+   "id": "Barrel_02",
+   "title": "Barrel 02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "Barrel3",
+   "kind": "barrel",
+   "source": "polyhaven",
+   "id": "barrel_03",
+   "title": "Barrel 03",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "LampOld",
+   "kind": "lamp_old",
+   "source": "polyhaven",
+   "id": "street_lamp_02",
+   "title": "Street Lamp 02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 30000,
+   "mount": "wall"
+  },
+  {
+   "name": "LampModern",
+   "kind": "lamp_modern",
+   "source": "polyhaven",
+   "id": "street_lamp_01",
+   "title": "Street Lamp 01",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 30000
+  },
+  {
+   "name": "TrashCan",
+   "kind": "trash",
+   "source": "polyhaven",
+   "id": "metal_trash_can",
+   "title": "Metal Trash Can",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "Hydrant",
+   "kind": "hydrant",
+   "source": "polyhaven",
+   "id": "fire_hydrant",
+   "title": "Fire Hydrant",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 25000
+  },
+  {
+   "name": "UtilityBox1",
+   "kind": "utility",
+   "source": "polyhaven",
+   "id": "utility_box_01",
+   "title": "Utility Box 01",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "UtilityBox2",
+   "kind": "utility",
+   "source": "polyhaven",
+   "id": "utility_box_02",
+   "title": "Utility Box 02",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "PowerBox",
+   "kind": "utility",
+   "source": "polyhaven",
+   "id": "power_box_01",
+   "title": "Power Box 01",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 25000
+  },
+  {
+   "name": "Tyre",
+   "kind": "clutter",
+   "source": "polyhaven",
+   "id": "old_tyre",
+   "title": "Old Tyre",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 10000
+  },
+  {
+   "name": "Crate",
+   "kind": "clutter",
+   "source": "polyhaven",
+   "id": "plastic_crate_03",
+   "title": "Plastic Crate 03",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 25000
+  },
+  {
+   "name": "Cardboard",
+   "kind": "clutter",
+   "source": "polyhaven",
+   "id": "cardboard_box_01",
+   "title": "Cardboard Box 01",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 20000
+  },
+  {
+   "name": "PropaneTank",
+   "kind": "clutter",
+   "source": "polyhaven",
+   "id": "propane_tank",
+   "title": "Propane Tank",
+   "author": "Poly Haven",
+   "license": "CC0",
+   "maxTris": 10000
+  },
+  {
+   "name": "OliveOld",
+   "kind": "tree_broad",
+   "source": "sketchfab",
+   "uid": "6328df8a0f214143a880a72b86db2ab4",
+   "title": "Old olive tree",
+   "author": "greg-l",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    6.5
+   ],
+   "maxTris": 120000,
+   "sink": 0.1
+  },
+  {
+   "name": "Cypress1",
+   "kind": "tree_cypress",
+   "source": "sketchfab",
+   "uid": "249d8cb553a8469e9d645713f8e96ed1",
+   "title": "Cypress tree",
+   "author": "ElectroNick",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    9.0
+   ],
+   "maxTris": 120000
+  },
+  {
+   "name": "Cypress2",
+   "kind": "tree_cypress",
+   "source": "sketchfab",
+   "uid": "877cf2f6e001422c8233edb9c45162dc",
+   "title": "Cypress",
+   "author": "scadl",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    10.0
+   ],
+   "maxTris": 120000
+  },
+  {
+   "name": "Pine1",
+   "kind": "tree_pine",
+   "source": "sketchfab",
+   "uid": "6c0ca146235e49529828136cd0cee63a",
+   "title": "Pine tree",
+   "author": "intice184",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    11.0
+   ],
+   "maxTris": 120000,
+   "sink": 0.55
+  },
+  {
+   "name": "Pine2",
+   "kind": "tree_pine",
+   "source": "sketchfab",
+   "uid": "1bb619c590ce45fb818f6655f2c1daf8",
+   "title": "Pine tree",
+   "author": "intice184",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    13.0
+   ],
+   "maxTris": 120000,
+   "sink": 0.35
+  },
+  {
+   "name": "Bush1",
+   "kind": "bush",
+   "source": "sketchfab",
+   "uid": "bc97c0fdbf6a42cc816dc339eaf3c897",
+   "title": "GameReady Bush",
+   "author": "abhayexe",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    1.4
+   ],
+   "maxTris": 60000
+  },
+  {
+   "name": "Bush2",
+   "kind": "bush",
+   "source": "sketchfab",
+   "uid": "8bbc6686077243f19eefad969f5024e4",
+   "title": "G. Bush",
+   "author": "duz_vr",
+   "license": "CC-BY-4.0",
+   "size": [
+    "height",
+    1.2
+   ],
+   "maxTris": 60000
+  }
+ ]
+}

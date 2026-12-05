@@ -1,0 +1,152 @@
+name: Blender (modellər, xəritələr)
+# Blender-i pip bpy modulu ilə işlədir (Blender quraşdırmağa ehtiyac yoxdur) və nəticəni repoya yazır.
+# İşə salma: ci/blender.trigger faylını dəyiş (scripts=build_may28.py data/may28.osm; ...) və ya əl ilə.
+# Nəticə commit-i Unity workflow-nu işə salmır - sonra ci/unity.trigger dəyişdirilir.
+on:
+  workflow_dispatch:
+    inputs:
+      scripts:
+        description: "Skriptlər (';' ilə; hər biri: ad.py [arqumentlər])"
+        default: "build_may28.py data/may28.osm"
+  push:
+    paths:
+      - "ci/blender.trigger"
+permissions:
+  contents: write
+concurrency:
+  group: blender
+  cancel-in-progress: false
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      # modellər/teksturalar private repodadır (bax ci/private.sh)
+      - name: Private assetlər (Baku-quarantine)
+        uses: actions/checkout@v4
+        with:
+          repository: Faiqresulzade/Baku-quarantine
+          token: ${{ secrets.ASSETS_TOKEN }}
+          path: _private
+          lfs: false
+      - name: LFS siyahısı (teksturalar)
+        run: |
+          cd _private
+          git lfs install --local
+          git lfs ls-files -l -I "Assets/Art/Textures/**" | cut -d' ' -f1 | sort > ../.lfs-art-id
+      - uses: actions/cache@v4
+        with:
+          path: _private/.git/lfs
+          key: lfs-art-${{ hashFiles('.lfs-art-id') }}
+          restore-keys: lfs-art-
+      - name: Teksturalar (LFS, yalnız Assets/Art/Textures) + yerləşdir
+        run: |
+          git -C _private lfs pull --include="Assets/Art/Textures/**" || echo "LFS teksturaları alınmadı - önizləmələr teksturasız olacaq"
+          bash ci/private.sh overlay
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Blender (bpy) quraşdır
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libglu1-mesa > /dev/null
+          pip install -q "bpy==4.2.0" numpy pillow scipy
+          python -c "import bpy; print('bpy', bpy.app.version_string)"
+      - name: Foto-skan teksturalar (Poly Haven, CC0)
+        run: |
+          T=$(grep -v '^#' ci/blender.trigger | grep -oP '^textures=\K.*' | head -1)
+          if [ "$T" = "1" ]; then pip install -q requests && python tools/textures/polyhaven_import.py
+          elif [ -n "$T" ] && [ "$T" != "0" ]; then pip install -q requests && python tools/textures/polyhaven_import.py --only "$T"
+          else echo "keçildi"; fi
+      - name: UI ikonları və şriftlər (ui=1; Böyük Qayıdış üslubu)
+        run: |
+          U=$(grep -v '^#' ci/blender.trigger | grep -oP '^ui=\K.*' | head -1)
+          if [ "$U" = "1" ]; then
+            sudo apt-get install -y -qq librsvg2-bin > /dev/null
+            pip install -q fonttools brotli
+            python tools/ui/icons.py
+            python tools/ui/build_fonts.py
+          else echo "keçildi"; fi
+      - name: Prosedural teksturalar (gentex=Ad1,Ad2)
+        run: |
+          G=$(grep -v '^#' ci/blender.trigger | grep -oP '^gentex=\K.*' | head -1)
+          if [ -n "$G" ]; then python tools/blender/gen_textures.py Assets/Art/Textures --size 1024 --only "$G"; else echo "keçildi"; fi
+      - uses: actions/cache@v4
+        with:
+          path: cache/assets
+          key: assets-${{ hashFiles('tools/assets/assets.json', 'tools/assets/weapons.json') }}
+          restore-keys: assets-
+      - name: Xarici modellər (assets=1; Poly Haven CC0 + Sketchfab CC-BY)
+        env:
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+        run: |
+          A=$(grep -v '^#' ci/blender.trigger | grep -oP '^assets=\K.*' | head -1)
+          if [ "$A" = "1" ] || [ "$A" = "force" ]; then
+            python tools/assets/fetch_assets.py
+            F=""; [ "$A" = "force" ] && F="--force"
+            set +e
+            python tools/blender/import_assets.py $F 2>&1 | tee /tmp/assets.log | grep -vE "^(Fra:|Saved:|Time:)" | tail -120
+            code=${PIPESTATUS[0]}; set -e
+            [ $code -eq 0 ] || { grep -E "Error|Traceback|File \"" /tmp/assets.log | tail -40; exit $code; }
+          else echo "keçildi"; fi
+      - name: Silahlar (weapons=1|force; Sketchfab CC-BY -> Assets/Models/Weapons, preview/weapons/_sheet.png)
+        env:
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+        run: |
+          W=$(grep -v '^#' ci/blender.trigger | grep -oP '^weapons=\K.*' | head -1)
+          if [ "$W" = "1" ] || [ "$W" = "force" ]; then
+            python tools/assets/fetch_assets.py --catalog tools/assets/weapons.json
+            F=""; [ "$W" = "force" ] && F="--force"
+            set +e
+            python tools/blender/import_weapons.py $F 2>&1 | tee /tmp/weapons.log | grep -vE "^(Fra:|Saved:|Time:)" | tail -200
+            code=${PIPESTATUS[0]}; set -e
+            [ $code -eq 0 ] || { grep -E "Error|Traceback|File \"" /tmp/weapons.log | tail -40; exit $code; }
+          else echo "keçildi"; fi
+      - name: Skriptlər
+        run: |
+          S="${{ github.event.inputs.scripts }}"
+          [ -n "$S" ] || S=$(grep -v '^#' ci/blender.trigger | grep -oP '^scripts=\K.*' | head -1)
+          echo "Skriptlər: $S"
+          IFS=';' read -ra JOBS <<< "$S"
+          for j in "${JOBS[@]}"; do
+            j=$(echo "$j" | xargs); [ -n "$j" ] || continue
+            echo "===== $j"
+            set +e
+            python tools/blender/$j 2>&1 | tee /tmp/blender.log | grep -vE "^(Fra:|Saved:|Time:)" | tail -150
+            code=${PIPESTATUS[0]}
+            set -e
+            [ $code -eq 0 ] || { echo "!!! $j uğursuz (kod $code)"; grep -E "Error|Traceback|File \"" /tmp/blender.log | tail -40; exit $code; }
+          done
+      - name: Nəticəni repoya yaz
+        run: |
+          git config user.name "blender-bot"; git config user.email "blender-bot@users.noreply.github.com"
+          rm -f .lfs-art-id
+          # Yaradılan faylları kənara qoy -> ən son remote-a keç -> üstünə yaz (stash/merge yoxdur, konflikt ola bilməz).
+          # LFS filtrləri aktivdir (git lfs install --local): binar fayllar pointer kimi commit olunur, push obyektləri yükləyir.
+          # public hissə: yalnız sənəd; modellər/teksturalar/preview növbəti addımda private repoya
+          PATHS="docs/CREDITS_TEXTURES.md"
+          git add -A -- $PATHS 2>/dev/null || true
+          git diff --cached --name-only --diff-filter=ACMRT > /tmp/changed.txt
+          git diff --cached --name-only --diff-filter=D > /tmp/deleted.txt
+          echo "Dəyişən: $(wc -l < /tmp/changed.txt), silinən: $(wc -l < /tmp/deleted.txt)"
+          if [ ! -s /tmp/changed.txt ] && [ ! -s /tmp/deleted.txt ]; then echo "Public: dəyişiklik yoxdur"; exit 0; fi
+          if [ -s /tmp/changed.txt ]; then tar -cf /tmp/gen.tar -T /tmp/changed.txt; fi
+          git reset -q
+          for attempt in 1 2 3; do
+            git fetch -q origin "${GITHUB_REF_NAME}"
+            git checkout -q -f -B "${GITHUB_REF_NAME}" "origin/${GITHUB_REF_NAME}"
+            git clean -q -fd -- $PATHS
+            if [ -s /tmp/changed.txt ]; then tar -xf /tmp/gen.tar; xargs -a /tmp/changed.txt -d '\n' git add -f --; fi
+            if [ -s /tmp/deleted.txt ]; then xargs -a /tmp/deleted.txt -d '\n' git rm -q --ignore-unmatch --; fi
+            if git diff --cached --quiet; then echo "Dəyişiklik yoxdur"; exit 0; fi
+            git commit -q -m "blender: modellər yeniləndi [skip ci]"
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "Push OK: $(git diff --shortstat HEAD~1)"; exit 0; fi
+            echo "Push rədd edildi, yenidən cəhd ($attempt)"
+            sleep 5
+          done
+          exit 1
+
+      - name: Modelləri/teksturaları private repoya yaz
+        run: |
+          bash ci/private.sh push "blender: modellər yeniləndi (${GITHUB_SHA::7})"

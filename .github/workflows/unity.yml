@@ -1,0 +1,330 @@
+name: Unity (setup + Android build)
+on:
+  workflow_dispatch:
+    inputs:
+      bake:
+        description: "Lightmap bake (uzun çəkir)"
+        type: boolean
+        default: false
+      build:
+        description: "Android APK yığ"
+        type: boolean
+        default: false
+      backend:
+        description: "mono (sürətli test, ARMv7) / il2cpp (Play Market, ARM64)"
+        type: choice
+        options: [mono, il2cpp]
+        default: mono
+  push:
+    paths:
+      - "ci/unity.trigger"
+permissions:
+  contents: write
+concurrency:
+  group: unity
+  cancel-in-progress: false
+jobs:
+  unity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      BQ_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+      BQ_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      BQ_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
+      IN_BAKE: ${{ github.event.inputs.bake }}
+      IN_BUILD: ${{ github.event.inputs.build }}
+      IN_BACKEND: ${{ github.event.inputs.backend }}
+    steps:
+      - name: Secret yoxlaması
+        run: |
+          for v in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD ASSETS_TOKEN; do
+            [ -n "${!v}" ] || { echo "::error::$v secret yoxdur (Settings > Secrets and variables > Actions)"; exit 1; }
+          done
+
+      - name: Disk yeri boşalt
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /usr/lib/jvm || true
+          sudo swapoff -a && sudo rm -f /mnt/swapfile /swapfile || true
+          docker image prune -af >/dev/null || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      # Lisenziyalı assetlər private repodadır (Asset Store EULA) - ASSETS_TOKEN (fine-grained PAT, Contents R/W) ilə çəkilir
+      - name: Private assetlər (Baku-quarantine)
+        uses: actions/checkout@v4
+        with:
+          repository: Faiqresulzade/Baku-quarantine
+          token: ${{ secrets.ASSETS_TOKEN }}
+          path: _private
+          lfs: false
+      # Git LFS: obyektlər keşlənir ki, hər run-da LFS trafiki xərclənməsin
+      - name: Git LFS siyahısı
+        run: |
+          cd _private
+          git lfs install --local
+          git lfs ls-files -l | cut -d' ' -f1 | sort > ../.lfs-assets-id
+          echo "LFS fayl sayı: $(wc -l < ../.lfs-assets-id)"
+      - uses: actions/cache@v4
+        with:
+          path: _private/.git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-
+      - name: Git LFS pull + assetləri yerləşdir
+        run: |
+          git -C _private lfs pull
+          bash ci/private.sh overlay
+
+      - name: Rejim (ci/unity.trigger və ya əl ilə işə salma)
+        run: |
+          # ci/unity.trigger nümunəsi:  build=1  backend=mono  bake=0
+          get() { grep -oP "^$1=\K\S+" ci/unity.trigger 2>/dev/null | tail -1; }
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            B=$([ "$IN_BUILD" = "true" ] && echo 1 || echo 0); K=$([ "$IN_BAKE" = "true" ] && echo 1 || echo 0); BE=${IN_BACKEND:-mono}
+          else
+            B=$(get build); K=$(get bake); BE=$(get backend)
+          fi
+          SH=$(get shots); echo "BQ_SHOTS=${SH:-1}" >> $GITHUB_ENV
+          CO=$(get compile); echo "BQ_COMPILE=${CO:-0}" >> $GITHUB_ENV
+          AB=$(get aab); echo "BQ_AAB=${AB:-0}" >> $GITHUB_ENV
+          echo "BQ_BUILD=${B:-0}" >> $GITHUB_ENV; echo "BQ_BAKE=${K:-0}" >> $GITHUB_ENV; echo "BQ_BACKEND=${BE:-mono}" >> $GITHUB_ENV
+          echo "build=${B:-0} bake=${K:-0} backend=${BE:-mono}"
+
+      - name: Unity image seç (ProjectVersion-dakı 6000.x üçün ən son Android image)
+        id: img
+        run: |
+          VER=$(grep -oP 'm_EditorVersion: \K\S+' ProjectSettings/ProjectVersion.txt)
+          MINOR=$(echo "$VER" | cut -d. -f1-2)
+          TAGS=""
+          URL="https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=100&name=ubuntu-$MINOR."
+          while [ -n "$URL" ] && [ "$URL" != "null" ]; do
+            J=$(curl -s "$URL")
+            echo "$J" | jq -e '.results' >/dev/null 2>&1 || { echo "Docker Hub API cavabı: $(echo "$J" | head -c 300)"; break; }
+            TAGS="$TAGS"$'\n'"$(echo "$J" | jq -r '.results[].name')"; URL=$(echo "$J" | jq -r '.next')
+          done
+          if ! echo "$TAGS" | grep -q "android"; then
+            echo "Ehtiyat: registry tags/list"
+            TOK=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:unityci/editor:pull" | jq -r .token)
+            TAGS=$(curl -s -H "Authorization: Bearer $TOK" "https://registry-1.docker.io/v2/unityci/editor/tags/list?n=100000" | jq -r '.tags[]?' | grep "^ubuntu-$MINOR\.")
+          fi
+          echo "Tapılan tag sayı: $(echo "$TAGS" | grep -c android)"
+          TAG=$(echo "$TAGS" | grep -E "^ubuntu-$MINOR\.[0-9]+f[0-9]+-android-[0-9.]+$" | sort -V | tail -1)
+          [ -n "$TAG" ] || { echo "::error::$MINOR üçün Android image tapılmadı"; exit 1; }
+          UV=$(echo "$TAG" | sed -E 's/^ubuntu-(.*)-android-.*/\1/')
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          printf 'm_EditorVersion: %s\nm_EditorVersionWithRevision: %s\n' "$UV" "$UV" > ProjectSettings/ProjectVersion.txt
+          echo "Image: unityci/editor:$TAG  (Unity $UV)"
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ steps.img.outputs.tag }}-${{ hashFiles('Packages/manifest.json', 'Assets/Art/Textures/**') }}
+          restore-keys: Library-${{ steps.img.outputs.tag }}-
+
+      - name: Unity - paketlər, quraşdırma, build
+        run: |
+          IMG="unityci/editor:${{ steps.img.outputs.tag }}"
+          docker pull -q "$IMG"
+          mkdir -p ci-logs
+          cat > /tmp/run.sh <<'EOS'
+          set -u
+          # Personal lisenziya: .ulf faylı kompüterə bağlıdır, ona görə serverdə email+şifrə ilə aktivləşdiririk.
+          # Seriya nömrəsi .ulf-dakı DeveloperData-dan götürülür (GameCI üsulu).
+          SERIAL=$(printf '%s' "$UNITY_LICENSE" | grep -oP 'DeveloperData Value="\K[^"]+' | base64 -d | tail -c +5)
+          [ -n "$SERIAL" ] || { echo "!!! UNITY_LICENSE-dən seriya oxunmadı"; exit 1; }
+          return_license() {
+            unity-editor -batchmode -nographics -quit -logFile /project/ci-logs/9_return.log -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+            grep -iE "return|licens" /project/ci-logs/9_return.log | grep -v -- "-password" | tail -3 || true
+            rm -f /project/ci-logs/0_license.log /project/ci-logs/9_return.log   # komanda sətrində şifrə var - artifact-a düşməsin
+          }
+          trap return_license EXIT
+          unity-editor -batchmode -nographics -quit -logFile /project/ci-logs/0_license.log \
+            -serial "$SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+          grep -E "Licensing::|licens" /project/ci-logs/0_license.log | grep -viE "notification|handshak|ipc|-password" | tail -8 || true
+          # lisenziya aralıqda itirsə (kod 198: "No valid Unity Editor license") - sarğı skript yenidən aktivləşdirib bir dəfə təkrar edir
+          export SERIAL; REAL=$(command -v unity-editor); mkdir -p /tmp/ue
+          cat > /tmp/ue/unity-editor <<EOW
+          #!/bin/bash
+          "$REAL" "\$@"; c=\$?
+          if [ \$c -eq 198 ]; then
+            echo "[lic] 198 - lisenziya yenidən aktivləşdirilir"
+            "$REAL" -batchmode -nographics -quit -logFile /project/ci-logs/0_license_retry.log -serial "\$SERIAL" -username "\$UNITY_EMAIL" -password "\$UNITY_PASSWORD" || true
+            rm -f /project/ci-logs/0_license_retry.log
+            "$REAL" "\$@"; c=\$?
+          fi
+          exit \$c
+          EOW
+          chmod +x /tmp/ue/unity-editor; export PATH=/tmp/ue:$PATH
+          U="unity-editor -batchmode -nographics -projectPath /project"
+          run() {  # $1 = log adı, qalanı arqumentlər
+            n=$1; shift
+            echo "===== $n"
+            ( while sleep 600; do echo "[hb $n $(date +%H:%M)] $(grep -vE '^\s*$' /project/ci-logs/$n.log 2>/dev/null | tail -1 | cut -c1-170)"; done ) & hb=$!
+            timeout ${TO:-300m} $U "$@" -logFile /project/ci-logs/$n.log; c=$?
+            kill $hb 2>/dev/null
+            if [ $c -eq 124 ]; then echo "!!! $n vaxt limitini keçdi (${TO:-300m})"; fi
+            grep -E "\[BQ|error CS|Exception|Scripts have compiler errors|Shader error" /project/ci-logs/$n.log | tail -60
+            [ $c -eq 0 ] || { echo "!!! $n uğursuz (kod $c)"; tail -40 /project/ci-logs/$n.log; exit $c; }
+          }
+          run 1_packages -executeMethod BakuQuarantine.EditorTools.CiEntry.InstallPackages
+          if [ "${BQ_COMPILE:-0}" = "1" ]; then echo "===== yalnız kompilyasiya yoxlaması: OK"; exit 0; fi
+          if [ -d /project/Assets/Imported ]; then run 1b_import -executeMethod BakuQuarantine.EditorImport.AssetPipeline.RunBatch; fi
+          run 2_setup    -executeMethod BakuQuarantine.EditorTools.ProjectSetup.RunAllBatch
+          run 2b_game    -executeMethod BakuQuarantine.EditorGame.GameSetup.RunBatch
+          echo "===== 2c_smoke"
+          $U -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch -logFile /project/ci-logs/2c_smoke.log; SC=$?
+          grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -60
+          [ $SC -eq 0 ] || echo "!!! Tüstü testi uğursuz (kod $SC) - build davam edir"
+          if [ -f /project/Assets/Scenes/03_Map_28May.unity ]; then
+            echo "===== 2c2_smoke_may28"
+            $U -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatchMay28 -logFile /project/ci-logs/2c2_smoke_may28.log; SC2=$?
+            grep -E "\[BQ-TEST\]" /project/ci-logs/2c2_smoke_may28.log | tail -40
+            [ $SC2 -eq 0 ] || echo "!!! 28 May tüstü testi uğursuz (kod $SC2)"
+          fi
+          # lightmap bake: -nographics-də lightmapper işləmir (0 lightmap) - xvfb + OpenGL ilə ayrıca
+          if [ "$BQ_BAKE" = "1" ]; then
+            echo "===== 2g_bake (xvfb)"
+            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"
+            # hər xəritə ayrıca prosesdə: ikisi birlikdə yaddaşı bitirirdi (kod 137)
+            for MAPK in icherisheher may28; do
+              BQ_BAKE_MAP=$MAPK timeout 40m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
+                -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit -logFile /project/ci-logs/2g_bake_$MAPK.log; BKC=$?
+              grep -E "\[BQ\] Bake|Exception" /project/ci-logs/2g_bake_$MAPK.log | head -10
+              echo "bake $MAPK kod: $BKC"; free -g | head -2
+            done
+          fi
+          # occlusion culling (səhnələr hər dəfə yenidən qurulduğu üçün hər dəfə bake olunur) + performans auditi
+          # -nographics-də occlusion bake "OK" deyir, amma data 0 bayt qalırdı (lightmap kimi) - xvfb + OpenGL ilə
+          if [ "$BQ_BAKE" != "1" ]; then (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"; fi
+          echo "===== 2e_occlusion (xvfb)"
+          timeout 40m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
+            -executeMethod BakuQuarantine.EditorGame.PerfTools.BakeOcclusionBatch -quit -logFile /project/ci-logs/2e_occlusion.log; OCC=$?
+          grep -E "\[BQ-PERF\]|Exception" /project/ci-logs/2e_occlusion.log | head -10
+          [ $OCC -eq 0 ] || echo "!!! 2e_occlusion uğursuz (kod $OCC) - build davam edir"
+          echo "===== 2f_audit"
+          $U -executeMethod BakuQuarantine.EditorGame.PerfTools.AuditBatch -logFile /project/ci-logs/2f_audit.log; AUC=$?
+          grep -E "\[BQ-PERF\]" /project/ci-logs/2f_audit.log | sed -E 's/^.*\[BQ-PERF\] //' | head -300
+          [ $AUC -eq 0 ] || { echo "!!! audit uğursuz (kod $AUC)"; grep -E "Exception|error" /project/ci-logs/2f_audit.log | head -20; }
+          if [ "$BQ_SHOTS" = "1" ]; then
+            echo "===== 2d_shots (xvfb + OpenGL proqram renderi)"
+            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 mesa-utils >/dev/null 2>&1) || echo "apt xətası"
+            xvfb-run -a -s "-screen 0 1280x720x24" glxinfo -B 2>/dev/null | grep -E "renderer|version" | head -3
+            xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
+              -executeMethod BakuQuarantine.EditorGame.ShotCapture.RunBatch -quit -logFile /project/ci-logs/2d_shots.log; SHC=$?
+            grep -E "\[BQ-SHOT\]|Exception|error" /project/ci-logs/2d_shots.log | grep -vE "Shots/[0-9]" | head -40
+            echo "shots kod: $SHC"
+          fi
+          if [ "$BQ_BUILD" = "1" ]; then
+            # bake-dən sonra GI keşi diski doldururdu (89%) və build 2 saatdan çox ilişdi - keşi sil, build-ə 80 dəq limit
+            rm -rf /root/.cache/unity3d/GiCache /root/.config/unity3d/GiCache /project/Library/il2cpp_cache 2>/dev/null; df -h / | tail -1
+            TO=200m run 3_build  -executeMethod BakuQuarantine.EditorTools.CiEntry.BuildAndroid
+            echo "===== Build ölçüsü (Unity Build Report)"
+            grep -A40 -E "^Build Report|Uncompressed usage by category" /project/ci-logs/3_build.log | head -60
+            grep -A45 "Used Assets and files" /project/ci-logs/3_build.log | head -50
+          fi
+          EOS
+          # Play Store imzası (aab=1): açar faylı GitHub secret-dən, repoya düşmür (.gitignore), build-dən sonra silinir
+          if [ "$BQ_AAB" = "1" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks
+          fi
+          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE \
+            -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
+          rm -f .ci-keystore.jks
+
+      # Unity logları public artifact əvəzinə private repo-nun "logs" budağına (asset yolları, cihaz məlumatı public olmasın)
+      - name: Logları private "logs" budağına yaz
+        if: always()
+        run: |
+          [ -d ci-logs ] || { echo "log yoxdur"; exit 0; }
+          sudo chown -R "$(id -u):$(id -g)" ci-logs || true
+          rm -f ci-logs/0_license*.log ci-logs/9_return.log
+          rm -rf /tmp/logb && mkdir -p /tmp/logb && cp ci-logs/*.log /tmp/logb/ 2>/dev/null || true
+          cd /tmp/logb && ls *.log >/dev/null 2>&1 || exit 0
+          for f in *.log; do [ $(stat -c%s "$f") -gt 40000000 ] && tail -c 40000000 "$f" > "$f.t" && mv "$f.t" "$f"; done
+          git init -q && git checkout -q -b logs
+          echo "${{ github.sha }} run ${{ github.run_id }}" > COMMIT
+          git add . && git -c user.name=log-bot -c user.email=log-bot@users.noreply.github.com commit -qm "logs @ ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" logs || echo "log push alınmadı"
+
+      # APK/AAB public repoda artifact kimi yüklənmir (hamı yükləyə bilərdi) - APK private repo-nun "apk" budağına yazılır
+      - name: AAB (Play Store) - private repoya
+        if: success() && env.BQ_BUILD == '1' && env.BQ_AAB == '1'
+        run: |
+          AAB=$(ls Build/Android/*.aab 2>/dev/null | head -1)
+          [ -n "$AAB" ] || { echo "AAB yoxdur"; exit 0; }
+          rm -rf /tmp/aabb && mkdir -p /tmp/aabb && cd /tmp/aabb
+          git init -q && git checkout -q -b aab
+          split -b 45m -d "$GITHUB_WORKSPACE/$AAB" "$(basename "$AAB").part"
+          (cd "$GITHUB_WORKSPACE" && sha256sum "$AAB") > SHA256
+          echo "${{ github.sha }}" > COMMIT
+          git add . && git -c user.name=apk-bot -c user.email=apk-bot@users.noreply.github.com commit -qm "AAB @ ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" aab
+
+      - name: Ekran şəkillərini "shots" budağına yaz
+        if: always() && env.BQ_SHOTS == '1'
+        run: |
+          [ -d Shots ] && ls Shots/*.jpg >/dev/null 2>&1 || { echo "şəkil yoxdur"; exit 0; }
+          rm -rf /tmp/shb && mkdir -p /tmp/shb && cp Shots/*.jpg /tmp/shb/ && cd /tmp/shb
+          git init -q && git checkout -q -b shots
+          echo "${{ github.sha }}" > COMMIT
+          git add . && git -c user.name=shot-bot -c user.email=shot-bot@users.noreply.github.com commit -qm "shots @ ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" shots   # private: kadrlarda lisenziyalı assetlər
+          ls
+
+      - name: APK-nı "apk" budağına yaz (parçalarla, artifact-a çıxışı olmayanlar üçün)
+        if: success() && env.BQ_BUILD == '1'
+        run: |
+          APK=$(ls Build/Android/*.apk 2>/dev/null | head -1)
+          [ -n "$APK" ] || { echo "APK yoxdur (aab=1 build-i - AAB artifact-dadır)"; exit 0; }
+          rm -rf /tmp/apkb && mkdir -p /tmp/apkb && cd /tmp/apkb
+          git init -q && git checkout -q -b apk
+          split -b 45m -d "$GITHUB_WORKSPACE/$APK" "$(basename "$APK").part"
+          (cd "$GITHUB_WORKSPACE" && sha256sum "$APK") > SHA256
+          echo "${{ github.sha }}" > COMMIT
+          git add . && git -c user.name=apk-bot -c user.email=apk-bot@users.noreply.github.com commit -qm "APK $(basename "$APK") @ ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" apk      # private
+          ls -la
+
+      - name: Keşdən əvvəl yer boşalt
+        if: always()
+        run: |
+          sudo rm -rf Build Temp Logs ci-logs || true
+          docker image prune -af >/dev/null || true
+          df -h /
+
+      - name: Yaradılan faylları repoya yaz
+        if: success() && env.BQ_COMPILE != '1'
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" .
+          git config user.name "unity-bot"; git config user.email "unity-bot@users.noreply.github.com"
+          # Yaradılan faylları kənara qoy -> ən son remote-a keç -> üstünə yaz (stash/merge yoxdur, konflikt ola bilməz).
+          # Public repo: .gitignore yalnız kod qovluqlarına icazə verir; private assetlər növbəti addımda private repoya yazılır.
+          git add -A Assets ProjectSettings Packages
+          git diff --cached --name-only --diff-filter=ACMRT > /tmp/changed.txt
+          git diff --cached --name-only --diff-filter=D > /tmp/deleted.txt
+          echo "Dəyişən: $(wc -l < /tmp/changed.txt), silinən: $(wc -l < /tmp/deleted.txt)"
+          if [ -s /tmp/changed.txt ]; then tar -cf /tmp/gen.tar -T /tmp/changed.txt; fi
+          git reset -q
+          for attempt in 1 2 3; do
+            git fetch -q origin "${GITHUB_REF_NAME}"
+            git checkout -q -f -B "${GITHUB_REF_NAME}" "origin/${GITHUB_REF_NAME}"
+            if [ -s /tmp/changed.txt ]; then tar -xf /tmp/gen.tar; xargs -a /tmp/changed.txt -d '\n' git add -f --; fi
+            if [ -s /tmp/deleted.txt ]; then xargs -a /tmp/deleted.txt -d '\n' git rm -q --ignore-unmatch --; fi
+            if git diff --cached --quiet; then echo "Dəyişiklik yoxdur"; exit 0; fi
+            git commit -q -m "unity: avtomatik quraşdırma nəticəsi [skip ci]"
+            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "Push OK: $(git diff --shortstat HEAD~1)"; exit 0; fi
+            echo "Push rədd edildi, yenidən cəhd ($attempt)"
+            sleep 5
+          done
+          exit 1
+
+      - name: Yaradılan assetləri private repoya yaz
+        if: success() && env.BQ_COMPILE != '1'
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" . || true
+          bash ci/private.sh push "unity: avtomatik quraşdırma nəticəsi (${GITHUB_SHA::7})"

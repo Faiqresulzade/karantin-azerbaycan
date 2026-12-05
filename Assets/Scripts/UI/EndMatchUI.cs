@@ -1,0 +1,120 @@
+// Baku Quarantine - matç sonu (BO2): qırmızı "OYUN BİTDİ", "N raund sağ qaldınız" (və ya Easter egg qələbəsi),
+// rekord (hər xəritə üçün telefonda saxlanır, yeni rekord vurğulanır), oyunçu cədvəli (xal, öldürmə, baş, diriltmə,
+// yıxılma), Yenidən (host) / Menyu. Böyük Qayıdış üslubu: stensil başlıq, mono sütun başlıqları, kart.
+using System.Collections.Generic;
+using System.Linq;
+using BakuQuarantine.Core;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Player;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BakuQuarantine.UI
+{
+    public class EndMatchUI : MonoBehaviour
+    {
+        Canvas _c;
+        CanvasGroup _cg;
+        Text _title, _sub, _record;
+        RectTransform _safe, _card;
+        MenuEntry _restart;
+        bool _shown;
+        readonly List<GameObject> _rows = new List<GameObject>();
+
+        static readonly float[] ColX = { 40, 560, 730, 900, 1070, 1220 };        // oyunçu, xal, öldürmə, baş, diriltmə, yıxılma
+        const float CardW = 1360f, RowH = 66f;
+
+        void Start()
+        {
+            _c = UiKit.Canvas("EndMatch", 20);
+            _c.GetComponent<CanvasScaler>().matchWidthOrHeight = 1f;
+            var root = (RectTransform)_c.transform;
+            _cg = _c.gameObject.AddComponent<CanvasGroup>();
+            UiKit.Image(UiKit.Stretch(root, "Dim"), new Color(0.02f, 0.02f, 0.02f, 0.88f), null, true);
+            UiKit.Image(UiKit.Stretch(root, "Vignette"), new Color(0.35f, 0f, 0f, 0.5f), UiKit.Radial);
+            _safe = UiKit.Stretch(root, "Safe");
+            _safe.gameObject.AddComponent<SafeAreaFit>();
+            var top = new Vector2(0.5f, 1);
+            _title = UiKit.Label(_safe, "Title", top, new Vector2(0, -60), new Vector2(1600, 190), "", 176, UiKit.Danger, TextAnchor.UpperCenter, false, UiKit.Display);
+            _sub = UiKit.Label(_safe, "Sub", top, new Vector2(0, -252), new Vector2(1400, 56), "", 44, UiKit.Paper, TextAnchor.UpperCenter, true);
+            _record = UiKit.Label(_safe, "Record", top, new Vector2(0, -318), new Vector2(1400, 40), "", 26, UiKit.Brass, TextAnchor.UpperCenter, false, UiKit.Mono);
+            _card = MenuKit.Card(_safe, "Table", top, new Vector2(0, -378), new Vector2(CardW, 120));
+            string[] heads = { Loc.Get("m_player"), Loc.Get("points"), Loc.Get("kills"), Loc.Get("headshots"), Loc.Get("revives"), Loc.Get("downs") };
+            for (int i = 0; i < heads.Length; i++)
+                MenuKit.Eyebrow(_card, "H" + i, new Vector2(0, 1), new Vector2(ColX[i], -26), i == 0 ? 400 : 160, heads[i], 18, i == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleLeft);
+            _restart = MenuKit.Primary(_safe, "Restart", new Vector2(0.5f, 0), new Vector2(-200, 60), new Vector2(380, 100), Loc.Get("restart"), () =>
+            {
+                LoadingScreen.Show(Maps.Current);
+                LoadingScreen.Watch();
+                GameStateManager.Instance?.HostRestart();
+            }, 42);
+            MenuKit.Small(_safe, "Menu", new Vector2(0.5f, 0), new Vector2(210, 60), new Vector2(380, 100), Loc.Get("to_lobby"), () => RelayManager.Instance?.ReturnToMenu(), 36);
+            _c.enabled = false;
+        }
+
+        void Update()
+        {
+            var gs = GameStateManager.Instance;
+            bool show = gs != null && gs.State.Value == GameState.MatchEnded;
+            if (show == _shown) return;
+            _shown = show;
+            _c.enabled = show;
+            if (!show) return;
+            if (Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            PauseMenu.Instance?.Close();
+            Fill(gs);
+        }
+
+        void Fill(GameStateManager gs)
+        {
+            bool win = gs.Result.Value == MatchResult.Victory;
+            int round = gs.Round.Value;
+            _title.text = UiKit.Up(Loc.Get(win ? "victory" : "defeat"));
+            _title.color = win ? UiKit.Brass : UiKit.Danger;
+            _sub.text = Loc.Format("survived", round);
+
+            // rekord (yerli oyunçunun xalı ilə)
+            var map = Maps.Current;
+            var me = PlayerStats.Local;
+            bool fresh = Records.Submit(map.Key, round, me != null ? me.Points.Value : 0);
+            var best = Records.Get(map.Key);
+            _record.text = fresh ? MenuKit.Spaced(Loc.Get("m_new_record")) : Loc.Format("m_best_fmt", best.Round, best.Points);
+            _record.color = fresh ? UiKit.Brass : UiKit.Mute;
+
+            // cədvəl (BO2: xala görə)
+            foreach (var r in _rows) if (r) Destroy(r);
+            _rows.Clear();
+            int i = 0;
+            foreach (var s in PlayerStats.All.OrderByDescending(s => s.Points.Value))
+            {
+                var ph = PlayerHealth.ForClient(s.OwnerClientId);
+                var ch = ph != null ? ph.Character : null;
+                var row = UiKit.At(_card, "Row" + i, new Vector2(0, 1), new Vector2(0, -62 - i * RowH), new Vector2(CardW, RowH - 6));
+                if (s.IsOwner) UiKit.Image(row, new Color(UiKit.Brass.r, UiKit.Brass.g, UiKit.Brass.b, 0.1f));
+                UiKit.Image(UiKit.Rect(row, "Bar", new Vector2(0, 0.1f), new Vector2(0, 0.9f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(6, 0)), ch != null ? ch.Color : UiKit.Paper);
+                string name = (ch != null ? ch.Name : "P" + (s.OwnerClientId + 1)) + (s.IsOwner ? "  ★" : "");
+                UiKit.Label(row, "N", new Vector2(0, 0.5f), new Vector2(ColX[0], 0), new Vector2(480, 50), name, 34, UiKit.Paper, TextAnchor.MiddleLeft, true);
+                int[] vals = { s.Points.Value, s.Kills.Value, s.Headshots.Value, s.Revives.Value, s.Downs.Value };
+                for (int k = 0; k < vals.Length; k++)
+                    UiKit.Label(row, "V" + k, new Vector2(0, 0.5f), new Vector2(ColX[k + 1], 0), new Vector2(160, 50), vals[k].ToString(), 34, k == 0 ? UiKit.Brass : UiKit.Paper, TextAnchor.MiddleLeft, false, UiKit.Mono);
+                _rows.Add(row.gameObject);
+                var cg = row.gameObject.AddComponent<CanvasGroup>(); cg.alpha = 0f;
+                var rr = row; var basePos = rr.anchoredPosition;
+                UiTween.Run(rr, 0.3f, p => { cg.alpha = p; rr.anchoredPosition = basePos + new Vector2(0, -12f * (1f - p)); }, null, 0.45f + i * 0.08f);
+                i++;
+            }
+            _card.sizeDelta = new Vector2(CardW, 74 + Mathf.Max(1, i) * RowH);
+
+            var nm = NetworkManager.Singleton;
+            if (_restart != null) _restart.gameObject.SetActive(nm != null && nm.IsServer);
+
+            // giriş animasiyası: başlıq "zərbə" ilə, qalanı sönükdən
+            _cg.alpha = 0f;
+            UiTween.Run(this, 0.35f, p => { if (_cg) _cg.alpha = p; });
+            var tr = _title.rectTransform;
+            UiTween.Run(tr, 0.5f, p => tr.localScale = Vector3.one * Mathf.Lerp(1.35f, 1f, p));
+            if (fresh) UiSound.Start();
+        }
+    }
+}

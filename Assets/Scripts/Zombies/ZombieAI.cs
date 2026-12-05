@@ -1,0 +1,443 @@
+// Baku Quarantine - zombi süni intellekti (BO2). Server avtoritetlidir; client-lərə NetworkTransform + vəziyyət dəyişənləri.
+//  - doğulma: yerdən qalxma (riser) və ya binanın içindən pəncərəyə gəlib taxtaları qoparıb içəri dırmaşma
+//  - sürət: yeriyən / qaçan / sprint (BO1/BO2 düsturu), partlayış ayaqları qopararsa sürünən
+//  - hədəf: ən yaxın canlı oyunçu, yaxında sirena varsa ona; uzaqda qalarsa oyunçulara yaxın yerdə yenidən doğulur
+//  - parçalanma: qol qopması, başın partlaması (ayarlarda azaldıla bilər), ayaqlar (sürünən)
+//  - görünüş: import olunan model (Resources/Characters/Zombies, Animator) və ya primitiv model prosedur animasiya ilə
+using System.Collections.Generic;
+using System.Linq;
+using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Player;
+using BakuQuarantine.World;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BakuQuarantine.Zombies
+{
+    public enum ZombiePhase : byte { Rising, ToWindow, Tearing, Climbing, Chasing, Dead, Locking }
+
+    [RequireComponent(typeof(NavMeshAgent))]
+    public class ZombieAI : NetworkBehaviour
+    {
+        public const byte LostArmL = 1, LostArmR = 2, LostHead = 4, LostLegs = 8;
+        public static readonly List<ZombieAI> Active = new List<ZombieAI>();
+
+        public bool IsBoss;
+
+        public readonly NetworkVariable<bool> Dead = new NetworkVariable<bool>(false);
+        public readonly NetworkVariable<ZombieGait> Gait = new NetworkVariable<ZombieGait>(ZombieGait.Walk);
+        public readonly NetworkVariable<ZombiePhase> Phase = new NetworkVariable<ZombiePhase>(ZombiePhase.Chasing);
+        public readonly NetworkVariable<byte> AttackCount = new NetworkVariable<byte>(0);
+        public readonly NetworkVariable<byte> Lost = new NetworkVariable<byte>(0);
+        public readonly NetworkVariable<byte> Variant = new NetworkVariable<byte>(0);
+        public readonly NetworkVariable<bool> Stunned = new NetworkVariable<bool>(false);
+        /// <summary>Boss: kaska hələ başdadır (başa atəşin yalnız 25%-i keçir).</summary>
+        public readonly NetworkVariable<bool> Helmet = new NetworkVariable<bool>(true);
+
+        public bool IsDead => Dead.Value;
+        public bool IsCrawler => Gait.Value == ZombieGait.Crawl;
+        public float Health => _hp;
+        public float MaxHealth => _maxHp;
+        public Vector3 AimPoint => transform.position + Vector3.up * (IsCrawler ? 0.35f : IsBoss ? 1.7f : 1.2f);
+        public BarricadeWindow Window => _window;
+
+        NavMeshAgent _agent;
+        ZombieVisual _vis;
+        Collider[] _colliders;
+        // server
+        float _hp, _maxHp, _repathAt, _attackAt, _deadAt, _stunUntil, _phaseUntil, _phaseStart, _farFor, _tearAt, _speedMul = 1f;
+        BarricadeWindow _window;
+        ZombieSpawner _spawner;
+        PlayerHealth _target;
+        Vector3 _climbFrom, _climbTo;
+        int _round;
+        // boss
+        float _helmetHp, _nextLockAt;
+        Interactable _lockTarget;
+
+        void Awake()
+        {
+            _agent = GetComponent<NavMeshAgent>();
+            _vis = GetComponent<ZombieVisual>();
+            _colliders = GetComponentsInChildren<Collider>(true);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            Active.Add(this);
+            _agent.enabled = false;
+            Dead.OnValueChanged += OnDeadChanged;
+            SetColliders(!Dead.Value);
+            if (_vis) _vis.ResetVisual();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            Active.Remove(this);
+            Dead.OnValueChanged -= OnDeadChanged;
+            if (_agent) _agent.enabled = false;
+        }
+
+        void OnDeadChanged(bool o, bool n)
+        {
+            SetColliders(!n);
+            if (!n && _vis) _vis.ResetVisual();
+        }
+
+        void SetColliders(bool on)
+        {
+            if (_vis != null) { _vis.SetHitboxes(on); return; }
+            foreach (var c in _colliders) if (c) c.enabled = on;
+        }
+
+        // ================================================================ server: başlanğıc
+        /// <summary>window != null: binanın içindən pəncərəyə gəlir; əks halda yerdən qalxır.</summary>
+        public void ServerScaleHealth(float k) { _maxHp *= k; _hp = _maxHp; }
+
+        public void ServerInit(ZombieSpawner spawner, int round, ZombieGait gait, BarricadeWindow window, bool keepHealth = false)
+        {
+            _spawner = spawner; _round = Mathf.Max(1, round);
+            Dead.Value = false; Stunned.Value = false;
+            if (!keepHealth)
+            {
+                _maxHp = IsBoss ? BossHealth(_round) : GameConfig.ZombieHealth(_round);
+                _hp = _maxHp;
+                Lost.Value = 0;
+                Variant.Value = (byte)Random.Range(0, 8);
+            }
+            Gait.Value = IsBoss ? ZombieGait.Run : gait;
+            if (IsBoss && !keepHealth)
+            {
+                _helmetHp = _maxHp * GameConfig.BossHelmetFrac;
+                Helmet.Value = true;
+                _lockTarget = null;
+                _nextLockAt = Time.time + 10f;
+            }
+            _speedMul = Random.Range(0.92f, 1.08f);
+            _deadAt = 0; _attackAt = Time.time + 0.6f; _farFor = 0f; _stunUntil = 0f;
+            _window = window;
+            if (window != null && window.Outside != null)
+            {
+                _agent.enabled = false;
+                transform.position = window.Outside.position;
+                Phase.Value = ZombiePhase.ToWindow;
+                _tearAt = 0f;
+            }
+            else
+            {
+                Phase.Value = ZombiePhase.Rising;
+                _phaseStart = Time.time; _phaseUntil = Time.time + (IsBoss ? 2.0f : 1.4f);
+                EnableAgentAt(transform.position);
+                if (_agent.isOnNavMesh) _agent.isStopped = true;
+            }
+            ApplySpeed();
+        }
+
+        public static float BossHealth(int round) => GameConfig.ZombieHealth(round) * 14f + 3000f;
+
+        void EnableAgentAt(Vector3 p)
+        {
+            if (NavMesh.SamplePosition(p, out var hit, 4f, NavMesh.AllAreas)) p = hit.position;
+            transform.position = p;
+            _agent.enabled = true;
+            if (_agent.isOnNavMesh) _agent.Warp(p);
+            _agent.acceleration = 24f; _agent.angularSpeed = 600f; _agent.autoBraking = false;
+            _agent.stoppingDistance = GameConfig.ZombieAttackRange * 0.75f;
+        }
+
+        void ApplySpeed()
+        {
+            float s = IsBoss ? GameConfig.BossSpeed : GameConfig.GaitSpeed(Gait.Value) * _speedMul;
+            if (_agent) _agent.speed = s;
+            if (_agent) _agent.height = IsCrawler ? 0.7f : IsBoss ? 2.6f : 1.8f;
+        }
+
+        // ================================================================ server: zərər
+        public bool ServerDamage(float dmg, ulong attacker, HitZone zone, DamageKind kind)
+        {
+            if (!IsServer || Dead.Value) return false;
+            if (IsBoss)
+            {
+                bool ballistic = kind == DamageKind.Bullet || kind == DamageKind.Melee;
+                if (zone == HitZone.Head && Helmet.Value && ballistic)
+                {
+                    // kaska: zərərin çoxunu udur, sınanda baş açılır
+                    _helmetHp -= dmg;
+                    dmg *= GameConfig.BossHelmetPassThrough;
+                    if (_helmetHp <= 0f) Helmet.Value = false;
+                }
+                else if (zone != HitZone.Head && kind == DamageKind.Bullet) dmg *= GameConfig.BossBodyArmor;   // gövdə zirehi
+            }
+            _hp -= dmg;
+            if (_hp > 0f)
+            {
+                // qol qopması (yalnız görünüş; ayar client-də yoxlanır)
+                if (zone == HitZone.Arm && dmg >= _maxHp * 0.25f && (Lost.Value & (LostArmL | LostArmR)) != (LostArmL | LostArmR))
+                    Lost.Value |= (Lost.Value & LostArmL) == 0 && Random.value < 0.5f ? LostArmL : (Lost.Value & LostArmR) == 0 ? LostArmR : LostArmL;
+                return false;
+            }
+            Dead.Value = true;
+            Phase.Value = ZombiePhase.Dead;
+            if (zone == HitZone.Head && (kind == DamageKind.Bullet || kind == DamageKind.Melee) && Random.value < 0.5f) Lost.Value |= LostHead;
+            _deadAt = Time.time;
+            if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
+            GameStateManager.Instance?.OnZombieKilled(this, attacker, zone, kind);
+            return true;
+        }
+
+        /// <summary>BO2: partlayış ayaqları qopara bilər (zombi sürünən olur).</summary>
+        public void ServerTryCrawler(float dmg)
+        {
+            if (!IsServer || Dead.Value || IsBoss || IsCrawler) return;
+            if (dmg < (_hp + dmg) * GameConfig.CrawlerDamageFrac || Random.value > GameConfig.CrawlerChance) return;
+            Gait.Value = ZombieGait.Crawl;
+            Lost.Value |= LostLegs;
+            ApplySpeed();
+        }
+
+        public void ServerStun(float t)
+        {
+            if (!IsServer || Dead.Value || IsBoss) return;
+            _stunUntil = Mathf.Max(_stunUntil, Time.time + t);
+            Stunned.Value = true;
+        }
+
+        /// <summary>Uzaqda qalan zombi oyunçulara yaxın yerdə yenidən doğulur (canını saxlayır).</summary>
+        public void ServerRelocate(Vector3 pos, BarricadeWindow window)
+        {
+            if (_agent.enabled) _agent.enabled = false;
+            transform.position = pos;
+            ServerInit(_spawner, _round, Gait.Value, window, true);
+        }
+
+        // ================================================================ server: davranış
+        void ServerTick()
+        {
+            if (Dead.Value)
+            {
+                if (Time.time - _deadAt > 2.4f) NetworkObject.Despawn(true);      // hovuz handler qaytarır
+                return;
+            }
+            bool stunned = Time.time < _stunUntil;
+            if (Stunned.Value != stunned) Stunned.Value = stunned;
+
+            switch (Phase.Value)
+            {
+                case ZombiePhase.Rising:
+                    if (Time.time >= _phaseUntil)
+                    {
+                        Phase.Value = ZombiePhase.Chasing;
+                        if (_agent.isOnNavMesh) _agent.isStopped = false;
+                    }
+                    return;
+
+                case ZombiePhase.ToWindow:
+                {
+                    if (_window == null) { StartChase(transform.position); return; }
+                    var dst = _window.Outside.position;
+                    var to = dst - transform.position; to.y = 0f;
+                    if (to.magnitude < 0.25f || _window.Outside == null)
+                    {
+                        Phase.Value = ZombiePhase.Tearing;
+                        _tearAt = Time.time + GameConfig.BoardTearTime;
+                    }
+                    else transform.position = Vector3.MoveTowards(transform.position, dst, GameConfig.GaitSpeed(Gait.Value) * Time.deltaTime);
+                    FaceTowards(_window.transform.position);
+                    return;
+                }
+
+                case ZombiePhase.Tearing:
+                {
+                    if (_window == null) { StartChase(transform.position); return; }
+                    FaceTowards(_window.Inside.position);
+                    if (stunned) return;
+                    // pəncərədən yaxında duran oyunçunu vurur (BO2)
+                    if (Time.time >= _attackAt)
+                    {
+                        foreach (var p in PlayerHealth.All)
+                        {
+                            if (!p.IsAlive) continue;
+                            if (Vector3.Distance(p.transform.position, _window.transform.position) < 1.3f)
+                            {
+                                _attackAt = Time.time + GameConfig.ZombieAttackCooldown;
+                                AttackCount.Value++;
+                                p.ServerDamage(GameConfig.ZombieHitDamage);
+                                break;
+                            }
+                        }
+                    }
+                    var ws = WorldState.Instance;
+                    int boards = ws != null ? ws.BoardsAt(_window.Index) : 0;
+                    if (boards <= 0)
+                    {
+                        Phase.Value = ZombiePhase.Climbing;
+                        _climbFrom = transform.position; _climbTo = _window.Inside.position;
+                        _phaseStart = Time.time; _phaseUntil = Time.time + (Gait.Value == ZombieGait.Sprint ? 0.8f : 1.3f);
+                    }
+                    else if (Time.time >= _tearAt)
+                    {
+                        _tearAt = Time.time + GameConfig.BoardTearTime;
+                        ws.ServerTearBoard(_window.Index);
+                        AttackCount.Value++;
+                    }
+                    return;
+                }
+
+                case ZombiePhase.Climbing:
+                {
+                    float t = Mathf.Clamp01((Time.time - _phaseStart) / Mathf.Max(0.1f, _phaseUntil - _phaseStart));
+                    var p = Vector3.Lerp(_climbFrom, _climbTo, t);
+                    p.y += Mathf.Sin(t * Mathf.PI) * 0.6f;
+                    transform.position = p;
+                    FaceTowards(_climbTo + (_climbTo - _climbFrom));
+                    if (t >= 1f) StartChase(_climbTo);
+                    return;
+                }
+            }
+
+            // ---- təqib
+            if (!_agent.enabled || !_agent.isOnNavMesh) { EnableAgentAt(transform.position); return; }
+            if (IsBoss) { BossTick(); return; }
+            if (stunned) { _agent.isStopped = true; return; }
+            _agent.isStopped = false;
+            if (Time.time >= _repathAt)
+            {
+                _repathAt = Time.time + 0.3f;
+                var decoy = Throwable.NearestDecoy(transform.position);
+                var focus = _spawner != null ? _spawner.FocusTarget : null;
+                _target = NearestPlayer();
+                Vector3 dest;
+                if (decoy != null) dest = decoy.transform.position;
+                else if (focus != null && (GetInstanceID() & 1) == 0 && (_target == null || Vector3.Distance(_target.transform.position, focus.position) > 6f)) dest = focus.position;
+                else dest = _target != null ? _target.transform.position : transform.position;
+                _agent.SetDestination(dest);
+                ApplySpeed();
+                UpdateRelocation();
+            }
+            if (_target == null) return;
+            var tp = _target.transform.position;
+            var dir = tp - transform.position; dir.y = 0;
+            float dist = dir.magnitude;
+            if (dist < 3f) FaceTowards(tp);
+            float range = GameConfig.ZombieAttackRange * (IsBoss ? 1.5f : IsCrawler ? 0.8f : 1f);
+            if (dist <= range && Mathf.Abs(tp.y - transform.position.y) < 1.8f && Time.time >= _attackAt)
+            {
+                _attackAt = Time.time + GameConfig.ZombieAttackCooldown * (IsBoss ? 1.4f : 1f);
+                AttackCount.Value++;
+                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHitDamage);
+            }
+        }
+
+        void BossSlam()
+        {
+            var at = transform.position + transform.forward;
+            foreach (var p in PlayerHealth.All)
+                if (p.IsAlive && Vector3.Distance(p.transform.position, at) < GameConfig.BossSlamRadius)
+                    p.ServerDamage(GameConfig.BossSlamDamage);
+            GameStateManager.Instance?.ExplosionFxRpc(at, GameConfig.BossSlamRadius, (byte)DamageKind.Generic);
+        }
+
+        /// <summary>Qala Keşikçisi: yaxında oyunçu varsa ona hücum edir, yoxdursa ən yaxın işləyən
+        /// içki maşınını / sandığı / gücləndiricini kilidləməyə gedir (BO2 Mob of the Dead-dəki boss kimi).</summary>
+        void BossTick()
+        {
+            var ws = WorldState.Instance;
+            if (Phase.Value == ZombiePhase.Locking)
+            {
+                if (_agent.isOnNavMesh) _agent.isStopped = true;
+                if (_lockTarget != null) FaceTowards(_lockTarget.transform.position);
+                if (Time.time < _phaseUntil) return;
+                if (_lockTarget != null && ws != null && ws.ServerLock(_lockTarget))
+                    GameStateManager.Instance?.ExplosionFxRpc(_lockTarget.transform.position + Vector3.up * 0.5f, 2.2f, (byte)DamageKind.Fire);
+                _lockTarget = null;
+                _nextLockAt = Time.time + GameConfig.BossLockCooldown;
+                Phase.Value = ZombiePhase.Chasing;
+                if (_agent.isOnNavMesh) _agent.isStopped = false;
+                return;
+            }
+            _agent.isStopped = false;
+            if (Time.time >= _repathAt)
+            {
+                _repathAt = Time.time + 0.3f;
+                _target = NearestPlayer();
+                float pd = _target != null ? Vector3.Distance(_target.transform.position, transform.position) : float.MaxValue;
+                if (pd < GameConfig.BossAggroRange) _lockTarget = null;
+                else if (_lockTarget == null && Time.time >= _nextLockAt && ws != null) _lockTarget = ws.NearestLockTarget(transform.position, 70f);
+                if (_lockTarget != null && (_lockTarget.IsLocked || !_lockTarget.BossTargetable(ws))) _lockTarget = null;
+                Vector3 dest = _lockTarget != null ? _lockTarget.transform.position : _target != null ? _target.transform.position : transform.position;
+                _agent.SetDestination(dest);
+                ApplySpeed();
+            }
+            if (_lockTarget != null)
+            {
+                var d = _lockTarget.transform.position - transform.position; d.y = 0f;
+                if (d.magnitude <= GameConfig.BossLockReach)
+                {
+                    Phase.Value = ZombiePhase.Locking;
+                    _phaseUntil = Time.time + GameConfig.BossLockTime;
+                    AttackCount.Value++;
+                }
+                return;
+            }
+            if (_target == null) return;
+            var tp = _target.transform.position;
+            var dir = tp - transform.position; dir.y = 0;
+            float dist = dir.magnitude;
+            if (dist < 4f) FaceTowards(tp);
+            if (dist <= GameConfig.ZombieAttackRange * 1.5f && Mathf.Abs(tp.y - transform.position.y) < 2f && Time.time >= _attackAt)
+            {
+                _attackAt = Time.time + GameConfig.ZombieAttackCooldown * 1.4f;
+                AttackCount.Value++;
+                BossSlam();
+            }
+        }
+
+        /// <summary>Test: bossu dərhal ən yaxın kilidlənə bilən obyektə göndərir (server).</summary>
+        public void ServerForceLockRun() { if (IsServer && IsBoss) _nextLockAt = 0f; }
+
+        void StartChase(Vector3 at)
+        {
+            Phase.Value = ZombiePhase.Chasing;
+            EnableAgentAt(at);
+            _window = null;
+        }
+
+        PlayerHealth NearestPlayer()
+        {
+            PlayerHealth best = null; float bd = float.MaxValue;
+            foreach (var p in PlayerHealth.All)
+            {
+                if (!p.IsAlive) continue;
+                float d = (p.transform.position - transform.position).sqrMagnitude;
+                if (d < bd) { bd = d; best = p; }
+            }
+            return best;
+        }
+
+        void UpdateRelocation()
+        {
+            if (IsBoss || _spawner == null) return;
+            float minD = float.MaxValue;
+            foreach (var p in PlayerHealth.All) if (p.IsAlive) minD = Mathf.Min(minD, Vector3.Distance(p.transform.position, transform.position));
+            if (minD > GameConfig.ZombieRelocateDistance) _farFor += 0.3f; else _farFor = 0f;
+            if (_farFor > GameConfig.ZombieRelocateTime) { _farFor = 0f; _spawner.Relocate(this); }
+        }
+
+        void FaceTowards(Vector3 p)
+        {
+            var d = p - transform.position; d.y = 0;
+            if (d.sqrMagnitude > 0.001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), Time.deltaTime * 8f);
+        }
+
+        // ================================================================ hamı: animasiya, səs
+        void Update()
+        {
+            if (!IsSpawned) return;
+            if (IsServer) ServerTick();
+            if (_vis) _vis.Tick(this);
+        }
+    }
+}
