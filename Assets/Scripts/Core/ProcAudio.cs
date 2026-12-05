@@ -74,6 +74,20 @@ namespace BakuQuarantine.Core
             return (Mathf.Sin(2 * Mathf.PI * f * t) + r * 0.15f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.22f)) * 0.55f;
         });
 
+        /// <summary>Taxta qopması: quru çatlama (rezonans tonları + xırıltı).</summary>
+        public static AudioClip WoodCrack() => Make("wood", 0.45f, (t, r) =>
+        {
+            float env = Mathf.Exp(-t * 9f);
+            float crackle = r * (Mathf.PerlinNoise(t * 400f, 0.7f) > 0.62f ? 1f : 0.25f);
+            return (crackle * 0.55f + Mathf.Sin(2 * Mathf.PI * 190 * t) * 0.25f + Mathf.Sin(2 * Mathf.PI * 430 * t) * 0.18f + Mathf.Sin(2 * Mathf.PI * 970 * t) * 0.1f) * env;
+        });
+        /// <summary>Taxta yerinə oturur: boğuq zərbə + mismar döyülməsi.</summary>
+        public static AudioClip BoardSlam() => Make("slam", 0.5f, (t, r) =>
+            Mathf.Sin(2 * Mathf.PI * 95 * t) * Mathf.Exp(-t * 18f) * 0.7f + r * 0.35f * Mathf.Exp(-t * 40f)
+            + (t > 0.18f ? Mathf.Sin(2 * Mathf.PI * 1250 * (t - 0.18f)) * Mathf.Exp(-(t - 0.18f) * 35f) * 0.25f + r * 0.15f * Mathf.Exp(-(t - 0.18f) * 60f) : 0f));
+        /// <summary>Zombi yerdən çıxır: torpaq tökülməsi + boğuq gurultu.</summary>
+        public static AudioClip DirtBurst() => Make("dirt", 0.9f, (t, r) =>
+            r * 0.5f * Mathf.Exp(-t * 4f) * (0.5f + 0.5f * Mathf.PerlinNoise(t * 60f, 0.3f)) + Mathf.Sin(2 * Mathf.PI * 55 * t) * 0.35f * Mathf.Exp(-t * 5f));
         /// <summary>Atılan bıçaq: yay zərbəsi (boğuq tıqqıltı + metal cingilti).</summary>
         public static AudioClip BladeLaunch() => Make("blade", 0.3f, (t, r) =>
             Mathf.Sin(2 * Mathf.PI * 170 * t) * Mathf.Exp(-t * 32) * 0.6f + r * 0.3f * Mathf.Exp(-t * 70) + Mathf.Sin(2 * Mathf.PI * 1450 * t) * Mathf.Exp(-t * 16) * 0.14f);
@@ -162,7 +176,7 @@ namespace BakuQuarantine.Core
             EnsurePool();
             foreach (WeaponClass wc in System.Enum.GetValues(typeof(WeaponClass))) Gunshot(wc);
             for (int v = 0; v < 3; v++) Groan(v);
-            Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli(); Fuse(); BladeLaunch();
+            Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli(); Fuse(); BladeLaunch(); WoodCrack(); BoardSlam(); DirtBurst();
             UiMove(); UiSelect(); UiBack();
         }
     }

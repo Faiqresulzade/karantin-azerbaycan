@@ -2,6 +2,7 @@
 // oyunçu saxlayaraq bərpa edir (taxta başına +10, raund limiti BO2-dəki kimi; Sürət İçkisi 2× sürətli).
 using System.Collections.Generic;
 using BakuQuarantine.Core;
+using BakuQuarantine.Zombies;
 using UnityEngine;
 
 namespace BakuQuarantine.World
@@ -17,8 +18,12 @@ namespace BakuQuarantine.World
         public static List<BarricadeWindow> All => SceneRegistry.Get<BarricadeWindow>(w => w.Index);
 
         Vector3[] _boardHome;
+        Quaternion[] _boardRot;
         int _shown = -1;
         readonly float[] _anim = new float[GameConfig.BoardsPerWindow];
+        readonly bool[] _slam = new bool[GameConfig.BoardsPerWindow];
+        float _rattleCheck; bool _rattle;
+        static readonly Queue<float> _debrisUntil = new Queue<float>();
 
         public override bool Repeating => true;
         public override bool Silent => true;
@@ -39,7 +44,8 @@ namespace BakuQuarantine.World
         void Awake()
         {
             _boardHome = new Vector3[Boards.Length];
-            for (int i = 0; i < Boards.Length; i++) if (Boards[i]) _boardHome[i] = Boards[i].localPosition;
+            _boardRot = new Quaternion[Boards.Length];
+            for (int i = 0; i < Boards.Length; i++) if (Boards[i]) { _boardHome[i] = Boards[i].localPosition; _boardRot[i] = Boards[i].localRotation; }
         }
 
         void Update()
@@ -49,10 +55,24 @@ namespace BakuQuarantine.World
             {
                 if (_shown >= 0)
                 {
-                    if (n > _shown) for (int i = _shown; i < n && i < _anim.Length; i++) _anim[i] = 1f;           // bərpa: taxta uçub gəlir
-                    else ProcAudio.PlayAt(ProcAudio.Swipe(), transform.position, 0.6f, 25f);                     // qoparıldı
+                    if (n > _shown) { for (int i = _shown; i < n && i < _anim.Length; i++) { _anim[i] = 1f; _slam[i] = true; } }   // bərpa: taxta yerdən uçub gəlir
+                    else
+                    {
+                        // qoparıldı: quru çatlama, taxta zombinin tərəfinə (binaya) atılır
+                        ProcAudio.PlayAt(ProcAudio.WoodCrack(), transform.position + Vector3.up * 1.1f, 0.9f, 28f);
+                        for (int i = n; i < _shown && i < Boards.Length; i++) TearDebris(Boards[i]);
+                    }
                 }
                 _shown = n;
+            }
+            // zombi pəncərədə taxtanı dartırsa üst taxta titrəyir (yoxlama saniyədə 4 dəfə)
+            if (Time.time >= _rattleCheck)
+            {
+                _rattleCheck = Time.time + 0.25f;
+                _rattle = false;
+                if (Outside != null && n > 0)
+                    foreach (var z in ZombieAI.Active)
+                        if (z != null && z.Phase.Value == ZombiePhase.Tearing && (z.transform.position - Outside.position).sqrMagnitude < 1.5f) { _rattle = true; break; }
             }
             for (int i = 0; i < Boards.Length; i++)
             {
@@ -61,9 +81,39 @@ namespace BakuQuarantine.World
                 bool on = i < n;
                 if (b.gameObject.activeSelf != on) b.gameObject.SetActive(on);
                 if (!on || i >= _anim.Length) continue;
-                _anim[i] = Mathf.MoveTowards(_anim[i], 0f, Time.deltaTime * 4f);
-                b.localPosition = _boardHome[i] + new Vector3(0, 0, 1.2f) * _anim[i];
+                _anim[i] = Mathf.MoveTowards(_anim[i], 0f, Time.deltaTime * 3.2f);
+                float e = _anim[i] * _anim[i];                       // sürətlə gəlir, yumşaq oturur
+                var rot = _boardRot[i] * Quaternion.Euler(70f * e, 0f, 25f * e);
+                if (_rattle && i == n - 1) rot *= Quaternion.Euler(Random.Range(-3f, 3f), 0f, Random.Range(-4f, 4f));
+                b.localPosition = _boardHome[i] + new Vector3(0, -0.9f, 0.9f) * e;
+                b.localRotation = rot;
+                if (_slam[i] && _anim[i] <= 0f)
+                {
+                    _slam[i] = false;
+                    ProcAudio.PlayAt(ProcAudio.BoardSlam(), b.position, 0.8f, 22f);
+                    BakuQuarantine.Gameplay.Vfx.Spawn("Dust", b.position, Quaternion.LookRotation(transform.forward), 1.0f, 0.6f, 0.05f);
+                }
             }
+        }
+
+        /// <summary>Qoparılan taxtanın surəti fizika ilə binaya tərəf uçur (2.2 s), toz qalxır; eyni anda ən çox 10.</summary>
+        void TearDebris(Transform b)
+        {
+            if (b == null) return;
+            while (_debrisUntil.Count > 0 && _debrisUntil.Peek() < Time.time) _debrisUntil.Dequeue();
+            var cam = Camera.main;
+            if (_debrisUntil.Count >= 10 || (cam != null && (cam.transform.position - b.position).sqrMagnitude > 40f * 40f)) return;
+            var go = Instantiate(b.gameObject, b.position, b.rotation);
+            go.name = "BoardDebris"; go.SetActive(true);
+            go.transform.localScale = b.lossyScale;
+            go.layer = Layers.IgnoreRaycast;
+            if (!go.TryGetComponent<Collider>(out _)) go.AddComponent<BoxCollider>();
+            var rb = go.AddComponent<Rigidbody>(); rb.mass = 2f;
+            rb.linearVelocity = -transform.forward * Random.Range(2f, 3.5f) + Vector3.up * Random.Range(1f, 2.5f) + transform.right * Random.Range(-1.5f, 1.5f);
+            rb.angularVelocity = Random.insideUnitSphere * 9f;
+            BakuQuarantine.Gameplay.Vfx.Spawn("Dust", b.position, Quaternion.LookRotation(-transform.forward), 1.2f, 0.8f, 0.05f);
+            _debrisUntil.Enqueue(Time.time + 2.2f);
+            Destroy(go, 2.2f);
         }
     }
 }

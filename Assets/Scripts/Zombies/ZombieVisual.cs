@@ -484,6 +484,40 @@ namespace BakuQuarantine.Zombies
         public void StartRise()
         {
             if (_visual) _visual.localPosition = new Vector3(0, -1.7f, 0);
+            RiseDirt();
+        }
+
+        static Material _dirtMat;
+        /// <summary>BO2: zombi yerdən çıxanda torpaq partlayışı - toz, uçan torpaq parçaları, gurultu (kameraya 35 m-dən yaxın).
+        /// Parçalar ət parçaları ilə eyni limitdən istifadə edir (eyni anda ≤24 fizika obyekti).</summary>
+        void RiseDirt()
+        {
+            var cam = Camera.main;
+            var pos = transform.position;
+            if (cam == null || (cam.transform.position - pos).sqrMagnitude > 35f * 35f) return;
+            BakuQuarantine.Gameplay.Vfx.Spawn("Dust", pos + Vector3.up * 0.05f, Quaternion.LookRotation(Vector3.up), 2.2f, 2.4f, 0.05f);
+            ProcAudio.PlayAt(ProcAudio.DirtBurst(), pos, 0.9f, 22f);
+            if (_dirtMat == null)
+            {
+                var b = Resources.Load<Material>("FX/M_Base");
+                if (b != null) { _dirtMat = new Material(b); _dirtMat.SetColor("_BaseColor", new Color(0.2f, 0.16f, 0.12f)); _dirtMat.SetFloat("_Smoothness", 0.05f); }
+            }
+            for (int i = 0; i < 5 && _gibCount < 24; i++)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "Dirt"; go.layer = Layers.IgnoreRaycast;
+                go.transform.SetPositionAndRotation(pos + new Vector3(Random.Range(-0.35f, 0.35f), 0.08f, Random.Range(-0.35f, 0.35f)), Random.rotation);
+                go.transform.localScale = Vector3.one * Random.Range(0.05f, 0.12f);
+                var mr = go.GetComponent<MeshRenderer>();
+                if (_dirtMat != null) mr.sharedMaterial = _dirtMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var rb = go.AddComponent<Rigidbody>(); rb.mass = 0.5f;
+                rb.linearVelocity = new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(2.5f, 4.5f), Random.Range(-1.2f, 1.2f));
+                rb.angularVelocity = Random.insideUnitSphere * 8f;
+                _gibCount++;
+                Destroy(go, 1.6f);
+                GibCountdown();
+            }
         }
     }
 }
