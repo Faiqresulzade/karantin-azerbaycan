@@ -45,6 +45,9 @@ namespace BakuQuarantine.EditorGame
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             Errors.Clear(); Fails.Clear(); _step = 0;
+            // redaktorda shader variantları ilk istifadədə asinxron tərtib olunur və o vaxt bənövşəyi/boş görünür
+            // (cihazda variantlar build-də hazırdır). Videoda yalançı bənövşəyi kvadratlar olmasın: sinxron tərtib.
+            if (Video) ShaderUtil.allowAsyncCompilation = false;
             var vfxSeen = new HashSet<string>();
             Vfx.SpawnHook = (k, go) =>
             {
