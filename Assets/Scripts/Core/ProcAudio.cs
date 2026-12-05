@@ -51,6 +51,14 @@ namespace BakuQuarantine.Core
             return (Mathf.Sin(2 * Mathf.PI * f * t) * 0.6f + Mathf.Sin(2 * Mathf.PI * f * 2.02f * t) * 0.25f + r * 0.15f) * env * 0.5f;
         });
 
+        /// <summary>Ürək döyüntüsü (lub-dub): aşağı tezlikli iki zərbə - can azalanda HUD çalır.</summary>
+        public static AudioClip Heartbeat() => Make("heart", 0.7f, (t, r) =>
+        {
+            float a = Mathf.Exp(-Mathf.Max(0f, t) * 28f) * (t >= 0f ? 1f : 0f);
+            float b = t > 0.22f ? Mathf.Exp(-(t - 0.22f) * 32f) * 0.75f : 0f;
+            return (Mathf.Sin(2 * Mathf.PI * 52f * t) + Mathf.Sin(2 * Mathf.PI * 78f * t) * 0.4f) * (a + b) * 0.9f;
+        });
+
         public static AudioClip Hitmarker() => Make("hit", 0.06f, (t, r) => Mathf.Sin(2 * Mathf.PI * 2400 * t) * Mathf.Exp(-t * 60) * 0.5f);
         public static AudioClip Purchase() => Make("buy", 0.5f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 880 * t) + Mathf.Sin(2 * Mathf.PI * 1320 * t)) * 0.25f * Mathf.Exp(-t * 6));
         public static AudioClip Denied() => Make("deny", 0.25f, (t, r) => Mathf.Sign(Mathf.Sin(2 * Mathf.PI * 140 * t)) * 0.25f * Mathf.Exp(-t * 8));
@@ -133,7 +141,7 @@ namespace BakuQuarantine.Core
             EnsurePool();
             foreach (WeaponClass wc in System.Enum.GetValues(typeof(WeaponClass))) Gunshot(wc);
             for (int v = 0; v < 3; v++) Groan(v);
-            Siren(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli();
+            Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli();
             UiMove(); UiSelect(); UiBack();
         }
     }

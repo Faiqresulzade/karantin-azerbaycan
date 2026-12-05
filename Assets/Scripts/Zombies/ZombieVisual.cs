@@ -33,6 +33,7 @@ namespace BakuQuarantine.Zombies
         void Awake()
         {
             _audio = GetComponent<AudioSource>();
+            if (_audio != null) { _audio.maxDistance = 42f; _audio.minDistance = 2f; _audio.spread = 60f; }   // BO2: sürü uzaqdan eşidilir
             _visual = transform.Find("Visual");
             if (_visual)
             {
@@ -103,6 +104,21 @@ namespace BakuQuarantine.Zombies
         }
 
         ZombiePhase _lastPhase = ZombiePhase.Dead;
+        float _flinch, _hurtAt, _stepAt; Vector3 _flinchDir; bool _screamed;
+
+        /// <summary>Atan oyunçunun öz ekranında: güllə bu zombiyə dəydi (səs + səndələmə). Server zərəri ayrıca hesablayır.</summary>
+        public void OnLocalHit(bool head, Vector3 point, Vector3 dir)
+        {
+            var flesh = ArtLibrary.RandomSound(head ? "Zombies/Gore" : "Zombies/Flesh") ?? ArtLibrary.RandomSound("Zombies/Flesh");
+            if (flesh != null) ProcAudio.PlayAt(flesh, point, head ? 1f : 0.8f, 25f);
+            if (Time.time >= _hurtAt && Random.value < (head ? 0.7f : 0.45f))
+            {
+                _hurtAt = Time.time + 0.9f;
+                PlayOneShot("Zombies/Hurt", null, 0.85f);
+            }
+            _flinch = Mathf.Min(1f, _flinch + (head ? 0.9f : 0.55f));
+            dir.y = 0f; _flinchDir = dir.sqrMagnitude > 0.001f ? dir.normalized : -transform.forward;
+        }
 
         public void Tick(ZombieAI z)
         {
@@ -110,7 +126,14 @@ namespace BakuQuarantine.Zombies
             if (z.IsBoss) UpdateHelmet(z);
             if (z.Phase.Value != _lastPhase)
             {
-                if (z.Phase.Value == ZombiePhase.Rising) StartRise();
+                if (z.Phase.Value == ZombiePhase.Rising) { StartRise(); _screamed = false; }
+                // qaçan zombi hücuma keçəndə qışqırır (BO2: sprinter-in ilk nərəsi)
+                if (z.Phase.Value == ZombiePhase.Chasing && !_screamed && (z.Gait.Value == ZombieGait.Run || z.Gait.Value == ZombieGait.Sprint) && _audio)
+                {
+                    _screamed = true; _groanAt = Time.time + Random.Range(2f, 4f);
+                    _audio.pitch = Random.Range(0.9f, 1.1f);
+                    PlayOneShot("Zombies/Sprint", ProcAudio.Groan(1), 1f);
+                }
                 if (z.Phase.Value == ZombiePhase.Dead && _lastPhase != ZombiePhase.Dead && _audio)
                 {
                     _audio.pitch = z.IsBoss ? 0.6f : Random.Range(0.9f, 1.1f);
@@ -140,6 +163,15 @@ namespace BakuQuarantine.Zombies
                 PlayOneShot(set, ProcAudio.Groan(Random.Range(0, 3)), 0.8f);
             }
             ApplyGore(z);
+            // addım səsləri (yaxındakı zombilər): sürətə görə ritm; sürünən zombi sürünmə səsi
+            if (_audio && !z.IsDead && _smoothSpeed > 0.35f && Time.time >= _stepAt)
+            {
+                _stepAt = Time.time + Mathf.Clamp(0.62f / Mathf.Sqrt(_smoothSpeed), 0.24f, 0.85f) * (z.IsCrawler ? 2.2f : 1f);
+                var lis = Camera.main;
+                if (lis == null || (lis.transform.position - transform.position).sqrMagnitude < 20f * 20f)
+                    PlayOneShot(z.IsCrawler ? "Zombies/Crawl" : "Zombies/Footstep", null, z.IsCrawler ? 0.5f : 0.32f);
+            }
+            _flinch = Mathf.MoveTowards(_flinch, 0f, Time.deltaTime * 5f);
             if (_anim)
             {
                 // yerdən qalxma: model -1.7 m-dən yuxarı çıxır (əvvəl import olunmuş modeldə yerin altında qalırdı)
@@ -147,7 +179,14 @@ namespace BakuQuarantine.Zombies
                 {
                     bool rising = z.Phase.Value == ZombiePhase.Rising;
                     _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * (rising ? 1.5f : 8f));
-                    if (_visual.localRotation != Quaternion.identity) _visual.localRotation = Quaternion.identity;
+                    // zərbədən səndələmə: model güllə istiqamətində bir az itələnir və arxaya əyilir
+                    if (_flinch > 0.001f)
+                    {
+                        float f = _flinch * _flinch;
+                        _visual.position += _flinchDir * (0.12f * f);
+                        _visual.localRotation = Quaternion.Euler(-14f * f, 0f, 0f);
+                    }
+                    else if (_visual.localRotation != Quaternion.identity) _visual.localRotation = Quaternion.identity;
                 }
                 if (_hasAnimSpeed)
                 {

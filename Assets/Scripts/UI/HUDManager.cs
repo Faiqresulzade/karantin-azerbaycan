@@ -183,7 +183,7 @@ namespace BakuQuarantine.UI
         int _lastPoints = int.MinValue, _lastClip = -1, _lastReserve = -1, _lastWeaponId = int.MinValue, _lastLethal = -1, _lastTactical = -1;
         int _lastPerkMask = -1, _lastWhos = -1, _lastTimer = -1;
         bool _lastUpg, _lastCross = true, _lastHitOn, _lastHitLethal;
-        float _lastSpread = -1f, _lastVignette = -1f, _teamAt;
+        float _lastSpread = -1f, _lastVignette = -1f, _teamAt, _heartAt;
         Color _lastCrossCol;
         string _lastReload = null, _lastPrompt = null, _lastSubtitle = null;
         readonly int[] _lastPowerSec = new int[PowerUps.Count];
@@ -314,6 +314,17 @@ namespace BakuQuarantine.UI
             float hpFrac = h.MaxHp.Value > 0 ? h.Hp.Value / h.MaxHp.Value : 1f;
             float vig = h.IsAlive ? Mathf.Clamp01((0.75f - hpFrac) * 1.6f) : 0.8f;
             if (Mathf.Abs(vig - _lastVignette) > 0.004f) { _lastVignette = vig; _vignette.color = new Color(0.6f, 0, 0, vig); }
+            // ürək döyüntüsü: can azaldıqca sürətlənir və gurlaşır; yıxılanda yavaş və ağır
+            if ((h.IsAlive && hpFrac < 0.45f) || h.IsDowned)
+            {
+                if (Time.time >= _heartAt)
+                {
+                    float k = h.IsDowned ? 1f : Mathf.InverseLerp(0.45f, 0.12f, hpFrac);
+                    _heartAt = Time.time + Mathf.Lerp(1.05f, 0.6f, k) * (h.IsDowned ? 1.35f : 1f);
+                    ProcAudio.PlayUi(ProcAudio.Heartbeat(), Mathf.Lerp(0.3f, 0.85f, k));
+                }
+            }
+            else _heartAt = 0f;
             if (_hurtFlash.color.a > 0f) _hurtFlash.color = new Color(1f, 0, 0, Mathf.MoveTowards(_hurtFlash.color.a, 0f, Time.deltaTime * 1.2f));
 
             // təklif / saxlama

@@ -392,13 +392,18 @@ namespace BakuQuarantine.Player
                         hits[z] = acc;
                         pierced++; pen *= GameConfig.PenetrationFalloff;
                         if (!hadImpact) { impact = h.point; hadImpact = true; }
-                        if (pierced == 1) BakuQuarantine.Gameplay.Vfx.Spawn(zone == HitZone.Head ? "BloodDrops" : "Blood", h.point, Quaternion.LookRotation(-dir), 1.5f, 0.6f, 0.03f);
+                        if (pierced == 1)
+                        {
+                            BakuQuarantine.Gameplay.Vfx.Spawn(zone == HitZone.Head ? "BloodDrops" : "Blood", h.point, Quaternion.LookRotation(-dir), 1.5f, 0.6f, 0.03f);
+                            z.GetComponent<ZombieVisual>()?.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
+                        }
                         if (pierced >= d.Penetration) { end = h.point; break; }
                         continue;
                     }
                     end = h.point;
                     if (!hadImpact) { impact = h.point; hadImpact = true; }
                     ImpactFx(h.point, h.normal);
+                    WorldImpactSound(h.point);
                     BakuQuarantine.Gameplay.Vfx.Spawn(h.normal.y > 0.7f ? "Dust" : "Impact", h.point + h.normal * 0.02f, Quaternion.LookRotation(h.normal), 1.2f, 0.35f, 0.04f);
                     break;
                 }
@@ -416,12 +421,45 @@ namespace BakuQuarantine.Player
             // yerli effektlər
             OnFiredAnim();
             { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.Class), fc != null ? 0.85f : d.Class == WeaponClass.Shotgun ? 0.9f : 0.7f); }
+            FireTailAndShell(d);
             _flashUntil = Time.time + 0.05f;
             _kick = Mathf.Min(1f, _kick + 0.5f);
             float rec = d.Recoil * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
             _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
             Tracer(_muzzle ? _muzzle.position : cam.position, lastEnd, d.IsWonder, d.Tint);
             FireFxRpc(cam.position, lastEnd, d.Id);
+        }
+
+        // ---- atəşin "çəkisi": dar küçədə əks-səda (uzaq 3p səsi gecikmə ilə), gilizin daşa düşməsi, divara dəyən güllə
+        AudioClip _tailClip; float _shellNext, _impactNext;
+        void FireTailAndShell(WeaponDef d)
+        {
+            if (d.IsWonder) return;
+            _tailClip = ArtLibrary.WeaponSound(d, "Fire3p");
+            if (_tailClip != null) Invoke(nameof(PlayTail), 0.07f + Random.Range(0f, 0.04f));
+            if (d.Class != WeaponClass.Shotgun && d.Class != WeaponClass.Launcher && Time.time >= _shellNext)
+            {
+                _shellNext = Time.time + 0.16f;                       // avtomatda hər güllə üçün yox - qulaq yorulmasın
+                Invoke(nameof(PlayShell), 0.32f + Random.Range(0f, 0.15f));
+            }
+        }
+        void PlayTail()
+        {
+            if (_tailClip == null || _ctrl == null || _ctrl.Cam == null) return;
+            var c = _ctrl.Cam.transform;
+            ProcAudio.PlayAt(_tailClip, c.position + c.forward * 9f + Vector3.up * 3f, 0.32f, 60f);
+        }
+        void PlayShell()
+        {
+            var s = ArtLibrary.RandomSound("FX/Shell");
+            if (s != null && _ctrl != null) ProcAudio.PlayAt(s, transform.position + transform.right * 0.4f, 0.45f, 12f);
+        }
+        void WorldImpactSound(Vector3 p)
+        {
+            if (Time.time < _impactNext) return;
+            _impactNext = Time.time + 0.07f;
+            var s = Random.value < 0.18f ? ArtLibrary.RandomSound("FX/Ricochet") : ArtLibrary.RandomSound("FX/Impact");
+            if (s != null) ProcAudio.PlayAt(s, p, 0.5f, 24f);
         }
 
         // ================================================================ server: zərər

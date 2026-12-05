@@ -65,6 +65,9 @@ MAP = [
     ("Zombies/BodyFall", ZSP, rng(0, "BodyFall/Foley_BodyFall_00{}.wav", 3), "sfx"),
     ("Zombies/Flesh", ZSP, rng(0, "Impact/Impact_Flesh_00{}.wav", 3) + ["Impact/Impact_Flesh_Gory_Light_001.wav", "Impact/Impact_Flesh_Gory_Light_002.wav"], "sfx"),
     ("Zombies/Footstep", ZSP, rng(0, "Footsteps/Footsteps_Zombie_concret_00{}.wav", 4), "sfx"),
+    # BO2 hissi (2026-12-05): başa dəyəndə qan sıçrayışı, sürünən zombinin səsi
+    ("Zombies/Gore", ZSP, rng(0, "Blood/Blood_Splash_A_00{}.wav", 3), "sfx"),
+    ("Zombies/Crawl", ZSP, rng(0, "Foley/Foley_Crawling_A_00{}.wav", 3), "sfx"),
     # --- effektlər
     ("FX/Explosion", FSE, ["Explosion 1.wav", "Explosion 2.wav", "Explosion 8.wav"], "sfx"),
     ("FX/Ricochet", WOC, ["BULLETS/Ricochets/Ricochet_01_SFX.wav", "BULLETS/Ricochets/Ricochet_02_SFX.wav"], "sfx"),
