@@ -829,6 +829,7 @@ namespace BakuQuarantine.EditorTools
                                                   StaticEditorFlags.ReflectionProbeStatic;
 
             // --- statik mühit
+            var play = all.Where(g => g.name.StartsWith("Route_") || g.name.StartsWith("Loop_")).Select(g => g.transform.position).ToList();
             foreach (var go in all)
             {
                 if (go.name.StartsWith("Decor_"))
@@ -845,12 +846,12 @@ namespace BakuQuarantine.EditorTools
                 GameObjectUtility.SetStaticEditorFlags(go, staticFlags);
                 go.layer = L_Environment;
                 var mr = go.GetComponent<MeshRenderer>();
-                if (mr != null && go.name == "Static_Ground") mr.shadowCastingMode = ShadowCastingMode.Off;   // yer kölgə salmır (kölgə keçidində ən böyük mesh idi)
+                if (mr != null && go.name.StartsWith("Static_Ground")) mr.shadowCastingMode = ShadowCastingMode.Off;   // yer kölgə salmır (kölgə keçidində ən böyük mesh idi)
                 if (mr != null)
                 {
                     var so = new SerializedObject(mr);
                     var sc = so.FindProperty("m_ScaleInLightmap");
-                    if (sc != null) { sc.floatValue = go.name == "Static_Ground" ? 0.25f : 0.6f; so.ApplyModifiedPropertiesWithoutUndo(); }
+                    if (sc != null) { sc.floatValue = LightmapDensity(go, mr.bounds, play) / LightmapTexels; so.ApplyModifiedPropertiesWithoutUndo(); }
                 }
                 // Collider: yer/proplar öz meshi; binalar LOD1 meshi ilə (yüngül, forması eyni)
                 if (go.name.StartsWith("Static_") && go.GetComponent<MeshFilter>() != null)
@@ -1017,6 +1018,47 @@ namespace BakuQuarantine.EditorTools
             Debug.Log("[BQ] NavMesh bake olundu: " + p);
         }
 
+        const float LightmapTexels = 4f;         // LightingSettings.lightmapResolution (teksel/m); obyekt sıxlığı = bu * m_ScaleInLightmap
+
+        /// <summary>Obyektin lightmap sıxlığı (teksel/m): oyunçunun yanındakı divarlar dəqiq, uzaq fon ucuz. Əvvəl hamısı 1.2 idi,
+        /// xəritə tək 1024 px-ə sığırdı və bir metrdən ensiz detallar qonşu parçaların işığını götürürdü.</summary>
+        static float LightmapDensity(GameObject go, Bounds b, List<Vector3> play)
+        {
+            if (go.name == "Static_GroundFar") return 0.05f;
+            float d = float.MaxValue;
+            foreach (var p in play) { var q = p; q.y = b.center.y; d = Mathf.Min(d, b.SqrDistance(q)); }
+            d = Mathf.Sqrt(d);
+            float t = go.name == "Static_Ground" ? 1.8f : go.name == "Static_Rails" ? 0.8f : d < 10f ? 3f : d < 30f ? 2f : d < 70f ? 0.8f : 0.3f;
+            if (go.name.EndsWith("_LOD1")) t *= 0.5f; else if (go.name.EndsWith("_LOD2")) t *= 0.25f;
+            var mf = go.GetComponent<MeshFilter>();
+            float area = mf != null && mf.sharedMesh != null ? MeshArea(mf.sharedMesh) : 0f;
+            return Mathf.Min(t, Mathf.Sqrt(200000f / Mathf.Max(1f, area)));          // bir obyekt atlası təkbaşına tutmasın
+        }
+
+        static float MeshArea(Mesh m)
+        {
+            float a = 0f;
+            using (var arr = MeshUtility.AcquireReadOnlyMeshData(m))
+            {
+                var d = arr[0];
+                using (var v = new Unity.Collections.NativeArray<Vector3>(d.vertexCount, Unity.Collections.Allocator.TempJob))
+                {
+                    d.GetVertices(v);
+                    for (int k = 0; k < d.subMeshCount; k++)
+                    {
+                        var sm = d.GetSubMesh(k);
+                        if (sm.topology != MeshTopology.Triangles || sm.indexCount == 0) continue;
+                        using (var ix = new Unity.Collections.NativeArray<int>(sm.indexCount, Unity.Collections.Allocator.TempJob))
+                        {
+                            d.GetIndices(ix, k);
+                            for (int i = 0; i + 2 < ix.Length; i += 3) a += Vector3.Cross(v[ix[i + 1]] - v[ix[i]], v[ix[i + 2]] - v[ix[i]]).magnitude;
+                        }
+                    }
+                }
+            }
+            return a * 0.5f;
+        }
+
         static void SetupLighting(List<GameObject> all, MapSpec spec)
         {
             // Ay işığı (gecə karantin atmosferi)
@@ -1029,7 +1071,8 @@ namespace BakuQuarantine.EditorTools
             moon.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
             RenderSettings.sun = moon;
 
-            // Küçə lampaları: baked (lightmap-ə düşür, mobil üçün pulsuz) - yanıb-sönmə effekti Addım 6-da emissive ilə
+            // Küçə lampaları: bake edilən build-də tam baked olur (BakeBatch) - bütün lampalar pulsuz işıqlandırır, realtime büdcə
+            // yanıb-sönən və hadisə işıqlarına qalır. Bake edilməyən build-də Mixed qalır ki, realtime işıq versin.
             var lampRoot = new GameObject("StreetLights");
             foreach (var m in all.Where(g => g.name.StartsWith("LampLight_")))
             {
@@ -1093,7 +1136,7 @@ namespace BakuQuarantine.EditorTools
                 realtimeGI = false,
                 mixedBakeMode = MixedLightingMode.Shadowmask,
                 lightmapper = LightingSettings.Lightmapper.ProgressiveGPU,
-                lightmapResolution = 4f,                 // CI-da CPU bake: 4 teksel/m (küçə səviyyəsində kifayətdir)
+                lightmapResolution = LightmapTexels,
                 lightmapPadding = 2,
                 lightmapMaxSize = 2048,
                 directSampleCount = 24,
@@ -1147,13 +1190,18 @@ namespace BakuQuarantine.EditorTools
                 pts.Add(p);
             }
             var route = all.Where(g => g.name.StartsWith("Route_")).OrderBy(g => g.name).Select(g => g.transform.position).ToList();
-            for (int i = 0; i < route.Count; i++)
+            // əsas marşrut + dairəvi yollar (Loop_<i>_<nnn>_Z<z>): arxa küçədə də zombilər düzgün işıqlansın
+            var lines = new List<List<Vector3>> { route };
+            lines.AddRange(all.Where(g => g.name.StartsWith("Loop_")).GroupBy(g => g.name.Split('_')[1])
+                .Select(gr => gr.OrderBy(g => g.name, StringComparer.Ordinal).Select(g => g.transform.position).ToList()));
+            foreach (var line in lines)
+            for (int i = 0; i < line.Count; i++)
             {
-                var p = route[i]; p.y = 0f;
-                var fwd = i + 1 < route.Count ? route[i + 1] - route[i] : i > 0 ? route[i] - route[i - 1] : Vector3.forward;
+                var p = line[i]; p.y = 0f;
+                var fwd = i + 1 < line.Count ? line[i + 1] - line[i] : i > 0 ? line[i] - line[i - 1] : Vector3.forward;
                 fwd.y = 0; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
                 var side = new Vector3(fwd.z, 0, -fwd.x);
-                int steps = Mathf.Max(1, Mathf.CeilToInt((i + 1 < route.Count ? (route[i + 1] - route[i]).magnitude : 0f) / 5f));
+                int steps = Mathf.Max(1, Mathf.CeilToInt((i + 1 < line.Count ? (line[i + 1] - line[i]).magnitude : 0f) / 5f));
                 for (int k = 0; k < steps; k++)
                 {
                     var c = p + fwd * (k * 5f);
@@ -1174,14 +1222,15 @@ namespace BakuQuarantine.EditorTools
             Debug.Log($"[BQ] Light probe: {pts.Count}");
 
             // əks probe-ları: hər ~25 m (qutu proyeksiyası - islaq daşda lampaların əksi düzgün düşsün)
-            float acc = 25f; int n = 0;
-            for (int i = 0; i < route.Count; i++)
+            int n = 0; var placed = new List<Vector3>();
+            foreach (var line in lines)
+            for (int i = 0; i < line.Count; i++)
             {
-                if (i > 0) acc += (route[i] - route[i - 1]).magnitude;
-                if (acc < 25f && i != route.Count - 1) continue;
-                acc = 0f;
+                bool last = line == route && i == route.Count - 1;
+                if (!last && placed.Any(q => (q - line[i]).sqrMagnitude < 25f * 25f)) continue;
+                placed.Add(line[i]);
                 var rp = new GameObject("ReflectionProbe_" + (n++)).AddComponent<ReflectionProbe>();
-                rp.transform.position = new Vector3(route[i].x, 2.5f, route[i].z);
+                rp.transform.position = new Vector3(line[i].x, 2.5f, line[i].z);
                 rp.mode = ReflectionProbeMode.Baked;
                 rp.size = new Vector3(34f, 18f, 34f);
                 rp.resolution = 128;
@@ -1416,28 +1465,50 @@ namespace BakuQuarantine.EditorTools
                     if (!string.IsNullOrEmpty(only) && m.Key != only) continue;
                     if (!File.Exists(m.Scene)) continue;
                     EditorSceneManager.OpenScene(m.Scene, OpenSceneMode.Single);
+                    // köhnə bake silinir: səhnə hər dəfə yenidən qurulur, əvvəlki LightingData yad obyektlərə baxır ("Unknown error")
+                    string dir = Path.ChangeExtension(m.Scene, null);
+                    Lightmapping.ClearLightingDataAsset();
+                    if (Directory.Exists(dir))
+                        foreach (var f in Directory.GetFiles(dir))
+                        {
+                            string n = Path.GetFileName(f);
+                            if (!n.EndsWith(".meta") && (n.StartsWith("Lightmap-") || n.StartsWith("ReflectionProbe-") || n.StartsWith("LightingData"))) AssetDatabase.DeleteAsset(dir + "/" + n);
+                        }
                     var ls = Lightmapping.lightingSettings;
                     if (ls != null)
                     {
                         ls.lightmapper = LightingSettings.Lightmapper.ProgressiveCPU;
-                        ls.lightmapResolution = 2f; ls.lightmapMaxSize = 1024;
-                        ls.directSampleCount = 16; ls.indirectSampleCount = 48; ls.environmentSampleCount = 48; ls.maxBounces = 1;
+                        ls.lightmapResolution = LightmapTexels; ls.lightmapMaxSize = 2048; ls.lightmapPadding = 2;
+                        ls.directSampleCount = 32; ls.indirectSampleCount = 96; ls.environmentSampleCount = 96; ls.maxBounces = 3;
                         ls.ao = false; ls.compressLightmaps = true;
                         ls.filteringMode = LightingSettings.FilterMode.Advanced;
                         ls.denoiserTypeDirect = ls.denoiserTypeIndirect = ls.denoiserTypeAO = LightingSettings.DenoiserType.None;
                         ls.filterTypeDirect = ls.filterTypeIndirect = ls.filterTypeAO = LightingSettings.FilterType.Gaussian;
                         EditorUtility.SetDirty(ls);
                     }
+                    // küçə lampaları tam baked: uzaqdakı lampaların da işığı divarda və yerdə görünür, telefona yük yoxdur
+                    int baked = 0;
+                    foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                        if (l.name.StartsWith("LampLight_")) { l.lightmapBakeType = LightmapBakeType.Baked; EditorUtility.SetDirty(l); baked++; }
+                    // dar küçədə divarlar göyün az hissəsini görür - bake vaxtı ambient artırılır ki, kölgədəki divar da oxunsun
+                    Color a0 = RenderSettings.ambientSkyColor, a1 = RenderSettings.ambientEquatorColor, a2 = RenderSettings.ambientGroundColor;
+                    RenderSettings.ambientSkyColor = Boost(a0); RenderSettings.ambientEquatorColor = Boost(a1); RenderSettings.ambientGroundColor = Boost(a2);
                     var t0 = DateTime.Now;
                     bool ok = Lightmapping.Bake();
+                    RenderSettings.ambientSkyColor = a0; RenderSettings.ambientEquatorColor = a1; RenderSettings.ambientGroundColor = a2;
+                    EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
                     EditorSceneManager.SaveOpenScenes();
-                    Debug.Log($"[BQ] Bake {m.Key}: ok={ok}, {(DateTime.Now - t0).TotalMinutes:0.0} dəq, lightmap {LightmapSettings.lightmaps.Length}");
+                    var lms = LightmapSettings.lightmaps;
+                    Debug.Log($"[BQ] Bake {m.Key}: ok={ok}, {(DateTime.Now - t0).TotalMinutes:0.0} dəq, lightmap {lms.Length} ({string.Join(", ", lms.Select(x => x.lightmapColor ? x.lightmapColor.width + "px" : "yox"))}), baked lampa {baked}, probe {(LightmapSettings.lightProbes ? LightmapSettings.lightProbes.count : 0)}");
                 }
                 AssetDatabase.SaveAssets();
                 EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
+
+        /// <summary>Bake ambienti: xətti işıqda 1.6 dəfə (rəng gamma fəzasındadır).</summary>
+        static Color Boost(Color c) { var l = c.linear * 1.6f; l.a = 1f; return l.gamma; }
 
         static void BakeLighting(bool blocking)
         {

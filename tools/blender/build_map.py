@@ -602,14 +602,17 @@ def path_dist(p):
 
 
 for poly, tags in green_polys:
-    pts_ = FA._ccw([Vector((q.x, q.y)) for q in poly])
+    PB_ = BACK + 15                                                    # dumandan kənarı çəkmirik (sahil parkı 1.5 km uzanırdı)
+    pts_ = clip_poly(FA._ccw([Vector((q.x, q.y)) for q in poly]), XMIN - PB_, YMIN - PB_, XMAX + PB_, YMAX + PB_)
+    if len(pts_) < 3:
+        continue
     FA._cap(park_bm, pts_, 0.06, 0)                                    # ot
     for i in range(len(pts_)):                                         # daş bordür
         a_, b_ = pts_[i], pts_[(i + 1) % len(pts_)]
         if (b_ - a_).length < 0.3:
             continue
         mid = (a_ + b_) / 2
-        if at(OCC, mid):
+        if at(OCC, mid) or not inside(mid, PB_ - 0.5):
             continue
         W_ = K.Wall(a_, b_)
         W_.box(park_bm, W_.L / 2, 0.12, 0, (W_.L, 0.25, 0.22), 1)
@@ -781,7 +784,7 @@ else:
 
 # ------------------------------------------------------------------ Yer + yollar
 gbm = bmesh.new()
-add_box(gbm, (XMAX - XMIN + 2 * BACK + 30, YMAX - YMIN + 2 * BACK + 30, 0.2), loc=((XMIN + XMAX) / 2, (YMIN + YMAX) / 2, -0.2), mat=0)
+gfar = ground_plane(gbm, (XMIN - 12, YMIN - 12, XMAX + 12, YMAX + 12), (XMIN - BACK - 15, YMIN - BACK - 15, XMAX + BACK + 15, YMAX + BACK + 15))
 road_widths = {"trunk": 14, "primary": 12, "secondary": 10, "tertiary": 8}   # köhnə şəhər küçələri daş döşəmə qalır
 road_segments = []
 for wid, refs, tags in ways:
@@ -800,7 +803,9 @@ for wid, refs, tags in ways:
                 continue
             m = (a + b) / 2
             add_box(gbm, (d.length + 0.5, road_widths[hw], 0.03), loc=(m.x, m.y, 0), rot_z=math.atan2(d.y, d.x), mat=1)
+drop_undersides(gbm)
 go = new_obj("Ground", gbm, ["M_Cobblestone", "M_Asphalt"]); finalize(go); static_objs.append(go)
+go = new_obj("GroundFar", gfar, ["M_Cobblestone"]); finalize(go); static_objs.append(go)
 
 # ------------------------------------------------------------------ Qız Qalası
 # real yer və istiqamət: silindr OSM man_made=tower konturundan, çıxıntı (buttress) bina konturunun ən uzaq nöqtəsindən
@@ -1471,7 +1476,7 @@ for ob in static_objs:
     vs = ob.data.vertices
     c = ob.matrix_world @ (sum((v.co for v in vs), Vector()) / max(1, len(vs)))
     key = (int((c.x - XMIN) // CHUNK), int((c.y - YMIN) // CHUNK))
-    if ob.name == "Ground" or ob.name == "CityWalls":
+    if ob.name in ("Ground", "GroundFar", "CityWalls"):
         key = (ob.name,)
     groups.setdefault(key, []).append(ob)
 

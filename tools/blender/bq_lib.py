@@ -236,6 +236,42 @@ def add_box(bm, size, loc=(0, 0, 0), rot_z=0.0, mat=0):
     return vs
 
 
+def clip_poly(pts, x0, y0, x1, y1):
+    """Çoxbucağı düzbucaqlıya kəsir (Sutherland-Hodgman). OSM-də sahil parkı kimi poliqonlar kilometrlərlə uzanır."""
+    def cut(ps, ax, lim, keep_less):
+        out = []
+        for i in range(len(ps)):
+            a, b = ps[i - 1], ps[i]
+            ia, ib = (a[ax] <= lim) == keep_less, (b[ax] <= lim) == keep_less
+            if ia != ib:
+                t = (lim - a[ax]) / (b[ax] - a[ax]); out.append(a + (b - a) * t)
+            if ib: out.append(b)
+        return out
+    for ax, lim, less in ((0, x0, False), (0, x1, True), (1, y0, False), (1, y1, True)):
+        if len(pts) < 3: return []
+        pts = cut(pts, ax, lim, less)
+    return pts
+
+
+def ground_plane(bm, near, far, mat=0):
+    """Yer: oynanan hissə (near) bm-ə tək üst üz kimi, ətrafı ayrıca bmesh kimi qaytarılır. Altı görünməyən üzlər qurulmur:
+    lightmap-in yarısını qutunun alt üzü tuturdu; uzaq halqa isə ayrı obyekt olduğu üçün lightmap-də ucuz tutulur."""
+    fb = bmesh.new()
+    xs = (far[0], near[0], near[2], far[2]); ys = (far[1], near[1], near[3], far[3])
+    for i in range(3):
+        for j in range(3):
+            b = bm if (i == 1 and j == 1) else fb
+            f = b.faces.new([b.verts.new((x, y, 0.0)) for x, y in ((xs[i], ys[j]), (xs[i + 1], ys[j]), (xs[i + 1], ys[j + 1]), (xs[i], ys[j + 1]))])
+            f.material_index = mat
+    return fb
+
+
+def drop_undersides(bm, z=0.001):
+    """Yerə söykənən üzləri (yol zolaqlarının altı) silir - heç vaxt görünmür."""
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.99 and all(v.co.z <= z for v in f.verts)], context='FACES')
+
+
 def add_cyl(bm, r1, r2, h, loc=(0, 0, 0), seg=16, mat=0, caps=True, rot=None):
     res = bmesh.ops.create_cone(bm, cap_ends=caps, cap_tris=False, segments=seg, radius1=r1, radius2=r2, depth=h)
     vs = res["verts"]

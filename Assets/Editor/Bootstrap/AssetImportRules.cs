@@ -127,6 +127,11 @@ namespace BakuQuarantine.EditorTools
             mi.generateSecondaryUV = !ext && !weapon;    // baked GI (lightmap) üçün UV2 (silahlar dinamikdir)
             mi.secondaryUVHardAngle = 88f;
             mi.secondaryUVPackMargin = 4f;
+            if (assetPath.StartsWith("Assets/Models/Maps/"))      // böyük birləşdirilmiş meshlər: parçalar arasında 2 teksel boşluq (qonşu parçanın işığı keçməsin)
+            {
+                mi.secondaryUVMarginMethod = ModelImporterSecondaryUVMarginMethod.Calculate;
+                mi.secondaryUVMinLightmapResolution = 2f; mi.secondaryUVMinObjectScale = 1f;
+            }
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         }
     }

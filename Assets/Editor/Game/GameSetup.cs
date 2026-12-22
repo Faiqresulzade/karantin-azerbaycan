@@ -860,7 +860,7 @@ namespace BakuQuarantine.EditorGame
             Part(vis, "Panel", PrimitiveType.Cube, new Vector3(0, 1.35f, 0.86f), new Vector3(0.7f, 0.9f, 0.02f), M["PerkGlow" + perk]);
             Part(vis, "Top", PrimitiveType.Cube, new Vector3(0, 2.05f, 0.45f), new Vector3(1.0f, 0.12f, 0.85f), M["BossArmor"]);
             AttachModel(vis, "SM_PerkMachine", new Vector3(0, 0, 0.45f), n => n == "M_PerkBody" ? M["Perk" + perk] : n == "M_PerkGlow" ? M["PerkGlow" + perk] : n == "M_Rubber" ? M["BoardDark"] : null);
-            var l = PointLight(vis, "Glow", new Vector3(0, 1.4f, 1.3f), Perks.Colors[perk], 4f, 1.6f, LightmapBakeType.Mixed);
+            var l = PointLight(vis, "Glow", new Vector3(0, 1.4f, 1.3f), Perks.Colors[perk], 4f, 1.6f);
             var it = t.gameObject.AddComponent<PerkMachine>();
             it.Perk = perk; it.Cost = Perks.Cost[perk]; it.IndicatorLight = l; it.RequiredGenerator = gen; it.Visual = vis.gameObject;
         }
@@ -875,7 +875,7 @@ namespace BakuQuarantine.EditorGame
             Part(lid, "LidMesh", PrimitiveType.Cube, new Vector3(0, 0.02f, 0.4f), new Vector3(1.75f, 0.08f, 0.85f), M["Crate"]);
             Part(boxRoot, "Glow", PrimitiveType.Cube, new Vector3(0, 0.85f, 0.5f), new Vector3(1.4f, 0.04f, 0.5f), M["BoxGlow"]);
             AttachModel(boxRoot, "SM_MysteryBox", new Vector3(0, 0, 0.5f), n => n == "M_BoxGlow" ? M["BoxGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
-            var l = PointLight(boxRoot, "Light", new Vector3(0, 2f, 0.6f), new Color(0.4f, 0.7f, 1f), 7f, 3f, LightmapBakeType.Mixed);
+            var l = PointLight(boxRoot, "Light", new Vector3(0, 2f, 0.6f), new Color(0.4f, 0.7f, 1f), 7f, 3f);
             var empty = Pivot(t, "EmptyVisual", Vector3.zero);
             Part(empty, "Rubble", PrimitiveType.Cube, new Vector3(0, 0.08f, 0.5f), new Vector3(1.2f, 0.16f, 0.6f), M["BoardDark"]);
             var it = t.gameObject.AddComponent<MysteryBoxSpot>();

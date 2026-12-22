@@ -446,7 +446,7 @@ print("İçəri girilən otaqlar:", len(FA.INTERIORS))
 
 # ------------------------------------------------------------------ Yer, yollar, meydanlar
 gbm = bmesh.new()
-add_box(gbm, (XMAX - XMIN + 300, YMAX - YMIN + 300, 0.2), loc=((XMIN + XMAX) / 2, (YMIN + YMAX) / 2, -0.2), mat=0)
+gfar = ground_plane(gbm, (XMIN - 12, YMIN - 12, XMAX + 12, YMAX + 12), (XMIN - 150, YMIN - 150, XMAX + 150, YMAX + 150))
 road_widths = {"trunk": 16, "primary": 14, "secondary": 11, "tertiary": 9, "residential": 7, "unclassified": 6, "service": 5, "secondary_link": 7}
 road_segments = []
 for wid, refs, tags in ways:
@@ -501,7 +501,9 @@ for nid, (la, lo, tg) in nodes.items():
         add_box(gbm, (2.8, 0.45, 0.012), loc=(c_.x, c_.y, 0.03), rot_z=ang + math.pi / 2 + math.pi / 2, mat=3)
     zebras += 1
 print("Piyada keçidləri:", zebras)
+drop_undersides(gbm, 0.031)
 go = new_obj("Ground", gbm, ["M_PlatformConcrete", "M_Asphalt", "M_Cobblestone", "M_RoadPaint", "M_Concrete"]); finalize(go); static_objs.append(go)
+go = new_obj("GroundFar", gfar, ["M_PlatformConcrete"]); finalize(go); static_objs.append(go)
 
 # ------------------------------------------------------------------ Parklar və çəmənliklər (OSM): ot, bordür, ağaclar
 park_bm = bmesh.new(); trunk_bms, canopy_bms = {}, {}
@@ -516,11 +518,12 @@ for wid, refs, tags in ways:
     c_ = sum(poly, Vector((0.0, 0.0))) / len(poly)
     if not inside(c_, 40):
         continue
-    pp_ = FA._ccw([Vector((q.x, q.y)) for q in poly])
-    FA._cap(park_bm, pp_, 0.05 if tags.get("landuse") == "grass" else 0.06, 0)
+    pp_ = clip_poly(FA._ccw([Vector((q.x, q.y)) for q in poly]), XMIN - 150, YMIN - 150, XMAX + 150, YMAX + 150)
+    if len(pp_) >= 3:
+        FA._cap(park_bm, pp_, 0.05 if tags.get("landuse") == "grass" else 0.06, 0)
     for i in range(len(pp_)):
         a_, b_ = pp_[i], pp_[(i + 1) % len(pp_)]
-        if (b_ - a_).length < 0.3:
+        if (b_ - a_).length < 0.3 or not inside((a_ + b_) / 2, 149.5):
             continue
         K.Wall(a_, b_).box(park_bm, (b_ - a_).length / 2, 0.12, 0, ((b_ - a_).length, 0.25, 0.2), 1)
     xs_ = [q.x for q in poly]; ys_ = [q.y for q in poly]
@@ -1127,7 +1130,7 @@ for ob in static_objs:
     vs = ob.data.vertices
     c = ob.matrix_world @ (sum((v.co for v in vs), Vector()) / max(1, len(vs)))
     key = (int((c.x - XMIN) // CHUNK), int((c.y - YMIN) // CHUNK))
-    if ob.name in ("Ground", "Static_Rails"):
+    if ob.name in ("Ground", "GroundFar", "Static_Rails"):
         key = (ob.name.replace("Static_", ""),)
     groups.setdefault(key, []).append(ob)
 merged = []

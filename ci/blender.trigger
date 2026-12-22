@@ -4,4 +4,4 @@ assets=0
 weapons=0
 ui=0
 audio=0
-# 2026-12-22 (33): hər iki xəritə - içəri çevrilmiş divar/karniz üzləri düzəldildi (qara divarların səbəbi)
+# 2026-12-22 (34): yer oynanan və uzaq hissəyə bölündü, alt üzlər və sərhəddən kənar park poliqonları atıldı (lightmap yeri)

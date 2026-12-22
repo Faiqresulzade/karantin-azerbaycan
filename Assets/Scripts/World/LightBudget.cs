@@ -35,6 +35,7 @@ namespace BakuQuarantine.World
             foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
             {
                 if (l.type == LightType.Directional || !l.enabled) continue;
+                if (l.bakingOutput.isBaked && l.bakingOutput.lightmapBakeType == LightmapBakeType.Baked) continue;   // lightmap-dədir, büdcə tutmasın
                 string n = l.name;
                 bool match = false;
                 foreach (var p in Managed) if (n.StartsWith(p)) { match = true; break; }
