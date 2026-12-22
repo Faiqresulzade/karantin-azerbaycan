@@ -239,7 +239,7 @@ jobs:
           grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -60
           [ $SC -eq 0 ] || echo "!!! Tüstü testi uğursuz (kod $SC) - build davam edir"
           # co-op: ikinci Unity prosesi ayrıca qovluqdan (Assets eynidir, Library surətidir), 127.0.0.1 üzərindən qoşulur
-          if [ "${BQ_COOP:-0}" = "1" ]; then
+          if [ "${BQ_COOP:-0}" = "1" ] || [ "${BQ_COOP:-0}" = "3" ]; then
             echo "===== 2h_coop"
             mkdir -p /project2 && for d in Assets Packages ProjectSettings; do ln -sfn /project/$d /project2/$d; done
             cp -a /project/Library /project2/Library && rm -f /project2/Library/ArtifactDB-lock /project2/Library/SourceAssetDB-lock; du -sh /project2/Library | cut -f1
@@ -248,6 +248,25 @@ jobs:
             wait $CLP
             grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_host.log | tail -45; grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_client.log | tail -45
             rm -rf /project2
+          fi
+          # üç oyunçu: iki dəfə host dəyişməsi, köhnə hostun client kimi qayıtması. Nüsxələr layihənin içindədir ki, dəyişməz
+          # artefaktlar sərt keçidlə paylaşılsın (disk dolmasın). coop=1 iki, coop=2 üç oyunçu, coop=3 hər ikisi
+          if [ "${BQ_COOP:-0}" -ge 2 ]; then
+            echo "===== 2j_trio"
+            for r in 2 3; do
+              P=/project/.p$r; rm -rf $P; mkdir -p $P/Library && for d in Assets Packages ProjectSettings; do ln -sfn /project/$d $P/$d; done
+              for e in $(ls -A /project/Library); do if [ "$e" = Artifacts ]; then cp -al /project/Library/$e $P/Library/ || cp -a /project/Library/$e $P/Library/; else cp -a /project/Library/$e $P/Library/; fi; done
+              rm -f $P/Library/ArtifactDB-lock $P/Library/SourceAssetDB-lock
+            done
+            df -h / | tail -1; free -g | head -2
+            ( timeout 22m unity-editor -batchmode -nographics -projectPath /project/.p2 -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunB -logFile /project/ci-logs/2j_trio_B.log; echo "B kod: $?" ) & P1=$!
+            sleep 5
+            ( timeout 22m unity-editor -batchmode -nographics -projectPath /project/.p3 -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunC -logFile /project/ci-logs/2j_trio_C.log; echo "C kod: $?" ) & P2=$!
+            sleep 5
+            timeout 22m $U -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunA -logFile /project/ci-logs/2j_trio_A.log; echo "A kod: $?"
+            wait $P1 $P2
+            grep -hE "\[BQ-COOP3\]" /project/ci-logs/2j_trio_*.log | tail -70
+            rm -rf /project/.p2 /project/.p3
           fi
           if [ "${BQ_MAY28:-1}" = "1" ] && [ -f /project/Assets/Scenes/03_Map_28May.unity ]; then
             echo "===== 2c2_smoke_may28"

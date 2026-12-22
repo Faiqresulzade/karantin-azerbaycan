@@ -48,3 +48,7 @@ Shots/
 !/Assets/DefaultNetworkPrefabs.asset.meta
 /preview/
 /_private/
+
+# CI: üç oyunçulu testin layihə nüsxələri
+/.p2/
+/.p3/
