@@ -66,7 +66,13 @@ alive() { [ -n "$(adb shell pidof $PKG)" ]; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "[$(el) s] kadr $1 ($(stat -c %s "$OUT/$1.png") bayt), pid $(adb shell pidof $PKG)"; }
 tap() { adb shell input tap "$1" "$2"; echo "[$(el) s] toxunuş $1,$2"; }
 u() { echo $(( $1 * H / 1080 )); }                                  # menyu vahidi (hündürlük 1080)
-launch() { adb shell am start -W -n "$ACT" | grep -E "Status|LaunchState|TotalTime" | tr '\n' ' '; echo; }
+# ilk açılışda Android rəng mövzusunu qurur və açıq tətbiqi yenidən yaradır (Unity bunda prosesi bağlayır) - belə halda bir də açılır
+launch() {
+  local k; for k in 1 2 3; do
+    adb shell am start -W -n "$ACT" | grep -E "Status|LaunchState|TotalTime" | tr '\n' ' '; echo
+    sleep 7; alive && return; echo "[$(el) s] proses yoxdur, yenidən açılır"
+  done
+}
 mem() {
   adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS" | sed "s/^/[$1] /" | tee -a "$OUT/mem.txt"
   adb root >/dev/null 2>&1; sleep 2; adb wait-for-device

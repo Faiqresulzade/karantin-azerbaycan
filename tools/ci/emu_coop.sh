@@ -15,8 +15,8 @@ patch_apk "$APK"
 on $A; setup_game; on $B; setup_game
 for S in $A $B; do on $S; adb logcat -c; adb logcat -v time > "$OUT/full_$S.txt" 2>/dev/null & done
 on $A; adb emu redir add udp:7777:7777; adb emu redir list
-T0=$(date +%s)
-on $A; launch; on $B; launch; sleep 75
+sleep 20; T0=$(date +%s)
+on $A; launch; on $B; launch; sleep 65
 on $A; shot a1_menu; on $B; shot b1_menu
 echo "== A: otaq yaradır"; on $A; tap "$(u 446)" "$(u 462)"; sleep 15; tap "$(u 500)" "$(u 468)"; sleep 20; shot a2_room
 echo "== B: kodla qoşulur"; on $B; tap "$(u 446)" "$(u 462)"; sleep 15; tap "$(u 340)" "$(u 564)"; sleep 10; adb shell input text $CODE; sleep 4; shot b2_code; adb shell input keyevent 66; sleep 6
