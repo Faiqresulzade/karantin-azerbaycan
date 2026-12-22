@@ -21,7 +21,7 @@ namespace BakuQuarantine.Core
             new Color(0.7f, 0.05f, 0.05f), new Color(0.95f, 0.75f, 0.2f),
         };
 
-        public static string Name(PowerUpKind k) => Loc.IsEnglish ? NameEn[(int)k] : NameAz[(int)k];
+        public static string Name(PowerUpKind k) => Loc.Name(NameAz[(int)k], NameEn[(int)k]);
         public static bool IsTimed(PowerUpKind k) => k == PowerUpKind.InstaKill || k == PowerUpKind.DoublePoints || k == PowerUpKind.FireSale || k == PowerUpKind.ZombieBlood;
 
         /// <summary>BO2: power-up dövrəsi - bütün növlər qarışdırılır, biri bitəndə yenisi qarışdırılır.</summary>

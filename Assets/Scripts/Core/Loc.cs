@@ -1,16 +1,41 @@
-// Baku Quarantine - AZ/EN lokalizasiya. Açar tapılmasa açarın özü göstərilir.
+// Baku Quarantine - AZ/EN/TR lokalizasiya (türkcə: LocTr.cs, çatmayan mətn Azərbaycanca göstərilir). Açar tapılmasa açarın özü göstərilir.
 // Xəritəyə xas mətn: "<açar>@<xəritə>" (məs. "ritual@may28") həmin xəritədə ümumi açarın yerinə işlənir.
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace BakuQuarantine.Core
 {
+    public enum Lang { Az, En, Tr }
+
     public static class Loc
     {
         const string PrefKey = "bq_lang";
-        static int _en = -1;                 // keş: PlayerPrefs hər Get-də oxunmasın (Android-də JNI çağırışıdır)
-        public static bool IsEnglish { get { if (_en < 0) _en = PlayerPrefs.GetInt(PrefKey, 0); return _en == 1; } }
-        public static void SetEnglish(bool en) { _en = en ? 1 : 0; PlayerPrefs.SetInt(PrefKey, _en); PlayerPrefs.Save(); }
+        static int _lang = -1;               // keş: PlayerPrefs hər Get-də oxunmasın (Android-də JNI çağırışıdır)
+        public static Lang Lang
+        {
+            get { if (_lang < 0) _lang = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, (int)SystemLang()), 0, 2); return (Lang)_lang; }
+            set { _lang = (int)value; PlayerPrefs.SetInt(PrefKey, _lang); PlayerPrefs.Save(); }
+        }
+        public static bool IsEnglish => Lang == Lang.En;
+        public static string LangName => Lang == Lang.En ? "English" : Lang == Lang.Tr ? "Türkçe" : "Azərbaycan";
+
+        /// <summary>İlk açılışda dil: telefon türkcədirsə Türkçe, qalanlarda Azərbaycan (Azərbaycanda telefonların çoxu ingiliscə və ya rusca qurulub).</summary>
+        static Lang SystemLang() => Application.systemLanguage == SystemLanguage.Turkish ? Lang.Tr : Lang.Az;
+
+        /// <summary>Kontent adları (silah, içki, bonus, personaj...): ingiliscə - ayrıca, türkcə - LocTr cədvəlindən, yoxdursa Azərbaycanca.</summary>
+        public static string Name(string az, string en) => Lang == Lang.En ? en : Lang == Lang.Tr && az != null && LocTr.Names.TryGetValue(az, out var tr) ? tr : az;
+
+        static string Pick(string key, string[] v)
+            => Lang == Lang.En ? v[1] : Lang == Lang.Tr && LocTr.Texts.TryGetValue(key, out var tr) ? tr : v[0];
+
+        public static bool Has(string key) => T.ContainsKey(key);
+
+        /// <summary>Test üçün: bütün açarlar.</summary>
+        public static IEnumerable<string> Keys => T.Keys;
+
+        static int _tips;
+        /// <summary>Yükləmə ekranındakı məsləhətlərin sayı (tip_0, tip_1...).</summary>
+        public static int Tips { get { while (T.ContainsKey("tip_" + _tips)) _tips++; return _tips; } }
 
         static readonly Dictionary<string, string[]> T = new Dictionary<string, string[]>
         {
@@ -216,9 +241,13 @@ namespace BakuQuarantine.Core
                 "<b>DOLDUR</b> — və ya aşağıdakı seçili silah yuvasına yenə toxun.\n" +
                 "<b>Silah yuvaları</b> — aşağıda ortada; toxun, silahı dəyiş.\n" +
                 "<b>QUMBARA</b> — basıb saxla: fitil yanır, burax: at.\n" +
-                "<b>SİRENA</b> — zombiləri özünə çəkir.\n" +
+                "<b>TAKTİKİ</b> — sirena (zombiləri çəkir), EMP və ya Zaman Bombası: hansı səndədirsə.\n" +
+                "<b>MİNA</b> — qarşına qoyulur, zombi yaxınlaşanda partlayır.\n" +
+                "<b>AVADANLIQ</b> — turbin, turel, platforma: qoy və geri götür. Qalxan: toxun — qaldır, saxla — yerə sanc.\n" +
+                "<b>TƏBƏRZİN</b> — saxla: doldur, burax: at; özü geri qayıdır.\n" +
                 "<b>BIÇAQ</b> — yaxın zərbə, ən çox xal verir.\n" +
                 "<b>İSTİFADƏ</b> — silah, içki, Sirli Qutu, keçid. Barrikada, generator və yoldaşı diriltmək üçün basıb saxla.\n" +
+                "<b>Birlikdə oyunda (sol yuxarı)</b> — işarə: baxdığın yeri yoldaşlara göstər; danışıq: hazır ifadələr.\n" +
                 "<b>Düymələrin yeri və ölçüsü</b> — Fasilə → Nəzarət → Düymələri düzəlt.",
                 "<b>Joystick (left)</b> — move. Push to the edge — sprint. Push up and release on the lock — auto-run.\n" +
                 "<b>Right side of the screen</b> — swipe to look around. Gyro is in settings.\n" +
@@ -228,17 +257,21 @@ namespace BakuQuarantine.Core
                 "<b>RELOAD</b> — or tap the selected weapon slot again.\n" +
                 "<b>Weapon slots</b> — bottom centre; tap to switch.\n" +
                 "<b>GRENADE</b> — hold to cook, release to throw.\n" +
-                "<b>SIREN</b> — draws zombies to it.\n" +
+                "<b>TACTICAL</b> — siren (draws zombies), EMP or Time Bomb: whichever you carry.\n" +
+                "<b>MINE</b> — placed in front of you, blows up when a zombie comes close.\n" +
+                "<b>EQUIPMENT</b> — turbine, turret, launch pad: place and pick up. Shield: tap to raise, hold to plant.\n" +
+                "<b>TABARZIN</b> — hold to charge, release to throw; it flies back.\n" +
                 "<b>KNIFE</b> — melee, worth the most points.\n" +
                 "<b>USE</b> — weapons, perks, Mystery Box, passages. Hold it for barriers, generators and reviving.\n" +
+                "<b>Playing together (top left)</b> — ping: show the team where you look; talk: ready-made phrases.\n" +
                 "<b>Button layout and size</b> — Pause → Controls → Edit buttons." } },
             { "m_controls_pc", new[] {
                 "<b>W A S D</b> — hərəkət · <b>Siçan</b> — bax\n<b>Sol düymə</b> — atəş · <b>Sağ düymə</b> — nişan\n<b>Shift</b> — qaç · <b>Space</b> — tullan\n" +
                 "<b>C / Ctrl</b> — çömbəl · <b>Z</b> — uzan (qaçarkən — irəli atıl)\n<b>R</b> — doldur · <b>Q / təkər</b> — silahı dəyiş\n" +
-                "<b>G</b> (saxla) — qumbara · <b>F</b> — sirena · <b>V</b> — bıçaq\n<b>X</b> — avadanlıq: qoy, götür, qalxanı qaldır\n<b>E</b> (saxla) — istifadə: al, aç, bərpa et, dirilt\n<b>Esc</b> — fasilə",
+                "<b>G</b> (saxla) — qumbara · <b>F</b> — sirena / EMP / Zaman Bombası · <b>4</b> — mina · <b>V</b> — bıçaq\n<b>B</b> (saxla) — Təbərzin · <b>X</b> — avadanlıq; qalxan: bas — qaldır, saxla — yerə sanc\n<b>E</b> (saxla) — istifadə: al, aç, bərpa et, dirilt · <b>T</b> — yoldaşlara işarə\n<b>Esc</b> — fasilə",
                 "<b>W A S D</b> — move · <b>Mouse</b> — look\n<b>Left button</b> — fire · <b>Right button</b> — aim\n<b>Shift</b> — sprint · <b>Space</b> — jump\n" +
                 "<b>C / Ctrl</b> — crouch · <b>Z</b> — prone (while sprinting — dive)\n<b>R</b> — reload · <b>Q / wheel</b> — switch weapon\n" +
-                "<b>G</b> (hold) — grenade · <b>F</b> — siren · <b>V</b> — knife\n<b>X</b> — equipment: place, pick up, raise the shield\n<b>E</b> (hold) — use: buy, open, rebuild, revive\n<b>Esc</b> — pause" } },
+                "<b>G</b> (hold) — grenade · <b>F</b> — siren / EMP / Time Bomb · <b>4</b> — mine · <b>V</b> — knife\n<b>B</b> (hold) — Tabarzin · <b>X</b> — equipment; shield: press to raise, hold to plant\n<b>E</b> (hold) — use: buy, open, rebuild, revive · <b>T</b> — ping for the team\n<b>Esc</b> — pause" } },
             { "m_privacy_text", new[] {
                 "<b>Karantin Azərbaycan</b> şəxsi məlumat toplamır və heç kimə ötürmür.\n\n" +
                 "• Ayarlar, düymə düzülüşü, rekordlar və oyundaxili inkişaf (bank, rütbə, daimi üstünlüklər) yalnız telefonun özündə saxlanır; oyunu silsən, onlar da silinir.\n" +
@@ -252,6 +285,32 @@ namespace BakuQuarantine.Core
                 "• In a same Wi-Fi room the phones talk directly to each other and nothing goes to a server. Internet rooms (once available) use Unity Gaming Services to connect players by room code. An anonymous identifier is created for this; no name, e-mail or location is requested.\n" +
                 "• Internet access is only needed for online mode; the camera, microphone and contacts are not used.\n\n" +
                 "Full privacy policy: faiqresulzade.github.io/karantin-azerbaycan-privacy\nQuestions: faigrasulzada@gmail.com" } },
+            // ---- saxlanmış oyun, məsləhətlər, titrəmə
+            { "m_continue", new[] { "DAVAM ET · RAUND {0}", "CONTINUE · ROUND {0}" } },
+            { "m_saved_sub", new[] { "Saxlanmış oyun var: {0}, raund {1}", "Saved game: {0}, round {1}" } },
+            { "m_new_game", new[] { "YENİ OYUN", "NEW GAME" } },
+            { "m_new_game_q", new[] { "Saxlanmış oyun (raund {0}) silinəcək. Yeni oyun başlasın?", "The saved game (round {0}) will be deleted. Start a new one?" } },
+            { "m_vibration", new[] { "Titrəmə", "Vibration" } },
+            { "m_hints", new[] { "Oyun içi məsləhətlər", "In-game hints" } },
+            { "coach_move", new[] { "Soldakı çubuqla hərəkət et; sona qədər itələsən, qaçırsan", "Move with the left stick; push it all the way to sprint" } },
+            { "coach_move_pc", new[] { "<b>W A S D</b> — hərəkət, <b>Shift</b> — qaç", "<b>W A S D</b> to move, <b>Shift</b> to sprint" } },
+            { "coach_look", new[] { "Ekranın sağ tərəfində barmağını sürüşdür: ətrafa bax", "Swipe on the right side of the screen to look around" } },
+            { "coach_look_pc", new[] { "Siçanla ətrafa bax", "Look around with the mouse" } },
+            { "coach_fire", new[] { "Nişanı zombinin başına tut və ATƏŞ: başdan vuruş 100 xal", "Aim for the head and FIRE: a headshot kill pays 100" } },
+            { "coach_reload", new[] { "Patron azalır: DOLDUR", "Low on ammo: RELOAD" } },
+            { "coach_knife", new[] { "Zombi yaxındadır: BIÇAQ — 130 xal, patron xərcləmir", "Zombie up close: KNIFE it for 130 points and no ammo" } },
+            { "coach_powerup", new[] { "Yaşıl parıltı bonusdur: üstündən keç, tez götür", "That green glow is a power-up: walk over it before it fades" } },
+            { "coach_board", new[] { "Taxtaları bərpa et: İSTİFADƏ-ni saxla, hər taxta 10 xal", "Rebuild the boards: hold USE, 10 points each" } },
+            { "coach_wall", new[] { "Divardakı təbaşir şəkil silahdır: yaxınlaş və al", "The chalk drawing on the wall is a weapon: walk up and buy it" } },
+            { "coach_door", new[] { "1000 xalın var: dağıntını aç, arxasında yeni yerlər var", "You have 1000 points: clear the debris, there is more behind it" } },
+            { "coach_gen", new[] { "Generatoru tap, işə sal və yanında qal: içki maşınları cərəyanla işləyir", "Find a generator, start it and stay close: perk machines need power" } },
+            { "coach_perk", new[] { "2500 xalın var: Zireh İçkisi al — 5 zərbəyə dözərsən", "You have 2500 points: buy Armor Brew and survive 5 hits" } },
+            { "coach_box", new[] { "Sirli Qutu: 950 xala təsadüfi silah", "Mystery Box: a random weapon for 950" } },
+            { "coach_grenade", new[] { "Çox yığışdılar: QUMBARA-nı bir az saxla, sonra burax", "They are bunched up: hold GRENADE for a moment, then let go" } },
+            { "coach_pap", new[] { "Bütün generatorlar işləyir: silahını Gücləndiricidə 5000 xala gücləndir", "All generators are on: upgrade your weapon for 5000" } },
+            { "coach_revive", new[] { "Yoldaşın yıxılıb: yanına çat və İSTİFADƏ-ni saxla", "A teammate is down: get there and hold USE" } },
+            { "coach_axe", new[] { "TƏBƏRZİN: saxla — doldur, burax — at; özü qayıdır", "TABARZIN: hold to charge, release to throw; it comes back" } },
+            { "coach_lion", new[] { "Divardakı daş şir acdır: zombiləri onun yanında öldür", "The stone lion on the wall is hungry: kill zombies next to it" } },
             // ---- fasilə, yükləmə, oyun sonu
             { "m_paused", new[] { "FASİLƏ", "PAUSED" } },
             { "m_resume", new[] { "DAVAM ET", "RESUME" } },
@@ -274,6 +333,14 @@ namespace BakuQuarantine.Core
             { "tip_10", new[] { "Qumbaranı bir az saxla — havada partlayanda zombilər qaça bilmir.", "Cook the grenade for a moment — an air burst leaves zombies no time to run." } },
             { "tip_11", new[] { "Sirena zombiləri özünə çəkir: dar küçədə nəfəs almaq üçün at.", "The siren pulls zombies to it: throw one to breathe in a tight street." } },
             { "tip_12", new[] { "Kölgə Əkizi: yıxılanda ikinci bədəndə oyuna davam edirsən.", "Shadow Twin: when you go down, you keep playing in a second body." } },
+            { "tip_14", new[] { "Üç daş şirin hər birinin yanında 6 zombi öldür: Təbərzin açılır.", "Kill 6 zombies next to each of the three stone lions to unlock the Tabarzin." } },
+            { "tip_15", new[] { "Yanğın tələsi cərəyan istəmir: ilk raundlarda da işləyir.", "The fire trap needs no power: it works from the first rounds." } },
+            { "tip_16", new[] { "Zaman Bombası: qoy, sonra yenə bas — hamı həmin raunda qayıdır.", "Time Bomb: place it, press again later — everyone goes back to that round." } },
+            { "tip_17", new[] { "Qalxan arxanda olanda arxadan gələn zərbəni tutur. Düyməni saxla — yerə sancılır.", "The shield on your back blocks hits from behind. Hold the button to plant it." } },
+            { "tip_18", new[] { "Üç möhürdən sonra iki yol var: evakuasiya, ya da şəhəri qorumaq. İkincidə oyun davam edir.", "After three seals there are two paths: evacuate, or defend the city and keep playing." } },
+            { "tip_19", new[] { "Tək oyunu yarımçıq qoya bilərsən: növbəti dəfə həmin raundun əvvəlindən davam et.", "You can leave a solo game and continue from the start of that round later." } },
+            { "tip_20", new[] { "Məşəllərin lövhəsindəki nöqtələri say: düzgün ardıcıllıqla yandır, möcüzə silahın pulsuz güclənsin.", "Count the dots under the torches: light them in order and your wonder weapon is upgraded for free." } },
+            { "tip_21", new[] { "Snayperlə nişan alanda ilk 4 saniyə nəfəsini saxlayırsan, sonra əlin titrəyir.", "With a sniper you hold your breath for the first 4 seconds, then your aim starts to sway." } },
             { "tip_13", new[] { "Oyun donursa: Ayarlar → Qrafika → Avto. Səviyyə telefonuna uyğun seçilir.", "If the game stutters: Settings → Graphics → Auto picks the right level for your phone." } },
             { "map", new[] { "Xəritə", "Map" } },
             { "coming_soon", new[] { "TEZLİKLƏ", "COMING SOON" } },
@@ -442,6 +509,7 @@ namespace BakuQuarantine.Core
         static Dictionary<string, Dictionary<string, string[]>> _mapT;
         static int _sceneHandle = int.MinValue;
         static Dictionary<string, string[]> _cur;
+        static string _suffix = "";
 
         static Dictionary<string, string[]> CurrentMapTable()
         {
@@ -462,7 +530,7 @@ namespace BakuQuarantine.Core
             }
             _cur = null;
             foreach (var m in Maps.All)
-                if (m.Scene == sc.name) { _mapT.TryGetValue(m.Key, out _cur); break; }
+                if (m.Scene == sc.name) { _mapT.TryGetValue(m.Key, out _cur); _suffix = "@" + m.Key; break; }
             return _cur;
         }
 
@@ -470,8 +538,8 @@ namespace BakuQuarantine.Core
         {
             if (key == null) return null;
             var mt = CurrentMapTable();
-            if (mt != null && mt.TryGetValue(key, out var mv)) return IsEnglish ? mv[1] : mv[0];
-            if (T.TryGetValue(key, out var v)) return IsEnglish ? v[1] : v[0];
+            if (mt != null && mt.TryGetValue(key, out var mv)) return Pick(key + _suffix, mv);
+            if (T.TryGetValue(key, out var v)) return Pick(key, v);
             return key;
         }
 

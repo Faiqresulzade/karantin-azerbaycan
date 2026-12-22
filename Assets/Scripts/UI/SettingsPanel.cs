@@ -70,6 +70,7 @@ namespace BakuQuarantine.UI
             c.Toggle(Loc.Get("aim_assist"), () => GameSettings.AimAssist, v => GameSettings.AimAssist = v);
             c.Toggle(Loc.Get("look_accel"), () => GameSettings.LookAccel, v => GameSettings.LookAccel = v);
             c.Toggle(Loc.Get("autofire"), () => GameSettings.AutoFire, v => GameSettings.AutoFire = v);
+            c.Toggle(Loc.Get("m_vibration"), () => GameSettings.Vibration, v => { GameSettings.Vibration = v; Haptics.Buy(); });
             c.Selector(Loc.Get("m_ads_mode"), () => Loc.Get(GameSettings.AdsToggle ? "m_tap" : "m_hold"), d => GameSettings.AdsToggle = !GameSettings.AdsToggle);
             c.Selector(Loc.Get("m_crouch_mode"), () => Loc.Get(GameSettings.CrouchToggle ? "m_tap" : "m_hold"), d => GameSettings.CrouchToggle = !GameSettings.CrouchToggle);
             if (inGame && GameInput.UsingTouch)
@@ -91,10 +92,12 @@ namespace BakuQuarantine.UI
             var o = new Rows(pages[3]);
             o.Selector(Loc.Get("gore"), () => Loc.Get(GameSettings.Gore == GoreLevel.Full ? "gore_full" : "gore_reduced"),
                 d => GameSettings.Gore = GameSettings.Gore == GoreLevel.Full ? GoreLevel.Reduced : GoreLevel.Full);
+            // açanda məsləhətlər əvvəldən göstərilir
+            o.Toggle(Loc.Get("m_hints"), () => GameSettings.Hints, v => { GameSettings.Hints = v; if (v) Coach.Forget(); });
             if (!inGame)
-                o.Selector(Loc.Get("m_language"), () => Loc.IsEnglish ? "English" : "Azərbaycan", d =>
+                o.Selector(Loc.Get("m_language"), () => Loc.LangName, d =>
                 {
-                    Loc.SetEnglish(!Loc.IsEnglish);
+                    Loc.Lang = (Lang)(((int)Loc.Lang + d + 3) % 3);
                     UnityEngine.SceneManagement.SceneManager.LoadScene(RelayManager.MenuScene);   // bütün mətnlər yenidən qurulsun
                 });
 

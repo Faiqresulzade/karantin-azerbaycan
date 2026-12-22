@@ -36,8 +36,8 @@ namespace BakuQuarantine.EditorGame
 
         public static void RunBatch() { _batch = true; _quick = false; Begin(IcheriScene); }
 
-        /// <summary>28 May üçün qısa yoxlama: obyektlər, raund 1, alışlar, öldürmə, raund keçidi.</summary>
-        public static void RunBatchMay28() { _batch = true; _quick = true; Begin(May28Scene); }
+        /// <summary>28 May: tam test (boss, Easter egg, evakuasiya, bütün mexanikalar). BQ_QUICK=1 - yalnız qısa yoxlama.</summary>
+        public static void RunBatchMay28() { _batch = true; _quick = System.Environment.GetEnvironmentVariable("BQ_QUICK") == "1"; Begin(May28Scene); }
 
         static void Begin(string scene)
         {
@@ -236,6 +236,12 @@ namespace BakuQuarantine.EditorGame
                 {
                     int active = ZombieAI.Active.Count(z => !z.IsDead);
                     Check(active > 0, $"Zombilər spawn oldu ({active})");
+                    // tək oyunun yaddaşı: raundun əvvəlində yazılır, fayldan eyni oxunur
+                    var sv = SaveSlot.Peek(); var back = sv != null ? MatchSnapshot.From(sv.ToBytes()) : null;
+                    Check(sv != null && sv.Round == gs.Round.Value && sv.Players.Count == 1 && back != null && back.Players[0].Points == sv.Players[0].Points && back.Extra.Length == sv.Extra.Length, $"Oyun saxlanıldı (raund {(sv != null ? sv.Round : 0)}, {(sv != null ? sv.ToBytes().Length : 0)} bayt)");
+                    // tərcümə: hər açarın türkcəsi var
+                    var noTr = Loc.Keys.Where(k => !LocTr.Texts.ContainsKey(k)).ToArray();
+                    Check(noTr.Length == 0, $"Türkcə mətnlər ({LocTr.Texts.Count})" + (noTr.Length > 0 ? " - çatmır: " + string.Join(", ", noTr.Take(12)) : ""));
                     var z0 = ZombieAI.Active.FirstOrDefault(z => !z.IsDead);
                     if (z0 != null)
                     {

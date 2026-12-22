@@ -479,6 +479,7 @@ namespace BakuQuarantine.Player
             else if (d.IsWonder && d.Id == Maps.Current.WonderWeapon && hadImpact) TorchRpc(lastEnd, d.Id);
 
             // yerli effektlər
+            if (d.Mode == FireMode.Semi && (d.Class == WeaponClass.Sniper || d.Class == WeaponClass.Shotgun || d.Class == WeaponClass.Launcher || d.IsWonder)) Haptics.Shot();
             OnFiredAnim();
             if (d.Ballistic) ProcAudio.PlayUi(ProcAudio.BladeLaunch(), 0.85f);
             else { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), fc != null ? 0.85f : d.SoundAs == WeaponClass.Shotgun ? 0.9f : 0.7f); }

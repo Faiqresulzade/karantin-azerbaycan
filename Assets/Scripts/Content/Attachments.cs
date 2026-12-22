@@ -13,8 +13,8 @@ namespace BakuQuarantine.Core
         static readonly string[] NameEn = { "", "Reflex Sight", "Optic Sight", "Foregrip", "Laser Sight", "Fast Mag", "Adjustable Stock", "FMJ" };
         static readonly string[] DescAz = { "", "dəqiq və sürətli nişan", "böyüdücü nişan", "geri təpmə az", "nişansız dəqiq atəş", "tez doldurma", "nişanda sürətli yeriş", "daha çox zombini deşir" };
         static readonly string[] DescEn = { "", "fast, precise aim", "magnified aim", "less recoil", "accurate from the hip", "faster reload", "move fast while aiming", "pierces more zombies" };
-        public static string Name(Attachment a) => Loc.IsEnglish ? NameEn[(int)a] : NameAz[(int)a];
-        public static string Desc(Attachment a) => Loc.IsEnglish ? DescEn[(int)a] : DescAz[(int)a];
+        public static string Name(Attachment a) => Loc.Name(NameAz[(int)a], NameEn[(int)a]);
+        public static string Desc(Attachment a) => Loc.Name(DescAz[(int)a], DescEn[(int)a]);
 
         static readonly Attachment[] Full = { Attachment.Reflex, Attachment.Optic, Attachment.Grip, Attachment.Laser, Attachment.FastMag, Attachment.Stock, Attachment.Fmj };
         static readonly Attachment[] Shotgun = { Attachment.Reflex, Attachment.Laser, Attachment.FastMag, Attachment.Stock };

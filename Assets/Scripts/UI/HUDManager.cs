@@ -56,6 +56,7 @@ namespace BakuQuarantine.UI
             GameEvents.OnNotice += OnNotice;
             GameEvents.OnTimeTravel += OnTimeTravel;
             if (GetComponent<TeamOverlay>() == null) gameObject.AddComponent<TeamOverlay>();
+            if (GetComponent<Coach>() == null) gameObject.AddComponent<Coach>().Init((RectTransform)_c.transform);
             if (GetComponent<BakuQuarantine.Audio.AudioDirector>() == null) gameObject.AddComponent<BakuQuarantine.Audio.AudioDirector>();
         }
 

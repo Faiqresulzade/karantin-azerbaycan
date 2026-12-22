@@ -12,8 +12,8 @@ namespace BakuQuarantine.Core
         public string Key, MapKey;
         public string NameAz, NameEn, RoleAz, RoleEn;
         public Color Color;
-        public string Name => Loc.IsEnglish ? NameEn : NameAz;
-        public string Role => Loc.IsEnglish ? RoleEn : RoleAz;
+        public string Name => Loc.Name(NameAz, NameEn);
+        public string Role => Loc.Name(RoleAz, RoleEn);
     }
 
     public class MapDef
@@ -27,9 +27,9 @@ namespace BakuQuarantine.Core
         public string BossKey;
         public string BossNameAz, BossNameEn;
         public bool Available = true;          // səhnə hazırdır?
-        public string Name => Loc.IsEnglish ? NameEn : NameAz;
-        public string Sub => Loc.IsEnglish ? SubEn : SubAz;
-        public string BossName => Loc.IsEnglish ? BossNameEn : BossNameAz;
+        public string Name => Loc.Name(NameAz, NameEn);
+        public string Sub => Loc.Name(SubAz, SubEn);
+        public string BossName => Loc.Name(BossNameAz, BossNameEn);
         public CharacterDef[] Crew => Characters.All.Where(c => c.MapKey == Key).OrderBy(c => c.Id).ToArray();
 
         public bool InBox(WeaponDef w) => (w.InBox && (!w.ModelRequired || ArtLibrary.HasImportedView(w))) || w.Id == WonderWeapon || ExtraBoxWeapons.Contains(w.Id);

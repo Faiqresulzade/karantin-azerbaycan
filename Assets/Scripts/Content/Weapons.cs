@@ -56,8 +56,8 @@ namespace BakuQuarantine.Core
 
         public bool IsWonder => Class == WeaponClass.Wonder;
         public WeaponClass SoundAs => SoundClass ?? Class;
-        public string Name => Loc.IsEnglish ? NameEn : NameAz;
-        public string UpgName => Loc.IsEnglish ? UpgNameEn : UpgNameAz;
+        public string Name => Loc.Name(NameAz, NameEn);
+        public string UpgName => Loc.Name(UpgNameAz, UpgNameEn);
     }
 
     public static class Weapons

@@ -101,7 +101,7 @@ namespace BakuQuarantine.UI
         {
             var l = Ensure();
             l._eyebrow.text = MenuKit.Spaced(UiKit.Up(title ?? Loc.Get("loading")));
-            l.Fill(map, Random.Range(0, 14));
+            l.Fill(map, Random.Range(0, Loc.Tips));
             l._scene = map.Scene;
             l._visible = true; l._sceneLoaded = false; l._op = null;
             l._target = 0.05f; l._shown = 0f; l._since = Time.unscaledTime; l._loadedAt = 0f;

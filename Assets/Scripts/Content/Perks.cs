@@ -51,8 +51,8 @@ namespace BakuQuarantine.Core
             for (int m = mask; m != 0; m &= m - 1) n++;
             return n;
         }
-        public static string Name(int p) => p < 0 || p >= Count ? "" : Loc.IsEnglish ? NameEn[p] : NameAz[p];
-        public static string Desc(int p) => p < 0 || p >= Count ? "" : Loc.IsEnglish ? DescEn[p] : DescAz[p];
+        public static string Name(int p) => p < 0 || p >= Count ? "" : Loc.Name(NameAz[p], NameEn[p]);
+        public static string Desc(int p) => p < 0 || p >= Count ? "" : Loc.Name(DescAz[p], DescEn[p]);
         public static int CostFor(int perk, bool solo) => perk == Revive && solo ? GameConfig.SoloQuickReviveCost : Cost[perk];
 
         // ---- effektlər (bir yerdə ki, bütün sistemlər eyni rəqəmləri işlətsin)

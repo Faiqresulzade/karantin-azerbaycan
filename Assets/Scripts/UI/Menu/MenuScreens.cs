@@ -171,7 +171,7 @@ namespace BakuQuarantine.UI
     // ====================================================================== ZOMBİLƏR (əsas)
     public class MainMenuScreen : MenuScreen
     {
-        Text _sub;
+        Text _sub; MenuEntry _solo;
         public override string Backdrop => Art(RelayManager.SelectedMap, "menu");
 
         protected override void Build()
@@ -181,7 +181,7 @@ namespace BakuQuarantine.UI
             _sub = h.sub;
             var size = new Vector2(680, 84);
             float y = -330, step = 92;
-            Stagger(MenuKit.Item(Root, "Solo", TL, new Vector2(X, y), size, Loc.Get("m_solo"), Loc.Get("m_solo_sub"), () => R.Push(LobbyUI.Solo)));
+            _solo = Stagger(MenuKit.Item(Root, "Solo", TL, new Vector2(X, y), size, Loc.Get("m_solo"), Loc.Get("m_solo_sub"), () => R.Push(LobbyUI.Solo)));
             y -= step;
             Stagger(MenuKit.Item(Root, "Online", TL, new Vector2(X, y), size, Loc.Get("m_online"),
                 Loc.Get("m_online_sub"), () => R.Push(LobbyUI.Online)));
@@ -206,6 +206,8 @@ namespace BakuQuarantine.UI
         {
             var map = Maps.Get(RelayManager.SelectedMap);
             if (_sub) _sub.text = map.Name + " · " + map.Sub;
+            var save = SaveSlot.Peek();
+            if (_solo) _solo.SetSub(save != null ? Loc.Format("m_saved_sub", Maps.ByKey(save.Map).Name, save.Round) : Loc.Get("m_solo_sub"));
         }
 
         public void AskQuit()
@@ -226,6 +228,7 @@ namespace BakuQuarantine.UI
     {
         Text _title, _sub, _char, _crew, _record, _rules;
         Selector _map;
+        MenuEntry _start, _cont;
         public override string Backdrop => Art(RelayManager.SelectedMap, "menu");
 
         protected override void Build()
@@ -241,7 +244,9 @@ namespace BakuQuarantine.UI
             _char = Info(-630, Loc.Get("m_character"), "");
             _crew = Info(-680, Loc.Get("m_crew"), "");
             _record = Info(-730, Loc.Get("m_record"), "");
-            Stagger(MenuKit.Primary(Root, "Start", TL, new Vector2(X, -815), new Vector2(560, 104), Loc.Get("m_start"), Begin, 46));
+            _start = MenuKit.Primary(Root, "Start", TL, new Vector2(X, -815), new Vector2(560, 104), Loc.Get("m_start"), Begin, 46);
+            // saxlanmış oyun (SaveSlot): hər raundun əvvəlində yazılır, oyun bitəndə silinir
+            _cont = MenuKit.Primary(Root, "Continue", TL, new Vector2(X, -815), new Vector2(640, 104), "", Continue, 42);
         }
 
         void ChangeMap(int d)
@@ -256,6 +261,11 @@ namespace BakuQuarantine.UI
 
         void Refresh()
         {
+            var save = SaveSlot.Peek();
+            _cont.gameObject.SetActive(save != null);
+            if (save != null) _cont.SetTitle(Loc.Format("m_continue", save.Round) + " · " + Maps.ByKey(save.Map).Name);
+            ((RectTransform)_start.transform).anchoredPosition = new Vector2(save != null ? X + 670 : X, -815);
+            _start.SetTitle(Loc.Get(save != null ? "m_new_game" : "m_start"));
             var map = Maps.Get(RelayManager.SelectedMap);
             _title.text = UiKit.Up(map.Name) + (map.Available ? "" : "  ·  " + Loc.Get("coming_soon"));
             _sub.text = map.Sub;
@@ -275,6 +285,21 @@ namespace BakuQuarantine.UI
         {
             var map = Maps.Get(RelayManager.SelectedMap);
             if (!map.Available) { R.Toast(Loc.Get("coming_soon")); return; }
+            var save = SaveSlot.Peek();
+            if (save != null)
+            {
+                MenuKit.Confirm(R.Safe, Loc.Get("m_new_game"), Loc.Format("m_new_game_q", save.Round), Loc.Get("m_new_game"), () => { SaveSlot.Clear(); LobbyUI.Instance?.StartSolo(); });
+                return;
+            }
+            LobbyUI.Instance?.StartSolo();
+        }
+
+        void Continue()
+        {
+            var save = SaveSlot.Peek();
+            if (save == null) { Refresh(); return; }
+            RelayManager.SelectedMap = Maps.ByKey(save.Map).Id;
+            GameStateManager.PendingResume = save; GameStateManager.ExpectedPlayers = 1;
             LobbyUI.Instance?.StartSolo();
         }
     }

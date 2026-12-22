@@ -518,6 +518,7 @@ namespace BakuQuarantine.UI
                 _autorun.text = _lastAutorun ? _autorunText : "";
             }
 
+            PulseTick();
             UpdateSlots(h, ws);
         }
 
@@ -618,6 +619,22 @@ namespace BakuQuarantine.UI
         {
             if (Editing || !_buttons.TryGetValue(id, out var b) || b.On == on) return;
             b.On = on; b.Paint();
+        }
+
+        string _pulse;
+        /// <summary>Məsləhət: düymə mis rəngdə döyünür (null - dayandır).</summary>
+        public void Pulse(string id)
+        {
+            if (_pulse != null && _pulse != id && _buttons.TryGetValue(_pulse, out var old)) { old.Ring.rectTransform.localScale = Vector3.one; old.Paint(); }
+            _pulse = id;
+        }
+
+        void PulseTick()
+        {
+            if (_pulse == null || !_buttons.TryGetValue(_pulse, out var b)) return;
+            float k = Mathf.Repeat(Time.unscaledTime * 1.4f, 1f);
+            b.Ring.rectTransform.localScale = Vector3.one * (1f + 0.35f * k);
+            b.Ring.color = Brass(1f - k);
         }
 
         /// <summary>Düymənin içində dairəvi doluluq: doldurulanda artır, soyuyanda dolub itir (Təbərzin).</summary>
