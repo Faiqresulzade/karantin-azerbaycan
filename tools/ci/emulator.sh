@@ -39,6 +39,12 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb shell wm dismiss-keyguard
 adb logcat -G 16M
+echo "== emulator surəti (SEVL/WFE -> NOP, yenidən imza)"
+BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); R=$PWD
+rm -rf /tmp/px && mkdir -p /tmp/px && cp "$APK" /tmp/px/a.apk && (cd /tmp/px && unzip -q a.apk 'lib/arm64-v8a/*.so' && python3 "$R/tools/ci/emu_patch.py" lib/arm64-v8a/*.so && zip -q -1 a.apk lib/arm64-v8a/*.so)
+"$BT/zipalign" -f -p 4 /tmp/px/a.apk /tmp/px/b.apk && rm -f /tmp/px/a.apk
+[ -f /tmp/emu.jks ] || keytool -genkeypair -keystore /tmp/emu.jks -storepass android -keypass android -alias emu -keyalg RSA -keysize 2048 -validity 1000 -dname CN=emu >/dev/null 2>&1
+"$BT/apksigner" sign --ks /tmp/emu.jks --ks-pass pass:android /tmp/px/b.apk && APK=/tmp/px/b.apk || echo "::warning::imza alınmadı"
 echo "== quraşdırma"
 timeout 900 adb install -g --no-streaming "$APK" || { echo "::error::APK qurulmadı"; exit 1; }
 adb logcat -c; adb logcat -v time > "$OUT/logcat_full.txt" 2>/dev/null &

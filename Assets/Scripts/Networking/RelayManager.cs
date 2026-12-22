@@ -269,7 +269,7 @@ namespace BakuQuarantine.Networking
             IsSolo = true; JoinCode = "";
             var nm = NetworkManager.Singleton;
             var t = nm.GetComponent<UnityTransport>();
-            t.SetConnectionData("127.0.0.1", 7777, "127.0.0.1");
+            t.SetConnectionData("127.0.0.1", 0, "127.0.0.1");            // port 0: sistem boş port seçir (7777-ni başqa oyun tuta bilər)
             PrepareNet(true);
             bool ok = nm.StartHost();
             Status(ok ? "Solo host başladı" : "Solo host başlamadı");

@@ -51,15 +51,21 @@ namespace BakuQuarantine.Core
         public static int Detect()
         {
             int max = QualitySettings.names.Length - 1;
-            if (!Application.isMobilePlatform) return Mathf.Min(2, max);
-            string g = (SystemInfo.graphicsDeviceName ?? "").ToLowerInvariant();
-            int ram = SystemInfo.systemMemorySize;
+            return !Application.isMobilePlatform ? Mathf.Min(2, max) : Mathf.Clamp(Guess(SystemInfo.graphicsDeviceName, SystemInfo.systemMemorySize), 0, max);
+        }
+
+        /// <summary>GPU adı (GL_RENDERER) və RAM (MB) -> səviyyə 0-3. Governor yalnız endirir, ona görə yeni çiplər də burada olmalıdır.</summary>
+        public static int Guess(string gpu, int ram)
+        {
+            string g = (gpu ?? "").ToLowerInvariant();
             int lv = 1;                                                       // naməlum GPU: Medium
+            int cores = 0; var mc = Regex.Match(g, @"m[cp]\s?(\d+)"); if (mc.Success) cores = int.Parse(mc.Groups[1].Value);
             var m = Regex.Match(g, @"adreno[^0-9]*(\d{3})");
             if (m.Success)
             {
                 int n = int.Parse(m.Groups[1].Value);
-                if (n >= 830 || (n >= 730 && n < 800)) lv = 3;               // 730/740/750, 830+: flaqman
+                if (n >= 820 || (n >= 730 && n < 800)) lv = 3;               // 730/740/750, 825/830/840: flaqman
+                else if (n >= 800) lv = 2;                                    // 810 (SD 7s Gen 3)
                 else if (n >= 640 && n < 700) lv = 2;                         // 640-690 (SD 855-888)
                 else if (n >= 720 && n < 730) lv = 2;                         // 720/725 (SD 7 Gen)
                 else if (n >= 618 && n < 640) lv = 1;                         // 618-630
@@ -67,27 +73,27 @@ namespace BakuQuarantine.Core
                 else if (n >= 540 && n < 600) lv = 1;                         // 540 (SD 835)
                 else lv = 0;                                                  // 5xx aşağı, 610/612/613/616
             }
+            else if (Regex.IsMatch(g, @"mali[- ]g1\b")) lv = g.Contains("pro") ? 2 : 3;      // Mali G1-Ultra/Premium/Pro
             else if (g.Contains("immortalis")) lv = 3;
             else if ((m = Regex.Match(g, @"mali-g(\d+)")).Success)
             {
                 int n = int.Parse(m.Groups[1].Value);
-                int mp = 0;
-                var mpm = Regex.Match(g, @"mp(\d+)");
-                if (mpm.Success) mp = int.Parse(mpm.Groups[1].Value);
-                if (n >= 710 && n < 800) lv = mp >= 10 || mp == 0 ? 2 : 1;   // G710/G715/G720 (MP7+ orta)
+                if (n >= 710 && n < 800) lv = cores >= 6 || cores == 0 ? 2 : 1;   // G710/G715/G720 (MC6-dan yuxarı)
                 else if (n >= 900) lv = 2;                                    // G925 və s.
-                else if (n == 610 || n == 615 || n == 620 || n == 625) lv = 1; // orta sinif (G610 MP4/MP6)
-                else if (n >= 76 && n <= 78) lv = mp >= 10 ? 2 : 1;            // G76/G77/G78
-                else if (n == 68 || n == 57) lv = 1;                          // G57/G68
+                else if (n == 610 || n == 615 || n == 620 || n == 625) lv = 1; // orta sinif (G610 MC4/MC6)
+                else if (n >= 76 && n <= 78) lv = cores >= 10 ? 2 : 1;         // G76/G77/G78
+                else if (n == 57) lv = cores > 0 && cores <= 2 ? 0 : 1;        // G57 MC2 (Helio G99, Dimensity 6xxx) zəifdir
+                else if (n == 68) lv = 1;
                 else lv = 0;                                                  // G52, G51, G31...
             }
-            else if (g.Contains("xclipse")) lv = 2;                           // Exynos (AMD RDNA)
-            else if (g.Contains("mali") || g.Contains("powervr") || g.Contains("ge8")) lv = 0;
+            else if (g.Contains("xclipse")) lv = Regex.IsMatch(g, @"xclipse\s*5") ? 1 : 2;   // Exynos (AMD RDNA): 5xx orta sinif
+            else if (g.Contains("dxt")) lv = 2;                               // PowerVR DXT (Tensor G5)
+            else if (g.Contains("mali") || g.Contains("powervr") || g.Contains("ge8") || g.Contains("swiftshader")) lv = 0;
             // RAM məhdudiyyəti
             if (ram > 0 && ram < 3500) lv = 0;
             else if (ram > 0 && ram < 5500) lv = Mathf.Min(lv, 1);
             else if (ram > 0 && ram < 7500) lv = Mathf.Min(lv, 2);
-            return Mathf.Clamp(lv, 0, max);
+            return lv;
         }
 
         /// <summary>Menyudan əl ilə seçim (-1 = avto).</summary>

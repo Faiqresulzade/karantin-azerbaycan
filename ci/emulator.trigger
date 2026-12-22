@@ -4,4 +4,4 @@ image=google_apis
 w=1600
 h=720
 play=240
-n=1
+n=2
