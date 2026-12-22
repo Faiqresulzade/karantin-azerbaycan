@@ -209,7 +209,7 @@ namespace BakuQuarantine.UI
         }
 
         // ================================================================== təsdiq pəncərəsi
-        public static GameObject Confirm(Transform parent, string title, string text, string yes, Action onYes, Action onNo = null)
+        public static GameObject Confirm(Transform parent, string title, string text, string yes, Action onYes, Action onNo = null, string no = null)
         {
             var root = UiKit.Stretch(parent, "Confirm");
             UiKit.Image(root, new Color(0, 0, 0, 0.72f), null, true);
@@ -219,7 +219,7 @@ namespace BakuQuarantine.UI
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             var go = root.gameObject;
             Primary(card, "Yes", new Vector2(0, 0), new Vector2(40, 40), new Vector2(380, 84), yes, () => { UiSound.Select(); UnityEngine.Object.Destroy(go); onYes?.Invoke(); }, 32);
-            Small(card, "No", new Vector2(1, 0), new Vector2(-40, 40), new Vector2(300, 84), Loc.Get("cancel"), () => { UiSound.Back(); UnityEngine.Object.Destroy(go); onNo?.Invoke(); }, 30);
+            Small(card, "No", new Vector2(1, 0), new Vector2(-40, 40), new Vector2(300, 84), no ?? Loc.Get("cancel"), () => { UiSound.Back(); UnityEngine.Object.Destroy(go); onNo?.Invoke(); }, 30);
             var cg = go.AddComponent<CanvasGroup>(); cg.alpha = 0f;
             UiTween.Run(go, 0.16f, p => { if (cg) cg.alpha = p; });
             return go;

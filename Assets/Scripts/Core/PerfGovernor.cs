@@ -16,6 +16,10 @@ namespace BakuQuarantine.Core
         public static float GpuMs { get; private set; }
         public static float WorstMs { get; private set; }
         public static string LastAction { get; private set; } = "";
+        /// <summary>Matç ərzində orta kadr sürəti (yüklənmə və fasilə sayılmır).</summary>
+        public static float Average => _avgN > 0 ? _avgSum / _avgN : 0f;
+        public static void ResetAverage() { _avgSum = 0f; _avgN = 0; }
+        static float _avgSum; static int _avgN;
 
         float _acc, _worst; int _frames;
         int _badSecs, _goodSecs, _warmup = 4;
@@ -59,6 +63,7 @@ namespace BakuQuarantine.Core
             if (cam == null || Time.timeScale < 0.01f || !cam.name.StartsWith("PlayerCamera")) { _badSecs = 0; return; }
             if (BakuQuarantine.World.ShaderWarmup.Busy) { _warmup = 2; return; }
             if (_warmup > 0) { _warmup--; return; }
+            _avgSum += Fps; _avgN++;
             var t = PerfTiers.Current;
             int target = Application.targetFrameRate > 0 ? Application.targetFrameRate : t.Fps;
             float scale = QualityAutoSelector.RenderScale;

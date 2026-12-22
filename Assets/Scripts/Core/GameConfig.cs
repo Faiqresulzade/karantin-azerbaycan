@@ -156,6 +156,8 @@ namespace BakuQuarantine.Core
 
         // ================================================================ daimi inkişaf (BO2): bank, daimi üstünlüklər
         public const int BankStep = 1000, BankFee = 100, BankCap = 250000;
+        /// <summary>Könüllü video: banka bonus və gündəlik say (Services).</summary>
+        public const int AdBankPoints = 2000, AdBankPerDay = 5;
         public const float PermaArmorHp = 90f, PermaHeadMul = 2f;
         public const int PermaArmorEarnRound = 5, PermaArmorMaxRound = 15, PermaDoubleEarn = 5000, PermaLuckyMul = 3, CashBackMax = 1000, PermaSniperPoints = 50;
 

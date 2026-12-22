@@ -91,7 +91,49 @@ namespace BakuQuarantine.Networking
 
 #if BQ_ONLINE
         ISession _session;
+
+        // ---- internet otağında host dəyişməsi. Otağın özü (Lobby) yeni host seçir və Unity-nin session kodu Relay bağlantısını yenidən
+        // qurur; bizim işimiz matçı surətdən bərpa etməkdir. Sürətin bir nüsxəsi də otağa yazılır (hər 20 saniyədən bir).
+        sealed class Handover : IMigrationDataHandler
+        {
+            public byte[] Generate() => GameStateManager.Instance != null && GameStateManager.Instance.LastSnapshot != null ? GameStateManager.Instance.LastSnapshot.ToBytes() : new byte[1];
+            public void Apply(byte[] data) => HostMigration.Offer(data);
+        }
+        static T Migrating<T>(T o) where T : BaseSessionOptions => o.WithHostMigration(new Handover(), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(4));
+
+        void Watch(ISession s)
+        {
+            _session = s;
+            s.SessionHostChanged += id => { if (_session == s && !_leaving && IsMapScene && s.CurrentPlayer != null && id == s.CurrentPlayer.Id) PrepareTakeOver(s); };
+            s.Network.MigrationFailed += e => { if (_session == s && HostMigration.Running) { Debug.LogWarning("[BQ-Net] Host dəyişmədi: " + e); GiveUp(); } };
+            s.RemovedFromSession += () => { if (_session == s && !_leaving) GiveUp(); };
+        }
+
+        /// <summary>Otaq bu telefonu yeni host seçdi: Netcode host kimi başlayan kimi matç surətdən davam edir.</summary>
+        void PrepareTakeOver(ISession s)
+        {
+            var nm = NetworkManager.Singleton;
+            PrepareNet(true);
+            void Started()
+            {
+                nm.OnServerStarted -= Started;
+                var snap = HostMigration.Taken;
+                if (snap == null) { GiveUp(); return; }
+                ResumeHere(snap, s.PlayerCount);
+            }
+            nm.OnServerStarted += Started;
+        }
 #endif
+
+        /// <summary>İnternet otağı (Relay): oyunçuların ünvanı yoxdur, host dəyişməsini otaq xidməti aparır.</summary>
+        public bool ViaRelay
+        {
+#if BQ_ONLINE
+            get => _session != null;
+#else
+            get => false;
+#endif
+        }
 
         /// <summary>NetworkManager-i (Resources/NetworkManager.prefab) tapır və ya yaradır.</summary>
         public static RelayManager Ensure()
@@ -167,11 +209,16 @@ namespace BakuQuarantine.Networking
         public bool HostResumed(Core.MatchSnapshot snap, int expected)
         {
             if (!CreateLan()) return false;
+            ResumeHere(snap, expected);
+            return true;
+        }
+
+        void ResumeHere(Core.MatchSnapshot snap, int expected)
+        {
             GameStateManager.PendingResume = snap; GameStateManager.ExpectedPlayers = Mathf.Max(1, expected);
             var boot = FindFirstObjectByType<MapBootstrap>();
             if (boot != null && IsMapScene && Core.Maps.Current.Key == snap.Map) boot.SpawnState();
             else LoadMap();
-            return true;
         }
 
         public Task<bool> JoinSeat(string address) => string.IsNullOrEmpty(address) ? Task.FromResult(false) : JoinLan(address, 5f, true);
@@ -316,8 +363,8 @@ namespace BakuQuarantine.Networking
                 IsSolo = false;
                 await SignIn();
                 PrepareNet(true);
-                var opt = new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = true }.WithRelayNetwork();
-                _session = await MultiplayerService.Instance.CreateSessionAsync(opt);
+                var opt = Migrating(new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = true }.WithRelayNetwork());
+                Watch(await MultiplayerService.Instance.CreateSessionAsync(opt));
                 JoinCode = _session.Code;
                 Status(Core.Loc.Get("lan_created"));
                 return true;
@@ -338,7 +385,7 @@ namespace BakuQuarantine.Networking
                 IsSolo = false;
                 await SignIn();
                 PrepareNet(false);
-                _session = await MultiplayerService.Instance.JoinSessionByCodeAsync(code.Trim().ToUpperInvariant());
+                Watch(await MultiplayerService.Instance.JoinSessionByCodeAsync(code.Trim().ToUpperInvariant(), Migrating(new JoinSessionOptions())));
                 JoinCode = _session.Code;
                 Status(Core.Loc.Get("net_joined"));
                 return true;
@@ -373,7 +420,7 @@ namespace BakuQuarantine.Networking
 
         public async void ReturnToMenu()
         {
-            _leaving = true; HostMigration.Forget();
+            _leaving = true; HostMigration.Abort();
 #if BQ_ONLINE
             try { if (_session != null) await _session.LeaveAsync(); } catch { }
             _session = null;

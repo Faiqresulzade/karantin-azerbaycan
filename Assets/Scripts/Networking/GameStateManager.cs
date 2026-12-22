@@ -81,7 +81,7 @@ namespace BakuQuarantine.Networking
                 NetworkManager.OnClientConnectedCallback += OnClientJoined;
                 NetworkManager.OnClientDisconnectCallback += OnClientGone;
                 var resume = PendingResume != null && PendingResume.Map == Map.Key ? PendingResume : null;
-                PendingResume = null;
+                PendingResume = null; SecondChance = null;
                 var rules = resume != null ? MatchRules.Unpack(resume.Rules) : MatchRules.FromSettings();
                 RulesPacked.Value = rules.Pack();
                 _bossRound = rules.StartRound + Random.Range(4, 7);
@@ -259,6 +259,7 @@ namespace BakuQuarantine.Networking
             Result.Value = r;
             _spawner.StopAll(r == MatchResult.Victory);
             SetState(GameState.MatchEnded, 0);
+            SecondChance = SoloRun && r == MatchResult.Defeat && !UsedSecondChance ? SaveSlot.Peek() : null;
             if (SoloRun) SaveSlot.Clear();
             MatchEndedRpc(r);
         }

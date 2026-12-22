@@ -94,18 +94,29 @@ jobs:
           VI=$(get video); echo "BQ_VIDEO=${VI:-1}" >> $GITHUB_ENV
           AB=$(get aab); echo "BQ_AAB=${AB:-0}" >> $GITHUB_ENV
           CP=$(get coop); echo "BQ_COOP=${CP:-0}" >> $GITHUB_ENV          # iki prosesli co-op testi
-          M2=$(get may28); echo "BQ_MAY28=${M2:-1}" >> $GITHUB_ENV        # 28 May qısa testi
+          M2=$(get may28); echo "BQ_MAY28=${M2:-1}" >> $GITHUB_ENV        # 28 May tam testi
+          ST=$(get services_test); echo "BQ_SERVICES_TEST=${ST:-0}" >> $GITHUB_ENV   # xidmətlər Google-un sınaq ID-ləri ilə yığılsın (APK yayılmır)
+          OC=$(get online_check); echo "BQ_ONLINE_CHECK=${OC:-0}" >> $GITHUB_ENV     # internet otağı kodu ID olmadan yalnız kompilyasiya olunsun
           echo "BQ_BUILD=${B:-0}" >> $GITHUB_ENV; echo "BQ_BAKE=${K:-0}" >> $GITHUB_ENV; echo "BQ_BACKEND=${BE:-mono}" >> $GITHUB_ENV
           echo "build=${B:-0} bake=${K:-0} backend=${BE:-mono}"
 
       # İnternet üzərindən co-op: ci/online.id-də Unity Cloud layihəsinin ID-si varsa kod açılır (ID gizli deyil)
       - name: Onlayn (ci/online.id)
         run: |
+          rm -f Assets/csc.rsp Assets/csc.rsp.meta          # private repodan qalan köhnə nüsxə
           ID=$(grep -v '^#' ci/online.id 2>/dev/null | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1)
           if [ -z "$ID" ]; then echo "layihə ID-si yoxdur - internet otağı bağlıdır, eyni Wi-Fi otağı işləyir"; exit 0; fi
           sed -i -E "s/^(  cloudProjectId:).*/\1 $ID/; s/^(  cloudEnabled:).*/\1 1/" ProjectSettings/ProjectSettings.asset
           grep -E "cloudProjectId|cloudEnabled" ProjectSettings/ProjectSettings.asset
           echo "-define:BQ_ONLINE" > Assets/csc.rsp
+
+      # Reklam, liderlər cədvəli, statistika: ID-lər ci/services.id-də, Firebase faylı private repoda (Assets/Editor/Setup/AndroidServices.cs qoşur)
+      - name: Xidmətlər (ci/services.id, google-services.json)
+        run: |
+          rm -f ci/google-services.json
+          if [ -f _private/google-services.json ]; then cp _private/google-services.json ci/google-services.json; echo "Firebase: var"; else echo "Firebase: google-services.json yoxdur"; fi
+          grep -vE '^#' ci/services.id | sed -E 's/=.+/=(var)/' || true
+          if [ "$BQ_ONLINE_CHECK" = "1" ] && [ ! -f Assets/csc.rsp ]; then echo "-define:BQ_ONLINE" > Assets/csc.rsp; echo "internet otağı kodu: yalnız kompilyasiya yoxlaması"; fi
 
       - name: Unity image seç (ProjectVersion-dakı 6000.x üçün ən son Android image)
         id: img
@@ -289,7 +300,7 @@ jobs:
           if [ "$BQ_AAB" = "1" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks
           fi
-          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 \
+          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks
 

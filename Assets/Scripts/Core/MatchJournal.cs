@@ -7,9 +7,10 @@ namespace BakuQuarantine.Core
 {
     public static class MatchJournal
     {
-        static bool _open, _ranked, _counted, _late;
+        static bool _open, _ranked, _counted, _late, _board, _reported;
         static string _map;
-        static int _round, _kills, _heads, _downs, _revives;
+        static int _round, _kills, _heads, _downs, _revives, _players;
+        static float _began;
         static Records.Best _bestBefore;
 
         /// <summary>Bu matçda xəritənin rekordu təzələnib.</summary>
@@ -18,12 +19,15 @@ namespace BakuQuarantine.Core
         public static int RankBefore { get; private set; }
         public static Records.Best BestBefore => _bestBefore;
 
-        /// <summary>Matç başladı (yerli oyunçu yarandı). lateRound - oyun gedərkən qoşulanda həmin anın raundu (0 = əvvəldən).</summary>
-        public static void Begin(string map, bool ranked, int lateRound = 0)
+        /// <summary>Matç başladı (yerli oyunçu yarandı). lateRound - oyun gedərkən qoşulanda həmin anın raundu (0 = əvvəldən);
+        /// board - nəticə liderlər cədvəlinə düşə bilər (video ilə davam etdirilən matç düşmür).</summary>
+        public static void Begin(string map, bool ranked, int lateRound = 0, bool board = true, int players = 1)
         {
-            _open = true; _ranked = ranked; _counted = false; _map = map; _late = lateRound > 0;
-            _round = lateRound; _kills = _heads = _downs = _revives = 0;
+            _open = true; _ranked = ranked; _counted = false; _map = map; _late = lateRound > 0; _board = board; _reported = false; _players = players;
+            _round = lateRound; _kills = _heads = _downs = _revives = 0; _began = Time.realtimeSinceStartup;
             NewRecord = false; RankBefore = Profile.Rank; _bestBefore = Records.Get(map);
+            PerfGovernor.ResetAverage();
+            Services.Event("match_start", "map", map, "players", players.ToString(), "ranked", ranked ? "1" : "0", "late", lateRound.ToString());
         }
 
         /// <summary>Saxlanmış oyunun davamı (və ya hostun dəyişməsi): bu dəyərlər artıq yazılıb, təkrar sayılmasın.</summary>
@@ -34,15 +38,31 @@ namespace BakuQuarantine.Core
 
         public static void Commit(int round, int points, int kills, int heads, int downs, int revives)
         {
-            if (!_open || !_ranked || round <= 0) return;
+            if (!_open || round <= 0) return;
             round = Mathf.Max(round, _round);              // Zaman Bombası raundu geri qaytarır: çatılmış raund silinmir
             if (round == _round && kills == _kills && heads == _heads && downs == _downs && revives == _revives) return;
-            Profile.AddProgress(!_counted, _late ? 0 : round, Mathf.Max(0, round - _round), Mathf.Max(0, kills - _kills), Mathf.Max(0, heads - _heads),
-                Mathf.Max(0, downs - _downs), Mathf.Max(0, revives - _revives), Profile.Today);
+            if (_ranked)
+                Profile.AddProgress(!_counted, _late ? 0 : round, Mathf.Max(0, round - _round), Mathf.Max(0, kills - _kills), Mathf.Max(0, heads - _heads),
+                    Mathf.Max(0, downs - _downs), Mathf.Max(0, revives - _revives), Profile.Today);
             _counted = true; _round = round; _kills = kills; _heads = heads; _downs = downs; _revives = revives;
-            if (!_late && Records.Submit(_map, round, points)) NewRecord = true;
+            if (!_ranked || _late) return;
+            if (Records.Submit(_map, round, points)) NewRecord = true;
+            if (_board) Services.Board(_map, round);
         }
 
-        public static void Close() => _open = false;
+        /// <summary>Oyun sona çatdı (nəticə artıq Commit ilə yazılıb).</summary>
+        public static void Finish(bool win) => Report(win ? "win" : "dead");
+
+        public static void Close() { Report("left"); _open = false; }
+
+        // anonim statistika: matçın yekunu və orta kadr sürəti
+        static void Report(string result)
+        {
+            if (!_open || _reported) return;
+            _reported = true;
+            Services.Event("match_end", "map", _map, "result", result, "round", _round.ToString(), "minutes", Mathf.RoundToInt((Time.realtimeSinceStartup - _began) / 60f).ToString(),
+                "players", _players.ToString(), "kills", _kills.ToString(), "downs", _downs.ToString(), "fps", Mathf.RoundToInt(PerfGovernor.Average).ToString(),
+                "tier", QualitySettings.names[QualitySettings.GetQualityLevel()], "lang", Loc.Lang.ToString());
+        }
     }
 }

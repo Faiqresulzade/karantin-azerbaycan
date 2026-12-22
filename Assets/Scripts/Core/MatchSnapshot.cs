@@ -42,6 +42,8 @@ namespace BakuQuarantine.Core
         public byte[] Boards = Array.Empty<byte>(), Gens = Array.Empty<byte>(), Seals = Array.Empty<byte>(), Souls = Array.Empty<byte>(), Chests = Array.Empty<byte>();
         public int BoxLocation, BoxUses, SoloQr, PartMask, PartSeed, Built, Fizz;
         public bool BoxMoved;
+        /// <summary>Oyun bitəndən sonra video ilə davam etdirilib: ikinci dəfə olmur və liderlər cədvəlinə düşmür.</summary>
+        public bool SecondChance;
         /// <summary>Sonradan əlavə olunan mexanikaların vəziyyəti (WorldState.CaptureExtra düzülüşü).</summary>
         public int[] Extra = Array.Empty<int>();
         public List<PlayerPart> Players = new List<PlayerPart>();
@@ -50,7 +52,7 @@ namespace BakuQuarantine.Core
         {
             x.X(ref Map); x.X(ref Rules); x.X(ref Round); x.X(ref BossRound); x.X(ref SpecialRound); x.X(ref HookRound); x.X(ref DropInc); x.X(ref DropAt);
             x.X(ref Doors); x.X(ref Boards); x.X(ref Gens); x.X(ref Seals); x.X(ref Souls); x.X(ref Chests);
-            x.X(ref BoxLocation); x.X(ref BoxUses); x.X(ref SoloQr); x.X(ref PartMask); x.X(ref PartSeed); x.X(ref Built); x.X(ref Fizz); x.X(ref BoxMoved); x.X(ref Extra);
+            x.X(ref BoxLocation); x.X(ref BoxUses); x.X(ref SoloQr); x.X(ref PartMask); x.X(ref PartSeed); x.X(ref Built); x.X(ref Fizz); x.X(ref BoxMoved); x.X(ref SecondChance); x.X(ref Extra);
             int n = Players.Count; x.X(ref n);
             for (int i = 0; i < n && i < 8; i++)
             {

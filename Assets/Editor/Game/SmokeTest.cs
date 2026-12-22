@@ -656,12 +656,47 @@ namespace BakuQuarantine.EditorGame
 
                 case 12 when T - _mark > 2:
                     Check(gs.State.Value == GameState.MatchEnded && gs.Result.Value == MatchResult.Defeat, $"Oyun bitdi ({gs.State.Value}/{gs.Result.Value})");
+                    Services.Simulate(true);                       // xidmətlər varmış kimi: könüllü video ilə ikinci şans
                     _step = 13; _mark = T;
                     break;
 
-                case 13 when T - _mark > 1:
+                case 13 when T - _mark > 1.2:
+                {
+                    var sc = GameStateManager.SecondChance;
+                    var btn = Object.FindObjectsByType<BakuQuarantine.UI.MenuEntry>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name == "Second");
+                    Check(sc != null && btn != null && btn.gameObject.activeSelf, $"İkinci şans təklif olunur ({(sc != null ? "raund " + sc.Round : "surət yoxdur")}, düymə {btn != null && btn.gameObject.activeSelf})");
+                    if (sc == null || btn == null) { Finish("tamamlandı (ikinci şans yoxdur)"); break; }
+                    _roundWas = sc.Round; _pts = sc.Players[0].Points;
+                    btn.OnClick?.Invoke();
+                    _step = 14; _mark = T;
+                    break;
+                }
+
+                // xəritə yenidən yüklənir, matç son raundun əvvəlindən davam edir
+                case 14 when T - _mark > 3 && gs != null && ph != null && gs.State.Value == GameState.RoundActive || T - _mark > 60:
+                    Check(gs != null && gs.UsedSecondChance && gs.Round.Value == _roundWas, $"Videodan sonra oyun davam edir (raund {(gs != null ? gs.Round.Value : -1)}, gözlənən {_roundWas})");
+                    if (gs == null || ph == null || st == null) { Finish("ikinci şans: obyektlər yoxdur"); break; }
+                    Check(st.Points.Value == _pts, $"Xal qayıtdı ({st.Points.Value}, gözlənən {_pts})");
+                    ph.PerkMask.Value = 0;
+                    ph.ServerDamage(1e6f);
+                    _step = 15; _mark = T;
+                    break;
+
+                case 15 when T - _mark > 3:
+                {
+                    Check(gs != null && gs.State.Value == GameState.MatchEnded && GameStateManager.SecondChance == null, $"İkinci dəfə video təklif olunmur ({(gs != null ? gs.State.Value.ToString() : "yox")})");
+                    int bank = Profile.Bank, left = Services.BankAdsLeft;
+                    Services.TakeBankBonus();
+                    Check(Profile.Bank == Mathf.Min(GameConfig.BankCap, bank + GameConfig.AdBankPoints) && Services.BankAdsLeft == left - 1, $"Bank bonusu ({bank} -> {Profile.Bank}, qalan {Services.BankAdsLeft})");
+                    var ev = string.Join(" | ", Services.SimEvents);
+                    Check(ev.Contains("match_end") && ev.Contains("match_start") && ev.Contains("ad_reward place continue done 1"), "Statistika hadisələri yazılır");
+                    Debug.Log("[BQ-TEST] Hadisələr: " + ev);
+                    Check(Services.PrivacyText().Contains("AdMob"), "Məxfilik mətni reklamı göstərir");
+                    Services.Simulate(false);
+                    Check(!Services.PrivacyText().Contains("AdMob") && Services.PrivacyText().Length > 200, "Xidmətsiz məxfilik mətni");
                     Finish("tamamlandı");
                     break;
+                }
             }
             if (T > 900 && _step < 99) Finish("vaxt bitdi");
         }

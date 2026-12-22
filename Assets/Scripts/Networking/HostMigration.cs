@@ -33,6 +33,13 @@ namespace BakuQuarantine.Networking
 
         public static void Forget() { _data = null; _seats.Clear(); }
 
+        /// <summary>Menyuya qayıdılır: gözləmə də dayansın.</summary>
+        public static void Abort() { Running = false; Forget(); }
+
+        /// <summary>İnternet otağı: davam etdiriləcək surət (telefondakı, yoxdursa otaqda saxlanan).</summary>
+        public static MatchSnapshot Taken { get; private set; }
+        public static void Offer(byte[] data) { if (Taken == null) Taken = MatchSnapshot.From(data); }
+
         /// <summary>Host itdi: matçı davam etdir. True - öhdəsinə götürdü (menyuya qayıtmaq lazım deyil).</summary>
         public static bool TryStart()
         {
@@ -40,6 +47,7 @@ namespace BakuQuarantine.Networking
             var snap = MatchSnapshot.From(_data);
             var rm = RelayManager.Instance;
             if (snap == null || rm == null || _seats.FindIndex(s => s.Id == PlayerIdentity.Id) < 0) return false;
+            if (rm.ViaRelay) { WaitForRoom(rm, snap); return true; }
             Run(rm, snap, new List<Seat>(_seats));
             return true;
         }
@@ -75,6 +83,27 @@ namespace BakuQuarantine.Networking
             }
             catch (System.Exception e) { Debug.LogException(e); rm.GiveUp(); }
             finally { Running = false; }
+        }
+
+        /// <summary>İnternet otağı: yeni hostu və bağlantını otaq xidməti qurur (RelayManager.Watch), burada yalnız gözlənilir.</summary>
+        static async void WaitForRoom(RelayManager rm, MatchSnapshot snap)
+        {
+            Running = true; Taken = snap;
+            Forget();
+            try
+            {
+                Debug.Log($"[BQ-Net] Host itdi (internet otağı): raund {snap.Round}, yeni host gözlənilir");
+                var map = Maps.ByKey(snap.Map);
+                RelayManager.SelectedMap = map.Id;
+                LoadingScreen.Show(map, Loc.Get("net_migrating"));
+                float gone = Time.realtimeSinceStartup + 8f, until = Time.realtimeSinceStartup + 100f;
+                while (Running && Player.PlayerHealth.Local != null && Time.realtimeSinceStartup < gone) await Task.Yield();     // köhnə bağlantının obyektləri silinsin
+                while (Running && Player.PlayerHealth.Local == null && Time.realtimeSinceStartup < until) await Task.Yield();
+                if (!Running) return;                                   // bu arada menyuya qayıdılıb
+                if (Player.PlayerHealth.Local != null) await Reveal(); else rm.GiveUp();
+            }
+            catch (System.Exception e) { Debug.LogException(e); rm.GiveUp(); }
+            finally { Running = false; Taken = null; }
         }
 
         /// <summary>Oyunçu yenidən yarananda örtük açılır.</summary>

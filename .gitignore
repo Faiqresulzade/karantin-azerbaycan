@@ -20,6 +20,8 @@ Shots/
 # xarici model keşi (CI)
 /cache/
 
+# Firebase faylı private repodadır, CI köçürür
+/ci/google-services.json
 # Play Store imza açarı (CI müvəqqəti)
 .ci-keystore.jks
 *.jks

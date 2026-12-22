@@ -125,7 +125,7 @@ namespace BakuQuarantine.Player
                 if (Time.time < _journalAt) return;
                 bool resumed = gs.ResumedMatch.Value;
                 // oyunun ortasında qoşulan: öldürmələri sayılır, amma çatılmış raund onun rekordu deyil
-                MatchJournal.Begin(Maps.Current.Key, gs.Rules.IsDefault, !resumed && gs.Round.Value > gs.Rules.StartRound ? gs.Round.Value : 0);
+                MatchJournal.Begin(Maps.Current.Key, gs.Rules.IsDefault, !resumed && gs.Round.Value > gs.Rules.StartRound ? gs.Round.Value : 0, !gs.UsedSecondChance, PlayerHealth.All.Count);
                 if (resumed) MatchJournal.Resume(gs.Round.Value + (gs.State.Value == GameState.RoundActive ? 0 : 1), Kills.Value, Headshots.Value, Downs.Value, Revives.Value);
             }
             _journalRound = gs.Round.Value;

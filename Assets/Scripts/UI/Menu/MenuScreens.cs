@@ -338,12 +338,51 @@ namespace BakuQuarantine.UI
             var right = MenuKit.Card(Root, "Perma", TL, new Vector2(X + 650, -330), new Vector2(980, 600));
             MenuKit.Eyebrow(right, "E", TL, new Vector2(34, -30), 700, Loc.Get("m_perma"));
             _perma = MenuKit.ScrollText(right, "Text", Vector2.zero, Vector2.one, new Vector2(34, 26), new Vector2(-20, -74), "", 26);
+            // xidmətlər olan build-də: banka könüllü video ilə bonus və liderlər cədvəli
+            _bankAd = MenuKit.Small(Root, "BankAd", TL, new Vector2(X, -952), new Vector2(620, 76), "", WatchForBank, 26);
+            _boards = MenuKit.Small(Root, "Boards", TL, new Vector2(X + 650, -952), new Vector2(460, 76), Loc.Get("m_boards"), Services.ShowBoards, 26);
+        }
+
+        MenuEntry _bankAd, _boards; bool _watching; float _adAt; string _adText;
+
+        public override void Tick()
+        {
+            if (Time.unscaledTime < _adAt) return;
+            _adAt = Time.unscaledTime + 0.4f;
+            RefreshAd();
+        }
+
+        void RefreshAd()
+        {
+            bool room = Profile.Bank < GameConfig.BankCap;
+            if (_bankAd.gameObject.activeSelf != (Services.HasAds && room)) _bankAd.gameObject.SetActive(Services.HasAds && room);
+            if (_boards.gameObject.activeSelf != Services.HasBoards) _boards.gameObject.SetActive(Services.HasBoards);
+            if (!Services.HasAds || !room) return;
+            int left = Services.BankAdsLeft;
+            bool can = left > 0 && Services.AdReady && !_watching;
+            string t = left <= 0 ? Loc.Get("ad_bank_done") : can ? Loc.Format("ad_bank", GameConfig.AdBankPoints, left, GameConfig.AdBankPerDay) : Loc.Get("ad_bank_wait");
+            if (t != _adText) { _adText = t; _bankAd.SetTitle(t); }
+            if (_bankAd.interactable != can) _bankAd.SetEnabled(can);
+        }
+
+        void WatchForBank()
+        {
+            if (_watching || Services.BankAdsLeft <= 0) return;
+            _watching = true;
+            Services.ShowAd("bank", ok =>
+            {
+                _watching = false;
+                if (_bankAd == null) return;
+                if (ok) { Services.TakeBankBonus(); UiSound.Start(); OnShow(); }
+                R.Toast(ok ? Loc.Format("ad_bank_ok", GameConfig.AdBankPoints) : Loc.Get("ad_failed"));
+            });
         }
 
         static string Row(string a, string b) => $"<color=#9A9A90>{a}</color>   <b>{b}</b>\n";
 
         public override void OnShow()
         {
+            _adAt = 0f; _adText = null; RefreshAd();
             int r = Profile.Rank, days = Profile.DayStreak;
             _rank.text = UiKit.Up(Profile.RankName(r)) + (days > 0 ? "  " + new string('I', days) : "");
             _next.text = Profile.NextRank;

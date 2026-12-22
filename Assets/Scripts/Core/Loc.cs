@@ -272,19 +272,43 @@ namespace BakuQuarantine.Core
                 "<b>W A S D</b> — move · <b>Mouse</b> — look\n<b>Left button</b> — fire · <b>Right button</b> — aim\n<b>Shift</b> — sprint · <b>Space</b> — jump\n" +
                 "<b>C / Ctrl</b> — crouch · <b>Z</b> — prone (while sprinting — dive)\n<b>R</b> — reload · <b>Q / wheel</b> — switch weapon\n" +
                 "<b>G</b> (hold) — grenade · <b>F</b> — siren / EMP / Time Bomb · <b>4</b> — mine · <b>V</b> — knife\n<b>B</b> (hold) — Tabarzin · <b>X</b> — equipment; shield: press to raise, hold to plant\n<b>E</b> (hold) — use: buy, open, rebuild, revive · <b>T</b> — ping for the team\n<b>Esc</b> — pause" } },
-            { "m_privacy_text", new[] {
-                "<b>Karantin Azərbaycan</b> şəxsi məlumat toplamır və heç kimə ötürmür.\n\n" +
-                "• Ayarlar, düymə düzülüşü, rekordlar və oyundaxili inkişaf (bank, rütbə, daimi üstünlüklər) yalnız telefonun özündə saxlanır; oyunu silsən, onlar da silinir.\n" +
-                "• Oyunda reklam, analitika və alış yoxdur.\n" +
-                "• Eyni Wi-Fi otağında telefonlar birbaşa bir-biri ilə əlaqə qurur, serverə heç nə getmir. İnternet otağı (açılanda) oyunçuları otaq kodu ilə birləşdirmək üçün Unity Gaming Services xidmətindən istifadə edir. Bunun üçün anonim identifikator yaradılır; ad, e-poçt, yer məlumatı soruşulmur.\n" +
-                "• İnternet yalnız onlayn rejimdə lazımdır; kamera, mikrofon və kontaktlar istifadə olunmur.\n\n" +
-                "Tam məxfilik siyasəti: faiqresulzade.github.io/karantin-azerbaycan-privacy\nSuallar: faigrasulzada@gmail.com",
-                "<b>Karantin Azerbaijan</b> does not collect personal data and does not share any data.\n\n" +
-                "• Settings, button layout, best results and in-game progress (bank, rank, permanent upgrades) are stored only on your phone; uninstalling the game removes them.\n" +
-                "• The game has no ads, no analytics and no purchases.\n" +
-                "• In a same Wi-Fi room the phones talk directly to each other and nothing goes to a server. Internet rooms (once available) use Unity Gaming Services to connect players by room code. An anonymous identifier is created for this; no name, e-mail or location is requested.\n" +
-                "• Internet access is only needed for online mode; the camera, microphone and contacts are not used.\n\n" +
+            // ---- məxfilik ekranı (Services.PrivacyText yığır: yalnız build-də olan xidmətlər)
+            { "pv_head", new[] { "<b>Karantin Azərbaycan</b> adını, e-poçtunu, telefon nömrəni, kontaktlarını və dəqiq yerini soruşmur; kamera və mikrofondan istifadə etmir.",
+                "<b>Karantin Azerbaijan</b> does not ask for your name, e-mail, phone number, contacts or exact location, and does not use the camera or microphone." } },
+            { "pv_local", new[] { "• Ayarlar, ləqəb, düymə düzülüşü, rekordlar, saxlanmış oyun və oyundaxili inkişaf (bank, rütbə, daimi üstünlüklər) telefonun özündə saxlanır; oyunu silsən, onlar da silinir.",
+                "• Settings, nickname, button layout, best results, the saved game and in-game progress (bank, rank, permanent upgrades) are stored on your phone; uninstalling the game removes them." } },
+            { "pv_wifi", new[] { "• Eyni Wi-Fi otağında telefonlar birbaşa bir-biri ilə əlaqə qurur, serverə heç nə getmir. Ləqəbini yalnız otaqdakı yoldaşların görür.",
+                "• In a same Wi-Fi room the phones talk directly to each other and nothing goes to a server. Only your teammates in the room see your nickname." } },
+            { "pv_online", new[] { "• İnternet otağı oyunçuları birləşdirmək üçün Unity Gaming Services-dən istifadə edir: anonim identifikator, IP ünvanı və ləqəb bu xidmətdən keçir.",
+                "• Internet rooms use Unity Gaming Services to connect players: an anonymous identifier, the IP address and the nickname pass through that service." } },
+            { "pv_boards", new[] { "• Liderlər cədvəli Google Play Games hesabınla işləyir: orada Play Games adın və ən yaxşı raundun görünür.",
+                "• The leaderboard works through your Google Play Games account: it shows your Play Games name and your best round." } },
+            { "pv_stats", new[] { "• Anonim statistika və səhv hesabatı (Google Firebase): oynanan xəritə, raund, kadr sürəti, telefonun modeli, ölkə və baş verən səhvlər. Ayarlar > Oyun bölməsindən söndürmək olar.",
+                "• Anonymous statistics and crash reports (Google Firebase): the map played, round, frame rate, phone model, country and errors. You can turn this off in Settings > Game." } },
+            { "pv_ads", new[] { "• Reklam yalnız sən video düyməsini basanda açılır (Google AdMob). Bunun üçün Google reklam identifikatorundan, IP ünvanından, təxmini yerdən və cihaz məlumatından istifadə edir.",
+                "• An ad opens only when you press a video button (Google AdMob). For this Google uses the advertising ID, IP address, approximate location and device information." } },
+            { "pv_none", new[] { "• Oyunda reklam, analitika və alış yoxdur.", "• The game has no ads, no analytics and no purchases." } },
+            { "pv_none_ads", new[] { "• Oyunda reklam və alış yoxdur.", "• The game has no ads and no purchases." } },
+            { "pv_none_stats", new[] { "• Oyunda analitika və alış yoxdur.", "• The game has no analytics and no purchases." } },
+            { "pv_buy", new[] { "• Oyunda alış yoxdur.", "• The game has no purchases." } },
+            { "pv_foot", new[] { "Tam məxfilik siyasəti: faiqresulzade.github.io/karantin-azerbaycan-privacy\nSuallar: faigrasulzada@gmail.com",
                 "Full privacy policy: faiqresulzade.github.io/karantin-azerbaycan-privacy\nQuestions: faigrasulzada@gmail.com" } },
+            // ---- könüllü video, liderlər cədvəli, anonim statistika
+            { "ad_continue", new[] { "VİDEOYA BAX, DAVAM ET · RAUND {0}", "WATCH A VIDEO, CONTINUE · ROUND {0}" } },
+            { "ad_continue_note", new[] { "Bir oyunda bir dəfə: raundun əvvəlindən, həmin silahlarla", "Once per game: from the start of the round with the same weapons" } },
+            { "ad_continue_board", new[] { "liderlər cədvəlinə düşmür", "not counted on the leaderboard" } },
+            { "ad_failed", new[] { "Video açılmadı və ya sona qədər baxılmadı", "The video did not open or was not watched to the end" } },
+            { "ad_bank", new[] { "VİDEOYA BAX: BANKA +{0}  ({1}/{2})", "WATCH A VIDEO: +{0} TO THE BANK  ({1}/{2})" } },
+            { "ad_bank_wait", new[] { "VİDEO YÜKLƏNİR...", "LOADING THE VIDEO..." } },
+            { "ad_bank_done", new[] { "BANK BONUSU: SABAH YENİDƏN", "BANK BONUS: AGAIN TOMORROW" } },
+            { "ad_bank_ok", new[] { "Banka +{0} xal əlavə olundu", "+{0} points added to the bank" } },
+            { "m_boards", new[] { "LİDERLƏR CƏDVƏLİ", "LEADERBOARD" } },
+            { "m_stats", new[] { "Anonim statistika və səhv hesabatı", "Anonymous statistics and crash reports" } },
+            { "m_ad_consent", new[] { "Reklam razılığı", "Ad consent" } },
+            { "stats_q", new[] { "Oyunu yaxşılaşdırmaq üçün anonim statistika və səhv hesabatı göndərilsin? Ad və dəqiq yer göndərilmir, sonra ayarlardan söndürmək olar.",
+                "Send anonymous statistics and crash reports to help improve the game? No name or exact location is sent, and you can turn it off in the settings." } },
+            { "stats_yes", new[] { "GÖNDƏRİLSİN", "ALLOW" } },
+            { "stats_no", new[] { "YOX", "NO" } },
             // ---- saxlanmış oyun, məsləhətlər, titrəmə
             { "m_continue", new[] { "DAVAM ET · RAUND {0}", "CONTINUE · ROUND {0}" } },
             { "m_saved_sub", new[] { "Saxlanmış oyun var: {0}, raund {1}", "Saved game: {0}, round {1}" } },

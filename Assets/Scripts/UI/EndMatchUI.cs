@@ -51,13 +51,51 @@ namespace BakuQuarantine.UI
             }, 42);
             _menu = MenuKit.Small(_safe, "Menu", new Vector2(0.5f, 0), new Vector2(210, 60), new Vector2(380, 100), Loc.Get("to_lobby"), () => RelayManager.Instance?.ReturnToMenu(), 36);
             _room = MenuKit.Small(_safe, "Room", new Vector2(0.5f, 0), new Vector2(210, 60), new Vector2(380, 100), Loc.Get("m_to_room"), () => RelayManager.Instance?.ReturnToRoom(), 32);
+            // könüllü video: tək oyunda bir dəfə son raundun əvvəlindən davam (Services; reklam olmayan build-də görünmür)
+            _second = MenuKit.Primary(_safe, "Second", new Vector2(0.5f, 0), new Vector2(0, 226), new Vector2(980, 100), "", WatchForSecond, 38);
+            _secondNote = UiKit.Label(_safe, "SecondNote", new Vector2(0.5f, 0), new Vector2(0, 184), new Vector2(1200, 34), "", 24, UiKit.Mute, TextAnchor.MiddleCenter);
+            _second.gameObject.SetActive(false); _secondNote.gameObject.SetActive(false);
             _c.enabled = false;
+        }
+
+        MenuEntry _second; Text _secondNote; bool _watching; float _secondAt;
+
+        /// <summary>Video ekran açıq ikən də hazır ola bilər - düymə onda çıxır.</summary>
+        void TickSecond()
+        {
+            if (Time.unscaledTime < _secondAt) return;
+            _secondAt = Time.unscaledTime + 0.4f;
+            var s = GameStateManager.SecondChance;
+            bool can = s != null && !_watching && Services.AdReady;
+            if (can == _second.gameObject.activeSelf) return;
+            if (can)
+            {
+                _second.SetTitle(Loc.Format("ad_continue", s.Round));
+                _secondNote.text = Loc.Get("ad_continue_note") + (Services.HasBoards ? " · " + Loc.Get("ad_continue_board") : "");
+            }
+            _second.gameObject.SetActive(can); _secondNote.gameObject.SetActive(can);
+        }
+
+        void WatchForSecond()
+        {
+            if (_watching || GameStateManager.SecondChance == null) return;
+            _watching = true;
+            Services.ShowAd("continue", ok =>
+            {
+                if (this == null) return;
+                _watching = false;
+                if (!ok) { _record.text = Loc.Get("ad_failed"); _record.color = UiKit.Mute; return; }
+                LoadingScreen.Show(Maps.Current);
+                LoadingScreen.Watch();
+                GameStateManager.Instance?.UseSecondChance();
+            });
         }
 
         void Update()
         {
             var gs = GameStateManager.Instance;
             bool show = gs != null && gs.State.Value == GameState.MatchEnded;
+            if (_shown && show) TickSecond();
             if (show == _shown) return;
             _shown = show;
             _c.enabled = show;
@@ -83,6 +121,8 @@ namespace BakuQuarantine.UI
             var me = PlayerStats.Local;
             bool ranked = gs.Rules.IsDefault;
             if (me != null) MatchJournal.Commit(round, me.Points.Value, me.Kills.Value, me.Headshots.Value, me.Downs.Value, me.Revives.Value);
+            MatchJournal.Finish(win);
+            Services.StartAds();                                     // ilk matçdan sonra video yüklənməyə başlayır
             bool fresh = ranked && MatchJournal.NewRecord;
             var best = Records.Get(map.Key);
             _record.text = !ranked ? Loc.Get("m_not_ranked") : fresh ? MenuKit.Spaced(Loc.Get("m_new_record")) : Loc.Format("m_best_fmt", best.Round, best.Points);

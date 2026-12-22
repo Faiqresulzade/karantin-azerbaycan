@@ -1,0 +1,9 @@
+# Xarici xidmətlərin ID-ləri (gizli deyil). Sətir boşdursa xidmət APK-ya qatılmır və oyunda düyməsi görünmür.
+# AdMob (admob.google.com): tətbiqin ID-si (ca-app-pub-...~...) və bir "Rewarded" reklam vahidi (ca-app-pub-.../...)
+admob_app=
+admob_rewarded=
+# Google Play Games (Play Console > Play Games Services): layihə ID-si (rəqəm) və iki liderlər cədvəli (CgkI...)
+games_app_id=
+board_icherisheher=
+board_may28=
+# Firebase: google-services.json faylı private repoda (Baku-quarantine) kökdə saxlanır.

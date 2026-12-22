@@ -19,6 +19,10 @@ namespace BakuQuarantine.Networking
         public static MatchSnapshot PendingResume;
         /// <summary>Davam edən matçda gözlənilən oyunçu sayı (host dəyişəndə qalanlar yenidən qoşulur).</summary>
         public static int ExpectedPlayers = 1;
+        /// <summary>Tək oyun bitdi: son raundun əvvəlindən davam etmək olar (bir dəfə, könüllü video ilə - EndMatchUI).</summary>
+        public static MatchSnapshot SecondChance { get; private set; }
+        /// <summary>Bu matç video ilə davam etdirilib.</summary>
+        public bool UsedSecondChance { get; private set; }
 
         /// <summary>Bu matç yaddaşdan və ya başqa hostdan davam edir (nəticə jurnalı təkrar saymasın).</summary>
         public readonly NetworkVariable<bool> ResumedMatch = new NetworkVariable<bool>(false);
@@ -154,7 +158,7 @@ namespace BakuQuarantine.Networking
                 BossRound = active && (_bossQueued || _boss != null) ? Round.Value : _bossRound,
                 SpecialRound = active && SpecialRound.Value ? Round.Value : _specialRound,
                 HookRound = active && _hookNow == Round.Value ? Round.Value : _hookRound,
-                DropInc = _dropIncrement, DropAt = _scoreToDrop,
+                DropInc = _dropIncrement, DropAt = _scoreToDrop, SecondChance = UsedSecondChance,
             };
             w.Capture(s);
             foreach (var ph in PlayerHealth.All)
@@ -216,6 +220,7 @@ namespace BakuQuarantine.Networking
         void BeginResume(MatchSnapshot s)
         {
             ResumedMatch.Value = true;
+            UsedSecondChance = s.SecondChance;
             Round.Value = Mathf.Max(0, s.Round - 1);
             _bossRound = s.BossRound; _specialRound = s.SpecialRound; _hookRound = s.HookRound;
             _dropIncrement = s.DropInc; _scoreToDrop = s.DropAt;
@@ -224,6 +229,18 @@ namespace BakuQuarantine.Networking
             if (SoloRun && s.Players.Count == 1) _parts[PlayerIdentity.Id] = s.Players[0];
             _applyWorld = s;
             _waitUntil = Time.time + 14f;
+        }
+
+        /// <summary>Məğlubiyyətdən sonra son raundu yenidən oynat (mükafatlı video baxılıb).</summary>
+        public void UseSecondChance()
+        {
+            var s = SecondChance;
+            SecondChance = null;
+            if (s == null || !IsServer || !SoloRun) return;
+            s.SecondChance = true;
+            PendingResume = s; ExpectedPlayers = 1;
+            RelayManager.SelectedMap = Maps.ByKey(s.Map).Id;
+            HostRestart();
         }
 
         /// <summary>Xəritə obyektləri hazır olanda (ilk kadr) surəti tətbiq edir. True - bu kadrda başqa iş görülməsin.</summary>

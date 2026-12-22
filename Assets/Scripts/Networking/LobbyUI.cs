@@ -46,6 +46,9 @@ namespace BakuQuarantine.Networking
             // matçdan otağa qayıdanda bağlantı açıqdır: lobbi yenidən göstərilir (host başqa xəritə seçə bilər)
             if (_rm != null && _rm.InRoom) { _router.Push(Online); OpenRoom(); }
             LoadingScreen.HideImmediate();                 // matçdan qayıdanda qalmasın
+            Services.StartAds(); Services.SendBoards();
+            if (Services.AskStats)
+                MenuKit.Confirm(_router.Safe, Loc.Get("m_stats"), Loc.Get("stats_q"), Loc.Get("stats_yes"), () => Services.Stats = true, () => Services.Stats = false, Loc.Get("stats_no"));
             var menuMusic = ArtLibrary.RandomSound("Music/Menu");   // menyu səhnəsi bağlananda özü silinir
             if (menuMusic != null)
             {
@@ -84,7 +87,7 @@ namespace BakuQuarantine.Networking
             Settings = Make(new SettingsScreen(), r, safe, "Settings");
             Controls = Make(new ControlsScreen(), r, safe, "Controls");
             Credits = Make(new TextScreen(Loc.Get("m_credits_sub"), Loc.Get("credits"), CreditsText), r, safe, "Credits");
-            Privacy = Make(new TextScreen("Karantin Azərbaycan", Loc.Get("m_privacy"), () => Loc.Get("m_privacy_text")), r, safe, "Privacy");
+            Privacy = Make(new TextScreen("Karantin Azərbaycan", Loc.Get("m_privacy"), Services.PrivacyText), r, safe, "Privacy");
             r.RootBack = () => { Main.AskQuit(); return true; };
             r.ResetTo(Main);
             return r;

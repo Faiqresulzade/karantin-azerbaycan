@@ -94,6 +94,8 @@ namespace BakuQuarantine.UI
                 d => GameSettings.Gore = GameSettings.Gore == GoreLevel.Full ? GoreLevel.Reduced : GoreLevel.Full);
             // açanda məsləhətlər əvvəldən göstərilir
             o.Toggle(Loc.Get("m_hints"), () => GameSettings.Hints, v => { GameSettings.Hints = v; if (v) Coach.Forget(); });
+            if (Services.HasStats) o.Toggle(Loc.Get("m_stats"), () => Services.Stats, v => Services.Stats = v);
+            if (!inGame && Services.AdPrivacyRow) o.Item(Loc.Get("m_ad_consent"), Services.AdPrivacy);
             if (!inGame)
                 o.Selector(Loc.Get("m_language"), () => Loc.LangName, d =>
                 {
