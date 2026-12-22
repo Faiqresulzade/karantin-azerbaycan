@@ -10,4 +10,4 @@ h=576
 play=200
 map=may28
 tier=3
-n=10
+n=11
