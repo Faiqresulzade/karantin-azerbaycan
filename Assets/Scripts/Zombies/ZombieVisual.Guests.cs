@@ -110,7 +110,7 @@ namespace BakuQuarantine.Zombies
                 {
                     _guestFxAt = Time.time + 0.22f;
                     var o = _hookArm != null ? _hookArm.position : transform.position + Vector3.up * 1.3f;
-                    BakuQuarantine.Gameplay.Vfx.Spawn("FlameBurst", o + transform.forward * 1.2f, transform.rotation, 1.2f, 1.1f);
+                    BakuQuarantine.Gameplay.HitFx.Flame(o + transform.forward * 0.3f, transform.forward);
                 }
                 // qarmaq atılmazdan əvvəl xəbərdarlıq: şüşələr parlayır, fısıltı
                 if (alive && act == GuestAct.Windup && Time.time >= _guestFxAt)

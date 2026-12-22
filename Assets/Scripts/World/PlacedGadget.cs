@@ -177,7 +177,7 @@ namespace BakuQuarantine.World
         {
             _plateKick = 1f;
             ProcAudio.PlayAt(ProcAudio.BladeLaunch(), transform.position, 1f, 30f);
-            Vfx.Spawn("Dust", transform.position + Vector3.up * 0.2f, Quaternion.identity, 1.2f, 1.2f, 0.05f);
+            HitFx.Dust(transform.position + Vector3.up * 0.2f, Vector3.up, 0.6f);
         }
 
         // ---------------------------------------------------------------- görünüş

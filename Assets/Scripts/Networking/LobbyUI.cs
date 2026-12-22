@@ -64,7 +64,15 @@ namespace BakuQuarantine.Networking
 
         void OnStatus(string s) { if (_router != null && !string.IsNullOrEmpty(s)) _router.Toast(s); }
 
-        void Update() => LoadingScreen.Watch();          // client: host xəritəni yükləyəndə yükləmə ekranı açılır
+        bool _inRoom;
+        void Update()
+        {
+            LoadingScreen.Watch();                         // client: host xəritəni yükləyəndə yükləmə ekranı açılır
+            // host otağı bağladı və ya əlaqə kəsildi: boş lobbidə qalma (səbəb toast-da yazılır)
+            bool now = _rm != null && _rm.InRoom;
+            if (_inRoom && !now && _router != null) _router.Close(Lobby);
+            _inRoom = now;
+        }
 
         /// <summary>Menyunu qurur. previewCam verilərsə kətan kameraya çəkilir (CI kadrları, redaktor).</summary>
         public static MenuRouter BuildMenu(Camera previewCam)

@@ -91,7 +91,7 @@ namespace BakuQuarantine.World
                 {
                     _slam[i] = false;
                     ProcAudio.PlayAt(ArtLibrary.RandomSound("World/WoodHammer") ?? ProcAudio.BoardSlam(), b.position, 0.8f, 22f);
-                    BakuQuarantine.Gameplay.Vfx.Spawn("Dust", b.position, Quaternion.LookRotation(transform.forward), 1.0f, 0.6f, 0.05f);
+                    BakuQuarantine.Gameplay.HitFx.Dust(b.position, transform.forward, 0.3f);
                 }
             }
         }
@@ -111,7 +111,7 @@ namespace BakuQuarantine.World
             var rb = go.AddComponent<Rigidbody>(); rb.mass = 2f;
             rb.linearVelocity = -transform.forward * Random.Range(2f, 3.5f) + Vector3.up * Random.Range(1f, 2.5f) + transform.right * Random.Range(-1.5f, 1.5f);
             rb.angularVelocity = Random.insideUnitSphere * 9f;
-            BakuQuarantine.Gameplay.Vfx.Spawn("Dust", b.position, Quaternion.LookRotation(-transform.forward), 1.2f, 0.8f, 0.05f);
+            BakuQuarantine.Gameplay.HitFx.Dust(b.position, -transform.forward, 0.45f);
             _debrisUntil.Enqueue(Time.time + 2.2f);
             Destroy(go, 2.2f);
         }

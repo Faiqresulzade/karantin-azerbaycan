@@ -131,6 +131,17 @@ namespace BakuQuarantine.UI
             Show(Current, 0.06f);
         }
 
+        /// <summary>Ekran açıqdırsa, onu və üstündəkiləri bağlayır (otaq bağlananda: lobbi və qaydalar).</summary>
+        public void Close(MenuScreen s)
+        {
+            int i = _stack.IndexOf(s);
+            if (i <= 0) return;
+            var top = Current;
+            _stack.RemoveRange(i, _stack.Count - i);
+            top.Exit();
+            Show(Current, 0.06f);
+        }
+
         void Show(MenuScreen s, float delay)
         {
             var art = s.Backdrop;

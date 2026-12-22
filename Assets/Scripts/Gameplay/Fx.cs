@@ -1,5 +1,5 @@
 // Baku Quarantine - sadə vizual effektlər (partlayış, elektrik). Import olunan VFX varsa Resources/FX/<ad> prefabı işlənir:
-// FX/Explosion, FX/ExplosionFire, FX/ExplosionWonder, FX/Shock.
+// FX/ExplosionFire, FX/ExplosionWonder, FX/Shock.
 using BakuQuarantine.Core;
 using UnityEngine;
 
@@ -9,17 +9,11 @@ namespace BakuQuarantine.Gameplay
     {
         public static void Explosion(Vector3 pos, float radius, DamageKind kind)
         {
-            string key = kind == DamageKind.Fire ? "FX/ExplosionFire" : kind == DamageKind.Wonder ? "FX/ExplosionWonder" : "FX/Explosion";
-            var prefab = ArtLibrary.Load<GameObject>(key);
-            Color c = kind == DamageKind.Wonder ? new Color(0.3f, 1f, 0.4f) : kind == DamageKind.Fire ? new Color(1f, 0.45f, 0.1f) : new Color(1f, 0.65f, 0.3f);
-            if (prefab != null)
-            {
-                Vfx.Spawn(key.Substring(3), pos, Quaternion.identity, 5f, Mathf.Clamp(radius / 4f, 0.6f, 2f));
-                if (kind != DamageKind.Wonder) Vfx.Spawn("Shockwave", pos + Vector3.up * 0.1f, Quaternion.identity, 2f, Mathf.Clamp(radius / 5f, 0.5f, 2f));
-                Vfx.Spawn("Shrapnel", pos, Quaternion.identity, 3f);
-                Vfx.Spawn("Distortion", pos, Quaternion.identity, 2f);
-            }
-            else Flash(pos, radius, c, 0.35f);
+            // od, qara tüstü, yer boyu toz, qığılcım və işıq kodladır (HitFx); molotovun qalan alovu və möcüzə silahın dalğası prefabdır
+            Color? tint = kind == DamageKind.Wonder ? new Color(0.3f, 1f, 0.4f) : (Color?)null;
+            HitFx.Explosion(pos, radius, tint);
+            if (kind == DamageKind.Fire) Vfx.Spawn("ExplosionFire", pos, Quaternion.identity, 5f, Mathf.Clamp(radius / 4f, 0.6f, 2f));
+            else if (kind == DamageKind.Wonder) Vfx.Spawn("ExplosionWonder", pos, Quaternion.identity, 5f, Mathf.Clamp(radius / 4f, 0.6f, 2f));
             var clip = ArtLibrary.RandomSound("FX/Explosion");
             ProcAudio.PlayAt(clip != null ? clip : ProcAudio.Gunshot(WeaponClass.Shotgun), pos, 1f, 80f);
         }

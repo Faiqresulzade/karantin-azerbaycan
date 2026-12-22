@@ -1,0 +1,287 @@
+// Karantin Azərbaycan - qan, toz, qığılcım və partlayış: beş daimi hissəcik sistemi, hər hadisə yalnız Emit çağırır (obyekt yaranmır,
+// silinmir). Əvvəl Asset Store flipbook prefabları işlənirdi: cizgi filmi üslubunda idi (qara konturlu qırmızı disk, ağ "alov") və hər
+// güllədə prefab yaradıb silirdi - zəif telefonda əlavə yük. Teksturalar kodla çəkilir (Puff, Splat), ona görə fayl və lisenziya yoxdur.
+// Rəng yerin işığına uyğunlaşır (işıq zondları): qaranlıqda toz parlamır.
+using BakuQuarantine.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace BakuQuarantine.Gameplay
+{
+    public sealed class HitFx : MonoBehaviour
+    {
+        static HitFx _i;
+        static HitFx I { get { if (_i == null) { var go = new GameObject("HitFx"); if (Application.isPlaying) DontDestroyOnLoad(go); _i = go.AddComponent<HitFx>(); _i.Build(); } return _i; } }
+
+        ParticleSystem _puff, _splat, _chip, _spark, _fire;
+        Light _flash; float _flashT, _flashLife, _flashPower;
+
+        static readonly Color BloodDark = new Color(0.30f, 0.018f, 0.016f), BloodLit = new Color(0.44f, 0.035f, 0.03f);
+        static readonly Color DustCol = new Color(0.47f, 0.44f, 0.39f), Soot = new Color(0.115f, 0.105f, 0.1f), Stone = new Color(0.33f, 0.31f, 0.28f), Soil = new Color(0.36f, 0.29f, 0.22f);
+
+        // ================================================================ qurulma
+        void Build()
+        {
+            var alpha = Resources.Load<Material>("FX/M_Smoke"); var add = Resources.Load<Material>("FX/M_FireAdd");
+            var puff = Tex("HitPuff", 128, Puff(128)); var splat = Tex("HitSplat", 128, Splat(128));
+            _puff = Make("Puff", alpha, puff, 220, false, -0.02f, 2.2f, 0.45f, 1f, 0.9f, 1.1f);
+            _splat = Make("Splat", alpha, splat, 70, false, 0.25f, 1.5f, 0.55f, 1f, 0.95f, 0f);
+            _chip = Make("Chip", alpha, null, 180, true, 1.7f, 0.2f, 1f, 0.7f, 1f, 0f);
+            _spark = Make("Spark", add, null, 160, true, 0.7f, 1f, 1f, 0.2f, 1f, 0f);
+            _fire = Make("Fire", add, puff, 90, false, -0.12f, 3f, 0.5f, 1.15f, 0.85f, 1.6f);
+            var l = new GameObject("Flash"); l.transform.SetParent(transform, false);
+            _flash = l.AddComponent<Light>(); _flash.type = LightType.Point; _flash.shadows = LightShadows.None; _flash.enabled = false;
+            enabled = false;
+        }
+
+        ParticleSystem Make(string n, Material src, Texture tex, int max, bool stretch, float gravity, float drag, float size0, float size1, float hold, float spin)
+        {
+            var go = new GameObject(n); go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main; m.loop = true; m.playOnAwake = true; m.maxParticles = max; m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.gravityModifier = gravity; m.startSpeed = 0f; m.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var em = ps.emission; em.enabled = false;
+            var sh = ps.shape; sh.enabled = false;
+            var sz = ps.sizeOverLifetime; sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, size0, 0f, (size1 - size0) * 2.4f), new Keyframe(1f, size1, 0f, 0f)));
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.62f, 0.62f, 0.62f), 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(hold, 0.25f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            var lim = ps.limitVelocityOverLifetime; lim.enabled = true; lim.limit = 100f; lim.dampen = 0f; lim.drag = drag; lim.multiplyDragByParticleSize = false; lim.multiplyDragByParticleVelocity = false;
+            if (spin > 0f) { var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-spin, spin); }
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = stretch ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
+            if (stretch) { r.lengthScale = 1.2f; r.velocityScale = 0.035f; }
+            r.maxParticleSize = 0.8f; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            if (src != null)
+            {
+                var mat = new Material(src) { name = "HitFx_" + n };
+                mat.SetColor("_BaseColor", Color.white);
+                if (tex != null) mat.SetTexture("_BaseMap", tex);
+                r.sharedMaterial = mat;
+            }
+            ps.Play();
+            return ps;
+        }
+
+        static void One(ParticleSystem ps, Vector3 p, Vector3 v, float size, float life, Color c)
+        {
+            var e = new ParticleSystem.EmitParams { position = p, velocity = v, startSize = size, startLifetime = life, startColor = c, rotation = Random.Range(0f, 360f), applyShapeToPosition = false };
+            ps.Emit(e, 1);
+        }
+
+        static Vector3 R => Random.insideUnitSphere;
+        static float F(float a, float b) => Random.Range(a, b);
+        static Color A(Color c, float a) { c.a = a; return c; }
+        /// <summary>Zəif səviyyədə hissəcik sayı azalır.</summary>
+        static int N(float n) => Mathf.Max(1, Mathf.RoundToInt(n * (PerfTiers.Level == 0 ? 0.6f : 1f)));
+
+        static readonly Vector3[] _up = { Vector3.up }; static readonly Color[] _amb = new Color[1];
+        /// <summary>Yerin işığı (bişmiş zondlar): hissəciklər işıq almır, ona görə rəngləri özümüz tündləşdiririk.</summary>
+        static Color Lit(Color c, Vector3 p, float min)
+        {
+            LightProbes.GetInterpolatedProbe(p, null, out var sh); sh.Evaluate(_up, _amb);
+            float l = Mathf.LinearToGammaSpace(Mathf.Max(0f, _amb[0].r * 0.3f + _amb[0].g * 0.59f + _amb[0].b * 0.11f));
+            float k = Mathf.Clamp(0.25f + l * 1.4f, min, 1f);
+            return new Color(c.r * k, c.g * k, c.b * k, c.a);
+        }
+
+        static int _frame, _count;
+        /// <summary>Güllə effekti: kadrda ən çox üç (qırma bir atəşdə 8 saçma vurur).</summary>
+        static bool Shot() { if (Time.frameCount != _frame) { _frame = Time.frameCount; _count = 0; } return _count++ < 3; }
+
+        // ================================================================ hadisələr
+        /// <summary>Güllə zombiyə dəydi: qan atıcıya tərəf sıçrayır.</summary>
+        public static void BulletFlesh(Vector3 p, Vector3 toShooter, bool head) { if (Shot()) Blood(p, toShooter, head ? 1.4f : 1f); }
+
+        /// <summary>Güllə divara / yerə dəydi: toz, qəlpə, qığılcım.</summary>
+        public static void BulletWorld(Vector3 p, Vector3 n)
+        {
+            if (!Shot()) return;
+            if (n.y > 0.7f) Dust(p, n, 0.3f); else Impact(p, n);
+        }
+
+        /// <summary>Qan. k = 1 adi zərbə, 1.5-2 baş / qopan əza.</summary>
+        public static void Blood(Vector3 p, Vector3 dir, float k)
+        {
+            if (!GameSettings.GoreEnabled) { Dust(p, dir, 0.14f); return; }
+            var f = I; float s = Mathf.Sqrt(Mathf.Max(0.2f, k)); Color lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f);
+            for (int i = 0; i < 2; i++) One(f._splat, p + dir * 0.03f + R * 0.03f, dir * F(0.3f, 0.8f), F(0.17f, 0.3f) * s, F(0.12f, 0.22f), A(lit, 0.95f));
+            for (int i = N(4 * k); i > 0; i--) One(f._puff, p + R * 0.03f, (dir + R * 0.6f) * F(0.5f, 1.5f), F(0.14f, 0.28f) * s, F(0.28f, 0.5f), A(dark, 0.5f));
+            for (int i = N(6 * k); i > 0; i--) One(f._chip, p, (dir * 1.1f + Vector3.up * 0.7f + R) * F(1.1f, 2.6f) * s, F(0.016f, 0.034f), F(0.35f, 0.65f), A(dark, 1f));
+        }
+
+        /// <summary>Toz: n - səthin istiqaməti, size - buludun təxmini ölçüsü (m).</summary>
+        public static void Dust(Vector3 p, Vector3 n, float size)
+        {
+            var f = I; Color d = Lit(DustCol, p + n * 0.15f, 0.4f), st = Lit(Stone, p + n * 0.15f, 0.4f);
+            for (int i = N(Mathf.Lerp(4f, 12f, size)); i > 0; i--)
+                One(f._puff, p + R * size * 0.18f, (n + R * 0.7f) * size * F(0.7f, 1.6f), size * F(0.45f, 0.9f), F(0.5f, 1f) * Mathf.Lerp(1f, 1.6f, size), A(Color.Lerp(d, st, Random.value * 0.5f), 0.34f));
+            for (int i = N(3); i > 0; i--) One(f._chip, p, (n + R * 0.7f) * F(1.2f, 2.6f), F(0.012f, 0.03f), F(0.3f, 0.6f), A(st, 1f));
+        }
+
+        /// <summary>Zombi yerdən çıxır: torpaq qalxır, xırda kəsəklər ətrafa səpilir.</summary>
+        public static void Dirt(Vector3 p)
+        {
+            var f = I; Color d = Lit(Soil, p + Vector3.up * 0.3f, 0.45f);
+            for (int i = N(12); i > 0; i--)
+            {
+                var o = R; o.y = Mathf.Abs(o.y);
+                One(f._puff, p + new Vector3(o.x * 0.3f, 0.08f, o.z * 0.3f), new Vector3(o.x * 1.1f, F(0.5f, 1.9f), o.z * 1.1f), F(0.45f, 0.95f), F(0.8f, 1.6f), A(d, 0.42f));
+            }
+            for (int i = N(18); i > 0; i--)
+            {
+                var o = R;
+                One(f._chip, p + new Vector3(o.x * 0.25f, 0.06f, o.z * 0.25f), new Vector3(o.x * 1.6f, F(2f, 4.6f), o.z * 1.6f), F(0.02f, 0.055f), F(0.6f, 1f), A(d * 0.8f, 1f));
+            }
+        }
+
+        /// <summary>Sərt səthə zərbə: toz, qəlpə, qığılcım.</summary>
+        public static void Impact(Vector3 p, Vector3 n)
+        {
+            var f = I; Dust(p, n, 0.24f);
+            for (int i = N(4); i > 0; i--) One(f._spark, p + n * 0.02f, (n + R * 0.8f) * F(2.5f, 6f), F(0.01f, 0.018f), F(0.07f, 0.2f), new Color(1f, 0.78f, 0.42f, 0.9f));
+        }
+
+        /// <summary>Partlayış. tint: möcüzə silahın rəngi (yoxdursa adi od).</summary>
+        public static void Explosion(Vector3 p, float radius, Color? tint = null)
+        {
+            var f = I; float r = Mathf.Clamp(radius, 1.2f, 7f); var hot = tint ?? new Color(1f, 0.62f, 0.24f); var core = Color.Lerp(hot, Color.white, 0.45f);
+            p += Vector3.up * 0.15f;
+            for (int i = N(12); i > 0; i--)
+            {
+                var d = R; d.y = Mathf.Abs(d.y) * 0.9f + 0.15f;
+                One(f._fire, p + d * r * 0.1f, d * r * F(0.9f, 1.9f), r * F(0.26f, 0.46f), F(0.22f, 0.48f), A(i % 3 == 0 ? core : hot, 0.85f));
+            }
+            for (int i = N(10); i > 0; i--)
+            {
+                var d = R; d.y = Mathf.Abs(d.y) + 0.35f;
+                One(f._puff, p + d * r * 0.16f, d * r * F(0.4f, 0.9f), r * F(0.34f, 0.6f), F(1.1f, 2.1f), A(tint.HasValue ? Color.Lerp(Soot, hot, 0.25f) : Soot, 0.5f));
+            }
+            // yer boyu yayılan toz halqası
+            int ring = N(14); var ringCol = Lit(DustCol, p, 0.5f);
+            for (int i = 0; i < ring; i++)
+            {
+                float a = (i + Random.value * 0.6f) / ring * Mathf.PI * 2f; var d = new Vector3(Mathf.Cos(a), 0.12f, Mathf.Sin(a));
+                One(f._puff, p + d * r * 0.12f, d * r * F(1.5f, 2.1f), r * F(0.2f, 0.32f), F(0.6f, 1.1f), A(ringCol, 0.3f));
+            }
+            for (int i = N(20); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) + 0.2f; One(f._spark, p, d * r * F(1.6f, 4f), F(0.02f, 0.045f), F(0.25f, 0.7f), A(core, 1f)); }
+            for (int i = N(12); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) + 0.4f; One(f._chip, p, d * r * F(0.9f, 1.9f), F(0.03f, 0.075f), F(0.7f, 1.3f), A(Soot, 1f)); }
+            f.Flash(p + Vector3.up * 0.5f, r * 2.6f, hot, 7f, 0.22f);
+        }
+
+        /// <summary>Alov püskürməsi (yanan zombinin hücumu).</summary>
+        public static void Flame(Vector3 p, Vector3 dir)
+        {
+            var f = I;
+            for (int i = N(14); i > 0; i--) { float t = Random.value; One(f._fire, p + dir * t * 0.9f + R * 0.12f, (dir + R * 0.25f) * F(2.2f, 4.4f), F(0.3f, 0.62f), F(0.25f, 0.55f), new Color(1f, F(0.42f, 0.66f), 0.17f, 0.8f)); }
+            for (int i = N(5); i > 0; i--) One(f._puff, p + dir * F(0.6f, 1.6f), (dir + Vector3.up) * F(0.6f, 1.2f), F(0.5f, 0.9f), F(0.7f, 1.2f), A(Soot, 0.32f));
+            f.Flash(p + dir * 0.6f, 5f, new Color(1f, 0.55f, 0.2f), 3f, 0.3f);
+        }
+
+        /// <summary>Yüklənmə pərdəsi altında: teksturalar və materiallar əvvəlcədən hazır olsun (ShaderWarmup).</summary>
+        public static void Warm(Vector3 p)
+        {
+            var f = I;
+            foreach (var ps in new[] { f._puff, f._splat, f._chip, f._spark, f._fire }) One(ps, p, Vector3.up * 0.01f, 0.03f, 0.6f, new Color(1f, 1f, 1f, 0.02f));
+        }
+
+        void Flash(Vector3 p, float range, Color c, float power, float life)
+        {
+            _flash.transform.position = p; _flash.range = range; _flash.color = c; _flash.intensity = power; _flash.enabled = true;
+            _flashT = 0f; _flashLife = life; _flashPower = power; enabled = true;
+        }
+
+        void Update()
+        {
+            _flashT += Time.deltaTime; float k = 1f - _flashT / _flashLife;
+            _flash.intensity = _flashPower * Mathf.Max(0f, k) * k;
+            if (k <= 0f) { _flash.enabled = false; enabled = false; }
+        }
+
+        static Mesh _chunk;
+        /// <summary>Uçan parça (torpaq kəsəyi, ət): küncləri əyilmiş kub, üzləri yastı - hamar kub/kürə kimi görünmür.</summary>
+        public static Mesh Chunk
+        {
+            get
+            {
+                if (_chunk != null) return _chunk;
+                var rnd = new System.Random(5); var c = new Vector3[8];
+                for (int i = 0; i < 8; i++)
+                {
+                    float J() => 0.24f + (float)rnd.NextDouble() * 0.28f;
+                    c[i] = new Vector3((i & 1) == 0 ? -J() : J(), (i & 2) == 0 ? -J() : J(), (i & 4) == 0 ? -J() : J());
+                }
+                int[] q = { 0, 2, 3, 1, 4, 5, 7, 6, 0, 1, 5, 4, 2, 6, 7, 3, 0, 4, 6, 2, 1, 3, 7, 5 };
+                var v = new Vector3[36]; var t = new int[36]; int n = 0;
+                for (int i = 0; i < 24; i += 4) foreach (int k in new[] { 0, 1, 2, 0, 2, 3 }) { v[n] = c[q[i + k]]; t[n] = n; n++; }
+                _chunk = new Mesh { name = "Chunk", vertices = v, triangles = t }; _chunk.RecalculateNormals(); _chunk.RecalculateBounds();
+                return _chunk;
+            }
+        }
+
+        // ================================================================ teksturalar (kodla)
+        static Texture2D Tex(string n, int size, Color32[] px)
+        {
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = n, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            t.SetPixels32(px); t.Apply(true, true);
+            return t;
+        }
+
+        static float Hash(int x, int y) { unchecked { uint h = (uint)(x * 374761393 + y * 668265263); h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xFFFF) / 65535f; } }
+        static float Noise(float x, float y)
+        {
+            int xi = (int)Mathf.Floor(x), yi = (int)Mathf.Floor(y); float u = x - xi, v = y - yi; u = u * u * (3f - 2f * u); v = v * v * (3f - 2f * v);
+            float a = Hash(xi, yi), b = Hash(xi + 1, yi), c = Hash(xi, yi + 1), d = Hash(xi + 1, yi + 1);
+            return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+        }
+        static float Fbm(float x, float y) => Noise(x, y) * 0.5f + Noise(x * 2.1f + 7f, y * 2.1f + 3f) * 0.27f + Noise(x * 4.3f + 1f, y * 4.3f + 9f) * 0.15f + Noise(x * 8.7f + 5f, y * 8.7f + 2f) * 0.08f;
+        static float Step(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3f - 2f * x); }
+
+        /// <summary>Tüstü/toz topası: kənarı səs-küylə yeyilmiş yumşaq bulud, üstü bir az açıq.</summary>
+        public static Color32[] Puff(int s)
+        {
+            var px = new Color32[s * s];
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                {
+                    float u = (x + 0.5f) / s * 2f - 1f, v = (y + 0.5f) / s * 2f - 1f, r = Mathf.Sqrt(u * u + v * v);
+                    float n = Fbm(u * 2.2f + 11f, v * 2.2f + 5f), a = Step(0.02f, 0.85f, (1f - r) * 1.25f + (n - 0.5f) * 1.15f - 0.08f) * Step(1f, 0.7f, r);
+                    float l = Mathf.Clamp01(0.7f + v * 0.12f + (Fbm(u * 3.1f + 31f, v * 3.1f + 17f) - 0.5f) * 0.7f);
+                    byte g = (byte)(l * 255f); px[y * s + x] = new Color32(g, g, g, (byte)(a * 255f));
+                }
+            return px;
+        }
+
+        /// <summary>Qan ləkəsi: ortada birləşən damcılar, ətrafda səpələnmiş xırdalar.</summary>
+        public static Color32[] Splat(int s)
+        {
+            var rnd = new System.Random(11); const int k = 34; var cx = new float[k]; var cy = new float[k]; var cr = new float[k];
+            for (int i = 0; i < k; i++)
+            {
+                double a = rnd.NextDouble() * System.Math.PI * 2; bool inner = i < 12;
+                float d = inner ? (float)rnd.NextDouble() * 0.3f : 0.3f + (float)rnd.NextDouble() * 0.6f;
+                cx[i] = (float)System.Math.Cos(a) * d; cy[i] = (float)System.Math.Sin(a) * d; cr[i] = inner ? 0.13f + (float)rnd.NextDouble() * 0.14f : 0.018f + (float)rnd.NextDouble() * 0.06f * (1.1f - d);
+            }
+            var px = new Color32[s * s];
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                {
+                    float u = (x + 0.5f) / s * 2f - 1f, v = (y + 0.5f) / s * 2f - 1f, n = (Fbm(u * 5f + 3f, v * 5f + 8f) - 0.5f) * 0.16f, m = 0f, deep = 0f;
+                    u += n; v -= n;
+                    for (int i = 0; i < k; i++)
+                    {
+                        float dx = u - cx[i], dy = v - cy[i], q = 1f - Mathf.Sqrt(dx * dx + dy * dy) / cr[i];
+                        if (q > m) m = q;
+                        if (i < 12 && q > 0f) deep += q;
+                    }
+                    float al = Step(0f, 0.28f, m); byte g = (byte)(Mathf.Clamp01(1f - deep * 0.2f) * 255f);
+                    px[y * s + x] = new Color32(g, g, g, (byte)(al * 255f));
+                }
+            return px;
+        }
+    }
+}

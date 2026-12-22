@@ -248,24 +248,19 @@ namespace BakuQuarantine.Zombies
 
         void Gib(Vector3 pos, bool head)
         {
-            BakuQuarantine.Gameplay.Vfx.Spawn(head ? "Blood" : "BloodDrops", pos, Quaternion.LookRotation(Vector3.up), 1.5f, head ? 1.3f : 0.9f, 0.03f);
+            BakuQuarantine.Gameplay.HitFx.Blood(pos, Vector3.up, head ? 2f : 1.3f);
             var snd = ArtLibrary.RandomSound("Zombies/Gore") ?? ArtLibrary.RandomSound("Zombies/Flesh");
             if (snd != null) ProcAudio.PlayAt(snd, pos, head ? 1f : 0.8f, 28f);
             int n = head ? 3 : 1;
             for (int i = 0; i < n && _gibCount < 24; i++)
             {
-                var go = GameObject.CreatePrimitive(head ? PrimitiveType.Sphere : PrimitiveType.Capsule);
-                go.name = "Gib"; go.layer = Layers.IgnoreRaycast;
-                go.transform.SetPositionAndRotation(pos + Random.insideUnitSphere * 0.05f, Random.rotation);
-                go.transform.localScale = head ? Vector3.one * Random.Range(0.06f, 0.1f) : new Vector3(0.08f, 0.13f, 0.08f);
-                var mr = go.GetComponent<MeshRenderer>();
                 if (_gibMat == null)
                 {
                     var b = Resources.Load<Material>("FX/M_Base");
                     _gibMat = b != null ? new Material(b) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
                     _gibMat.SetColor("_BaseColor", new Color(0.32f, 0.03f, 0.03f)); _gibMat.SetFloat("_Smoothness", 0.55f);
                 }
-                mr.sharedMaterial = _gibMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var go = Piece("Gib", pos + Random.insideUnitSphere * 0.05f, head ? Vector3.one * Random.Range(0.07f, 0.12f) : new Vector3(0.09f, 0.16f, 0.09f), _gibMat);
                 var rb = go.AddComponent<Rigidbody>(); rb.mass = 1.5f;
                 var push = _z != null ? _z.DeathPush.Value * 0.5f : Vector3.zero;
                 rb.linearVelocity = (Random.insideUnitSphere + Vector3.up * 1.4f) * 2.6f + push;
@@ -275,6 +270,17 @@ namespace BakuQuarantine.Zombies
                 GibCountdown();
             }
         }
+        /// <summary>Uçan parça: künclü mesh + qutu kolliziya (fizikanı çağıran əlavə edir).</summary>
+        static GameObject Piece(string n, Vector3 pos, Vector3 size, Material m)
+        {
+            var go = new GameObject(n) { layer = Layers.IgnoreRaycast };
+            go.transform.SetPositionAndRotation(pos, Random.rotation); go.transform.localScale = size;
+            go.AddComponent<MeshFilter>().sharedMesh = BakuQuarantine.Gameplay.HitFx.Chunk;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = m; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<BoxCollider>().size = Vector3.one * 0.7f;
+            return go;
+        }
+
         static void GibCountdown() { if (_gibTicker == null) { _gibTicker = new GameObject("GibTicker").AddComponent<GibTicker>(); DontDestroyOnLoad(_gibTicker.gameObject); } _gibTicker.Add(); }
         static GibTicker _gibTicker;
         sealed class GibTicker : MonoBehaviour
@@ -503,29 +509,24 @@ namespace BakuQuarantine.Zombies
         }
 
         static Material _dirtMat;
-        /// <summary>BO2: zombi yerdən çıxanda torpaq partlayışı - toz, uçan torpaq parçaları, gurultu (kameraya 35 m-dən yaxın).
-        /// Parçalar ət parçaları ilə eyni limitdən istifadə edir (eyni anda ≤24 fizika obyekti).</summary>
+        /// <summary>BO2: zombi yerdən çıxanda torpaq partlayışı - toz, xırda kəsəklər (HitFx), dörd iri parça, gurultu (kameraya 35 m-dən
+        /// yaxın). İri parçalar ət parçaları ilə eyni limitdən istifadə edir (eyni anda ≤24 fizika obyekti).</summary>
         void RiseDirt()
         {
             var cam = Camera.main;
             var pos = transform.position;
             if (cam == null || (cam.transform.position - pos).sqrMagnitude > 35f * 35f) return;
-            BakuQuarantine.Gameplay.Vfx.Spawn("Dust", pos + Vector3.up * 0.05f, Quaternion.LookRotation(Vector3.up), 2.2f, 2.4f, 0.05f);
+            BakuQuarantine.Gameplay.HitFx.Dirt(pos);
             ProcAudio.PlayAt(ProcAudio.DirtBurst(), pos, 0.9f, 22f);
             if (_dirtMat == null)
             {
                 var b = Resources.Load<Material>("FX/M_Base");
-                if (b != null) { _dirtMat = new Material(b); _dirtMat.SetColor("_BaseColor", new Color(0.2f, 0.16f, 0.12f)); _dirtMat.SetFloat("_Smoothness", 0.05f); }
+                if (b != null) { _dirtMat = new Material(b); _dirtMat.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.22f)); _dirtMat.SetFloat("_Smoothness", 0.05f); }
             }
-            for (int i = 0; i < 5 && _gibCount < 24; i++)
+            if (_dirtMat == null) return;
+            for (int i = 0; i < 4 && _gibCount < 24; i++)
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.name = "Dirt"; go.layer = Layers.IgnoreRaycast;
-                go.transform.SetPositionAndRotation(pos + new Vector3(Random.Range(-0.35f, 0.35f), 0.08f, Random.Range(-0.35f, 0.35f)), Random.rotation);
-                go.transform.localScale = Vector3.one * Random.Range(0.05f, 0.12f);
-                var mr = go.GetComponent<MeshRenderer>();
-                if (_dirtMat != null) mr.sharedMaterial = _dirtMat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var go = Piece("Dirt", pos + new Vector3(Random.Range(-0.35f, 0.35f), 0.08f, Random.Range(-0.35f, 0.35f)), Vector3.one * Random.Range(0.05f, 0.11f), _dirtMat);
                 var rb = go.AddComponent<Rigidbody>(); rb.mass = 0.5f;
                 rb.linearVelocity = new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(2.5f, 4.5f), Random.Range(-1.2f, 1.2f));
                 rb.angularVelocity = Random.insideUnitSphere * 8f;

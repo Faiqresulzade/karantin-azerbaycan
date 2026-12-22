@@ -453,7 +453,7 @@ namespace BakuQuarantine.Player
                         if (!hadImpact) { impact = h.point; hadImpact = true; }
                         if (pierced == 1)
                         {
-                            BakuQuarantine.Gameplay.Vfx.Spawn(zone == HitZone.Head ? "BloodDrops" : "Blood", h.point, Quaternion.LookRotation(-dir), 1.5f, 0.6f, 0.03f);
+                            BakuQuarantine.Gameplay.HitFx.BulletFlesh(h.point, -dir, zone == HitZone.Head);
                             z.GetComponent<ZombieVisual>()?.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
                         }
                         if (pierced >= maxPierce) { end = h.point; break; }
@@ -463,7 +463,7 @@ namespace BakuQuarantine.Player
                     if (!hadImpact) { impact = h.point; hadImpact = true; }
                     ImpactFx(h.point, h.normal);
                     WorldImpactSound(h.point);
-                    BakuQuarantine.Gameplay.Vfx.Spawn(h.normal.y > 0.7f ? "Dust" : "Impact", h.point + h.normal * 0.02f, Quaternion.LookRotation(h.normal), 1.2f, 0.35f, 0.04f);
+                    BakuQuarantine.Gameplay.HitFx.BulletWorld(h.point + h.normal * 0.02f, h.normal);
                     break;
                 }
                 lastEnd = end;

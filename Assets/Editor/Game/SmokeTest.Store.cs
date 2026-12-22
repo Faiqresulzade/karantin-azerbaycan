@@ -20,7 +20,7 @@ namespace BakuQuarantine.EditorGame
     {
         sealed class StoreView
         {
-            public string Name, Act = "";                     // Act: fire (atəş), boss, box, axe, hud
+            public string Name, Act = "";                     // Act: fire (atəş), boss, box, hud, fx (yoxlama: qan, toz, qığılcım, partlayış)
             public float Route, Pitch, Near = 3.2f, Far = 13f;
             public int Weapon, Zombies = 8;
             public bool Upgraded, Back;
@@ -35,6 +35,7 @@ namespace BakuQuarantine.EditorGame
             new StoreView { Name = "i5_box", Weapon = Weapons.Ko9, Upgraded = true, Zombies = 0, Act = "box" },
             new StoreView { Name = "i6_hud", Route = 0.22f, Weapon = Weapons.Simsek, Zombies = 7, Act = "hud" },
             new StoreView { Name = "i7_gate", Route = 0.10f, Weapon = Weapons.Ko9, Upgraded = true, Zombies = 8, Act = "fire", Near = 4.5f },
+            new StoreView { Name = "x_fx", Route = 0.34f, Weapon = Weapons.Ko9, Zombies = 0, Act = "fx" },          // mağaza üçün deyil
         };
 
         static readonly StoreView[] StoreMay28 =
@@ -115,11 +116,11 @@ namespace BakuQuarantine.EditorGame
                     {
                         float k = live.Count > 1 ? n / (float)(live.Count - 1) : 0f, d = Mathf.Lerp(v.Near, v.Far, k * k * 0.5f + k * 0.5f);
                         var p = ph.transform.position + fwd * d + side * (lanes[n % lanes.Length] * (0.6f + d * 0.09f));
-                        if (NavMesh.SamplePosition(p, out var h, 2.5f, NavMesh.AllAreas)) z.ServerRelocate(h.position, null);
+                        if (Stand(p, ph.transform.position, 2.5f, out var at)) z.ServerRelocate(at, null);
                         n++;
                     }
                     var boss = ZombieAI.Active.FirstOrDefault(z => z != null && z.IsBoss && !z.IsDead);
-                    if (boss != null && NavMesh.SamplePosition(ph.transform.position + fwd * 6.5f, out var bh, 3f, NavMesh.AllAreas)) boss.ServerRelocate(bh.position, null);
+                    if (boss != null && Stand(ph.transform.position + fwd * 6.5f, ph.transform.position, 3f, out var bossAt)) boss.ServerRelocate(bossAt, null);
                     Debug.Log($"[BQ-SHOT] {v.Name}: zombi {live.Count}, boss {(boss != null ? "var" : "yox")}");
                     Next(3);
                     break;
@@ -130,6 +131,16 @@ namespace BakuQuarantine.EditorGame
                     var ctl = ph.GetComponent<MobileFPSController>();
                     typeof(MobileFPSController).GetField("_pitch", Priv)?.SetValue(ctl, v.Pitch);
                     if (v.Act == "fire" || v.Act == "boss") GameInput.TouchFire = dt > 0.45;
+                    if (v.Act == "fx" && _sub == 0 && dt < 0.5)
+                    {
+                        // effektlər yan-yana: qan, divar zərbəsi, toz, torpaq, arxada partlayış (üç kadr: başlanğıc, orta, son)
+                        var o = cam.transform.position; var fw = cam.transform.forward; fw.y = 0; fw.Normalize(); var sd = new Vector3(fw.z, 0, -fw.x); float gy = ph.transform.position.y;
+                        HitFx.Blood(o + fw * 2.6f - sd * 1.1f, -fw, 1f); HitFx.Blood(o + fw * 2.6f - sd * 0.4f, -fw, 2f);
+                        HitFx.Impact(o + fw * 2.6f + sd * 0.35f, -fw); HitFx.Dust(o + fw * 2.6f + sd * 1.1f, Vector3.up, 0.6f);
+                        var g = o + fw * 5f - sd * 2f; g.y = gy; HitFx.Dirt(g);
+                        g = o + fw * 9f + sd * 1f; g.y = gy; Fx.Explosion(g, 4f, DamageKind.Explosive);
+                        _mark = T - 0.5; break;
+                    }
                     if (dt < 0.62) break;
                     string path = $"Shots/store/{v.Name}.jpg";
                     try { StoreGrab(cam, path, v.Act == "hud"); Debug.Log("[BQ-SHOT] " + path); }
@@ -141,6 +152,20 @@ namespace BakuQuarantine.EditorGame
                     break;
                 }
             }
+        }
+
+        /// <summary>Oyunçudan gedib çatmaq mümkün olan yer: piştaxta və ya maşın üstündəki NavMesh adacığı sayılmır (zombi havada görünürdü).</summary>
+        static bool Stand(Vector3 p, Vector3 from, float r, out Vector3 at)
+        {
+            at = p; var path = new NavMeshPath();
+            for (int i = 0; i < 6; i++)
+            {
+                var q = i == 0 ? p : p + Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward * 1.1f;
+                if (!NavMesh.SamplePosition(q, out var h, r, NavMesh.AllAreas)) continue;
+                if (!NavMesh.CalculatePath(from, h.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                at = h.position; return true;
+            }
+            return false;
         }
 
         static void StoreGrab(Camera cam, string path, bool hud)

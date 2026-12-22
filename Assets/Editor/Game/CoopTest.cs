@@ -117,7 +117,9 @@ namespace BakuQuarantine.EditorGame
                 case 1 when ls != null && ls.Players.Count == 2:
                     Check(true, "Client otağa qoşuldu"); LobbyUI.Instance.ToggleReady(); Next(2); break;
                 case 1 when dt > 420: Check(false, "Client qoşulmadı"); Finish("client yoxdur"); break;
-                case 2 when ls != null && ls.AllReady(): Check(true, "Hamı hazırdır"); LobbyUI.Instance.HostStart(); Next(3); break;
+                // client bir dəfə "qırılıb" yenidən qoşulur (client tərəfdə 1-ci addım)
+                case 2 when ls != null && ls.Players.Count == 2 && ls.AllReady(): Check(true, "Hamı hazırdır"); LobbyUI.Instance.HostStart(); Next(3); break;
+                case 2 when dt > 150: Check(false, $"Client otağa ikinci dəfə qoşulmadı ({(ls != null ? ls.Players.Count : 0)})"); Finish("client yoxdur"); break;
                 case 3 when gs != null && PlayerHealth.All.Count == 2 && gs.State.Value == GameState.RoundActive:
                     Check(me != null && cl != null, "İki oyunçu doğuldu");
                     Check(cl.GetComponent<PlayerStats>().DisplayName == "Yoldaş" && me.GetComponent<PlayerStats>().DisplayName == "Faiq", $"Adlar: {me.GetComponent<PlayerStats>().DisplayName}, {cl.GetComponent<PlayerStats>().DisplayName}");
@@ -186,10 +188,18 @@ namespace BakuQuarantine.EditorGame
                 case 0 when T > 6 && LobbyUI.Instance != null && dt > 5:
                     if (nm != null && nm.IsConnectedClient && ls != null) { Check(true, "Host-a qoşuldu"); Next(1); break; }
                     _mark = T + 8;                                              // hər cəhd ~8 s (host hələ açılmaya bilər)
-                    _ = RelayManager.Ensure().JoinLan("127.0.0.1");
+                    LobbyUI.Instance.JoinRoom(RelayManager.LanCode("127.0.0.1"));   // menyudakı yol: kodu yaz, lobbi açılsın
                     break;
                 case 0 when nm != null && nm.IsConnectedClient && ls != null: Check(true, "Host-a qoşuldu"); Next(1); break;
-                case 1 when dt > 1.5: LobbyUI.Instance.ToggleReady(); Next(2); break;
+                case 1 when _sub == 0 && dt > 2:
+                    Check(LobbyUI.Lobby.Root.gameObject.activeSelf, "Lobbi ekranı açıldı");
+                    nm.Shutdown(); _sub = 1; _mark = T; break;                  // əlaqə kəsildi
+                case 1 when _sub == 1 && dt > 2:
+                    Check(!LobbyUI.Lobby.Root.gameObject.activeSelf && !nm.IsListening, "Əlaqə kəsiləndə boş lobbidən çıxıldı");
+                    _sub = 2; _mark = T; break;
+                case 1 when _sub == 2 && dt > 2: LobbyUI.Instance.JoinRoom(RelayManager.LanCode("127.0.0.1")); _sub = 3; _mark = T; break;
+                case 1 when _sub == 3 && nm != null && nm.IsConnectedClient && ls != null && dt > 2: LobbyUI.Instance.ToggleReady(); Next(2); break;
+                case 1 when _sub == 3 && dt > 14: _sub = 2; _mark = T; break;   // alınmadısa yenidən
                 case 2 when gs != null && me != null && ho != null && gs.State.Value == GameState.RoundActive && dt > 4:
                     Check(!nm.IsServer && me.IsOwner && PlayerHealth.All.Count == 2, "Xəritə açıldı, iki oyunçu görünür");
                     Check(gs.Round.Value == 1 && WorldState.Instance.Boards.Count == BarricadeWindow.All.Count, "Raund və pəncərələr sinxrondur");

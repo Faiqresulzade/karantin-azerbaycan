@@ -25,7 +25,7 @@ namespace BakuQuarantine.World
             var at = Head ? Head.position : transform.position + Vector3.up * 1.7f;
             SoulWisp.Spawn(from, at);
             ProcAudio.PlayAt(ProcAudio.Growl(), at, 0.9f, 26f);
-            Vfx.Spawn("Blood", at + transform.forward * 0.25f, Quaternion.LookRotation(transform.forward), 1.4f, 0.8f, 0.05f);
+            HitFx.Blood(at + transform.forward * 0.25f, transform.forward, 1.4f);
         }
 
         void Update()

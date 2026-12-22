@@ -112,7 +112,7 @@ namespace BakuQuarantine.Gameplay
         [Rpc(SendTo.ClientsAndHost)]
         void AxeHitRpc(Vector3 at)
         {
-            Vfx.Spawn("Blood", at, Quaternion.LookRotation(Vector3.up), 1.5f, 0.9f, 0.03f);
+            HitFx.Blood(at, Vector3.up, 1.4f);
             var s = ArtLibrary.RandomSound("Zombies/Gore");
             ProcAudio.PlayAt(s != null ? s : ProcAudio.Swipe(), at, 0.8f, 28f);
         }
@@ -120,7 +120,7 @@ namespace BakuQuarantine.Gameplay
         [Rpc(SendTo.ClientsAndHost)]
         void AxeClangRpc(Vector3 at)
         {
-            Vfx.Spawn("Impact", at, Quaternion.identity, 1.2f, 0.5f);
+            HitFx.Impact(at, Vector3.up);
             var s = ArtLibrary.RandomSound("World/MetalHit");
             ProcAudio.PlayAt(s != null ? s : ProcAudio.BoardSlam(), at, 0.7f, 26f);
         }

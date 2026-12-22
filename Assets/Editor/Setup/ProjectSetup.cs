@@ -666,6 +666,7 @@ namespace BakuQuarantine.EditorTools
                 inst.layer = layer;
 
                 var rends = inst.GetComponentsInChildren<MeshRenderer>(true);
+                if (kind == "lamp_old" && mk.transform.position.y < 1f) AddLampPost(inst, rends, layer);
                 bool hasLods = rends.Any(x => x.name.EndsWith("_LOD1") || x.name.EndsWith("_LOD2"));
                 foreach (var r in rends)
                 {
@@ -764,6 +765,36 @@ namespace BakuQuarantine.EditorTools
             }
             Debug.Log($"[BQ] Xarici modellər yerləşdirildi: {placed}/{markers.Count}, kölgə proksisi {proxies} ({string.Join(", ", byKind.Select(k => k.Key + ":" + k.Value.Count))})");
             return placed;
+        }
+
+        /// <summary>Divar fənəri divarsız yerdədirsə (meydan, geniş küçə) dirəyə bərkidilir - əvvəl qolu yolun ortasında yerdə dururdu.</summary>
+        static void AddLampPost(GameObject inst, MeshRenderer[] rends, int layer)
+        {
+            const float lift = 2.35f;                                      // divar fənərləri ilə eyni hündürlük (asset_place.WALL_Z)
+            var r0 = rends.FirstOrDefault(x => x.name.EndsWith("_LOD0")) ?? rends.FirstOrDefault();
+            var mesh = r0 != null && r0.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
+            if (mesh == null) return;
+            var vs = mesh.vertices.Select(v => r0.transform.TransformPoint(v)).ToArray();
+            float lo = vs.Min(v => v.y), tall = vs.Max(v => v.y) - lo, y0 = inst.transform.position.y;
+            var foot = vs.Where(v => v.y < lo + tall * 0.12f).ToArray();   // qolun divara bərkidilən lövhəsinin alt ucu
+            var c = foot.Aggregate(Vector3.zero, (a, b) => a + b) / foot.Length;
+            var mid = r0.bounds.center; var outw = new Vector3(c.x - mid.x, 0f, c.z - mid.z).normalized;
+            inst.transform.position += Vector3.up * lift;
+            var mat = GetOrCreateMat("M_LampPost", Shader.Find("Universal Render Pipeline/Lit"));
+            mat.SetColor("_BaseColor", new Color(0.045f, 0.045f, 0.05f)); mat.SetFloat("_Metallic", 0.55f); mat.SetFloat("_Smoothness", 0.35f); EditorUtility.SetDirty(mat);
+            void Part(string name, float r, float from, float to, bool solid)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                g.name = inst.name + name; g.layer = layer; g.transform.SetParent(inst.transform.parent, true);
+                g.transform.position = new Vector3(c.x, y0 + (from + to) * 0.5f, c.z) + outw * 0.045f;
+                g.transform.localScale = new Vector3(r * 2f, (to - from) * 0.5f, r * 2f);
+                var mr = g.GetComponent<MeshRenderer>(); mr.sharedMaterial = mat; mr.receiveGI = ReceiveGI.LightProbes;
+                if (!solid) UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
+                GameObjectUtility.SetStaticEditorFlags(g, StaticEditorFlags.OccludeeStatic);
+            }
+            Part("_Post", 0.055f, 0f, lift + tall * 0.42f, true);
+            Part("_PostBase", 0.12f, 0f, 0.42f, false);
+            Part("_PostCap", 0.075f, lift + tall * 0.42f, lift + tall * 0.42f + 0.06f, false);
         }
 
         [Serializable] class MatMapItem { public string material; public string texture; public float tileMeters; public float[] tint; }

@@ -553,6 +553,7 @@ namespace BakuQuarantine.Player
             Tracer(a, b, false, Color.white);
             var n = (a - b).normalized;
             ImpactFx(a + (b - a).normalized * 1.2f, n);
+            BakuQuarantine.Gameplay.HitFx.Warm(a + (b - a).normalized * 1.5f);
             _warmHole = _impacts[(_impactNext + ImpactPool - 1) % ImpactPool];
             _warmHoleUntil = Time.time + 0.5f;
         }
