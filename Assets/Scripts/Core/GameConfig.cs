@@ -145,6 +145,39 @@ namespace BakuQuarantine.Core
         public const float PowerUpLifetime = 26f, PowerUpBlinkAfter = 15f, PowerUpGrabRadius = 1.6f;
         public const float PowerUpDuration = 30f;         // Ani Ölüm, Qoşa Xal, Ucuz Bazar
         public const int CarpenterMinBrokenWindows = 5;
+        public const float ZombieBloodTime = 30f;          // Origins: götürən oyunçunu zombilər görmür
+        public const int StashMin = 200, StashMax = 1000;  // Xal Kisəsi (Origins "Blood Money"): götürənə təsadüfi xal
+
+        // ================================================================ avadanlıq (BO2 buildables)
+        public const float ShieldHp = 1500f, ShieldBashDamage = 1000f, ShieldBashRange = 2.4f, ShieldBashCooldown = 0.9f, ShieldBashWear = 0.02f;
+        public const float TurbineLife = 120f, TurbineRadius = 8f, TurretGridRange = 60f;
+        public const float TurretRange = 16f, TurretInterval = 0.16f, TurretFireLife = 60f, TurretDamage = 60f, TurretDamagePerRound = 14f;
+        public const float LauncherRadius = 1.8f, LauncherCooldown = 3f, LauncherUses = 30f;
+
+        // ================================================================ daimi inkişaf (BO2): bank, daimi üstünlüklər
+        public const int BankStep = 1000, BankFee = 100, BankCap = 250000;
+        public const float PermaArmorHp = 90f, PermaHeadMul = 2f;
+        public const int PermaArmorEarnRound = 5, PermaArmorMaxRound = 15, PermaDoubleEarn = 5000, PermaLuckyMul = 3, CashBackMax = 1000;
+
+        // ================================================================ qonaq düşmənlər (BO2): raund sayına girmir, ayrıca gəlir
+        // Dəmir Dalğıc (Panzer Soldat): zirehli, oyunçunu qarmaqla çəkir, yaxında alov; başına atəş qarmağı buraxdırır
+        public const int HookFirstRound = 8;
+        public const float HookMinDist = 4.5f, HookMaxDist = 15f, HookWindup = 0.9f, HookMaxTime = 3f, HookPullSpeed = 6.5f, HookCooldown = 8f;
+        public const float HookBreakFrac = 0.05f, HookHitDamage = 45f, FlameRange = 3.4f, FlameTime = 1.6f, FlameTick = 9f;
+        // Kabus (Buried ruhu): can yox, xal oğurlayır; öldürüləndə oğurlanan xal qayıdır, 3 oğurluqdan sonra yox olur
+        public const int GhostFirstRound = 5, GhostStealMin = 50, GhostStealMax = 2000, GhostMaxSteals = 3;
+        public const float GhostChance = 0.35f, GhostStealFrac = 0.1f;
+        // Cərəyan Adam (Avogadro): güllə az təsir edir, bıçaq və EMP zəif yeridir; uzaqdan ildırım vurur
+        public const int VoltFirstRound = 10;
+        public const float VoltChance = 0.3f, VoltRange = 14f, VoltCooldown = 4f, VoltDamage = 30f, VoltBulletMul = 0.15f, VoltMeleeMul = 4f;
+
+        // ================================================================ xəritə içi tapşırıqlar (Origins)
+        public const int ChallengeHeadshots = 115, ChallengeSpend = 30000;
+        public const int ChestSouls = 25;                  // bir ruh sandığı üçün
+        public const float ChestRadius = 7f;
+        // Bəxt Maşını (Der Wunderfizz): 1500 xala təsadüfi içki, bir neçə istifadədən sonra yerini dəyişir
+        public const int FizzCost = 1500, FizzMinUses = 3;
+        public const float FizzSpinTime = 4.5f, FizzPickTime = 10f, FizzMoveTime = 3f, FizzMoveChance = 0.4f;
 
         // ================================================================ sandıq və gücləndirmə (BO2)
         public const int BoxCost = 950, FireSaleBoxCost = 10;

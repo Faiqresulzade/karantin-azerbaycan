@@ -70,10 +70,12 @@ namespace BakuQuarantine.World
             var route = MapMarkers.Route;
             if (route != null && route.Count > 1)
             {
-                foreach (float f in new[] { 0.15f, 0.35f, 0.55f, 0.75f, 0.95f })
+                var fs = new System.Collections.Generic.List<float> { 0.15f, 0.35f, 0.55f, 0.75f, 0.95f };
+                if (MapMarkers.Loops.Count > 0) { fs.Add(10.4f); fs.Add(10.7f); }          // arxa küçə
+                foreach (float f in fs)
                 {
-                    var a = MapMarkers.RoutePoint(f) + Vector3.up * GameConfig.EyeStand;
-                    var b = MapMarkers.RoutePoint(Mathf.Min(1f, f + 0.03f)) + Vector3.up * GameConfig.EyeStand;
+                    var a = MapMarkers.PathPoint(f) + Vector3.up * GameConfig.EyeStand;
+                    var b = MapMarkers.PathPoint(f < 1f ? Mathf.Min(1f, f + 0.03f) : f + 0.03f) + Vector3.up * GameConfig.EyeStand;
                     var d = b - a; d.y = 0f;
                     float y = d.sqrMagnitude > 0.01f ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : 0f;
                     pts.Add(a); yaws.Add(y);

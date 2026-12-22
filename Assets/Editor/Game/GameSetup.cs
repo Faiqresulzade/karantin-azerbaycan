@@ -47,6 +47,16 @@ namespace BakuQuarantine.EditorGame
             public float[] Windows, Seals;
             public (int door, int cost)[] DoorCosts = { (0, 1000), (1, 1500) };
             public (float f, int gen)[] Traps = { (0.38f, 0), (0.72f, 1) };   // BO2 elektrik tələləri: marşrutda yer, generator
+            public float[] Chests = { 0.13f, 0.36f, 0.61f, 0.84f };              // ruh sandıqları (Origins)
+            public (float f, int gen)[] Fizz = { (0.24f, 0), (0.55f, 0), (0.81f, 1) };   // Bəxt Maşınının yerləri
+            public float Bank = 0.34f, Locker = 0.46f;                            // bankomat və silah şkafı (2-ci zona)
+            // avadanlıq dəzgahları və hissələrin yerləri (hər hissənin 2 mümkün yeri): qalxan 1-ci zonadan yığılır
+            public float[] Benches = { 0.105f, 0.41f, 0.57f, 0.69f };
+            public float[] Parts = { 0.04f, 0.20f,  0.08f, 0.24f,  0.15f, 0.27f,      // qalxan
+                                     0.34f, 0.44f,  0.37f, 0.52f,  0.40f, 0.60f,      // turbin
+                                     0.46f, 0.64f,  0.50f, 0.68f,  0.55f, 0.73f,      // turel
+                                     0.59f, 0.71f,  0.66f, 0.76f,  0.84f, 0.90f };    // platforma (son hissə 3-cü zonada)
+            public float Reward = 0.175f;                                         // mükafat sandığı (1-ci zona)
             public bool TrainExtraction;
             public bool BatteryEgg;          // Easter egg obyektləri: daş möhür (false) və ya akkumulyator + dispetçer pultu (true)
         }
@@ -64,9 +74,18 @@ namespace BakuQuarantine.EditorGame
                     (Perks.Stamina, 0.40f, 0), (Perks.Deadshot, 0.50f, 0), (Perks.Mule, 0.58f, 1), (Perks.Cherry, 0.62f, 1),
                     (Perks.Vulture, 0.70f, 1), (Perks.Tombstone, 0.74f, 1), (Perks.WhosWho, 0.85f, 1), (Perks.Flopper, 0.89f, 1),
                 },
-                Boxes = new[] { (0.16f, true), (0.52f, true), (0.78f, false), (0.93f, false) },
+                // 10.xx və 20.xx - arxa küçə (dairəvi yol; 4-cü zona 10.30-10.87 və 20.00-20.37)
+                Boxes = new[] { (0.16f, true), (0.52f, true), (0.78f, false), (10.62f, false) },
                 Pap = 0.955f,
-                Windows = new[] { 0.03f, 0.075f, 0.14f, 0.185f, 0.235f, 0.275f, 0.35f, 0.45f, 0.54f, 0.6f, 0.68f, 0.76f, 0.83f, 0.87f, 0.92f },
+                Windows = new[] { 0.03f, 0.075f, 0.14f, 0.185f, 0.235f, 0.275f, 0.35f, 0.45f, 0.54f, 0.6f, 0.68f, 0.76f, 0.83f, 0.87f, 0.92f,
+                                  10.12f, 10.36f, 10.46f, 10.58f, 10.70f, 10.80f, 20.20f },
+                Fizz = new[] { (0.24f, 0), (10.43f, 0), (0.81f, 1) },
+                Chests = new[] { 0.13f, 0.36f, 10.54f, 0.84f },
+                Benches = new[] { 0.105f, 0.41f, 10.50f, 0.64f },
+                Parts = new[] { 0.04f, 0.20f,  0.08f, 0.24f,  0.15f, 0.27f,         // qalxan (1-ci zona)
+                                0.34f, 0.44f,  0.37f, 0.52f,  10.08f, 10.18f,       // turbin (2-ci zona)
+                                10.34f, 10.72f, 0.50f, 0.66f, 20.12f, 20.28f,       // turel (2-ci zona + arxa küçə)
+                                0.59f, 0.61f,  10.66f, 10.76f, 0.84f, 0.90f },      // platforma
                 Seals = new[] { 0.22f, 0.48f, 0.86f },
             },
             new MapLayout
@@ -315,6 +334,7 @@ namespace BakuQuarantine.EditorGame
             res["Player"] = SavePlayer();
             res["Throwable"] = SaveThrowable();
             res["Pickup"] = SavePickup();
+            res["Gadget"] = SaveGadget();
 
             var ls = new GameObject("LobbyState");
             ls.AddComponent<NetworkObject>(); ls.AddComponent<LobbyState>();
@@ -327,6 +347,7 @@ namespace BakuQuarantine.EditorGame
             gsm.PlayerPrefab = res["Player"];
             gsm.ThrowablePrefab = res["Throwable"];
             gsm.PickupPrefab = res["Pickup"];
+            gsm.GadgetPrefab = res["Gadget"];
             gsGo.GetComponent<ZombieSpawner>().BossPrefab = res["BossZombie"];
             gsGo.GetComponent<ZombiePool>().ZombiePrefab = res["Zombie"];
             res["GameState"] = Save(gsGo, "GameState");
@@ -391,6 +412,7 @@ namespace BakuQuarantine.EditorGame
             root.AddComponent<WeaponSystem>();
             root.AddComponent<MobileFPSController>();
             root.AddComponent<PlayerVisual>();
+            root.AddComponent<PlayerGadget>();
             var body = Pivot(root.transform, "Body", Vector3.zero);
             Part(body, "Torso", PrimitiveType.Capsule, new Vector3(0, 0.9f, 0), new Vector3(0.6f, 0.82f, 0.45f), M["PlayerSuit"]);
             Part(body, "Head", PrimitiveType.Sphere, new Vector3(0, 1.62f, 0), Vector3.one * 0.26f, M["ZombieSkin"]);
@@ -424,6 +446,15 @@ namespace BakuQuarantine.EditorGame
             return Save(root, "Pickup");
         }
 
+        static GameObject SaveGadget()
+        {
+            var root = new GameObject("Gadget");
+            root.AddComponent<NetworkObject>();
+            root.AddComponent<PlacedGadget>();
+            SetLayer(root, Layers.IgnoreRaycast);
+            return Save(root, "Gadget");
+        }
+
         // ================================================================ NetworkManager
         static void BuildNetworkManager(Dictionary<string, GameObject> prefabs)
         {
@@ -431,7 +462,7 @@ namespace BakuQuarantine.EditorGame
             AssetDatabase.DeleteAsset(listPath);
             var list = ScriptableObject.CreateInstance<NetworkPrefabsList>();
             AssetDatabase.CreateAsset(list, listPath);
-            foreach (var k in new[] { "Player", "Zombie", "BossZombie", "GameState", "LobbyState", "Throwable", "Pickup" })
+            foreach (var k in new[] { "Player", "Zombie", "BossZombie", "GameState", "LobbyState", "Throwable", "Pickup", "Gadget" })
                 list.Add(new NetworkPrefab { Prefab = prefabs[k] });
             EditorUtility.SetDirty(list);
             AssetDatabase.SaveAssets();
@@ -472,9 +503,10 @@ namespace BakuQuarantine.EditorGame
 
         static bool FreeSpot(float f, float minDist, out Vector3 pos, out Quaternion rot)
         {
-            for (int k = 0; k < 14; k++)
+            for (int k = 0; k < 24; k++)
             {
-                float ff = Mathf.Clamp01(f + (k % 2 == 0 ? 1 : -1) * (k / 2) * 0.012f);
+                float bas = Mathf.Floor(f / 10f) * 10f;                    // 10+: dairəvi yol (MapMarkers.PathPoint)
+                float ff = bas + Mathf.Clamp(f - bas + (k % 2 == 0 ? 1 : -1) * (k / 2) * 0.012f, 0f, 1f);
                 for (int side = 0; side < 2; side++)
                 {
                     var (p, r, ok) = WallSpot(ff, _envMask, side);
@@ -484,6 +516,7 @@ namespace BakuQuarantine.EditorGame
                     return true;
                 }
             }
+            Log($"XƏBƏRDARLIQ: marşrut {f:0.000} üçün boş yer tapılmadı - üst-üstə düşə bilər");
             var (p2, r2, _) = WallSpot(f, _envMask, 0);
             pos = p2; rot = r2; Placed.Add(p2);
             return false;
@@ -514,7 +547,8 @@ namespace BakuQuarantine.EditorGame
 
             // ---- pullu keçidlər (Blender-dəki zona barrikadaları maneə kimi qalır)
             int doors = 0;
-            foreach (var (blocker, idx, a, b, cost0) in new[] { ("Barricade_Zone1to2", 0, 1, 2, 1000), ("Barricade_Zone2to3", 1, 2, 3, 1500) })
+            foreach (var (blocker, idx, a, b, cost0) in new[] { ("Barricade_Zone1to2", 0, 1, 2, 1000), ("Barricade_Zone2to3", 1, 2, 3, 1500),
+                         ("Barricade_Zone2to4A", 2, 2, 4, 1000), ("Barricade_Zone2to4B", 3, 2, 4, 1000), ("Barricade_Zone4to3", 4, 4, 3, 1250) })
             {
                 int cost = lay.DoorCosts.FirstOrDefault(dc => dc.door == idx).cost;
                 if (cost <= 0) cost = cost0;
@@ -557,6 +591,15 @@ namespace BakuQuarantine.EditorGame
             foreach (var f in lay.Seals) { if (lay.BatteryEgg) Battery(inter, seal++, f); else Seal(inter, seal++, f); }
             if (lay.BatteryEgg) DispatchConsole(inter); else Ritual(inter);
 
+            // ---- tapşırıqlar (Origins): Bəxt Maşını, mükafat sandığı, ruh sandıqları
+            int fz = 0;
+            foreach (var (ff, fgen) in lay.Fizz) Fizz(inter, fz++, ff, Mathf.Min(fgen, gens.Count - 1));
+            Reward(inter, lay.Reward);
+            BankAt(inter, lay.Bank); LockerAt(inter, lay.Locker);
+            for (int b = 0; b < lay.Benches.Length; b++) BenchAt(inter, (Gadget)(b + 1), lay.Benches[b]);
+            int ch = 0;
+            foreach (var cf in lay.Chests) Chest(inter, ch++, cf);
+
             // ---- pəncərə barrikadaları (zombilər binaların içindən gəlir)
             int win = 0;
             foreach (var f in lay.Windows)
@@ -565,6 +608,10 @@ namespace BakuQuarantine.EditorGame
             // ---- elektrik tələləri (BO2): ən sonda - zona bütün maşın/silah/pəncərə/qapılardan aralı seçilir
             int trapIdx = 0;
             foreach (var (tf, tgen) in lay.Traps) ElectricTrapAt(inter, trapIdx++, tf, Mathf.Min(tgen, gens.Count - 1));
+
+            // ---- avadanlıq hissələri: ən sonda, qalan boş divar diblərinə (1.6 m aralı)
+            for (int k = 0; k < Gadgets.Count * Gadgets.PartsPer; k++)
+                PartAt(inter, (Gadget)(k / Gadgets.PartsPer + 1), k % Gadgets.PartsPer, lay.Parts[k * 2], lay.Parts[k * 2 + 1]);
 
             // ---- güc işıqları (bütün generatorlar yananda)
             var zl = new GameObject("ZoneLights").transform; zl.SetParent(fx, false);
@@ -817,6 +864,112 @@ namespace BakuQuarantine.EditorGame
             it.BoxVisual = boxRoot.gameObject; it.EmptyVisual = empty.gameObject; it.Lid = lid; it.Glow = l;
         }
 
+        static void Fizz(Transform parent, int location, float f, int gen)
+        {
+            var t = Spot(parent, $"I_Fizz_{location}", f);
+            var body = Part(t, "Body", PrimitiveType.Cylinder, new Vector3(0, 0.75f, 0.45f), new Vector3(0.8f, 0.75f, 0.8f), M["UpgradeBody"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(t, "Ring", PrimitiveType.Cylinder, new Vector3(0, 1.5f, 0.45f), new Vector3(0.95f, 0.05f, 0.95f), M["BossArmor"]);
+            var orb = Part(t, "Orb", PrimitiveType.Sphere, new Vector3(0, 1.95f, 0.45f), Vector3.one * 0.72f, M["BoxGlow"]);
+            for (int k = 0; k < 3; k++)
+            {
+                var q = Quaternion.Euler(0, k * 120f, 0);
+                Part(t, "Claw" + k, PrimitiveType.Cube, new Vector3(0, 1.95f, 0.45f) + q * new Vector3(0, 0, 0.42f), new Vector3(0.06f, 0.95f, 0.06f), M["BossArmor"], q);
+            }
+            Part(t, "Rod", PrimitiveType.Cylinder, new Vector3(0, 2.75f, 0.45f), new Vector3(0.06f, 0.4f, 0.06f), M["BossArmor"]);
+            var it = t.gameObject.AddComponent<FizzMachine>();
+            it.Location = location; it.RequiredGenerator = gen; it.Cost = GameConfig.FizzCost; it.Orb = orb.GetComponent<Renderer>();
+            it.Glow = PointLight(t, "Glow", new Vector3(0, 2.0f, 1.2f), new Color(0.45f, 0.75f, 1f), 5f, 2.4f); it.Glow.enabled = false;
+        }
+
+        static void Reward(Transform parent, float f)
+        {
+            var t = Spot(parent, "I_Reward", f, 3.5f);
+            var body = Part(t, "Chest", PrimitiveType.Cube, new Vector3(0, 0.4f, 0.45f), new Vector3(1.3f, 0.8f, 0.75f), M["SealStone"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(t, "Trim", PrimitiveType.Cube, new Vector3(0, 0.62f, 0.84f), new Vector3(1.1f, 0.08f, 0.03f), M["Chalk"]);
+            var lid = Pivot(t, "Lid", new Vector3(0, 0.82f, 0.1f));
+            Part(lid, "LidMesh", PrimitiveType.Cube, new Vector3(0, 0.04f, 0.37f), new Vector3(1.36f, 0.1f, 0.8f), M["SealStone"]);
+            // üstündə 4 nişan (hər tapşırıq üçün bir lövhə)
+            for (int k = 0; k < 4; k++)
+                Part(t, "Badge" + k, PrimitiveType.Cylinder, new Vector3(-0.42f + k * 0.28f, 1.55f, 0.06f), new Vector3(0.2f, 0.015f, 0.2f), M["Chalk"], Quaternion.Euler(90f, 0, 0));
+            Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.55f, 0.03f), new Vector3(1.3f, 0.4f, 0.04f), M["BoardDark"]);
+            var it = t.gameObject.AddComponent<RewardBox>();
+            it.Lid = lid; it.Glow = PointLight(t, "Glow", new Vector3(0, 1.2f, 0.9f), new Color(1f, 0.8f, 0.35f), 4.5f, 3f); it.Glow.enabled = false;
+        }
+
+        /// <summary>Bankomat: bir korpus, iki istifadə nöqtəsi (solda yatır, sağda çıxar).</summary>
+        static void BankAt(Transform parent, float f)
+        {
+            var t = Spot(parent, "BankTerminal", f, 3.8f);
+            var body = Part(t, "Body", PrimitiveType.Cube, new Vector3(0, 0.95f, 0.4f), new Vector3(1.9f, 1.9f, 0.6f), M["GenBody"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(t, "Top", PrimitiveType.Cube, new Vector3(0, 1.98f, 0.42f), new Vector3(2.0f, 0.16f, 0.7f), M["BossArmor"]);
+            for (int k = 0; k < 2; k++)
+            {
+                float x = k == 0 ? -0.48f : 0.48f;
+                Part(t, "Screen" + k, PrimitiveType.Cube, new Vector3(x, 1.4f, 0.71f), new Vector3(0.62f, 0.42f, 0.03f), M["BoxGlow"]);
+                Part(t, "Slot" + k, PrimitiveType.Cube, new Vector3(x, 1.02f, 0.72f), new Vector3(0.5f, 0.07f, 0.05f), M["BoardDark"]);
+                Part(t, "Keys" + k, PrimitiveType.Cube, new Vector3(x, 0.84f, 0.74f), new Vector3(0.34f, 0.05f, 0.16f), M["Chalk"], Quaternion.Euler(25f, 0, 0));
+                var p = Pivot(t, k == 0 ? "I_Bank_0_In" : "I_Bank_1_Out", new Vector3(x * 1.25f, 0f, 0.8f));
+                var it = p.gameObject.AddComponent<BankTerminal>(); it.Withdraw = k == 1;
+            }
+            PointLight(t, "Glow", new Vector3(0, 1.5f, 1.3f), new Color(0.45f, 0.7f, 1f), 3.5f, 1.4f);
+        }
+
+        static void LockerAt(Transform parent, float f)
+        {
+            var t = Spot(parent, "I_Locker", f, 3.5f);
+            var body = Part(t, "Body", PrimitiveType.Cube, new Vector3(0, 1.05f, 0.35f), new Vector3(1.1f, 2.1f, 0.5f), M["BossArmor"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(t, "Inside", PrimitiveType.Cube, new Vector3(0, 1.05f, 0.605f), new Vector3(0.96f, 1.9f, 0.02f), M["BoardDark"]);
+            var door = Pivot(t, "Door", new Vector3(-0.5f, 1.05f, 0.64f));
+            Part(door, "DoorMesh", PrimitiveType.Cube, new Vector3(0.5f, 0, 0), new Vector3(0.98f, 1.94f, 0.04f), M["GenBody"]);
+            Part(door, "Handle", PrimitiveType.Cube, new Vector3(0.86f, 0, 0.05f), new Vector3(0.05f, 0.3f, 0.05f), M["Chalk"]);
+            var it = t.gameObject.AddComponent<WeaponLocker>();
+            it.Door = door; it.Glow = PointLight(t, "Glow", new Vector3(0, 1.5f, 1.0f), new Color(1f, 0.85f, 0.5f), 3.5f, 1.8f); it.Glow.enabled = false;
+        }
+
+        static void BenchAt(Transform parent, Gadget g, float f)
+        {
+            var t = Spot(parent, $"I_Bench_{(int)g}", f, 3.4f);
+            var top = Part(t, "Top", PrimitiveType.Cube, new Vector3(0, 0.86f, 0.42f), new Vector3(1.7f, 0.08f, 0.75f), M["Crate"]);
+            var col = Part(t, "Body", PrimitiveType.Cube, new Vector3(0, 0.42f, 0.42f), new Vector3(1.6f, 0.84f, 0.65f), M["BoardDark"], null, true);
+            var ob = col.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            Part(t, "Panel", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.06f), new Vector3(1.6f, 0.9f, 0.05f), M["WoodBoard"]);
+            Part(t, "Vice", PrimitiveType.Cube, new Vector3(0.68f, 0.98f, 0.66f), new Vector3(0.16f, 0.16f, 0.2f), M["BossArmor"]);
+            for (int k = 0; k < 4; k++) Part(t, "Tool" + k, PrimitiveType.Cube, new Vector3(-0.55f + k * 0.34f, 1.5f, 0.1f), new Vector3(0.05f, 0.36f, 0.03f), M["BossArmor"], Quaternion.Euler(0, 0, k * 9f - 12f));
+            var w = t.gameObject.AddComponent<Workbench>();
+            w.Kind = g; w.Top = Pivot(t, "Slot", new Vector3(0, 0.9f, 0.42f));
+            w.Glow = PointLight(t, "Glow", new Vector3(0, 1.9f, 0.9f), new Color(1f, 0.85f, 0.55f), 4f, 1.2f); w.Glow.enabled = false;
+        }
+
+        static void PartAt(Transform parent, Gadget g, int part, float f1, float f2)
+        {
+            FreeSpot(f1, 1.6f, out var p1, out var r1);
+            FreeSpot(f2, 1.6f, out var p2, out var r2);
+            var t = new GameObject($"I_Part_{(int)g}_{part}").transform;
+            t.SetParent(parent, false); t.SetPositionAndRotation(p1 + r1 * new Vector3(0, 0, 0.35f), r1);
+            var gp = t.gameObject.AddComponent<GadgetPart>();
+            gp.Kind = g; gp.Part = part; gp.AltPos = p2 + r2 * new Vector3(0, 0, 0.35f); gp.AltRot = r2;
+        }
+
+        static void Chest(Transform parent, int index, float f)
+        {
+            var t = Spot(parent, $"I_Chest_{index}", f, 3.5f);
+            var vis = Pivot(t, "Visual", Vector3.zero);
+            var body = Part(vis, "Box", PrimitiveType.Cube, new Vector3(0, 0.3f, 0.5f), new Vector3(1.1f, 0.6f, 0.7f), M["SealStone"], null, true);
+            var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            for (int k = 0; k < 2; k++)
+                Part(vis, "Band" + k, PrimitiveType.Cube, new Vector3(-0.35f + k * 0.7f, 0.3f, 0.5f), new Vector3(0.1f, 0.64f, 0.74f), M["BossArmor"]);
+            var fill = Pivot(vis, "Fill", new Vector3(0, 0.6f, 0.5f));
+            fill.localScale = new Vector3(1f, 0.02f, 1f);
+            Part(fill, "Glow", PrimitiveType.Cube, new Vector3(0, 0.5f, 0), new Vector3(0.8f, 1f, 0.45f), M["SealGlow"]);
+            var c = t.gameObject.AddComponent<SoulChest>();
+            c.Index = index; c.Visual = vis; c.Fill = fill;
+            c.Glow = PointLight(t, "Light", new Vector3(0, 1.1f, 0.8f), new Color(0.35f, 0.65f, 1f), 4f, 1f); c.Glow.enabled = false;
+        }
+
         static void Seal(Transform parent, int index, float f)
         {
             var t = Spot(parent, $"I_Seal_{index}", f, 4f);
@@ -934,8 +1087,8 @@ namespace BakuQuarantine.EditorGame
         /// <summary>Marşrutun f nöqtəsində divarı tapır (side 0: yaxın tərəf, 1: o biri tərəf); obyekt divara söykənir, üzü küçəyə baxır.</summary>
         static (Vector3, Quaternion, bool) WallSpot(float f, int mask, int side)
         {
-            var p = MapMarkers.RoutePoint(f);
-            var p2 = MapMarkers.RoutePoint(Mathf.Min(1f, f + 0.02f));
+            var p = MapMarkers.PathPoint(f);
+            var p2 = MapMarkers.PathPoint(f < 1f ? Mathf.Min(1f, f + 0.02f) : f + 0.02f);
             var dir = p2 - p; dir.y = 0; if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward; dir.Normalize();
             var s = new Vector3(dir.z, 0, -dir.x);
             var origin = p + Vector3.up * 1.2f;

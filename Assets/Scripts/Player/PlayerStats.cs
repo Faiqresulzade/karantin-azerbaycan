@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.Player
 {
-    public class PlayerStats : NetworkBehaviour
+    public partial class PlayerStats : NetworkBehaviour
     {
         public static readonly List<PlayerStats> All = new List<PlayerStats>();
         public static PlayerStats Local { get; private set; }
@@ -21,6 +21,12 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<int> Downs = new NetworkVariable<int>(0);
         public readonly NetworkVariable<int> DoorsBought = new NetworkVariable<int>(0);
         public readonly NetworkVariable<int> BoardsRepaired = new NetworkVariable<int>(0);
+        // tapşırıqlar (Challenges): xərclənən xal, tutulan generatorlar (bitmask), götürülən mükafatlar (bitmask)
+        public readonly NetworkVariable<int> Spent = new NetworkVariable<int>(0);
+        public readonly NetworkVariable<int> GenMask = new NetworkVariable<int>(0);
+        public readonly NetworkVariable<byte> Claimed = new NetworkVariable<byte>(0);
+        /// <summary>Server: oyunçuya bildirilmiş tamamlanmış tapşırıqlar.</summary>
+        public int NotifiedChallenges { get; set; }
 
         /// <summary>Bu raundda barrikada bərpasından qazanılan xal (BO2 limiti).</summary>
         public int RebuildPointsThisRound { get; set; }
@@ -35,6 +41,7 @@ namespace BakuQuarantine.Player
             {
                 Local = this;
                 Points.OnValueChanged += (o, n) => { if (n > o) GameEvents.LocalPoints(n - o); };
+                InitProfile();
             }
         }
 
@@ -59,10 +66,24 @@ namespace BakuQuarantine.Player
 
         public bool TrySpend(int cost)
         {
+            cost = CostNow(cost);
             if (!IsServer || cost < 0 || Points.Value < cost) return false;
             Points.Value -= cost;
+            Spent.Value += cost;
             return true;
         }
+
+        /// <summary>Baş tutmayan alışın xalı qaytarılır (qazanılmış xal və xərc sayılmır).</summary>
+        public void Refund(int cost)
+        {
+            if (!IsServer || cost <= 0) return;
+            cost = CostNow(cost);
+            Points.Value += cost;
+            Spent.Value = Mathf.Max(0, Spent.Value - cost);
+        }
+
+        [Rpc(SendTo.Owner)]
+        public void NoticeRpc(string key, int arg) => GameEvents.Announce(key, arg);
 
         /// <summary>Yıxılma/ölüm cəzası (faiz, 10-a yuvarlaqlaşdırılır).</summary>
         public void LosePoints(float frac)

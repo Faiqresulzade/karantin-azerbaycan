@@ -189,7 +189,7 @@ namespace BakuQuarantine.Gameplay
                     break;
                 case ThrowableKind.Emp:
                     foreach (var z in BakuQuarantine.Zombies.ZombieAI.Active.ToArray())
-                        if (z != null && !z.IsDead && Vector3.Distance(z.AimPoint, pos) <= GameConfig.EmpRadius) z.ServerStun(GameConfig.EmpStun);
+                        if (z != null && !z.IsDead && Vector3.Distance(z.AimPoint, pos) <= GameConfig.EmpRadius) { z.ServerStun(GameConfig.EmpStun); z.ServerEmpHit(_owner); }
                     BakuQuarantine.Networking.GameStateManager.Instance?.ShockFxRpc(pos, GameConfig.EmpRadius);
                     BakuQuarantine.World.WorldState.Instance?.ServerEmp(pos);
                     break;

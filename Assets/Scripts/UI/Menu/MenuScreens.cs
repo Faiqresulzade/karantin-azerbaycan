@@ -186,6 +186,8 @@ namespace BakuQuarantine.UI
             Stagger(MenuKit.Item(Root, "Online", TL, new Vector2(X, y), size, Loc.Get("m_online"),
                 RelayManager.OnlineAvailable ? Loc.Get("m_online_sub") : Loc.Get("m_online_off"), () => R.Push(LobbyUI.Online)));
             y -= step;
+            Stagger(MenuKit.Item(Root, "Record", TL, new Vector2(X, y), size, Loc.Get("m_profile"), Loc.Get("m_profile_sub"), () => R.Push(LobbyUI.Record)));
+            y -= step;
             Stagger(MenuKit.Item(Root, "Settings", TL, new Vector2(X, y), size, Loc.Get("settings"), Loc.Get("m_settings_sub"), () => R.Push(LobbyUI.Settings)));
             y -= step;
             Stagger(MenuKit.Item(Root, "Controls", TL, new Vector2(X, y), size, Loc.Get("m_controls"), Loc.Get("m_controls_sub"), () => R.Push(LobbyUI.Controls)));
@@ -292,6 +294,51 @@ namespace BakuQuarantine.UI
             }));
             Stagger(MenuKit.Toggle(Root, "Head", TL, new Vector2(X, -426), 780, Loc.Get("r_headshots"), () => GameSettings.HeadshotsOnly, v => GameSettings.HeadshotsOnly = v));
             Stagger(MenuKit.Toggle(Root, "Magic", TL, new Vector2(X, -522), 780, Loc.Get("r_magic"), () => GameSettings.Magic, v => GameSettings.Magic = v));
+        }
+    }
+
+    // ====================================================================== DÖYÜŞ QEYDİ (rütbə, statistika, bank, şkaf, daimi üstünlüklər)
+    public class ProfileScreen : MenuScreen
+    {
+        Text _rank, _next, _stats, _perma;
+
+        protected override void Build()
+        {
+            var h = Header(Loc.Get("m_rank"), "", "");
+            _rank = h.title; _next = h.sub;
+            BackButton();
+            var left = MenuKit.Card(Root, "Stats", TL, new Vector2(X, -330), new Vector2(620, 600));
+            _stats = MenuKit.ScrollText(left, "Text", Vector2.zero, Vector2.one, new Vector2(34, 26), new Vector2(-20, -28), "", 30);
+            var right = MenuKit.Card(Root, "Perma", TL, new Vector2(X + 650, -330), new Vector2(980, 600));
+            MenuKit.Eyebrow(right, "E", TL, new Vector2(34, -30), 700, Loc.Get("m_perma"));
+            _perma = MenuKit.ScrollText(right, "Text", Vector2.zero, Vector2.one, new Vector2(34, 26), new Vector2(-20, -74), "", 26);
+        }
+
+        static string Row(string a, string b) => $"<color=#9A9A90>{a}</color>   <b>{b}</b>\n";
+
+        public override void OnShow()
+        {
+            int r = Profile.Rank, days = Profile.DayStreak;
+            _rank.text = UiKit.Up(Profile.RankName(r)) + (days > 0 ? "  " + new string('I', days) : "");
+            _next.text = Profile.NextRank;
+            int l = Profile.LockerValid(Profile.Locker) ? Profile.Locker : 0;
+            _stats.text = Row(Loc.Get("m_best_round"), Profile.BestRound.ToString())
+                + Row(Loc.Get("m_total_kills"), Profile.Kills.ToString()) + Row(Loc.Get("m_total_heads"), Profile.Headshots.ToString())
+                + Row(Loc.Get("m_kpd"), (Profile.Kills / (float)Mathf.Max(1, Profile.Downs)).ToString("0.0"))
+                + Row(Loc.Get("revives"), Profile.Revives.ToString())
+                + Row(Loc.Get("m_total_match"), Profile.Matches + " / " + Profile.Rounds) + Row(Loc.Get("m_streak"), days.ToString()) + "\n"
+                + Row(Loc.Get("m_bank"), Profile.Bank + " / " + GameConfig.BankCap)
+                + Row(Loc.Get("m_locker"), l == 0 ? Loc.Get("m_none") : Weapons.DisplayName(Profile.LockerId(l), Profile.LockerUpgraded(l)));
+            var sb = new System.Text.StringBuilder();
+            int mask = Profile.Perma;
+            for (int i = 0; i < PermaPerks.Count; i++)
+            {
+                bool on = PermaPerks.Has(mask, i);
+                sb.Append(on ? "<color=#E0B45A><b>" : "<b>").Append(PermaPerks.Name(i)).Append(on ? "</b></color>" : "</b>");
+                sb.Append("   ").Append(on ? Loc.Get("m_perma_have") : Profile.PermaProgress(i) + " / " + PermaPerks.Goal(i));
+                sb.Append("\n<color=#9A9A90>").Append(PermaPerks.How(i)).Append("\n").Append(PermaPerks.Effect(i)).Append("</color>\n\n");
+            }
+            _perma.text = sb.ToString();
         }
     }
 

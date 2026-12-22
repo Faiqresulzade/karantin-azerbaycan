@@ -16,6 +16,19 @@ namespace BakuQuarantine.EditorGame
     public static partial class SmokeTest
     {
         const BindingFlags Priv = BindingFlags.Instance | BindingFlags.NonPublic;
+        static ulong _doors;
+        static bool Reach(Vector3 a, Vector3 b) => WalkLen(a, b) >= 0f;
+        /// <summary>NavMesh üzrə yolun uzunluğu; tam yol yoxdursa -1.</summary>
+        static float WalkLen(Vector3 a, Vector3 b)
+        {
+            if (!UnityEngine.AI.NavMesh.SamplePosition(a, out var ha, 3f, UnityEngine.AI.NavMesh.AllAreas) || !UnityEngine.AI.NavMesh.SamplePosition(b, out var hb, 2f, UnityEngine.AI.NavMesh.AllAreas)) return -1f;
+            var path = new UnityEngine.AI.NavMeshPath();
+            if (!UnityEngine.AI.NavMesh.CalculatePath(ha.position, hb.position, UnityEngine.AI.NavMesh.AllAreas, path) || path.status != UnityEngine.AI.NavMeshPathStatus.PathComplete) return -1f;
+            float L = 0f; for (int i = 1; i < path.corners.Length; i++) L += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+            return L;
+        }
+        static PlacedGadget _pad; static float _hpWas;
+        static ZombieAI _guest; static bool _hooked;
         static GameObject _wall; static Vector3 _from; static int _pts; static int _sub;
 
         static void Next(int s) { _step = s; _mark = T; _sub = 0; }
@@ -33,8 +46,8 @@ namespace BakuQuarantine.EditorGame
         static void TickBo2(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm)
         {
             if (ph == null || gs == null || ws == null) { Finish("BO2 testi: obyektlər yoxdur"); return; }
-            if (T > 560) { Finish("BO2 testi: vaxt bitdi, addım " + _step); return; }
-            if (ph.IsAlive) { ph.Hp.Value = ph.MaxHp.Value; if (_step != 61) ph.ServerHide(3.0); }
+            if (T > 680) { Finish("BO2 testi: vaxt bitdi, addım " + _step); return; }
+            if (ph.IsAlive) { ph.Hp.Value = ph.MaxHp.Value; if (_step != 61 && _step != 80 && _step != 81 && _step != 83 && _step != 90) ph.ServerHide(3.0); }
             double dt = T - _mark;
 
             switch (_step)
@@ -164,11 +177,319 @@ namespace BakuQuarantine.EditorGame
                     if (dt < GameConfig.UpgradeTime + 1.6) break;
                     Check(weap.IsUpgraded(Weapons.Xezer) && weap.AttachOf(Weapons.Xezer) != Attachment.None, $"Silaha əlavə taxıldı ({weap.AttachOf(Weapons.Xezer)})");
                     foreach (var d in Weapons.All) for (int i = 0; i < 4; i++) if (Attachments.Any(d) && Attachments.Pick(d, Attachments.For(d)[0]) == Attachments.For(d)[0]) Check(false, "Əlavə təkrarlandı: " + d.Key);
-                    Next(98);
+                    Next(75);
                     break;
 
+                // ================================================= faza 4: tapşırıqlar, ruh sandıqları, Bəxt Maşını, bonuslar
+                case 75:
+                {
+                    Check(SoulChest.All.Count == 4 && ws.ChestFill.Count == 4, $"Ruh sandıqları ({SoulChest.All.Count})");
+                    Check(FizzMachine.All.Count >= 2 && ws.FizzLocation.Value >= 0, $"Bəxt Maşınının yerləri ({FizzMachine.All.Count})");
+                    var box = Object.FindFirstObjectByType<RewardBox>();
+                    Check(box != null, "Mükafat sandığı var");
+                    var ctx = InteractContext.For(ph);
+                    if (box != null) Debug.Log("[BQ-TEST] Tapşırıqlar: " + box.Prompt(ctx));
+                    foreach (var c in SoulChest.All) for (int i = 0; i < GameConfig.ChestSouls; i++) ws.ServerZombieDied(c.transform.position + Vector3.right);
+                    Check(ws.ChestsFull == 4, $"Ruh sandıqları doldu ({ws.ChestsFull}/4)");
+                    st.Headshots.Value = GameConfig.ChallengeHeadshots; st.Spent.Value = GameConfig.ChallengeSpend; st.GenMask.Value = (1 << ws.GenState.Count) - 1;
+                    // əlavə taxılmış Xəzər AR əldədir: 1-ci mükafat yeni əlavə, 2 içki, 3 bonuslar, 4 içki yeri
+                    int perks0 = Perks.CountOf(ph.OwnedPerks);
+                    for (int i = 0; i < Challenges.Count; i++) Use(ph, box);
+                    Check(st.Claimed.Value == 15, $"4 mükafat götürüldü ({st.Claimed.Value})");
+                    Check(Perks.CountOf(ph.OwnedPerks) == perks0 + 1, "Mükafat: limitdən artıq içki");
+                    Check(ph.PerkLimit == GameConfig.MaxPerks + 1, $"Mükafat: əlavə içki yeri ({ph.PerkLimit})");
+                    Check(gs.PowerUpLeft(PowerUpKind.ZombieBlood) > 20f && ph.IsStealthed, "Zombi Qanı işləyir");
+                    int pts = st.Points.Value;
+                    gs.ApplyPowerUp(PowerUpKind.BonusPoints, ph.OwnerClientId, ph.transform.position);
+                    Check(st.Points.Value - pts >= GameConfig.StashMin, $"Xal Kisəsi (+{st.Points.Value - pts})");
+                    ph.PerkMask.Value = 1 << Perks.Armor;
+                    Use(ph, FizzMachine.All.FirstOrDefault(f => f.Location == ws.FizzLocation.Value));
+                    Check(ws.Fizz.Value == FizzPhase.Spinning && ws.FizzPerk.Value >= 0, $"Bəxt Maşını fırlanır ({ws.Fizz.Value})");
+                    Next(76);
+                    break;
+                }
+                case 76 when dt > GameConfig.FizzSpinTime + 0.7:
+                {
+                    int perk = ws.FizzPerk.Value;
+                    Check(ws.Fizz.Value == FizzPhase.Result, "Bəxt Maşını içki verdi");
+                    Use(ph, FizzMachine.All.FirstOrDefault(f => f.Location == ws.FizzLocation.Value));
+                    Check(perk >= 0 && Perks.Has(ph.PerkMask.Value, perk), $"Təsadüfi içki götürüldü ({Perks.Name(perk)})");
+                    Next(80);
+                    break;
+                }
+
+                // ================================================= faza 5: qonaq düşmənlər
+                case 80:
+                {
+                    var p = MapMarkers.RoutePoint(0.12f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(p, out var h, 4f, UnityEngine.AI.NavMesh.AllAreas)) p = h.position;
+                    TeleportLocal(ph, p + Vector3.up * 0.1f);
+                    KillAll(ph.OwnerClientId, HitZone.Torso);
+                    ph.StealthUntil.Value = 0; ph.BloodUntil.Value = 0;
+                    _guest = gs.Spawner.SpawnGuest(ZombieAI.SpecialHooker);
+                    Check(_guest != null && _guest.IsElite && _guest.OutsideRound && _guest.Helmet.Value, "Dəmir Dalğıc doğuldu");
+                    Next(81);
+                    break;
+                }
+                case 81 when dt > 2.0:
+                {
+                    // açıq xətt üçün: Dalğıc marşrut boyu oyunçudan 7-9 m aralı qoyulur, hücum dərhal hazırdır
+                    if (_guest == null || _guest.IsDead) { Check(false, "Dalğıc itdi"); Next(84); break; }
+                    if (_sub == 0)
+                    {
+                        var a = MapMarkers.RoutePoint(0.12f); var dir = MapMarkers.RoutePoint(0.14f) - a; dir.y = 0; dir.Normalize();
+                        _guest.ServerRelocate(ph.transform.position + dir * 7f, null);
+                        _guest.ServerMakeSpecial(ZombieAI.SpecialHooker);
+                        typeof(ZombieAI).GetField("_hookReady", Priv)?.SetValue(_guest, 0f);
+                        typeof(ZombieAI).GetField("_flameReady", Priv)?.SetValue(_guest, Time.time + 60f);
+                        _hooked = false; _sub = 1; _mark = T; break;
+                    }
+                    if (ZombieAI.HookerOf(ph.OwnerClientId) != null)
+                    {
+                        _hooked = true;
+                        if (_sub == 1) { _from = _guest.transform.position - ph.transform.position; _sub = 2; _mark = T; break; }
+                    }
+                    if (_sub == 2 && dt > 0.35 || dt > 9)
+                    {
+                        Check(_hooked, "Qarmaq oyunçunu tutdu");
+                        if (_hooked)
+                        {
+                            Combat.DamageZombie(_guest, 50f, ph.OwnerClientId, HitZone.Head, DamageKind.Bullet);
+                            Check(ZombieAI.HookerOf(ph.OwnerClientId) == null, "Başa atəş qarmağı buraxdırdı");
+                            var now = _guest.transform.position - ph.transform.position;
+                            Debug.Log($"[BQ-TEST] Qarmaq: məsafə {_from.magnitude:0.0} -> {now.magnitude:0.0} m");
+                        }
+                        int hp = Mathf.RoundToInt(_guest.Health);
+                        Combat.ServerNuke();
+                        Check(!_guest.IsDead, $"Bomba Dalğıcı öldürmür (can {hp})");
+                        Combat.DamageZombie(_guest, 1e9f, ph.OwnerClientId, HitZone.Torso, DamageKind.Explosive);
+                        Check(_guest.IsDead, "Dalğıc öldürüldü");
+                        Next(82);
+                    }
+                    break;
+                }
+                case 82 when dt > 0.5:
+                {
+                    if (_sub == 0)
+                    {
+                        _guest = gs.Spawner.SpawnGuest(ZombieAI.SpecialGhost);
+                        _pts = st.Points.Value; _sub = 1; _mark = T - 0.4;
+                        if (_guest == null) { Check(false, "Kabus doğulmadı"); Next(84); }
+                        break;
+                    }
+                    var steal = typeof(ZombieAI).GetMethod("GhostTick", Priv);
+                    typeof(ZombieAI).GetField("_target", Priv)?.SetValue(_guest, ph);
+                    typeof(ZombieAI).GetField("_attackAt", Priv)?.SetValue(_guest, 0f);
+                    steal?.Invoke(_guest, new object[] { 0.5f, 0f });
+                    int lost = _pts - st.Points.Value;
+                    Check(lost >= GameConfig.GhostStealMin, $"Kabus xal oğurladı ({lost})");
+                    Combat.DamageZombie(_guest, 1e8f, ph.OwnerClientId, HitZone.Torso, DamageKind.Bullet, false);
+                    Check(_guest.IsDead && st.Points.Value == _pts, $"Kabus öldü, xal qayıtdı ({st.Points.Value - _pts:+0;-0;0})");
+                    Next(83);
+                    break;
+                }
+                case 83 when dt > 0.5:
+                {
+                    _guest = gs.Spawner.SpawnGuest(ZombieAI.SpecialVolt);
+                    Check(_guest != null, "Cərəyan Adam doğuldu");
+                    if (_guest != null)
+                    {
+                        float h0 = _guest.Health;
+                        Combat.DamageZombie(_guest, 100f, ph.OwnerClientId, HitZone.Torso, DamageKind.Bullet);
+                        Check(h0 - _guest.Health < 20f, $"Cərəyan Adam gülləyə davamlıdır (-{h0 - _guest.Health:0})");
+                        _guest.ServerEmpHit(ph.OwnerClientId);
+                        Check(_guest.IsDead, "EMP Cərəyan Adamı öldürdü");
+                    }
+                    Next(84);
+                    break;
+                }
+                case 84 when dt > 0.3:
+                    Check(gs.State.Value != GameState.MatchEnded, "Oyun davam edir");
+                    Next(85);
+                    break;
+
+                // ================================================= faza 6: bank, silah şkafı, daimi üstünlüklər
+                case 85:
+                {
+                    Check(st.ProfileOn.Value, "Daimi inkişaf adi oyunda işləyir");
+                    st.Perma.Value = 0; st.Bank.Value = 3000; st.Points.Value = 5000;
+                    var bank = Object.FindObjectsByType<BankTerminal>(FindObjectsSortMode.None);
+                    var dep = bank.FirstOrDefault(b => !b.Withdraw); var wd = bank.FirstOrDefault(b => b.Withdraw);
+                    Check(dep != null && wd != null, $"Bankomat var ({bank.Length})");
+                    if (dep != null && wd != null)
+                    {
+                        Debug.Log("[BQ-TEST] Bank: " + dep.Prompt(InteractContext.For(ph)) + " | " + wd.Prompt(InteractContext.For(ph)));
+                        Use(ph, dep); Use(ph, dep);
+                        Check(st.Bank.Value == 5000 && st.Points.Value == 3000 && Profile.Bank == 5000, $"Banka yatırıldı ({st.Bank.Value}, xal {st.Points.Value}, telefonda {Profile.Bank})");
+                        Use(ph, wd);
+                        Check(st.Bank.Value == 4000 && st.Points.Value == 3900, $"Bankdan çıxarıldı ({st.Bank.Value}, xal {st.Points.Value})");
+                    }
+                    var lock1 = Object.FindFirstObjectByType<WeaponLocker>();
+                    Check(lock1 != null, "Silah şkafı var");
+                    st.Locker.Value = 0;
+                    weap.ResetLoadoutRpc(Weapons.StartPistol, false);
+                    weap.GrantWeaponRpc(Weapons.Simsek, true);
+                    if (lock1 != null)
+                    {
+                        Use(ph, lock1);
+                        Check(!weap.HasWeapon(Weapons.Simsek) && Profile.LockerId(st.Locker.Value) == Weapons.Simsek && Profile.Locker == st.Locker.Value, $"Silah şkafa qoyuldu ({st.Locker.Value})");
+                        Use(ph, lock1);
+                        Check(weap.HasWeapon(Weapons.Simsek) && weap.IsUpgraded(Weapons.Simsek) && st.Locker.Value == 0, "Silah şkafdan gücləndirilmiş qayıtdı");
+                    }
+                    ph.PerkMask.Value = 0; ph.ServerRefreshMaxHp(true);
+                    st.PermaStep(PermaPerks.Armor, PermaPerks.Goal(PermaPerks.Armor));
+                    Check(st.HasPerma(PermaPerks.Armor) && Mathf.Approximately(ph.MaxHp.Value, GameConfig.PlayerBaseHp + GameConfig.PermaArmorHp) && PermaPerks.Has(Profile.Perma, PermaPerks.Armor), $"Canlı Zireh açıldı (can {ph.MaxHp.Value})");
+                    st.PermaRoundStart(GameConfig.PermaArmorMaxRound);
+                    Check(!st.HasPerma(PermaPerks.Armor) && Mathf.Approximately(ph.MaxHp.Value, GameConfig.PlayerBaseHp), "Canlı Zireh 15-ci raundda itdi");
+                    st.Perma.Value |= 1 << PermaPerks.HalfOff;
+                    gs.ApplyPowerUp(PowerUpKind.DoublePoints, ph.OwnerClientId, ph.transform.position);
+                    int p0 = st.Points.Value; st.TrySpend(1000);
+                    Check(p0 - st.Points.Value == 500, $"Yarı Qiymət işləyir (-{p0 - st.Points.Value})");
+                    st.Perma.Value = 1 << PermaPerks.Marksman; st.PermaRoundEnd(false); st.PermaRoundEnd(false);
+                    Check(!st.HasPerma(PermaPerks.Marksman), "Nişançı başsız raunddan sonra itdi");
+                    Check(Profile.RankOf(0, 0) == 0 && Profile.RankOf(2600, 16) == 2 && Profile.RankOf(99999, 9) == 0, "Rütbə hesablanır");
+                    st.Perma.Value = 0; st.Bank.Value = 0;
+                    Next(90);
+                    break;
+                }
+
+                // ================================================= faza 7: avadanlıq
+                case 90:
+                {
+                    var parts = Object.FindObjectsByType<GadgetPart>(FindObjectsSortMode.None);
+                    var benches = Object.FindObjectsByType<Workbench>(FindObjectsSortMode.None);
+                    Check(parts.Length == 12 && benches.Length == 4, $"Avadanlıq hissələri və dəzgahlar ({parts.Length}, {benches.Length})");
+                    int far = 0;
+                    foreach (var p in parts) if (!UnityEngine.AI.NavMesh.SamplePosition(p.transform.position, out _, 1.6f, UnityEngine.AI.NavMesh.AllAreas)) far++;
+                    Check(far == 0, $"Hissələrin hamısına çatmaq olur (çatılmaz: {far})");
+                    foreach (var p in parts) Use(ph, p);
+                    Check(ws.PartMask.Value == (1 << 12) - 1, $"12 hissə toplandı ({ws.PartMask.Value:X})");
+                    foreach (var b in benches) Use(ph, b);
+                    for (int i = 1; i <= Gadgets.Count; i++) Check(ws.GadgetBuilt((Gadget)i), $"{Gadgets.Name((Gadget)i)} yığıldı");
+                    var gad = ph.GetComponent<PlayerGadget>();
+                    Check(gad != null, "Oyunçuda avadanlıq yuvası var");
+                    if (gad == null) { Next(98); break; }
+                    // qalxan: arxadan gələn zərbə udulur, öndən gələn yox; qaldırılanda əksinə
+                    Use(ph, benches.FirstOrDefault(b => b.Kind == Gadget.Shield));
+                    Check(gad.HeldKind == Gadget.Shield, "Qalxan götürüldü");
+                    ph.StealthUntil.Value = 0; ph.ServerRefreshMaxHp(true);
+                    var tr = ph.transform; float hp = ph.Hp.Value;
+                    ph.ServerDamage(20f, true, tr.position - tr.forward * 1.2f);
+                    Check(Mathf.Approximately(ph.Hp.Value, hp) && gad.Charge.Value < 1f, $"Qalxan arxanı qoruyur (ömür {gad.Charge.Value:0.000})");
+                    ph.ServerDamage(20f, true, tr.position + tr.forward * 1.2f);
+                    Check(ph.Hp.Value < hp, "Qalxan arxada olanda ön açıqdır");
+                    ph.ServerRefreshMaxHp(true); gad.Raised.Value = true;
+                    ph.ServerDamage(20f, true, tr.position + tr.forward * 1.2f);
+                    Check(Mathf.Approximately(ph.Hp.Value, ph.MaxHp.Value), "Qaldırılmış qalxan önü qoruyur");
+                    gad.Raised.Value = false;
+                    // platforma: qoy, geri götür, yenə qoy
+                    Use(ph, benches.FirstOrDefault(b => b.Kind == Gadget.Launcher));
+                    var a = MapMarkers.RoutePoint(0.12f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(a, out var h, 4f, UnityEngine.AI.NavMesh.AllAreas)) a = h.position;
+                    TeleportLocal(ph, a + Vector3.up * 0.1f);
+                    _pad = gad.ServerPlace();
+                    Check(_pad != null && gad.HeldKind == Gadget.None, "Platforma qoyuldu");
+                    ph.ServerHide(30);
+                    Next(91);
+                    break;
+                }
+                case 91 when dt > 0.4:
+                {
+                    var gad = ph.GetComponent<PlayerGadget>();
+                    if (_sub == 0)
+                    {
+                        Check(PlacedGadget.NearOwn(ph.OwnerClientId, ph.transform.position) == _pad, "Öz avadanlığı yaxında tanınır");
+                        _guest = AnyZombie();
+                        if (_guest == null) { gs.Spawner.StartRound(gs.Round.Value, 8, false); _sub = 0; if (dt > 12) { Check(false, "Platforma üçün zombi doğulmadı"); Next(92); } break; }
+                        _guest.ServerRelocate(_pad.transform.position, null);
+                        _sub = 1; _mark = T; break;
+                    }
+                    if (!_guest.IsDead && dt < 5) { if (Vector3.Distance(_guest.transform.position, _pad.transform.position) > 1.5f) _guest.ServerRelocate(_pad.transform.position, null); break; }
+                    Check(_guest.IsDead, "Platforma zombini atdı");
+                    if (_pad != null) { Check(_pad.ChargeNow < 1f, $"Platformanın ömrü azaldı ({_pad.ChargeNow:0.00})"); _pad.NetworkObject.Despawn(true); }
+                    Next(92);
+                    break;
+                }
+                case 92 when dt > 0.4:
+                {
+                    var gad = ph.GetComponent<PlayerGadget>();
+                    if (_sub == 0)
+                    {
+                        // turbin: cərəyansız yerdə turel işləyir
+                        gad.ServerGive(Gadget.Turbine); var tb = gad.ServerPlace();
+                        Check(tb != null && WorldState.TurbineNear(ph.transform.position), "Turbin cərəyan verir");
+                        gad.ServerGive(Gadget.Turret); _pad = gad.ServerPlace();
+                        Check(_pad != null && ws.PowerAt(_pad.transform.position), "Turel qoyuldu və cərəyanı var");
+                        _guest = AnyZombie(); _hpWas = _guest != null ? _guest.Health : 0f;
+                        if (_guest == null || _pad == null) { Next(93); break; }
+                        _guest.ServerRelocate(_pad.transform.position + _pad.transform.forward * 4f, null);
+                        _sub = 1; _mark = T; break;
+                    }
+                    if (dt < 3 && !_guest.IsDead && _guest.Health >= _hpWas) break;
+                    Check(_guest.IsDead || _guest.Health < _hpWas || _pad.ChargeNow < 1f, $"Turel atəş açdı (ömür {_pad.ChargeNow:0.000})");
+                    ws.ServerEmp(ph.transform.position);
+                    Check(PlacedGadget.Active.Count(g => g != null && g.IsSpawned) == 0, "EMP avadanlığı dağıtdı");
+                    ws.ServerEndEmp();
+                    Next(93);
+                    break;
+                }
+                case 93 when dt > 0.3:
+                    Check(gs.State.Value != GameState.MatchEnded, "Avadanlıqdan sonra oyun davam edir");
+                    _doors = ws.DoorMask.Value; ws.DoorMask.Value = 0;            // qapılar bağlı: NavMesh kəsikləri qayıdır
+                    ph.ServerHide(60);
+                    Next(94);
+                    break;
+
+                // ================================================= xəritə: əlçatanlıq (qapılar bağlı / açıq), dairəvi yollar
+                case 94 when dt > 2.0:
+                {
+                    var sp = MapMarkers.First("PlayerSpawn_1").position;
+                    var bad = Interactable.All.Where(i => !(i is BarricadeWindow) && !(i is DoorBuy) && i.isActiveAndEnabled && MapMarkers.ZoneOf(i.transform.position) == 1 && !Reach(sp, i.transform.position + i.transform.forward * 0.9f)).Select(i => i.name).ToArray();
+                    int all = Interactable.All.Count(i => !(i is BarricadeWindow) && !(i is DoorBuy) && i.isActiveAndEnabled && MapMarkers.ZoneOf(i.transform.position) == 1);
+                    Check(bad.Length == 0, $"1-ci zonada {all} obyektin hamısına qapısız çatmaq olur" + (bad.Length > 0 ? " - çatılmır: " + string.Join(", ", bad) : ""));
+                    var d0 = DoorBuy.All.FirstOrDefault(d => d.Index == 0);
+                    bool canBuy = false; Vector3 at = Vector3.zero;
+                    if (d0 != null && d0.Blocker != null)
+                        foreach (Transform piece in d0.Blocker.transform)
+                            for (int a = 0; a < 8 && !canBuy; a++)
+                            {
+                                var q = piece.position + Quaternion.Euler(0, a * 45f, 0) * Vector3.forward * 1.6f;
+                                if (UnityEngine.AI.NavMesh.SamplePosition(q, out var h, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Reach(sp, h.position)) { canBuy = true; at = h.position; }
+                            }
+                    Check(canBuy, "Birinci pullu keçidə başlanğıcdan çatmaq olur");
+                    if (canBuy)
+                    {
+                        TeleportLocal(ph, at + Vector3.up * 0.1f); Physics.SyncTransforms();
+                        st.Points.Value = 20000; gs.HandleInteract(ph.OwnerClientId, d0.Id);
+                        Check(ws.DoorOpen(0), $"Birinci keçid yanında durub açılır (mərkəzdən {Vector3.Distance(at, d0.transform.position):0} m)");
+                    }
+                    ws.DoorMask.Value = ulong.MaxValue;
+                    Next(95);
+                    break;
+                }
+                case 95 when dt > 2.0:
+                {
+                    var sp = MapMarkers.First("PlayerSpawn_1").position;
+                    var bad = Interactable.All.Where(i => !(i is DoorBuy) && !(i is BarricadeWindow) && i.isActiveAndEnabled && !Reach(sp, i.transform.position + i.transform.forward * 0.9f)).Select(i => i.name).ToArray();
+                    Check(bad.Length == 0, "Qapılar açıq: bütün obyektlərə çatmaq olur" + (bad.Length > 0 ? " - çatılmır: " + string.Join(", ", bad) : ""));
+                    for (int k = 0; k < MapMarkers.Loops.Count; k++)
+                    {
+                        var pts = MapMarkers.Loops[k].pts; float straight = 0f, walk = 0f; int broken = 0;
+                        for (int i = 1; i < pts.Count; i++)
+                        {
+                            straight += Vector3.Distance(pts[i - 1], pts[i]);
+                            float w = WalkLen(pts[i - 1], pts[i]); if (w < 0f) broken++; else walk += w;
+                        }
+                        Check(broken == 0 && walk < straight * 1.7f, $"Dairəvi yol {k}: {straight:0} m, yeriməklə {walk:0} m, qırıq parça {broken}");
+                    }
+                    Debug.Log($"[BQ-TEST] Zonalar: qapı {DoorBuy.All.Count}, dairəvi yol {MapMarkers.Loops.Count}, pəncərə zonaları {string.Join(",", BarricadeWindow.All.Select(w => w.Zone))}");
+                    ws.DoorMask.Value = _doors | 1UL;
+                    Next(98);
+                    break;
+                }
+
                 case 98:
-                    ph.StealthUntil.Value = 0;
+                    ph.StealthUntil.Value = 0; ph.BloodUntil.Value = 0;
                     ph.PerkMask.Value = 1 << Perks.Revive; ph.MaxHp.Value = GameConfig.PlayerBaseHp;
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
                     _step = 30; _mark = T;

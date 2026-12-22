@@ -38,6 +38,10 @@ ICONS = {
     "swap": f'<path d="M4 8h14M14.5 4.5L18 8l-3.5 3.5" {OS}/><path d="M20 16H6M9.5 12.5L6 16l3.5 3.5" {OS}/>',
     # sirena (BO2 "Monkey Bomb" əvəzi): qırmızı işıqlı qutu + səs dalğaları
     "siren": f'<path d="M7 18v-6a5 5 0 0 1 10 0v6z" {F}/><rect x="5" y="18" width="14" height="3" rx="1" {F}/><path d="M3.5 7.5L2 6M20.5 7.5L22 6M12 4V2" {OS} stroke-width="1.8"/><path d="M10 13.5a2 2 0 0 1 2-2" stroke="#000" stroke-opacity=".4" stroke-width="1.4" fill="none"/>',
+    "shield": f'<path d="M12 2.6l7.6 2.6v6.2c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.2z" {F}/><path d="M8 8.2h8v3H8z" fill="#000" opacity=".5"/>',
+    "turbine": f'<path d="M12 12v9M8.5 21h7" {OS}/><path d="M12 9.4c-.6-3-.2-5 1.2-7 1.6 2.4 1.4 4.8 0 7zM10.2 11.4c-2.9 1-4.9.9-7.1-.2 2-2 4.4-2.2 6.8-1.2zM13.9 10.2c2.3-2 4.2-2.6 6.6-2.2-1.2 2.6-3.3 3.8-6 3.6z" {F}/><circle cx="12" cy="10.6" r="1.7" {F}/>',
+    "turret": f'<rect x="4.5" y="7.2" width="9" height="5.4" rx="1" {F}/><path d="M13.5 9.9H22" {OS} stroke-width="2.6"/><path d="M9 12.6v3M9 15.6L4.5 21M9 15.6l4.5 5.4M9 15.6V21" {OS}/>',
+    "spring": f'<path d="M3.5 20.6h17" {OS} stroke-width="2.4"/><path d="M7 18l10-1.8L7 14.4l10-1.8L7 10.8" {OS}/><path d="M12 8.6V2.8M9 5.4l3-2.8 3 2.8" {OS}/>',
     "settings": f'<circle cx="12" cy="12" r="3.2" {OS}/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9" {OS}/>',
     "heart": f'<path d="M12 20.5s-8-4.8-8-10.6A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8 2.6c0 5.8-8 10.6-8 10.6z" {F}/>',
     "skull": f'<path d="M12 2.8c-4.6 0-8 3.2-8 7.6 0 2.6 1.2 4.4 3 5.4V19h10v-3.2c1.8-1 3-2.8 3-5.4 0-4.4-3.4-7.6-8-7.6z" {F}/><circle cx="8.8" cy="11" r="2" fill="#000" opacity=".55"/><circle cx="15.2" cy="11" r="2" fill="#000" opacity=".55"/><path d="M10 19v2M14 19v2" stroke="#fff" stroke-width="1.6"/>',

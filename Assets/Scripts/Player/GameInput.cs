@@ -1,6 +1,6 @@
 // Baku Quarantine - toxunma (TouchControlsUI), giroskop və PC (klaviatura/siçan) girişinin ümumi qatı.
 // PC: WASD, Shift qaçış, Space tullanma, C çömel (saxla = uzan), V bıçaq, G qumbara (saxla = bişir), F sirena,
-//     E istifadə, R doldur, Q/təkər silah dəyiş, sağ düymə nişan, sol düymə atəş.
+//     E istifadə, X avadanlıq (qoy/götür/qalxan), R doldur, Q/təkər silah dəyiş, sağ düymə nişan, sol düymə atəş.
 using BakuQuarantine.Core;
 using UnityEngine;
 
@@ -12,7 +12,7 @@ namespace BakuQuarantine.Player
         public static Vector2 TouchMove;
         public static bool TouchFire, TouchAds, TouchInteract, TouchCrouch, TouchGrenade, TouchSprint;
         static Vector2 _touchLook;
-        static bool _reload, _swap, _jump, _knife, _tactical, _prone, _mine;
+        static bool _reload, _swap, _jump, _knife, _tactical, _prone, _mine, _gadget;
         /// <summary>Joystiki yuxarı itələyib kilidə buraxanda: avtomatik qaçış (Böyük Qayıdış / PUBG).</summary>
         public static bool AutoRun;
 
@@ -24,6 +24,7 @@ namespace BakuQuarantine.Player
         public static void PressTactical() => _tactical = true;
         public static void PressMine() => _mine = true;
         public static void PressProne() => _prone = true;
+        public static void PressGadget() => _gadget = true;
 
         public static bool UsingTouch => Input.touchSupported && Application.isMobilePlatform;
         public static bool AutoFire => GameSettings.AutoFire;
@@ -36,7 +37,7 @@ namespace BakuQuarantine.Player
         {
             TouchMove = Vector2.zero; _touchLook = Vector2.zero;
             TouchFire = TouchAds = TouchInteract = TouchCrouch = TouchGrenade = TouchSprint = false;
-            _reload = _swap = _jump = _knife = _tactical = _prone = _mine = false; AutoRun = false;
+            _reload = _swap = _jump = _knife = _tactical = _prone = _mine = _gadget = false; AutoRun = false;
         }
 
         public static Vector2 Move
@@ -117,6 +118,8 @@ namespace BakuQuarantine.Player
         public static bool ConsumeProne() { bool r = _prone || Input.GetKeyDown(KeyCode.Z); _prone = false; return r; }
         public static bool ConsumeTactical() { bool r = _tactical || Input.GetKeyDown(KeyCode.F); _tactical = false; return r; }
         public static bool ConsumeMine() { bool r = _mine || Input.GetKeyDown(KeyCode.Alpha4); _mine = false; return r; }
+
+        public static bool ConsumeGadget() { bool r = _gadget || Input.GetKeyDown(KeyCode.X); _gadget = false; return r; }
 
         public static bool ConsumeSwap()
         {

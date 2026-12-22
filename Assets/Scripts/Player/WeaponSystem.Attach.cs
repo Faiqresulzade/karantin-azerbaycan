@@ -43,13 +43,41 @@ namespace BakuQuarantine.Player
             GameEvents.LocalWeapon(id, true);
         }
 
+        /// <summary>Mükafat: əldəki gücləndirilmiş silaha əlavə taxılır (silah dəyişmir).</summary>
+        [Rpc(SendTo.Owner)]
+        public void FitAttachRpc(int id, byte attach)
+        {
+            for (int i = 0; i < 3; i++) if (SlotWeapon(i) == id) { SetSlotAttach(i, (Attachment)attach); return; }
+        }
+
+        // ---------------------------------------------------------------- silah şkafı (patron telefonda saxlanır, şkaf patron doldurmur)
+        /// <param name="takeId">şkafdan götürülən (-1 = yox)</param><param name="storeId">şkafa qoyulan (-1 = yox)</param>
+        [Rpc(SendTo.Owner)]
+        public void LockerRpc(int takeId, bool takeUpg, byte takeAttach, int storeId)
+        {
+            int clip = Profile.LockerClip, res = Profile.LockerReserve;
+            if (storeId >= 0 && HasWeapon(storeId))
+            {
+                var a = Ammo(storeId); Profile.LockerClip = a.clip; Profile.LockerReserve = a.reserve;
+                if (takeId < 0) RemoveWeaponRpc(storeId);          // götürüləndə yerinə yenisi gəlir
+            }
+            if (takeId >= 0)
+            {
+                int slot = PlaceWeapon(takeId, takeUpg);
+                SetSlotAttach(slot, (Attachment)takeAttach);
+                var a = Ammo(takeId); a.clip = Mathf.Clamp(clip, 0, a.clip); a.reserve = Mathf.Clamp(res, 0, a.reserve);
+                GameEvents.LocalWeapon(takeId, takeUpg);
+            }
+            Profile.Save();
+        }
+
         // ---------------------------------------------------------------- lazer (yalnız sahibin ekranında)
         LineRenderer _laser; Transform _laserDot; Material _laserMat;
 
         void UpdateAttachVisual()
         {
             bool on = CurrentAttach == Attachment.Laser && _view != null && _muzzle != null && _view.gameObject.activeInHierarchy
-                      && !_motor.IsSprinting && !IsSwitching && !IsDrinking && !IsReloading && !_ctrl.IsInteractBusy && !_motor.IsMantling;
+                      && !_motor.IsSprinting && !IsSwitching && !IsDrinking && !IsReloading && !HandsBusy && !_motor.IsMantling;
             if (!on)
             {
                 if (_laser != null && _laser.enabled) { _laser.enabled = false; _laserDot.gameObject.SetActive(false); }

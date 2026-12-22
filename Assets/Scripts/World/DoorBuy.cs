@@ -16,14 +16,19 @@ namespace BakuQuarantine.World
 
         // BO2 kimi: yazı dağıntının hansı hissəsinə yaxınlaşsan çıxır - məsafə maneənin ən yaxın kənarından ölçülür
         public override float Range => _hasBounds ? 2.2f : 3.4f;   // maneənin vizualı tapılmasa köhnə mərkəz məsafəsi
-        Bounds _bounds; bool _hasBounds;
+        // keçid bir neçə ayrı parçadan ibarət ola bilər - hər parça ayrıca ölçülür
+        readonly List<Bounds> _parts = new List<Bounds>(); bool _hasBounds;
 
         public override float DistSq(Vector3 pos)
         {
             if (!_hasBounds) return base.DistSq(pos);
-            var q = _bounds.ClosestPoint(pos);
-            q.y = pos.y = 0f;
-            return (q - pos).sqrMagnitude;
+            float best = float.MaxValue; pos.y = 0f;
+            for (int i = 0; i < _parts.Count; i++)
+            {
+                var q = _parts[i].ClosestPoint(new Vector3(pos.x, _parts[i].center.y, pos.z)); q.y = 0f;
+                best = Mathf.Min(best, (q - pos).sqrMagnitude);
+            }
+            return best;
         }
 
         void Start()
@@ -34,11 +39,7 @@ namespace BakuQuarantine.World
                 if (t != null && t.name == BlockerName) Blocker = t.gameObject;
             }
             if (Blocker != null)
-                foreach (var r in Blocker.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (!_hasBounds) { _bounds = r.bounds; _hasBounds = true; }
-                    else _bounds.Encapsulate(r.bounds);
-                }
+                foreach (var r in Blocker.GetComponentsInChildren<Renderer>(true)) { _parts.Add(r.bounds); _hasBounds = true; }
         }
 
         public override string Prompt(InteractContext c)
@@ -53,7 +54,7 @@ namespace BakuQuarantine.World
             var w = c.World;
             if (w == null || c.Stats == null || w.DoorOpen(Index)) return false;
             if (!c.Stats.TrySpend(Cost)) return false;
-            if (!w.ServerOpenDoor(this)) { c.Stats.AddPoints(Cost, false); return false; }
+            if (!w.ServerOpenDoor(this)) { c.Stats.Refund(Cost); return false; }
             c.Stats.DoorsBought.Value++;
             c.Health.VoiceRpc("door");
             return true;

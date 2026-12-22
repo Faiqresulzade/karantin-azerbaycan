@@ -83,6 +83,14 @@ namespace BakuQuarantine.UI
             _record.text = !ranked ? Loc.Get("m_not_ranked") : fresh ? MenuKit.Spaced(Loc.Get("m_new_record")) : Loc.Format("m_best_fmt", best.Round, best.Points);
             _record.color = fresh ? UiKit.Brass : UiKit.Mute;
 
+            // ümumi statistika və rütbə (telefonda)
+            if (ranked && me != null)
+            {
+                int before = Profile.Rank;
+                Profile.SubmitMatch(round, me.Kills.Value, me.Headshots.Value, me.Downs.Value, me.Revives.Value, Profile.Today);
+                _record.text += "   ·   " + Loc.Get("m_rank") + ": " + Profile.RankName(Profile.Rank) + (Profile.Rank > before ? "  ▲" : "");
+            }
+
             // cədvəl (BO2: xala görə)
             foreach (var r in _rows) if (r) Destroy(r);
             _rows.Clear();

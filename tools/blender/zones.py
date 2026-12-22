@@ -180,7 +180,80 @@ def component_ids(G, m, points):
     return lab, out
 
 
-def play_region(G, walk, route_pts_xy, radius, rect_px=None):
+def _runs(G, m, p, dirv, half):
+    """p-dən hər iki tərəfə: gedilə bilən parçalar. Nazik divarları (<2.5 m) keçir, qalın maneədə dayanır. Qaytarır: (a, b, [(a, b)])."""
+    t = np.arange(-half, half + 0.25, 0.25)
+    ok = np.array([G.ok(p + dirv * float(s), m) for s in t])
+    mid = len(t) // 2
+    if not ok[max(0, mid - 4):mid + 5].any():
+        return None
+    ends = []
+    for sg in (-1, 1):
+        i, gap, last = mid, 0, mid
+        while 0 <= i < len(t):
+            if ok[i]: gap = 0; last = i
+            else:
+                gap += 1
+                if gap > 10: break
+            i += sg
+        else:
+            return None                                          # maxlen-ə çatdı: bu istiqamətdə divar yoxdur
+        ends.append(last)
+    i0, i1 = min(ends), max(ends)
+    runs, cur = [], None
+    for i in range(i0, i1 + 2):
+        w = i <= i1 and ok[i]
+        if w and cur is None: cur = i
+        if not w and cur is not None:
+            if i - cur >= 2: runs.append((p + dirv * float(t[cur] - 0.35), p + dirv * float(t[i - 1] + 0.35)))
+            cur = None
+    return p + dirv * float(t[i0] - 0.5), p + dirv * float(t[i1] + 0.5), runs
+
+
+def line_cut(G, m, along, f_target, p_from, p_to, span=0.06, half=30.0, step=0.004):
+    """p_from ilə p_to-nu TƏK düz xətlə ayıran ən qısa kəsik (marşrut f_target ± span, istənilən bucaq).
+    Qaytarır: split_zone kimi (f, [(a, b, əsas)], maska, ayrıldımı)."""
+    cands = []
+    n = int(span / step)
+    for i in range(-n, n + 1):
+        f = f_target + i * step
+        p, d = along(f)
+        for deg in range(0, 180, 6):
+            v = Vector((math.cos(math.radians(deg)), math.sin(math.radians(deg))))
+            r = _runs(G, m, p, v, half)
+            if r is None or not r[2]:
+                continue
+            cands.append((sum((a - b).length for a, b in r[2]) + 0.6 * len(r[2]) + abs(i * step) * 30.0, f, r))
+    cands.sort(key=lambda c: c[0])
+    for cost, f, (a, b, runs) in cands[:400]:
+        m2 = G.apply_cut(m, a, b)
+        if G.separated(m2, p_from, p_to):
+            return f, [(x, y, k == 0) for k, (x, y) in enumerate(runs)], m2, True
+    return f_target, [], m, False
+
+
+def local_cut(G, m, along, f_near, span):
+    """Dar küçəni f_near yaxınlığında ən ensiz yerdə kəsir."""
+    best = None
+    for i in range(-10, 11):
+        f = f_near + span * i / 10.0
+        p, d = along(f)
+        for deg in (0, 10, -10, 20, -20, 30, -30):
+            a0 = math.atan2(d.x, -d.y) + math.radians(deg)
+            r = _runs(G, m, p, Vector((math.cos(a0), math.sin(a0))), 14.0)
+            if r is None or not r[2]:
+                continue
+            c = sum((a - b).length for a, b in r[2]) + 0.6 * len(r[2])
+            if best is None or c < best[0]:
+                best = (c, f, r)
+    if best is None:
+        a, b = G.cut_line(*along(f_near), m)
+        return f_near, [(a, b, True)], G.apply_cut(m, a, b), False
+    _, f, (a, b, runs) = best
+    return f, [(x, y, k == 0) for k, (x, y) in enumerate(runs)], G.apply_cut(m, a, b), True
+
+
+def play_region(G, walk, route_pts_xy, radius, rect_px=None, extra=()):
     """Oynanan sahə: marşruta `radius` m-dən yaxın, gedilə bilən piksellər (dəhliz). route_pts_xy: [(x, y)].
     Qaytarır: (region bool[H, W], exits [((x0, y0), (x1, y1))]) - exits = dəhlizin kənarında küçə/meydan çıxışları
     (hasar qoyulmalı yerlər)."""
@@ -191,6 +264,11 @@ def play_region(G, walk, route_pts_xy, radius, rect_px=None):
     dr.line(pts, fill=255, width=int(2 * r))
     for x, y in pts:
         dr.ellipse([x - r, y - r, x + r, y + r], fill=255)
+    for pl, r2 in extra:                                        # dairəvi yollar: daha ensiz zolaq
+        q = [((x - G.ox) / G.res, (G.oy - y) / G.res) for x, y in pl]; rr = r2 / G.res
+        dr.line(q, fill=255, width=int(2 * rr))
+        for x, y in q:
+            dr.ellipse([x - rr, y - rr, x + rr, y + rr], fill=255)
     corr = np.asarray(im) > 0
     if rect_px is not None:
         x0, y0, x1, y1 = rect_px

@@ -31,6 +31,7 @@ namespace BakuQuarantine.UI
         {
             if (it == null || !it.isActiveAndEnabled) return false;
             if (it is PerkMachine || it is WallBuy || it is PackAPunch) return true;
+            if (it is FizzMachine f) return w != null && w.FizzLocation.Value == f.Location;
             return it is MysteryBoxSpot b && w != null && w.BoxAt(b.Location);
         }
 
@@ -113,7 +114,7 @@ namespace BakuQuarantine.UI
                 else s = UiKit.Icon(w.Equip == 1 || w.Equip == 2 ? "frag" : "knife");
                 if (s == null) letter = "S";
             }
-            else letter = it is MysteryBoxSpot ? "?" : "P";
+            else letter = it is MysteryBoxSpot ? "?" : it is FizzMachine ? "B" : "P";
             m.Icon.sprite = s; m.Icon.color = c; m.Icon.enabled = s != null;
             m.Letter.text = letter;
         }

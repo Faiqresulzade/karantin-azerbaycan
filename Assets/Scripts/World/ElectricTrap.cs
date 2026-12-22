@@ -30,7 +30,7 @@ namespace BakuQuarantine.World
         AudioSource _hum;
         static Material _arcMat;
 
-        bool Powered(WorldState w) => w == null || w.GeneratorOn(RequiredGenerator);
+        bool Powered(WorldState w) => w == null || w.GeneratorOn(RequiredGenerator) || WorldState.TurbineNear(transform.position);
 
         public override string Prompt(InteractContext c)
         {
@@ -68,7 +68,7 @@ namespace BakuQuarantine.World
             foreach (var z in ZombieAI.Active.ToArray())
             {
                 if (z == null || z.IsDead || !InZone(z.transform.position + Vector3.up * 0.5f)) continue;
-                if (z.IsBoss) { Combat.DamageZombie(z, 600f, _activator, HitZone.Torso, DamageKind.Electric, false); continue; }
+                if (z.IsElite) { Combat.DamageZombie(z, 600f, _activator, HitZone.Torso, DamageKind.Electric, false); continue; }
                 if (Combat.DamageZombie(z, 1e7f, _activator, HitZone.Torso, DamageKind.Electric, false))
                     Networking.GameStateManager.Instance?.ShockFxRpc(z.transform.position + Vector3.up, 1.2f);
             }

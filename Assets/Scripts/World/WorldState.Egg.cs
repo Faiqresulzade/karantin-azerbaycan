@@ -67,8 +67,9 @@ namespace BakuQuarantine.World
                     SealState[i] = (byte)SealPhase.Full;
                     GameStateManager.Instance?.AnnounceAll("seal_full", i + 1);
                 }
-                break;      // bir ruh - bir möhür
+                return;     // bir ruh - bir möhür
             }
+            FillChest(pos);
         }
 
         public bool ServerTakeSeal(int i)

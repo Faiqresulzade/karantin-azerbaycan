@@ -22,17 +22,18 @@ namespace BakuQuarantine.Gameplay
             var gs = GameStateManager.Instance;
             // BO2 "Headshots Only": yalnız başa dəyən zərbə işləyir (tələlər və Bomba istisna - onlar xal vermir)
             if (givePoints && zone != HitZone.Head && gs != null && gs.Rules.HeadshotsOnly) return false;
-            if (gs != null && gs.InstaKillActive && !z.IsBoss && kind != DamageKind.Nuke) dmg = Mathf.Max(dmg, z.Health + 1f);
-            bool killed = z.ServerDamage(dmg, attacker, zone, kind);
+            if (gs != null && gs.InstaKillActive && !z.IsElite && kind != DamageKind.Nuke) dmg = Mathf.Max(dmg, z.Health + 1f);
             var st = PlayerStats.ForClient(attacker);
+            if (zone == HitZone.Head && kind == DamageKind.Bullet && st != null && st.HasPerma(PermaPerks.Marksman)) dmg *= GameConfig.PermaHeadMul;
+            bool killed = z.ServerDamage(dmg, attacker, zone, kind);
             if (st != null && givePoints && kind != DamageKind.Nuke)
             {
-                int pts = killed ? (z.IsBoss ? GameConfig.BossKillPoints : GameConfig.KillPoints(zone, kind)) : GameConfig.PointsHit;
+                int pts = killed ? (z.IsElite ? GameConfig.BossKillPoints : GameConfig.KillPoints(zone, kind)) : GameConfig.PointsHit;
                 st.AddPoints(pts);
                 if (killed)
                 {
                     st.Kills.Value++;
-                    if (zone == HitZone.Head && kind == DamageKind.Bullet) st.Headshots.Value++;
+                    if (zone == HitZone.Head && kind == DamageKind.Bullet) { st.Headshots.Value++; st.PermaStep(PermaPerks.Marksman); }
                 }
                 st.HitConfirmRpc(killed);
             }
@@ -103,7 +104,7 @@ namespace BakuQuarantine.Gameplay
                 if (next == null) break;
                 hit.Add(next);
                 from = next.AimPoint; pts.Add(from);
-                if (!DamageZombie(next, next.IsBoss ? damage * 0.25f : damage, attacker, HitZone.Torso, DamageKind.Electric)) next.ServerStun(1.2f);
+                if (!DamageZombie(next, next.IsElite ? damage * 0.25f : damage, attacker, HitZone.Torso, DamageKind.Electric)) next.ServerStun(1.2f);
             }
             if (pts.Count > 1) GameStateManager.Instance?.ChainFxRpc(pts.ToArray());
         }
@@ -113,7 +114,7 @@ namespace BakuQuarantine.Gameplay
         {
             if (!IsServer) return;
             foreach (var z in ZombieAI.Active.ToArray())
-                if (z != null && !z.IsDead && !z.IsBoss) z.ServerDamage(1e9f, ulong.MaxValue, HitZone.Torso, DamageKind.Nuke);
+                if (z != null && !z.IsDead && !z.IsElite) z.ServerDamage(1e9f, ulong.MaxValue, HitZone.Torso, DamageKind.Nuke);
         }
     }
 }

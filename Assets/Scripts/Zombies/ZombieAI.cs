@@ -20,7 +20,7 @@ namespace BakuQuarantine.Zombies
     public enum ZombiePhase : byte { Rising, ToWindow, Tearing, Climbing, Chasing, Dead, Locking }
 
     [RequireComponent(typeof(NavMeshAgent))]
-    public class ZombieAI : NetworkBehaviour
+    public partial class ZombieAI : NetworkBehaviour
     {
         public const byte LostArmL = 1, LostArmR = 2, LostHead = 4, LostLegs = 8;
         public static readonly List<ZombieAI> Active = new List<ZombieAI>();
@@ -38,6 +38,7 @@ namespace BakuQuarantine.Zombies
         /// <summary>Xüsusi düşmən: 0 adi, 1 partlayan, 2 sıçrayan, 3 yanıq (ana menyuda açılır).</summary>
         public readonly NetworkVariable<byte> Special = new NetworkVariable<byte>(0);
         public const byte SpecialExploder = 1, SpecialJumper = 2, SpecialBurner = 3;
+        public const byte SpecialHooker = 4, SpecialGhost = 5, SpecialVolt = 6;      // qonaq düşmənlər (ZombieAI.Guests.cs)
         float _fuseAt = -1f, _leapAt, _leapStart, _leapDur; Vector3 _leapFrom, _leapTo; bool _leaping;
 
         /// <summary>Server: spawnerdən sonra xüsusi düşmən et (can, sürət).</summary>
@@ -50,6 +51,7 @@ namespace BakuQuarantine.Zombies
                 case SpecialExploder: _maxHp *= 0.8f; Gait.Value = ZombieGait.Run; break;
                 case SpecialJumper: _maxHp *= 0.6f; Gait.Value = ZombieGait.Sprint; _speedMul *= 1.12f; break;
                 case SpecialBurner: _maxHp *= 1.4f; Gait.Value = ZombieGait.Run; break;
+                default: InitGuest(kind); break;
             }
             _hp = _maxHp; _fuseAt = -1f; _leaping = false; _leapAt = Time.time + Random.Range(2f, 4f);
             ApplySpeed();
@@ -160,7 +162,7 @@ namespace BakuQuarantine.Zombies
                 _hp = _maxHp;
                 Lost.Value = 0;
                 DeathPush.Value = Vector3.zero;
-                Special.Value = 0;
+                Special.Value = 0; ResetGuest();
                 Variant.Value = (byte)Random.Range(0, 8);
             }
             _fuseAt = -1f; _leaping = false;
@@ -206,7 +208,7 @@ namespace BakuQuarantine.Zombies
 
         void ApplySpeed()
         {
-            float s = IsBoss ? GameConfig.BossSpeed : GameConfig.GaitSpeed(Gait.Value) * _speedMul;
+            float s = IsBoss ? GameConfig.BossSpeed : IsGuest ? GuestSpeed : GameConfig.GaitSpeed(Gait.Value) * _speedMul;
             if (_agent) _agent.speed = s;
             if (_agent) _agent.height = IsCrawler ? 0.7f : IsBoss ? 2.6f : 1.8f;
         }
@@ -215,7 +217,7 @@ namespace BakuQuarantine.Zombies
         public bool ServerDamage(float dmg, ulong attacker, HitZone zone, DamageKind kind)
         {
             if (!IsServer || Dead.Value) return false;
-            if (IsBoss)
+            if (IsElite)
             {
                 bool ballistic = kind == DamageKind.Bullet || kind == DamageKind.Melee;
                 if (zone == HitZone.Head && Helmet.Value && ballistic)
@@ -228,6 +230,7 @@ namespace BakuQuarantine.Zombies
                 else if (zone != HitZone.Head && kind == DamageKind.Bullet) dmg *= GameConfig.BossBodyArmor;   // gövdə zirehi
             }
             if (Special.Value == SpecialBurner && kind == DamageKind.Fire) dmg *= 0.1f;      // yanıq oda davamlıdır
+            if (IsGuest) dmg = GuestDamage(dmg, zone, kind);
             _hp -= dmg;
             if (_hp > 0f)
             {
@@ -238,7 +241,8 @@ namespace BakuQuarantine.Zombies
             }
             Dead.Value = true;
             Phase.Value = ZombiePhase.Dead;
-            if (zone == HitZone.Head && (kind == DamageKind.Bullet || kind == DamageKind.Melee) && Random.value < 0.5f) Lost.Value |= LostHead;
+            if (IsGuest) GuestDied(attacker);
+            if (!IsGuest && zone == HitZone.Head && (kind == DamageKind.Bullet || kind == DamageKind.Melee) && Random.value < 0.5f) Lost.Value |= LostHead;
             _deadAt = Time.time;
             if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
             GameStateManager.Instance?.OnZombieKilled(this, attacker, zone, kind);
@@ -249,7 +253,7 @@ namespace BakuQuarantine.Zombies
         /// <summary>Partlayışla öldü: cəsəd mərkəzdən uzağa və yuxarı atılır, yaxında olanların əzaları qopur (BO2).</summary>
         public void ServerExplosionDeath(Vector3 center, float radius)
         {
-            if (!IsServer || IsBoss) return;
+            if (!IsServer || IsElite) return;
             var d = AimPoint - center; d.y = 0f;
             float k = 1f - Mathf.Clamp01(d.magnitude / Mathf.Max(0.5f, radius));
             if (d.sqrMagnitude < 0.01f) { var r = Random.insideUnitCircle; d = new Vector3(r.x, 0f, r.y); }
@@ -266,10 +270,17 @@ namespace BakuQuarantine.Zombies
             }
         }
 
+        /// <summary>Platforma: ölən zombi yuxarı və irəli atılır.</summary>
+        public void ServerLaunch(Vector3 forward)
+        {
+            if (!IsServer || IsElite) return;
+            DeathPush.Value = (forward * 0.55f + Vector3.up).normalized * 13f;
+        }
+
         /// <summary>BO2: partlayış ayaqları qopara bilər (zombi sürünən olur).</summary>
         public void ServerTryCrawler(float dmg)
         {
-            if (!IsServer || Dead.Value || IsBoss || IsCrawler) return;
+            if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler) return;
             if (dmg < (_hp + dmg) * GameConfig.CrawlerDamageFrac || Random.value > GameConfig.CrawlerChance) return;
             Gait.Value = ZombieGait.Crawl;
             Lost.Value |= LostLegs;
@@ -278,7 +289,7 @@ namespace BakuQuarantine.Zombies
 
         public void ServerStun(float t)
         {
-            if (!IsServer || Dead.Value || IsBoss) return;
+            if (!IsServer || Dead.Value || IsElite) return;
             _stunUntil = Mathf.Max(_stunUntil, Time.time + t);
             Stunned.Value = true;
         }
@@ -342,7 +353,7 @@ namespace BakuQuarantine.Zombies
                             {
                                 _attackAt = Time.time + GameConfig.ZombieAttackCooldown;
                                 AttackCount.Value++;
-                                p.ServerDamage(GameConfig.ZombieHitDamage);
+                                p.ServerDamage(GameConfig.ZombieHitDamage, true, transform.position);
                                 break;
                             }
                         }
@@ -387,7 +398,7 @@ namespace BakuQuarantine.Zombies
                     _leaping = false; _leapAt = Time.time + Random.Range(4f, 6.5f);
                     EnableAgentAt(_leapTo);
                     foreach (var p in PlayerHealth.All)
-                        if (p != null && p.IsAlive && Vector3.Distance(p.transform.position, _leapTo) < 1.7f) { p.ServerDamage(GameConfig.ZombieHitDamage); break; }
+                        if (p != null && p.IsAlive && Vector3.Distance(p.transform.position, _leapTo) < 1.7f) { p.ServerDamage(GameConfig.ZombieHitDamage, true, _leapFrom); break; }
                 }
                 return;
             }
@@ -395,6 +406,7 @@ namespace BakuQuarantine.Zombies
             if (!_agent.enabled || !_agent.isOnNavMesh) { EnableAgentAt(transform.position); return; }
             if (IsBoss) { BossTick(); return; }
             if (stunned) { _agent.isStopped = true; return; }
+            if (IsGuest) { GuestTick(); return; }
             _agent.isStopped = false;
             if (Time.time >= _repathAt)
             {
@@ -437,7 +449,9 @@ namespace BakuQuarantine.Zombies
             {
                 _attackAt = Time.time + GameConfig.ZombieAttackCooldown * (IsBoss ? 1.4f : 1f);
                 AttackCount.Value++;
-                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHitDamage * (Special.Value == SpecialBurner ? 1.6f : 1f));
+                var tst = IsElite ? null : _target.GetComponent<PlayerStats>();
+                if (tst != null && tst.PermaAvenge()) { Combat.DamageZombie(this, _hp + 1f, _target.OwnerClientId, HitZone.Torso, DamageKind.Melee); return; }
+                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHitDamage * (Special.Value == SpecialBurner ? 1.6f : 1f), true, transform.position);
             }
         }
 

@@ -58,6 +58,18 @@ namespace BakuQuarantine.World
                 return true;
             }
             if (!c.Stats.TrySpend(Cost)) return false;
+            // Təzə Başlayan (daimi üstünlük): ən ucuz divar silahının yerinə bir dəfə Plazma Tapança
+            if (WeaponId == Weapons.Qala14 || WeaponId == Weapons.Olimp)
+            {
+                if (c.Stats.HasPerma(PermaPerks.Rookie) && !c.Weapons.HasWeapon(Weapons.Plazma))
+                {
+                    c.Stats.PermaLose(PermaPerks.Rookie);
+                    c.Weapons.GrantWeaponRpc(Weapons.Plazma, false);
+                    c.Health.VoiceRpc("box_wonder");
+                    return true;
+                }
+                c.Stats.PermaStep(PermaPerks.Rookie);
+            }
             c.Weapons.GrantWeaponRpc(WeaponId, false);
             return true;
         }

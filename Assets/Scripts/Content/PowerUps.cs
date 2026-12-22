@@ -6,22 +6,23 @@ using UnityEngine;
 
 namespace BakuQuarantine.Core
 {
-    public enum PowerUpKind : byte { MaxAmmo, InstaKill, DoublePoints, Nuke, Carpenter, FireSale }
+    public enum PowerUpKind : byte { MaxAmmo, InstaKill, DoublePoints, Nuke, Carpenter, FireSale, ZombieBlood, BonusPoints }
 
     public static class PowerUps
     {
-        public const int Count = 6;
-        public static readonly string[] Keys = { "maxammo", "instakill", "doublepoints", "nuke", "carpenter", "firesale" };
-        public static readonly string[] NameAz = { "Tam Patron", "Ani Ölüm", "Qoşa Xal", "Bomba", "Dülgər", "Ucuz Bazar" };
-        public static readonly string[] NameEn = { "Full Ammo", "One Shot", "Double Score", "Blast", "Carpenter", "Clearance Sale" };
+        public const int Count = 8;
+        public static readonly string[] Keys = { "maxammo", "instakill", "doublepoints", "nuke", "carpenter", "firesale", "zombieblood", "bonuspoints" };
+        public static readonly string[] NameAz = { "Tam Patron", "Ani Ölüm", "Qoşa Xal", "Bomba", "Dülgər", "Ucuz Bazar", "Zombi Qanı", "Xal Kisəsi" };
+        public static readonly string[] NameEn = { "Full Ammo", "One Shot", "Double Score", "Blast", "Carpenter", "Clearance Sale", "Zombie Blood", "Point Stash" };
         public static readonly Color[] Colors =
         {
             new Color(0.95f, 0.85f, 0.3f), new Color(0.9f, 0.9f, 0.95f), new Color(0.3f, 0.9f, 0.4f),
             new Color(1f, 0.45f, 0.15f), new Color(0.75f, 0.55f, 0.3f), new Color(1f, 0.3f, 0.3f),
+            new Color(0.7f, 0.05f, 0.05f), new Color(0.95f, 0.75f, 0.2f),
         };
 
         public static string Name(PowerUpKind k) => Loc.IsEnglish ? NameEn[(int)k] : NameAz[(int)k];
-        public static bool IsTimed(PowerUpKind k) => k == PowerUpKind.InstaKill || k == PowerUpKind.DoublePoints || k == PowerUpKind.FireSale;
+        public static bool IsTimed(PowerUpKind k) => k == PowerUpKind.InstaKill || k == PowerUpKind.DoublePoints || k == PowerUpKind.FireSale || k == PowerUpKind.ZombieBlood;
 
         /// <summary>BO2: power-up dövrəsi - bütün növlər qarışdırılır, biri bitəndə yenisi qarışdırılır.</summary>
         public class Cycle

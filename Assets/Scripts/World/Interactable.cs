@@ -134,6 +134,6 @@ namespace BakuQuarantine.World
             return null;
         }
 
-        protected static string Price(string label, int cost) => $"{label} [{cost}]";
+        protected static string Price(string label, int cost) => $"{label} [{(PlayerStats.Local != null ? PlayerStats.Local.CostNow(cost) : cost)}]";
     }
 }

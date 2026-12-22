@@ -19,6 +19,7 @@ namespace BakuQuarantine.Networking
         public static OnlineScreen Online;
         public static LobbyScreen Lobby;
         public static RulesScreen Rules;
+        public static ProfileScreen Record;
         public static SettingsScreen Settings;
         public static ControlsScreen Controls;
         public static TextScreen Credits, Privacy;
@@ -77,6 +78,7 @@ namespace BakuQuarantine.Networking
             Online = Make(new OnlineScreen(), r, safe, "Online");
             Lobby = Make(new LobbyScreen(), r, safe, "Lobby");
             Rules = Make(new RulesScreen(), r, safe, "Rules");
+            Record = Make(new ProfileScreen(), r, safe, "Record");
             Settings = Make(new SettingsScreen(), r, safe, "Settings");
             Controls = Make(new ControlsScreen(), r, safe, "Controls");
             Credits = Make(new TextScreen(Loc.Get("m_credits_sub"), Loc.Get("credits"), CreditsText), r, safe, "Credits");

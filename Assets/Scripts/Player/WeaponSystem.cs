@@ -65,7 +65,8 @@ namespace BakuQuarantine.Player
         public void TouchSlot(int i)
         {
             if (!IsOwner || LastStand) return;
-            if (i == Active.Value) { GameInput.PressReload(); return; }
+            if (_gadget != null && _gadget.ShieldUp) _gadget.Lower();          // qalxan qaldırılıbsa: silaha qayıt
+            else if (i == Active.Value) { GameInput.PressReload(); return; }
             if (i < SlotCount && SlotWeapon(i) >= 0)
             { Active.Value = i; _reloadEnd = 0; _switchUntil = Time.time + 0.45f; _burstLeft = 0; }
         }
@@ -77,6 +78,9 @@ namespace BakuQuarantine.Player
         PlayerMotor _motor;
         PlayerHealth _health;
         PlayerStats _stats;
+        PlayerGadget _gadget;
+        /// <summary>Əllər məşğuldur (bərpa, diriltmə, qaldırılmış qalxan): silah aşağıdadır.</summary>
+        bool HandsBusy => _ctrl.IsInteractBusy || (_gadget != null && _gadget.ShieldUp);
         float _nextFire, _reloadEnd, _reloadDur, _adsBlend, _kick, _switchUntil, _cherryReady;
         int _burstLeft;
         bool _fireWasHeld, _lastStandUpgraded, _adsToggleState;
@@ -88,6 +92,7 @@ namespace BakuQuarantine.Player
             _motor = GetComponent<PlayerMotor>();
             _health = GetComponent<PlayerHealth>();
             _stats = GetComponent<PlayerStats>();
+            _gadget = GetComponent<PlayerGadget>();
             _shotMask = Layers.ShotMask;
             if (IsOwner) Refill(Weapons.StartPistol, false);
         }
@@ -311,7 +316,7 @@ namespace BakuQuarantine.Player
         {
             if (!IsSpawned || !IsOwner || _ctrl == null || _ctrl.Cam == null) return;
             var gs = GameStateManager.Instance;
-            bool blocked = _health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded) || _ctrl.IsInteractBusy;
+            bool blocked = _health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded) || HandsBusy;
             EnsureViewmodel();
             if (_view) _view.gameObject.SetActive(_health.Life.Value != LifeState.Dead);
             if (_health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded))
@@ -332,7 +337,7 @@ namespace BakuQuarantine.Player
                 if (GameInput.ConsumeKnife()) TryKnife();
                 UpdateThrowables(perks);
             }
-            else { GameInput.ConsumeSwap(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); }
+            else { if (GameInput.ConsumeSwap() && _gadget != null) _gadget.Lower(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); }
 
             bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked || _motor.IsMantling;
 

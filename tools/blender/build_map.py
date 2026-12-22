@@ -144,6 +144,61 @@ ROUTE0 = _early_route()
 _R0_CUM = [0.0]
 for _i in range(1, len(ROUTE0)):
     _R0_CUM.append(_R0_CUM[-1] + (ROUTE0[_i] - ROUTE0[_i - 1]).length)
+
+# ---- dairəvi yollar (BO2 "loop"): marşrutdan ayrılıb qayıdan REAL küçələr. Hər biri marşrutla birlikdə dövrə yaradır,
+#      pullu keçidlərin arxasında ayrıca zona (4) olur. via = lokal koordinatlar (m), ən yaxın OSM düyünlərinə bağlanır.
+LOOP_VIA = [
+    [(-21.7, 46.0), (-36.0, -54.5), (-58.5, -92.0), (-53.0, -125.0), (1.5, -99.0)],    # 0: qərb küçəsi (Xan sarayının altı) -> Qız Qalası meydanı
+    [(-44.0, -66.5), (-9.0, -60.0), (25.0, -41.0)],                                    # 1: qərb küçəsindən marşruta qayıdan köndələn küçə
+]
+LOOP_R = 10.0            # dairəvi yolun oynanan yarımeni (m)
+
+
+def _loops():
+    walkset = {"footway", "pedestrian", "steps", "service", "residential", "living_street", "path", "unclassified", "tertiary", "secondary"}
+    g = {}
+    for wid, refs, tags in ways:
+        if tags.get("highway") not in walkset: continue
+        for a, b in zip(refs[:-1], refs[1:]):
+            if not (inside(xy(a), 5) and inside(xy(b), 5)): continue
+            L = (xy(a) - xy(b)).length
+            g.setdefault(a, []).append((b, L)); g.setdefault(b, []).append((a, L))
+    out = []
+    for via in LOOP_VIA:
+        ids = [min(g, key=lambda n: (xy(n) - Vector(v)).length) for v in via]
+        full = [ids[0]]
+        for s_, t_ in zip(ids[:-1], ids[1:]):
+            dist_ = {s_: 0.0}; prev_ = {}; pq = [(0.0, s_)]
+            while pq:
+                d, u = _hq.heappop(pq)
+                if u == t_: break
+                if d > dist_.get(u, 1e18): continue
+                for v, w in g[u]:
+                    if d + w < dist_.get(v, 1e18): dist_[v] = d + w; prev_[v] = u; _hq.heappush(pq, (d + w, v))
+            seg = [t_]
+            while seg[-1] != s_: seg.append(prev_[seg[-1]])
+            full += list(reversed(seg))[1:]
+        out.append([xy(n) for n in full])
+    return out
+
+
+LOOPS = _loops()
+for _k, _lp in enumerate(LOOPS):
+    print(f"Dairəvi yol {_k}: {len(_lp)} nöqtə, {sum((_lp[i] - _lp[i - 1]).length for i in range(1, len(_lp))):.0f} m")
+
+
+def poly_dist(p, pts):
+    best = 1e9
+    for i in range(1, len(pts)):
+        a, b = pts[i - 1], pts[i]; d = b - a; L2 = d.length_squared or 1e-9
+        t = max(0.0, min(1.0, (p - a).dot(d) / L2)); best = min(best, (a + d * t - p).length)
+    return best
+
+
+def loop_dist(p):
+    return min(poly_dist(p, lp) for lp in LOOPS) if LOOPS else 1e9
+
+
 ROUTE_CLR = 1.45         # bina konturu marşrut xəttinə bundan yaxın ola bilməz (OSM konturları dar keçidləri bağlayır)
 
 
@@ -161,6 +216,12 @@ def _route_clear(pts):
         dd, q, s_ = best
         if 0.15 < dd < ROUTE_CLR and 12.0 < s_ < _R0_CUM[-1] - 20.0:
             v = q + (v - q).normalized() * ROUTE_CLR; moved += 1
+        for lp in LOOPS:                                   # dairəvi yollar da eyni qaydada açıq qalır
+            for i in range(1, len(lp)):
+                a, b = lp[i - 1], lp[i]; d = b - a; L2 = d.length_squared or 1e-9
+                q = a + d * max(0.0, min(1.0, (v - a).dot(d) / L2)); dd = (v - q).length
+                if 0.15 < dd < ROUTE_CLR:
+                    v = q + (v - q).normalized() * ROUTE_CLR; moved += 1
         out.append(v)
     return out, moved
 
@@ -275,7 +336,7 @@ for wid, refs, tags in ways:
         lv = R0.choice([3, 4, 4, 5])
     blds.append(dict(id=base_id, pts=pts, c=c, A=A, lv=min(lv, 16), old=old, part=is_part, tags=tags,
                      canopy=tags.get("building") == "roof" or tags.get("amenity") == "shelter",
-                     far=not any(inside(q, 2.0) for q in pts) or route0_dist(c) > 48, gap=False))
+                     far=not any(inside(q, 2.0) for q in pts) or (route0_dist(c) > 48 and min(loop_dist(q) for q in pts) > 9), gap=False))
 print("OSM binaları:", len(blds), "| təkrar atıldı:", dup_skipped, "| marşrutdan itələnən təpə:", _clr_moved)
 
 # ---- rasterlər (0.5 m): binalar, küçələr, real açıq yerlər
@@ -347,6 +408,8 @@ if os.path.exists(ms_path):
             _segs += [((a_.x, a_.y), (b_.x, b_.y)) for a_, b_ in zip(_pp[:-1], _pp[1:])]
     _ms = msgaps.load(ms_path, lambda la, lo: tuple(ll2xy((la, lo))))
     _rm = msgaps.route_mask([(q.x, q.y) for q in ROUTE0], STREET.shape, OX, OY, RES, 3.0)
+    for lp_ in LOOPS:
+        _rm = _rm | msgaps.route_mask([(q.x, q.y) for q in lp_], STREET.shape, OX, OY, RES, 2.2)
     _out = msgaps.compute(_ms, np.asarray(occ_im) > 0, STREET, OPEN, OX, OY, RES,
                           lambda x, y: inside(Vector((x, y)), BACK), _segs, _rm)
     _spec_polys = [(b["pts"], SPECS.get(b["id"]) or SPECS.get("name:" + b["tags"].get("name", ""))) for b in blds]
@@ -364,7 +427,7 @@ if os.path.exists(ms_path):
         Rk = random.Random(k_ * 13 + 1)
         blds.append(dict(id=f"ms{k_}", pts=pts, c=cc, A=abs(poly_area(pts)), lv=Rk.choices([1, 2, 3], [0.25, 0.55, 0.2])[0],
                          old=OLD_POLY is None or _inpoly(cc, OLD_POLY), part=False, tags={"building": "yes"}, canopy=False,
-                         far=not any(inside(q, 2.0) for q in pts) or route0_dist(cc) > 48, gap=True, ov=ov_))
+                         far=not any(inside(q, 2.0) for q in pts) or (route0_dist(cc) > 48 and min(loop_dist(q) for q in pts) > 9), gap=True, ov=ov_))
         occ_d.polygon([px(q) for q in pts], fill=255)
         gap_lots += 1
     print(f"MS konturları: {len(_ms)}, əlavə binalar: {gap_lots} (birbaşa {sum(1 for o in _out if o[1] == 'ms')}, sahə {sum(1 for o in _out if o[1] == 'lot')})")
@@ -437,6 +500,8 @@ print("İçəri girilən otaqlar:", len(FA.INTERIORS))
 
 # ---- həyət divarları: küçə kənarında bina/açıq yer yoxdursa, arxada isə ev varsa (həyət)
 ROUTE_KEEP = msgaps.route_mask([(q.x, q.y) for q in ROUTE0], STREET.shape, OX, OY, RES, 2.5)   # marşrut heç vaxt bağlanmamalıdır
+for lp_ in LOOPS:
+    ROUTE_KEEP = ROUTE_KEEP | msgaps.route_mask([(q.x, q.y) for q in lp_], STREET.shape, OX, OY, RES, 2.0)
 yard_bm = bmesh.new()
 YMATS = ["M_LimestoneWarm", "M_TrimStone", "M_WoodPainted", "M_Limestone"]
 WALKW = {"footway", "pedestrian", "steps", "living_street", "residential", "path", "service", "unclassified"}
@@ -966,7 +1031,8 @@ D_PLAY = 36.0
 _walk = ~ndimage.binary_dilation(np.asarray(occ_im) > 0, iterations=1)
 _x0, _y0 = ipx(Vector((XMIN + 0.6, YMAX - 0.6))); _x1, _y1 = ipx(Vector((XMAX - 0.6, YMIN + 0.6)))
 _G0 = ZN.Grid(_walk, OX, OY, RES)
-PLAY, EXITS = ZN.play_region(_G0, _walk, [(q.x, q.y) for q in route_pts], D_PLAY, (_x0, _y0, _x1, _y1))
+PLAY, EXITS = ZN.play_region(_G0, _walk, [(q.x, q.y) for q in route_pts], D_PLAY, (_x0, _y0, _x1, _y1),
+                              extra=[([(q.x, q.y) for q in lp_], LOOP_R) for lp_ in LOOPS])
 exit_segs, exit_spawns = [], []
 for a_, b_ in EXITS:
     a_, b_ = Vector(a_), Vector(b_)
@@ -984,7 +1050,7 @@ for a_, b_ in EXITS:
     bpolys.append((min(q.x for q in _pl), min(q.y for q in _pl), max(q.x for q in _pl), max(q.y for q in _pl), _pl))
     if L_ >= 2.0:
         mid_ = (a_ + b_) / 2
-        rp_ = min(route_pts, key=lambda q: (q - mid_).length)
+        rp_ = min(route_pts + [q for lp_ in LOOPS for q in lp_], key=lambda q: (q - mid_).length)
         exit_spawns.append(mid_ + (rp_ - mid_).normalized() * 2.5)
 print(f"Oynanan dəhliz: {D_PLAY:.0f} m, sahə {PLAY.sum() * RES * RES:.0f} m², çıxış hasarları {len(exit_segs)}")
 ZG = ZN.Grid(PLAY, OX, OY, RES)
@@ -1008,13 +1074,17 @@ if not all(_conn):
 
 def place_cut(a, b, tag):
     d = b - a; L = d.length
-    n = max(1, int(round(L / 2.0)))
+    n = max(1, int(math.ceil((L - 0.3) / 2.0)))
     for k in range(n):
         ob = place("barricade", a + d * ((k + 0.5) / n), math.atan2(d.y, d.x), static=False)
         ob.name = f"SM_QuarantineBarricade_{tag}"
 
 
-F1, cuts1, M1, sep1 = ZN.split_zone(ZG, ZG.m, along, 0.30, P_START, Z2P, span=0.05, max_extra=8)
+# Sərhəd = ən ucuz DÜZ xətt (istənilən bucaqda, həyət divarlarından keçə bilər), tək başına iki zonanı ayırır. Əvvəlki üsul
+# marşrutun özünü bir neçə yerdə kəsirdi və oyunçu başlanğıc meydanında qapanırdı.
+F1, cuts1, M1, sep1 = ZN.line_cut(ZG, ZG.m, along, 0.31, P_START, Z2P, span=0.06)
+if not sep1:
+    print("!!! Zona 1|2: tək xətt tapılmadı, köhnə üsul"); F1, cuts1, M1, sep1 = ZN.split_zone(ZG, ZG.m, along, 0.30, P_START, Z2P, span=0.05, max_extra=8)
 for a, b, _ in cuts1:
     place_cut(a, b, "Z12")
 _p = along(F1)[0]; empty("ZoneBarricade_1to2", (_p.x, _p.y, 0), 3, 'CUBE')
@@ -1027,13 +1097,68 @@ for i, f in enumerate((0.45, 0.65)):
     place("generator", g, math.atan2(d.y, d.x), static=False)
     empty(f"Generator_{i + 1}", (g.x, g.y, 0), 2, 'CUBE')
 
-F2, cuts2, M12, sep2 = ZN.split_zone(ZG, M1, along, 0.80, Z2P, P_END, span=0.05, max_extra=8)
+# ---- 4-cü zona (arxa küçə): üç girişi ayrıca pullu keçiddir - A: 2-ci zonadan şimal, B: 2-ci zonadan köndələn küçə, C: 3-cü zonaya
+def loop_along(k):
+    cum_ = [0.0]
+    for i_ in range(1, len(LOOPS[k])): cum_.append(cum_[-1] + (LOOPS[k][i_] - LOOPS[k][i_ - 1]).length)
+
+    def at_(f):
+        s_ = max(0.0, min(1.0, f)) * cum_[-1]
+        for i_ in range(1, len(cum_)):
+            if cum_[i_] >= s_:
+                a_, b_ = LOOPS[k][i_ - 1], LOOPS[k][i_]
+                return a_ + (b_ - a_) * ((s_ - cum_[i_ - 1]) / max(1e-6, cum_[i_] - cum_[i_ - 1])), (b_ - a_).normalized()
+        return LOOPS[k][-1], (LOOPS[k][-1] - LOOPS[k][-2]).normalized()
+
+    def frac_(p):
+        best_ = (1e9, 0.0)
+        for i_ in range(1, len(cum_)):
+            a_, b_ = LOOPS[k][i_ - 1], LOOPS[k][i_]; d_ = b_ - a_; L2_ = d_.length_squared or 1e-9
+            t_ = max(0.0, min(1.0, (p - a_).dot(d_) / L2_)); dd_ = (a_ + d_ * t_ - p).length
+            best_ = min(best_, (dd_, (cum_[i_ - 1] + (cum_[i_] - cum_[i_ - 1]) * t_) / cum_[-1]))
+        return best_[1]
+    return at_, frac_
+
+
+loop_cuts = []           # (yol, faiz, teq, xətlər)
+M1L = M1
+if LOOPS:
+    W_at, W_fr = loop_along(0); B_at, B_fr = loop_along(1)
+    for k_, at_, near_, tag_ in ((0, W_at, W_fr(Vector((-22.5, -20.0))), "Z24A"), (1, B_at, B_fr(Vector((-11.0, -60.5))), "Z24B"), (0, W_at, W_fr(Vector((-21.0, -111.0))), "Z43")):
+        f_, cs_, M1L, ok_ = ZN.local_cut(ZG, M1L, at_, near_, span=6.0 / sum((LOOPS[k_][i] - LOOPS[k_][i - 1]).length for i in range(1, len(LOOPS[k_]))))
+        for a, b, _ in cs_:
+            place_cut(a, b, tag_)
+        p_ = at_(f_)[0]; empty(f"ZoneBarricade_{tag_}", (p_.x, p_.y, 0), 3, 'CUBE')
+        loop_cuts.append((k_, f_, tag_, cs_))
+        print(f"Arxa küçə {tag_}: yol {k_} f={f_:.2f}, ({p_.x:.0f}, {p_.y:.0f}), en {sum((a - b).length for a, b, _ in cs_):.1f} m")
+    Z4P = ZG.walk_point(lambda f: W_at(f), 0.62, 0.45, M1L)
+
+# əsas sərhəd arxa küçə keçidləri bağlı ikən hesablanır
+F2, cuts2, M12, sep2 = ZN.line_cut(ZG, M1L, along, 0.72, Z2P, P_END, span=0.05)
+if not sep2:
+    print("!!! Zona 2|3: tək xətt tapılmadı, köhnə üsul"); F2, cuts2, M12, sep2 = ZN.split_zone(ZG, M1L, along, 0.80, Z2P, P_END, span=0.05, max_extra=8)
 for a, b, _ in cuts2:
     place_cut(a, b, "Z23")
 _p = along(F2)[0]; empty("ZoneBarricade_2to3", (_p.x, _p.y, 0), 3, 'CUBE')
 print(f"Zona 2|3: f={F2:.2f}, xətlər {len(cuts2)} ({', '.join(f'{(a - b).length:.0f}m' for a, b, _ in cuts2)}), ayrıldı: {sep2}")
 ZLAB, ZIDS = ZN.component_ids(ZG, M12, [P_START, Z2P, P_END])
 print("Zona komponentləri:", ZIDS, "| hamısı ayrı:", len(set(ZIDS)) == 3 and 0 not in ZIDS)
+Z4ID = 0
+if LOOPS:
+    Z4ID = ZN.component_ids(ZG, M12, [Z4P])[1][0]
+    print("Arxa küçə zonası:", Z4ID, "| ayrı:", Z4ID not in ZIDS and Z4ID != 0)
+    # yol nöqtələri, hər parça öz zonası ilə (Unity: MapMarkers.ZoneOf / LoopPoint): Loop_<yol>_<sıra>_Z<zona>
+    for k_, lp_ in enumerate(LOOPS):
+        at_, fr_ = loop_along(k_)
+        fs_ = sorted({round(fr_(q), 4) for q in lp_} | {round(c[1], 4) for c in loop_cuts if c[0] == k_})
+        cf_ = sorted((c[1], c[2]) for c in loop_cuts if c[0] == k_)
+        for i_, f_ in enumerate(fs_):
+            if k_ == 0:
+                z_ = 2 if f_ < cf_[0][0] - 1e-3 else 4 if f_ < cf_[1][0] - 1e-3 else 3
+            else:
+                z_ = 4 if f_ < cf_[0][0] - 1e-3 else 2
+            q_ = at_(f_)[0]
+            empty(f"Loop_{k_}_{i_:03d}_Z{z_}", (q_.x, q_.y, 0.1), 0.4, 'PLAIN_AXES')
 
 
 def route_frac(p):
@@ -1051,6 +1176,8 @@ def zone_consistent(p):
     s_ = ZG.snap(p, M12, 2.0)
     if s_ is None:
         return False
+    if Z4ID and int(ZLAB[s_[1], s_[0]]) == Z4ID:            # arxa küçə: Unity də ən yaxın yol parçasına baxır
+        return loop_dist(p) < 8.0
     z = 0 if route_frac(p) < F1 else (1 if route_frac(p) < F2 else 2)
     return int(ZLAB[s_[1], s_[0]]) == ZIDS[z]
 
@@ -1171,7 +1298,7 @@ def route_dist(p):
         a, b = route_pts[i - 1], route_pts[i]; d = b - a; L2 = d.length_squared or 1e-9
         tt = max(0.0, min(1.0, (p - a).dot(d) / L2))
         best = min(best, (a + d * tt - p).length)
-    return best
+    return min(best, loop_dist(p) + 0.6)                       # dar arxa küçədə təmiz zolaq bir az ensizdir
 
 
 _keep = [Vector((m.location.x, m.location.y)) for m in markers
@@ -1424,7 +1551,9 @@ for p_, k_ in trees:
 _ld.line([px(q) for q in route_pts], fill=(0, 0, 0), width=3)
 for a_, b_ in exit_segs:
     _ld.line([px(a_), px(b_)], fill=(255, 140, 0), width=4)
-for cuts_, col_ in ((cuts1, (220, 0, 0)), (cuts2, (0, 60, 220))):
+for lp_ in LOOPS:
+    _ld.line([px(q) for q in lp_], fill=(90, 0, 140), width=2)
+for cuts_, col_ in [(cuts1, (220, 0, 0)), (cuts2, (0, 60, 220))] + [(c_[3], (160, 0, 200)) for c_ in loop_cuts]:
     for a_, b_, main_ in cuts_:
         _ld.line([px(a_), px(b_)], fill=col_, width=5 if main_ else 3)
 for m_ in markers:

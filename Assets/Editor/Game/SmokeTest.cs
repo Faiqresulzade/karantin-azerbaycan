@@ -657,7 +657,7 @@ namespace BakuQuarantine.EditorGame
                     Finish("tamamlandı");
                     break;
             }
-            if (T > 560 && _step < 99) Finish("vaxt bitdi");
+            if (T > 680 && _step < 99) Finish("vaxt bitdi");
         }
 
         static void TeleportLocal(PlayerHealth ph, Vector3 pos)

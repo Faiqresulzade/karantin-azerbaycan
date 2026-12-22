@@ -47,6 +47,8 @@ namespace BakuQuarantine.World
             }
             foreach (var p in Pickup.All.ToArray())
                 if (p != null && p.IsSpawned && p.Type.Value == PickupType.PowerUp && (p.transform.position - pos).sqrMagnitude < r2) p.NetworkObject.Despawn(true);
+            foreach (var g in PlacedGadget.Active.ToArray())
+                if (g != null && (g.transform.position - pos).sqrMagnitude < r2) g.ServerBreak();
             foreach (var d in Throwable.ActiveDecoys.ToArray())
                 if (d != null && d.IsSpawned && (d.transform.position - pos).sqrMagnitude < r2) d.NetworkObject.Despawn(true);
             foreach (var p in PlayerHealth.All)

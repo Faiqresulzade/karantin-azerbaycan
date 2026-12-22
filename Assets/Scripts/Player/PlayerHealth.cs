@@ -34,6 +34,11 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<int> SuspendedPerks = new NetworkVariable<int>(0);
         /// <summary>Bu vaxta qədər (server vaxtı) zombilər oyunçunu görmür: Kərkəs Şərbətinin yaşıl qazı.</summary>
         public readonly NetworkVariable<double> StealthUntil = new NetworkVariable<double>(0);
+        /// <summary>Zombi Qanı bonusunun bitmə vaxtı (HUD taymeri; gizlənmənin özü StealthUntil-dədir).</summary>
+        public readonly NetworkVariable<double> BloodUntil = new NetworkVariable<double>(0);
+        /// <summary>Boş butulka mükafatı: əlavə içki yerləri (oyunun sonuna qədər).</summary>
+        public readonly NetworkVariable<byte> ExtraPerks = new NetworkVariable<byte>(0);
+        public int PerkLimit => GameConfig.MaxPerks + ExtraPerks.Value;
 
         public bool IsAlive => Life.Value == LifeState.Alive;
         public bool IsDowned => Life.Value == LifeState.Downed;
@@ -50,7 +55,8 @@ namespace BakuQuarantine.Player
 
         float _lastHitTime = -99f;
         PlayerHealth _reviver;
-        double _selfReviveAt = -1;
+        double _selfReviveAt = -1; float _selfReviveDur = GameConfig.SoloQuickReviveTime;
+        static float ReviveMul(PlayerHealth by) { var s = by.GetComponent<PlayerStats>(); return s != null && s.HasPerma(PermaPerks.Reviver) ? 0.5f : 1f; }
         // Məzar Daşı / Kölgə Əkizi üçün yıxılmadan əvvəlki vəziyyət
         int _savedPerks;
         int[] _savedSlots = { -1, -1, -1 };
@@ -70,6 +76,7 @@ namespace BakuQuarantine.Player
         {
             BleedEnd.Value = GamePause.Shift(BleedEnd.Value, at, secs);
             StealthUntil.Value = GamePause.Shift(StealthUntil.Value, at, secs);
+            BloodUntil.Value = GamePause.Shift(BloodUntil.Value, at, secs);
             if (_selfReviveAt > 0) _selfReviveAt = GamePause.Shift(_selfReviveAt, at, secs);
         }
 
@@ -100,9 +107,11 @@ namespace BakuQuarantine.Player
         static bool Solo => All.Count == 1;
 
         // ================================================================ server: zərər
-        public void ServerDamage(float dmg, bool fromZombie = true)
+        /// <param name="from">zərbənin gəldiyi yer (qalxan üçün); null - qalxan qorumur</param>
+        public void ServerDamage(float dmg, bool fromZombie = true, Vector3? from = null)
         {
             if (!IsServer || !IsAlive) return;
+            if (from.HasValue && TryGetComponent<PlayerGadget>(out var gad) && gad.ServerAbsorb(dmg, from.Value)) return;
             _lastHitTime = Time.time;
             Hp.Value = Mathf.Max(0f, Hp.Value - dmg);
             if (Hp.Value <= 0f)
@@ -110,6 +119,21 @@ namespace BakuQuarantine.Player
                 if (WhosWhoActive.Value) { WhosWhoFailed(); return; }
                 GoDown();
             }
+        }
+
+        /// <summary>Maksimum can: əsas + Zireh İçkisi + "Canlı Zireh" daimi üstünlüyü.</summary>
+        float MaxHpFor(int perks)
+        {
+            var st = GetComponent<PlayerStats>();
+            return (Perks.Has(perks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp)
+                 + (st != null && st.HasPerma(PermaPerks.Armor) ? GameConfig.PermaArmorHp : 0f);
+        }
+
+        public void ServerRefreshMaxHp(bool heal)
+        {
+            if (!IsServer || !IsAlive) return;
+            MaxHp.Value = MaxHpFor(PerkMask.Value);
+            Hp.Value = heal ? MaxHp.Value : Mathf.Min(Hp.Value, MaxHp.Value);
         }
 
         void GoDown()
@@ -123,7 +147,7 @@ namespace BakuQuarantine.Player
 
             Life.Value = LifeState.Downed;
             PerkMask.Value = 0;
-            MaxHp.Value = GameConfig.PlayerBaseHp;
+            MaxHp.Value = MaxHpFor(0);
             Hp.Value = 0;
             BleedEnd.Value = NetworkManager.ServerTime.Time + GameConfig.BleedOutTime;
             ReviveProgress.Value = 0;
@@ -141,7 +165,9 @@ namespace BakuQuarantine.Player
                 StartWhosWho();
                 return;
             }
-            _selfReviveAt = (Solo && Perks.Has(perks, Perks.Revive)) ? NetworkManager.ServerTime.Time + GameConfig.SoloQuickReviveTime : -1;
+            _selfReviveDur = GameConfig.SoloQuickReviveTime * ReviveMul(this);
+            _selfReviveAt = (Solo && Perks.Has(perks, Perks.Revive)) ? NetworkManager.ServerTime.Time + _selfReviveDur : -1;
+            if (st != null) st.PermaLose(PermaPerks.HalfOff);
             SelfReviving.Value = _selfReviveAt > 0;
             VoiceRpc("downed");
         }
@@ -152,7 +178,7 @@ namespace BakuQuarantine.Player
             BodyPos.Value = transform.position;
             WhosWhoActive.Value = true;
             Life.Value = LifeState.Alive;
-            MaxHp.Value = GameConfig.PlayerBaseHp; Hp.Value = MaxHp.Value;
+            MaxHp.Value = MaxHpFor(0); Hp.Value = MaxHp.Value;
             BleedEnd.Value = NetworkManager.ServerTime.Time + GameConfig.WhosWhoTime;
             var pos = FindNearbySpawn(transform.position, 12f, 25f);
             TeleportRpc(pos);
@@ -180,7 +206,7 @@ namespace BakuQuarantine.Player
         void RestoreSaved()
         {
             PerkMask.Value = _savedPerks;
-            MaxHp.Value = Perks.Has(_savedPerks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp;
+            MaxHp.Value = MaxHpFor(_savedPerks);
             Hp.Value = MaxHp.Value;
             GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(_savedSlots[0], _savedSlots[1], _savedSlots[2], _savedUpg, _savedAttach);
         }
@@ -195,6 +221,15 @@ namespace BakuQuarantine.Player
         void Revive(PlayerHealth by)
         {
             Life.Value = LifeState.Alive;
+            // Toxunulmaz İçki (daimi üstünlük): yıxılandan sonra içkilər qalır (tək oyunda Dirilmə İçkisi xərclənir), bir dəfəlik
+            var own = GetComponent<PlayerStats>();
+            if (own != null && own.HasPerma(PermaPerks.Keeper) && Perks.CountOf(_savedPerks) > 0)
+            {
+                PerkMask.Value = Solo ? _savedPerks & ~(1 << Perks.Revive) : _savedPerks;
+                MaxHp.Value = MaxHpFor(PerkMask.Value);
+                own.PermaLose(PermaPerks.Keeper);
+            }
+            (by != null ? by.GetComponent<PlayerStats>() : own)?.PermaStep(PermaPerks.Reviver);
             Hp.Value = MaxHp.Value;
             ReviveProgress.Value = 0;
             _reviver = null; _selfReviveAt = -1; SelfReviving.Value = false; _tombstoneArmed = false;
@@ -222,7 +257,8 @@ namespace BakuQuarantine.Player
             Life.Value = LifeState.Alive;
             WhosWhoActive.Value = false;
             PerkMask.Value = 0; SuspendedPerks.Value = 0; StealthUntil.Value = 0;
-            MaxHp.Value = GameConfig.PlayerBaseHp;
+            GetComponent<PlayerGadget>()?.ServerClear();
+            MaxHp.Value = MaxHpFor(0);
             Hp.Value = MaxHp.Value;
             ReviveProgress.Value = 0;
             TeleportRpc(pos);
@@ -233,17 +269,18 @@ namespace BakuQuarantine.Player
         public void ServerRestoreFromTombstone(int perks, int s0, int s1, int s2, int upg, int attach)
         {
             PerkMask.Value = perks & ~(1 << Perks.Tombstone);
-            MaxHp.Value = Perks.Has(perks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp;
+            MaxHp.Value = MaxHpFor(perks);
             Hp.Value = MaxHp.Value;
             GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(s0, s1, s2, upg, attach);
         }
 
-        public bool ServerAddPerk(int perk)
+        /// <param name="free">mükafat: içki limiti yoxlanmır</param>
+        public bool ServerAddPerk(int perk, bool free = false)
         {
             if (!IsServer || Perks.Has(OwnedPerks, perk)) return false;
-            if (Perks.CountOf(OwnedPerks) >= GameConfig.MaxPerks) return false;
+            if (!free && Perks.CountOf(OwnedPerks) >= PerkLimit) return false;
             PerkMask.Value |= 1 << perk;
-            if (perk == Perks.Armor) { MaxHp.Value = GameConfig.PlayerJuggHp; Hp.Value = MaxHp.Value; }
+            if (perk == Perks.Armor) { MaxHp.Value = MaxHpFor(PerkMask.Value); Hp.Value = MaxHp.Value; }
             PerkGrantedRpc(perk);
             return true;
         }
@@ -257,13 +294,13 @@ namespace BakuQuarantine.Player
             {
                 if ((PerkMask.Value & bit) == 0) return;
                 PerkMask.Value &= ~bit; SuspendedPerks.Value |= bit;
-                if (perk == Perks.Armor) { MaxHp.Value = GameConfig.PlayerBaseHp; Hp.Value = Mathf.Min(Hp.Value, MaxHp.Value); }
+                if (perk == Perks.Armor) { MaxHp.Value = MaxHpFor(PerkMask.Value); Hp.Value = Mathf.Min(Hp.Value, MaxHp.Value); }
             }
             else
             {
                 if ((SuspendedPerks.Value & bit) == 0) return;
                 SuspendedPerks.Value &= ~bit; PerkMask.Value |= bit;
-                if (perk == Perks.Armor && IsAlive) MaxHp.Value = GameConfig.PlayerJuggHp;      // can bərpa ilə dolur
+                if (perk == Perks.Armor && IsAlive) MaxHp.Value = MaxHpFor(PerkMask.Value);      // can bərpa ilə dolur
             }
         }
 
@@ -306,7 +343,7 @@ namespace BakuQuarantine.Player
                 case LifeState.Downed:
                     if (_selfReviveAt > 0)
                     {
-                        ReviveProgress.Value = Mathf.Clamp01(1f - (float)((_selfReviveAt - now) / GameConfig.SoloQuickReviveTime));
+                        ReviveProgress.Value = Mathf.Clamp01(1f - (float)((_selfReviveAt - now) / _selfReviveDur));
                         if (now >= _selfReviveAt) Revive(this);
                         break;
                     }
@@ -314,7 +351,7 @@ namespace BakuQuarantine.Player
                                         Vector3.Distance(_reviver.transform.position, transform.position) <= GameConfig.ReviveRange + 0.7f;
                     if (beingRevived)
                     {
-                        float t = Perks.ReviveTime(_reviver.PerkMask.Value);
+                        float t = Perks.ReviveTime(_reviver.PerkMask.Value) * ReviveMul(_reviver);
                         ReviveProgress.Value = Mathf.Min(1f, ReviveProgress.Value + Time.deltaTime / t);
                         BleedEnd.Value += Time.deltaTime;            // diriltmə zamanı qan itirmə dayanır
                         if (ReviveProgress.Value >= 1f) { Revive(_reviver); break; }

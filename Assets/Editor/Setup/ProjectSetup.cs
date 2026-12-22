@@ -910,6 +910,14 @@ namespace BakuQuarantine.EditorTools
             var bar12 = new GameObject("Barricade_Zone1to2"); var bar23 = new GameObject("Barricade_Zone2to3");
             if (zone12) bar12.transform.position = zone12.transform.position;
             if (zone23) bar23.transform.position = zone23.transform.position;
+            // arxa küçənin keçidləri (İçərişəhər): Blender teqi -> qrup
+            var extraBars = new Dictionary<string, GameObject>();
+            foreach (var (tag, nm) in new[] { ("Z24A", "Barricade_Zone2to4A"), ("Z24B", "Barricade_Zone2to4B"), ("Z43", "Barricade_Zone4to3") })
+            {
+                var mk = Find("ZoneBarricade_" + tag);
+                if (mk == null) continue;
+                var g = new GameObject(nm); g.transform.position = mk.transform.position; extraBars["_" + tag] = g;
+            }
             foreach (var go in Prefix("Dyn_"))
             {
                 if (go.GetComponent<MeshFilter>() == null) continue;
@@ -930,6 +938,7 @@ namespace BakuQuarantine.EditorTools
                     float d23 = zone23 ? Vector3.Distance(p, zone23.transform.position) : 999f;
                     // Blender zona teqi (_Z12/_Z23): əlavə kəsiklər markerdən uzaqda ola bilər - ad üstünlük təşkil edir
                     var parent = go.name.Contains("_Z12") ? bar12 : go.name.Contains("_Z23") ? bar23 : (d12 < d23 ? bar12 : bar23);
+                    foreach (var kv in extraBars) if (go.name.Contains(kv.Key)) parent = kv.Value;
                     go.transform.SetParent(parent.transform, true);
                 }
                 if (go.name.Contains("Generator"))

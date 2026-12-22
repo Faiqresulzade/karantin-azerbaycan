@@ -57,6 +57,7 @@ namespace BakuQuarantine.World
             GenState = new NetworkList<byte>();
             GenProgress = new NetworkList<float>();
             Locked = new NetworkList<int>();
+            ChestFill = new NetworkList<byte>();
             SealState = new NetworkList<byte>();
             SealSouls = new NetworkList<byte>();
             TrapEnd = new NetworkList<double>();
@@ -76,6 +77,8 @@ namespace BakuQuarantine.World
             Boards.Clear();
             foreach (var w in BarricadeWindow.All) Boards.Add((byte)GameConfig.BoardsPerWindow);
             InitTraps();
+            InitObjectives();
+            InitGadgets();
             GenState.Clear(); GenProgress.Clear();
             foreach (var g in GeneratorPoint.All) { GenState.Add((byte)GenPhase.Off); GenProgress.Add(0f); }
             var spots = MysteryBoxSpot.All;
@@ -99,6 +102,7 @@ namespace BakuQuarantine.World
             RitualEnd.Value = GamePause.Shift(RitualEnd.Value, at, secs);
             ShiftTraps(at, secs);
             ShiftEmp(at, secs);
+            FizzEnd.Value = GamePause.Shift(FizzEnd.Value, at, secs);
         }
 
         // ================================================================ zonalar və qapılar
@@ -149,10 +153,12 @@ namespace BakuQuarantine.World
         public bool ServerRepairBoard(int i, PlayerStats st)
         {
             if (!IsServer || i < 0 || i >= Boards.Count || Boards[i] >= GameConfig.BoardsPerWindow) return false;
-            Boards[i] = (byte)(Boards[i] + 1);
+            int add = st != null && st.HasPerma(PermaPerks.Carpenter) ? 2 : 1;          // Dülgər: bir dəfəyə iki taxta
+            Boards[i] = (byte)Mathf.Min(GameConfig.BoardsPerWindow, Boards[i] + add);
             if (st != null)
             {
                 st.BoardsRepaired.Value++;
+                st.PermaStep(PermaPerks.Carpenter);
                 int round = GameStateManager.Instance != null ? GameStateManager.Instance.Round.Value : 1;
                 if (st.RebuildPointsThisRound < GameConfig.RebuildCapPerRound(round))
                 {
@@ -188,10 +194,11 @@ namespace BakuQuarantine.World
             BoxUser.Value = ph.OwnerClientId;
             if (teddy)
             {
-                st.AddPoints(BoxCostNow, false);     // BO2: oyuncaq ayı çıxanda xal qaytarılır
+                st.Refund(BoxCostNow);               // BO2: oyuncaq ayı çıxanda xal qaytarılır
                 BoxWeapon.Value = -1;
             }
             else BoxWeapon.Value = PickBoxItem(map, ws, ph);
+            if (teddy) st.PermaLose(PermaPerks.Lucky);
             Box.Value = BoxPhase.Spinning;
             BoxEnd.Value = Now + GameConfig.BoxSpinTime;
             _pendingTeddy = teddy;
@@ -203,10 +210,13 @@ namespace BakuQuarantine.World
         int PickBoxItem(MapDef map, WeaponSystem ws, PlayerHealth ph)
         {
             var pool = Weapons.All.Where(w => map.InBox(w) && !ws.HasWeapon(w.Id)).ToList();
-            int total = pool.Sum(w => w.BoxWeight) + (ws.Tactical.Value < GameConfig.MaxTactical ? 8 : 0);
+            var pst = ph.GetComponent<PlayerStats>();
+            bool lucky = pst != null && pst.HasPerma(PermaPerks.Lucky);        // Bəxtli Sandıq: möcüzə silah ehtimalı artır
+            int W(WeaponDef w) => lucky && w.IsWonder ? w.BoxWeight * GameConfig.PermaLuckyMul : w.BoxWeight;
+            int total = pool.Sum(W) + (ws.Tactical.Value < GameConfig.MaxTactical ? 8 : 0);
             if (total <= 0) return pool.Count > 0 ? pool[0].Id : Weapons.Qala14;
             int r = Random.Range(0, total);
-            foreach (var w in pool) { if (r < w.BoxWeight) return w.Id; r -= w.BoxWeight; }
+            foreach (var w in pool) { if (r < W(w)) return w.Id; r -= W(w); }
             return Random.value < 0.4f ? ItemEmp : ItemDecoy;
         }
 
@@ -217,7 +227,7 @@ namespace BakuQuarantine.World
             int item = BoxWeapon.Value;
             if (item == ItemDecoy) ws.GrantTacticalKindRpc(GameConfig.MaxTactical, 0);
             else if (item == ItemEmp) ws.GrantTacticalKindRpc(GameConfig.MaxTactical, 1);
-            else if (item >= 0) ws.GrantWeaponRpc(item, false);
+            else if (item >= 0) { ws.GrantWeaponRpc(item, false); ph.GetComponent<PlayerStats>()?.PermaStep(PermaPerks.Lucky); }
             Box.Value = BoxPhase.Idle; BoxSpot.Value = -1; BoxWeapon.Value = -1; BoxUser.Value = ulong.MaxValue;
             ph.VoiceRpc(item >= 0 && Weapons.Get(item).IsWonder ? "box_wonder" : "box_weapon");
             return true;
@@ -334,6 +344,10 @@ namespace BakuQuarantine.World
                     if (p >= 1f)
                     {
                         GenState[i] = (byte)GenPhase.On;
+                        // tapşırıq: tutma bitəndə yanında olan hər oyunçuya sayılır
+                        foreach (var x in PlayerHealth.All)
+                            if (x.IsAlive && Vector3.Distance(x.transform.position, pos) <= GameConfig.GeneratorRadius)
+                            { var xs = x.GetComponent<PlayerStats>(); if (xs != null) xs.GenMask.Value |= 1 << i; }
                         GameStateManager.Instance?.AnnounceAll("gen_done", i + 1);
                         if (AllGeneratorsOn) GameStateManager.Instance?.AnnounceAll("power_on", 0);
                         if (GameStateManager.Instance != null) GameStateManager.Instance.Spawner.FocusTarget = null;
@@ -392,6 +406,8 @@ namespace BakuQuarantine.World
             TickGenerators();
             TickRitual();
             TickEmp();
+            TickFizz();
+            TickChallenges();
         }
     }
 }

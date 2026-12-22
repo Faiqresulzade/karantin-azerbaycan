@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.Zombies
 {
-    public class ZombieVisual : MonoBehaviour
+    public partial class ZombieVisual : MonoBehaviour
     {
         static readonly int P_Speed = Animator.StringToHash("Speed"), P_Gait = Animator.StringToHash("Gait"), P_Crawl = Animator.StringToHash("Crawl"),
             P_Tear = Animator.StringToHash("Tear"), P_Rise = Animator.StringToHash("Rise"), P_Climb = Animator.StringToHash("Climb"),
@@ -64,6 +64,7 @@ namespace BakuQuarantine.Zombies
             if (_modelVariant == v || _visual == null) return;
             _modelVariant = v;
             if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
+            ClearGuestParts();
             if (_model) Destroy(_model);
             _model = null; _anim = null;
             GameObject src = null;
@@ -123,7 +124,7 @@ namespace BakuQuarantine.Zombies
         Vector3 _modelBaseScale = Vector3.one; float _specialScale = 1f, _fuseCueAt; bool _specialTinted;
         static readonly int P_BaseColor = Shader.PropertyToID("_BaseColor");
 
-        static float SpecialScaleOf(byte k) => k == ZombieAI.SpecialExploder ? 1.12f : k == ZombieAI.SpecialJumper ? 0.88f : 1f;
+        static float SpecialScaleOf(byte k) => k == ZombieAI.SpecialExploder ? 1.12f : k == ZombieAI.SpecialJumper ? 0.88f : k == ZombieAI.SpecialHooker ? 1.32f : k == ZombieAI.SpecialVolt ? 1.12f : 1f;
 
         void ApplySpecial(ZombieAI z)
         {
@@ -132,6 +133,7 @@ namespace BakuQuarantine.Zombies
             _specialShown = k;
             if (_specialFx) { Destroy(_specialFx); _specialFx = null; }
             if (_specialLight) { Destroy(_specialLight.gameObject); _specialLight = null; }
+            ClearGuestParts();
             if (_model != null)
             {
                 float s = SpecialScaleOf(k);
@@ -149,7 +151,8 @@ namespace BakuQuarantine.Zombies
                 {
                     mpb = new MaterialPropertyBlock();
                     mpb.SetColor(P_BaseColor, k == ZombieAI.SpecialExploder ? new Color(1f, 0.72f, 0.5f)
-                        : k == ZombieAI.SpecialBurner ? new Color(0.32f, 0.26f, 0.22f) : new Color(0.78f, 0.9f, 0.72f));
+                        : k == ZombieAI.SpecialBurner ? new Color(0.32f, 0.26f, 0.22f) : k == ZombieAI.SpecialHooker ? new Color(0.42f, 0.36f, 0.28f)
+                        : k == ZombieAI.SpecialGhost ? new Color(0.6f, 0.85f, 1.15f) : k == ZombieAI.SpecialVolt ? new Color(0.3f, 0.42f, 0.7f) : new Color(0.78f, 0.9f, 0.72f));
                 }
                 if (root != null)
                     foreach (var r in root.GetComponentsInChildren<Renderer>(true))
@@ -158,12 +161,13 @@ namespace BakuQuarantine.Zombies
             }
             if (k == 0) return;
             if (k == ZombieAI.SpecialBurner) _specialFx = BakuQuarantine.Gameplay.Vfx.Attach("Burn", transform, Vector3.up * 1.0f, 1f);
-            if (k == ZombieAI.SpecialExploder || k == ZombieAI.SpecialBurner)
+            if (k >= ZombieAI.SpecialHooker) BuildGuestParts(k);
+            if (k == ZombieAI.SpecialExploder || k == ZombieAI.SpecialBurner || k == ZombieAI.SpecialGhost || k == ZombieAI.SpecialVolt)
             {
                 var lg = new GameObject("SpecialLight"); lg.transform.SetParent(transform, false); lg.transform.localPosition = Vector3.up * 1.1f;
                 _specialLight = lg.AddComponent<Light>();
                 _specialLight.type = LightType.Point; _specialLight.shadows = LightShadows.None;
-                _specialLight.color = k == ZombieAI.SpecialExploder ? new Color(1f, 0.55f, 0.15f) : new Color(1f, 0.45f, 0.1f);
+                _specialLight.color = k == ZombieAI.SpecialGhost ? new Color(0.5f, 0.8f, 1f) : k == ZombieAI.SpecialVolt ? new Color(0.35f, 0.6f, 1f) : k == ZombieAI.SpecialExploder ? new Color(1f, 0.55f, 0.15f) : new Color(1f, 0.45f, 0.1f);
                 _specialLight.range = 3.5f; _specialLight.intensity = 1.5f;
             }
         }
@@ -174,6 +178,7 @@ namespace BakuQuarantine.Zombies
             if (k == 0) return;
             bool alive = !z.IsDead;
             if (_specialLight) _specialLight.enabled = alive;
+            if (k >= ZombieAI.SpecialHooker) AnimateGuest(z, alive);
             if (!alive) return;
             if (k == ZombieAI.SpecialExploder)
             {

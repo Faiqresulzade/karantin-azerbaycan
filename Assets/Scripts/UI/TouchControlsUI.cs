@@ -34,6 +34,7 @@ namespace BakuQuarantine.UI
                 new Spec { id = "knife", side = 1, x = 259, y = 189, size = 42 },
                 new Spec { id = "tactical", side = 1, x = 200, y = 224, size = 44 },
                 new Spec { id = "mine", side = 1, x = 140, y = 236, size = 44 },
+                new Spec { id = "gadget", side = 1, x = 80, y = 246, size = 44 },
                 new Spec { id = "interact", side = 1, x = 338, y = 164, size = 62 },
                 new Spec { id = "fire2", side = 0, x = 54, y = 266, size = 68 },
             }
@@ -306,6 +307,7 @@ namespace BakuQuarantine.UI
             Add("grenade", "frag", hold: v => GameInput.TouchGrenade = v, badge: true);
             Add("tactical", "siren", tap: GameInput.PressTactical, badge: true);
             Add("mine", "frag", tap: GameInput.PressMine, badge: true);
+            Add("gadget", "shield", tap: GameInput.PressGadget, badge: true);
             Add("interact", "hand", hold: v => GameInput.TouchInteract = v);
 
             // fasilə (yuxarı sol, BQ #tb-pause: kvadrat)
@@ -421,7 +423,7 @@ namespace BakuQuarantine.UI
         }
 
         // ================================================================ hər kadr
-        PlayerHealth _boundH; MobileFPSController _bCtrl; WeaponSystem _bWs; PlayerMotor _bMotor;
+        PlayerHealth _boundH; MobileFPSController _bCtrl; WeaponSystem _bWs; PlayerMotor _bMotor; PlayerGadget _bGad; Gadget _gadIcon = Gadget.Shield;
         bool _lastAutorun; string _autorunText;
         float _lastSlotW = -1f; int _lastShown = -1; float _lastHpW = -1f;
 
@@ -435,6 +437,7 @@ namespace BakuQuarantine.UI
                 _bCtrl = h ? h.GetComponent<MobileFPSController>() : null;
                 _bWs = h ? h.GetComponent<WeaponSystem>() : null;
                 _bMotor = h ? h.GetComponent<PlayerMotor>() : null;
+                _bGad = h ? h.GetComponent<PlayerGadget>() : null;
             }
             var ctrl = _bCtrl; var ws = _bWs; var motor = _bMotor;
 
@@ -446,6 +449,19 @@ namespace BakuQuarantine.UI
                 SetVisible("tactical", Editing || ws.Tactical.Value > 0);
                 SetCount("mine", ws.Mines.Value);
                 SetVisible("mine", Editing || ws.Mines.Value > 0);
+            }
+            if (_bGad != null)
+            {
+                // əldəkini qoy / yaxındakı öz avadanlığını götür; nişan faizi qalan ömürdür
+                var g = _bGad.HeldKind; float ch = _bGad.Charge.Value;
+                if (g == Gadget.None && _bGad.NearOwn != null) { g = _bGad.NearOwn.Kind.Value; ch = _bGad.NearOwn.Charge.Value; }
+                SetVisible("gadget", Editing || g != Gadget.None);
+                if (g != Gadget.None)
+                {
+                    SetCount("gadget", Mathf.Max(1, Mathf.CeilToInt(ch * 99f)));
+                    SetOn("gadget", _bGad.ShieldUp);
+                    if (_gadIcon != g && _buttons.TryGetValue("gadget", out var gb)) { _gadIcon = g; var sp = UiKit.Icon(Gadgets.Icon(g)); if (sp) gb.Icon.sprite = sp; }
+                }
             }
             SetOn("ads", GameInput.TouchAds || (ws != null && ws.IsAds && GameSettings.AdsToggle));
             SetOn("crouch", motor != null && motor.Stance == Stance.Crouch);

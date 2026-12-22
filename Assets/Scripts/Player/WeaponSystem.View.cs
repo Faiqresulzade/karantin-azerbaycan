@@ -221,7 +221,7 @@ namespace BakuQuarantine.Player
                 rot *= Quaternion.Euler(22f * sb, -12f * sb, 16f * sb);
             }
             if (IsSwitching) pos += new Vector3(0, -0.25f * Mathf.Clamp01((_switchUntil - Time.time) / 0.45f), 0);
-            if (_ctrl.IsInteractBusy || _motor.IsMantling) pos += new Vector3(0, -0.3f, 0);
+            if (HandsBusy || _motor.IsMantling) pos += new Vector3(0, -0.3f, 0);
             // bıçaq zərbəsi
             float k = KnifeAnim;
             bool knifeVis = k < 1f;

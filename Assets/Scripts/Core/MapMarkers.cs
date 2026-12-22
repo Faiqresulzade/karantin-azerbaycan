@@ -12,12 +12,13 @@ namespace BakuQuarantine.Core
         static List<Vector3> _route;
         static float[] _splits;
         static int _sceneHandle = -1;
+        static List<(List<Vector3> pts, List<int> zone)> _loops;
 
         static void EnsureFresh()
         {
             var h = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             if (h == _sceneHandle) return;
-            _sceneHandle = h; _byPrefix.Clear(); _route = null; _splits = null;
+            _sceneHandle = h; _byPrefix.Clear(); _route = null; _splits = null; _loops = null;
         }
 
         public static List<Transform> Find(string prefix)
@@ -61,9 +62,50 @@ namespace BakuQuarantine.Core
             return total > 0 ? bestS / total : 0f;
         }
 
-        /// <summary>1, 2 və ya 3 - nöqtə hansı zonadadır.</summary>
+        /// <summary>Dairəvi yollar (Loop_i_nnn_Zz markerləri): marşrutdan ayrılıb qayıdan küçələr, hər parçası öz zonası ilə.</summary>
+        public static List<(List<Vector3> pts, List<int> zone)> Loops
+        {
+            get
+            {
+                EnsureFresh();
+                if (_loops != null) return _loops;
+                _loops = new List<(List<Vector3>, List<int>)>();
+                foreach (var t in Find("Loop_"))
+                {
+                    var a = t.name.Split('_');
+                    if (a.Length < 4 || !int.TryParse(a[1], out int k) || a[3].Length < 2 || !int.TryParse(a[3].Substring(1, 1), out int z)) continue;
+                    while (_loops.Count <= k) _loops.Add((new List<Vector3>(), new List<int>()));
+                    _loops[k].pts.Add(t.position); _loops[k].zone.Add(z);
+                }
+                return _loops;
+            }
+        }
+
+        const float LoopHalf = 11f;                  // dairəvi yolun oynanan yarımeni (build_map.py LOOP_R + ehtiyat)
+
+        static float SegDist(Vector3 p, Vector3 a, Vector3 b)
+        {
+            var ab = b - a; ab.y = 0; var ap = p - a; ap.y = 0;
+            float t = Mathf.Clamp01(Vector3.Dot(ap, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+            return (ap - ab * t).magnitude;
+        }
+
+        /// <summary>1, 2, 3 və ya 4 (arxa küçə) - nöqtə hansı zonadadır: ən yaxın yol parçasına görə.</summary>
         public static int ZoneOf(Vector3 p)
         {
+            var loops = Loops;
+            if (loops.Count > 0)
+            {
+                float best = LoopHalf; int bz = 0;
+                foreach (var (pts, zone) in loops)
+                    for (int i = 1; i < pts.Count; i++) { float d = SegDist(p, pts[i - 1], pts[i]); if (d < best) { best = d; bz = zone[i - 1]; } }
+                if (bz != 0)
+                {
+                    var r = Route; float rd = float.MaxValue;
+                    for (int i = 1; i < r.Count; i++) rd = Mathf.Min(rd, SegDist(p, r[i - 1], r[i]));
+                    if (best < rd) return bz;
+                }
+            }
             float f = RouteFraction(p);
             return f < ZoneSplit(1) ? 1 : f < ZoneSplit(2) ? 2 : 3;
         }
@@ -84,9 +126,18 @@ namespace BakuQuarantine.Core
             return _splits[Mathf.Clamp(i, 1, 2) - 1];
         }
 
-        public static Vector3 RoutePoint(float f)
+        /// <summary>Yol nöqtəsi: 0..1 - əsas marşrut, 10..11 - 1-ci dairəvi yol, 20..21 - 2-ci (GameSetup düzülüşü üçün).</summary>
+        public static Vector3 PathPoint(float f)
         {
-            var r = Route;
+            int k = Mathf.FloorToInt(f / 10f);
+            if (k <= 0) return RoutePoint(f);
+            return k - 1 < Loops.Count ? PointOn(Loops[k - 1].pts, f - k * 10f) : RoutePoint(0.5f);
+        }
+
+        public static Vector3 RoutePoint(float f) => PointOn(Route, f);
+
+        static Vector3 PointOn(List<Vector3> r, float f)
+        {
             if (r.Count == 0) return Vector3.zero;
             if (r.Count == 1) return r[0];
             float total = 0f;

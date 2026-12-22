@@ -97,7 +97,7 @@ namespace BakuQuarantine.UI
             _timer = UiKit.Label(r, "Timer", new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(800, 50), "", 36, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleCenter, true);
             for (int i = 0; i < PowerUps.Count; i++)
             {
-                var rt = UiKit.At(r, "PU" + i, new Vector2(0.5f, 1), new Vector2(-250 + i * 100, -130), new Vector2(76, 76));
+                var rt = UiKit.At(r, "PU" + i, new Vector2(0.5f, 1), new Vector2((i - (PowerUps.Count - 1) * 0.5f) * 100, -130), new Vector2(76, 76));
                 var icon = ArtLibrary.PowerUpIcon((PowerUpKind)i);
                 _powerIcons[i] = UiKit.Image(rt, icon != null ? Color.white : PowerUps.Colors[i], icon != null ? icon : UiKit.Circle);
                 if (icon == null) UiKit.Text(UiKit.Stretch(rt, "L"), PowerUps.Name((PowerUpKind)i).Substring(0, 1), 34, Color.black, TextAnchor.MiddleCenter, true);
@@ -171,14 +171,16 @@ namespace BakuQuarantine.UI
         void Announce(string key, int arg)
         {
             string s = Loc.Get(key);
-            if (s.Contains("{0}")) s = string.Format(s, arg);
+            if (key == "perma_on" || key == "perma_off") s = string.Format(s, PermaPerks.Name(arg));
+            else if (key == "gd_built" || key == "gd_broken") s = string.Format(s, Gadgets.Name((Gadget)arg));
+            else if (s.Contains("{0}")) s = string.Format(s, arg);
             else if (key == "gen_on" || key == "gen_done" || key == "gen_lost" || key == "gen_attack" || key == "gen_defended") s += $" ({arg})";
             _announce.text = s;
-            _announce.color = key.StartsWith("powerup_") ? new Color(0.5f, 1f, 0.5f) : Red;
+            _announce.color = key.StartsWith("powerup_") || key == "perma_on" || key == "gd_built" || key == "gd_ready" ? new Color(0.5f, 1f, 0.5f) : Red;
             _announceUntil = Time.time + 3.2f;
         }
 
-        void OnRound(int r) { _roundPulse = 3f; }
+        void OnRound(int r) { _roundPulse = 3f; Profile.Save(); }      // raund arası: daimi inkişaf diskə yazılır
 
         void OnHit(bool lethal) { _hitUntil = Time.time + (lethal ? 0.25f : 0.15f); _hitLethal = lethal; }
 

@@ -31,7 +31,7 @@ namespace BakuQuarantine.Zombies
             {
                 // hər kadr çağırılır (GameStateManager) - LINQ əvəzinə sadə dövr
                 int n = 0; var a = ZombieAI.Active;
-                for (int i = 0; i < a.Count; i++) { var z = a[i]; if (z != null && !z.IsDead && !z.IsBoss) n++; }
+                for (int i = 0; i < a.Count; i++) { var z = a[i]; if (z != null && !z.IsDead && !z.OutsideRound) n++; }
                 return n;
             }
         }
@@ -59,7 +59,7 @@ namespace BakuQuarantine.Zombies
 
         public void StopAll(bool killAll)
         {
-            _running = false; _toSpawn = 0;
+            _running = false; _toSpawn = 0; _guests.Clear();
             if (killAll)
                 foreach (var z in ZombieAI.Active.ToArray())
                     if (z != null && !z.IsDead) z.ServerDamage(1e9f, ulong.MaxValue, HitZone.Torso, DamageKind.Nuke);
@@ -68,11 +68,44 @@ namespace BakuQuarantine.Zombies
         void Update()
         {
             var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.IsServer || !_running || _toSpawn <= 0) return;
+            if (nm == null || !nm.IsServer || !_running) return;
+            TickGuests();
+            if (_toSpawn <= 0) return;
             if (Time.time < _nextSpawn) return;
             if (Alive >= MaxActive || _pool.FreeCount == 0) { _nextSpawn = Time.time + 0.4f; return; }
             _nextSpawn = Time.time + (_special ? 0.45f : GameConfig.SpawnDelay(_round));
             if (SpawnOne()) _toSpawn--;
+        }
+
+        // ================================================================ qonaq düşmənlər (raund sayından kənar)
+        readonly List<(byte kind, float at)> _guests = new List<(byte, float)>();
+
+        /// <summary>Raundun içində, bir az gecikmə ilə qonaq düşmən çağırır.</summary>
+        public void QueueGuest(byte kind, float delay) => _guests.Add((kind, Time.time + delay));
+
+        void TickGuests()
+        {
+            for (int i = 0; i < _guests.Count; i++)
+            {
+                if (Time.time < _guests[i].at) continue;
+                if (_pool.FreeCount == 0) return;                         // hovuzda yer açılanda
+                var z = SpawnGuest(_guests[i].kind);
+                if (z == null) return;
+                _guests.RemoveAt(i);
+                return;
+            }
+        }
+
+        public ZombieAI SpawnGuest(byte kind)
+        {
+            if (!PickLocation(out var pos, out _)) return null;
+            if (!NavMesh.SamplePosition(pos, out var hit, 6f, NavMesh.AllAreas)) return null;       // pəncərədən yox, yerdən
+            var z = _pool.SpawnAt(hit.position, Quaternion.LookRotation(Flat(NearestPlayerPos(hit.position) - hit.position)));
+            if (z == null) return null;
+            z.ServerInit(this, Mathf.Max(1, _round), ZombieGait.Run, null);
+            z.ServerMakeSpecial(kind);
+            Networking.GameStateManager.Instance?.AnnounceAll(kind == ZombieAI.SpecialHooker ? "guest_hook" : kind == ZombieAI.SpecialGhost ? "guest_ghost" : "guest_volt", 0);
+            return z;
         }
 
         // ================================================================ zonalar
@@ -90,6 +123,7 @@ namespace BakuQuarantine.Zombies
                 if (zones.Contains(d.ZoneB)) near.Add(d.ZoneA);
             }
             if (ws != null) near.RemoveWhere(z => !ws.ZoneReachable(z));
+            if (near.Count == 0) near.Add(1);
             return near;
         }
 

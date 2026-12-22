@@ -23,6 +23,7 @@ namespace BakuQuarantine.Networking
         public GameObject PlayerPrefab;
         public GameObject ThrowablePrefab;
         public GameObject PickupPrefab;
+        public GameObject GadgetPrefab;
 
         public readonly NetworkVariable<GameState> State = new NetworkVariable<GameState>(GameState.WaitingForPlayers);
         public readonly NetworkVariable<int> Round = new NetworkVariable<int>(0);
@@ -48,7 +49,13 @@ namespace BakuQuarantine.Networking
         public bool DoublePointsActive => IsSpawned && Now < DoublePointsUntil.Value;
         public bool FireSaleActive => IsSpawned && Now < FireSaleUntil.Value;
         public float TimeLeft => Mathf.Max(0f, (float)(StateEnd.Value - Now));
-        public float PowerUpLeft(PowerUpKind k) => !IsSpawned ? 0f : Mathf.Max(0f, (float)((k == PowerUpKind.InstaKill ? InstaKillUntil.Value : k == PowerUpKind.DoublePoints ? DoublePointsUntil.Value : k == PowerUpKind.FireSale ? FireSaleUntil.Value : 0) - Now));
+        public float PowerUpLeft(PowerUpKind k)
+        {
+            if (!IsSpawned) return 0f;
+            double until = k == PowerUpKind.InstaKill ? InstaKillUntil.Value : k == PowerUpKind.DoublePoints ? DoublePointsUntil.Value
+                : k == PowerUpKind.FireSale ? FireSaleUntil.Value : k == PowerUpKind.ZombieBlood && PlayerHealth.Local != null ? PlayerHealth.Local.BloodUntil.Value : 0;
+            return Mathf.Max(0f, (float)(until - Now));
+        }
         public MapDef Map => Maps.Current;
         public ZombieSpawner Spawner => _spawner;
 
@@ -188,16 +195,35 @@ namespace BakuQuarantine.Networking
             SpecialRound.Value = special;
             _spawner.StartRound(r, special ? Mathf.Min(48, 10 + players * 8 + r) : GameConfig.ZombiesForRound(r, players), special);
             _dropsThisRound = 0;
-            foreach (var st in PlayerStats.All) st.RebuildPointsThisRound = 0;
+            foreach (var st in PlayerStats.All) { st.RebuildPointsThisRound = 0; st.PermaRoundStart(r); }
             RespawnDead();
             if (r > 1)
                 foreach (var p in PlayerHealth.All)
                     if (p.IsAlive) p.GetComponent<WeaponSystem>()?.GrantGrenadesRpc(GameConfig.GrenadesPerRound);
             WorldState.Instance?.ServerMaybeStartContest(r);
+            QueueGuests(r, special);
             if (r >= _bossRound && _boss == null) { _bossQueued = true; _bossRound = r + Random.Range(4, 7); }
             SetState(GameState.RoundActive, 0);
             RoundStartedRpc(r);
             if (special) AnnounceRpc("special", 0);
+        }
+
+        int _hookRound;
+        /// <summary>Qonaq düşmənlər (BO2): Dəmir Dalğıc 8-ci raunddan, sonra hər 3-5 raunddan bir (oyunçu çoxdursa iki);
+        /// Kabus və Cərəyan Adam şansla. Boss və sürü raundlarında gəlmirlər. "Xüsusi düşmənlər" ayarı ilə sönür.</summary>
+        void QueueGuests(int r, bool special)
+        {
+            if (!GameSettings.SpecialEnemies || special) return;
+            if (_hookRound == 0) _hookRound = Mathf.Max(GameConfig.HookFirstRound, r + (r > 1 ? 1 : 0));
+            if (r >= _hookRound && !_bossQueued)
+            {
+                _hookRound = r + Random.Range(3, 6);
+                _spawner.QueueGuest(ZombieAI.SpecialHooker, Random.Range(12f, 22f));
+                if (r >= 16 && PlayerHealth.All.Count >= 3) _spawner.QueueGuest(ZombieAI.SpecialHooker, Random.Range(30f, 45f));
+                return;                                     // bir raundda bir növ
+            }
+            if (r >= GameConfig.VoltFirstRound && Random.value < GameConfig.VoltChance) { _spawner.QueueGuest(ZombieAI.SpecialVolt, Random.Range(10f, 25f)); return; }
+            if (r >= GameConfig.GhostFirstRound && Random.value < GameConfig.GhostChance) _spawner.QueueGuest(ZombieAI.SpecialGhost, Random.Range(10f, 25f));
         }
 
         void EndRound()
@@ -207,6 +233,8 @@ namespace BakuQuarantine.Networking
                 SpawnPickup(PickupType.PowerUp, PowerUpKind.MaxAmmo, _lastKillPos, ulong.MaxValue);
                 SpecialRound.Value = false;
             }
+            bool broken = WorldState.Instance != null && WorldState.Instance.BrokenWindows > 0;
+            foreach (var st in PlayerStats.All) st.PermaRoundEnd(broken);
             RoundEndedRpc(Round.Value);
             SetState(GameState.RoundBreak, GameConfig.BetweenRoundTime);
         }
@@ -261,6 +289,12 @@ namespace BakuQuarantine.Networking
                 BossActive.Value = false; _boss = null;
                 SpawnPickup(PickupType.PowerUp, NextPowerUp(), pos, ulong.MaxValue);
                 AnnounceRpc("boss_dead", 0);
+                return;
+            }
+            if (z.IsGuest)
+            {
+                if (z.Special.Value == ZombieAI.SpecialHooker) { SpawnPickup(PickupType.PowerUp, NextPowerUp(), pos, ulong.MaxValue); AnnounceRpc("guest_dead", 0); }
+                else if (z.Special.Value == ZombieAI.SpecialVolt) SpawnPickup(PickupType.PowerUp, PowerUpKind.MaxAmmo, pos, ulong.MaxValue);   // BO2 Avogadro
                 return;
             }
             if (kind == DamageKind.Nuke) return;
@@ -339,6 +373,15 @@ namespace BakuQuarantine.Networking
                     foreach (var st in PlayerStats.All) st.AddPoints(GameConfig.CarpenterPoints);
                     break;
                 case PowerUpKind.FireSale: FireSaleUntil.Value = Now + GameConfig.PowerUpDuration; break;
+                case PowerUpKind.ZombieBlood:                 // yalnız götürən oyunçu (Origins)
+                {
+                    var ph = PlayerHealth.ForClient(grabber);
+                    if (ph != null) { ph.ServerHide(GameConfig.ZombieBloodTime); ph.BloodUntil.Value = Now + GameConfig.ZombieBloodTime; }
+                    break;
+                }
+                case PowerUpKind.BonusPoints:
+                    PlayerStats.ForClient(grabber)?.AddPoints(Random.Range(GameConfig.StashMin / 50, GameConfig.StashMax / 50 + 1) * 50, false);
+                    break;
             }
             PowerUpGrabbedRpc(kind, grabber, pos);
         }
@@ -362,7 +405,8 @@ namespace BakuQuarantine.Networking
             var it = Interactable.ById(interactableId);
             var ph = PlayerHealth.ForClient(clientId);
             if (it == null || ph == null || !ph.IsAlive) return;
-            if (Vector3.Distance(ph.transform.position, it.transform.position) > it.Range + 1.5f) return;
+            // uzun keçidlər ən yaxın parçadan ölçülür (mərkəzi onlarla metr aralı ola bilər)
+            if (Mathf.Sqrt(it.DistSq(ph.transform.position)) > it.Range + 1.5f) return;
             if (ph.WhosWhoActive.Value && it is PerkMachine && !it.IsLocked) return;
             var ctx = InteractContext.For(ph);
             bool ok = it.UseFor(ctx);

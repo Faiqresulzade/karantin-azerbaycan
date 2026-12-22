@@ -343,6 +343,9 @@ namespace BakuQuarantine.EditorGame
             if (sp) shots.Add(("01_spawn", sp.position + eye, MapMarkers.RoutePoint(0.12f) + Vector3.up * 1.5f));
             foreach (var f in new[] { 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.9f })
                 shots.Add(($"0{shots.Count + 1}_route_{(int)(f * 100)}", MapMarkers.RoutePoint(f) + eye, MapMarkers.RoutePoint(f + 0.06f) + Vector3.up * 1.5f));
+            if (MapMarkers.Loops.Count > 0)                      // arxa küçə (dairəvi yol)
+                foreach (var f in new[] { 10.1f, 10.4f, 10.6f, 10.8f, 20.15f })
+                    shots.Add(($"loop_{(int)(f * 100)}", MapMarkers.PathPoint(f) + eye, MapMarkers.PathPoint(f + 0.08f) + Vector3.up * 1.5f));
             var tower = MapMarkers.First("ExtractionZone");
             if (tower) shots.Add(("08_square", tower.position + new Vector3(0, 1.62f, 0) - (MapMarkers.RoutePoint(1f) - tower.position).normalized * 6f, MapMarkers.RoutePoint(1f) + Vector3.up * 12f));
             // yaxın plan: perk avtomatı, sirli sandıq, Qoşa Qala, məscid

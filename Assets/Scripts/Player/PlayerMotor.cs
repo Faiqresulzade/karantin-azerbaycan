@@ -50,6 +50,7 @@ namespace BakuQuarantine.Player
         static UnityEngine.AI.NavMeshPath _navPath;
         static readonly Collider[] _overlap = new Collider[8];
         public bool IsMantling => _mantling;
+        public bool IsHooked { get; private set; }
 
         public override void OnNetworkSpawn()
         {
@@ -132,6 +133,15 @@ namespace BakuQuarantine.Player
             _hVel = Vector3.MoveTowards(_hVel, want, rate * dt);
             Vector3 horiz = _diveAir ? _diveVel : _hVel;
             if (Time.time < _lungeUntil) horiz += _lungeVel;
+            // Dəmir Dalğıcın qarmağı: oyunçu ona tərəf çəkilir (baxmaq və atəş açmaq olur)
+            var hooker = Zombies.ZombieAI.HookerOf(OwnerClientId);
+            IsHooked = hooker != null && !downed;
+            if (IsHooked)
+            {
+                var pull = hooker.transform.position - transform.position; pull.y = 0f;
+                horiz = pull.magnitude > 1.4f ? pull.normalized * GameConfig.HookPullSpeed : Vector3.zero;
+                _hVel = horiz; _diveAir = false; IsSprinting = false;
+            }
             if (_diveAir) _diveVel = Vector3.MoveTowards(_diveVel, Vector3.zero, dt * 2f);
 
             // ---- cazibə, düşmə
@@ -212,7 +222,7 @@ namespace BakuQuarantine.Player
         /// Enmə nöqtəsi NavMesh-də və oyunçudan çatılan olmalıdır: ödənişli keçidi, hasarı və xəritə sərhədini aşmaq olmur.</summary>
         bool TryMantle()
         {
-            if (_mantling || IsDiving || _health.IsDowned || (!_cc.isGrounded && Time.time - _lastGroundedAt > CoyoteTime)) return false;
+            if (_mantling || IsHooked || IsDiving || _health.IsDowned || (!_cc.isGrounded && Time.time - _lastGroundedAt > CoyoteTime)) return false;
             var feet = transform.position; var fwd = transform.forward;
             var box = feet + fwd * 0.7f + Vector3.up * 0.72f; var half = new Vector3(0.22f, 0.27f, 0.42f);
             const int mask = Layers.EnvMask | (1 << Layers.Barricade) | (1 << Layers.Interactable);
@@ -331,7 +341,15 @@ namespace BakuQuarantine.Player
         [Rpc(SendTo.Server)]
         void FallDamageRpc(float dmg)
         {
-            if (_health != null) _health.ServerDamage(Mathf.Clamp(dmg, 0f, 400f), false);
+            if (_health == null) return;
+            var st = GetComponent<PlayerStats>();
+            if (st != null && st.HasPerma(PermaPerks.Lander))      // Zərbəyə Dözüm: yıxılma zərəri əvəzinə partlayış
+            {
+                Combat.ServerExplosion(transform.position, GameConfig.FlopperBlastRadius, GameConfig.FlopperBlastDamage, OwnerClientId, DamageKind.Explosive, false);
+                return;
+            }
+            _health.ServerDamage(Mathf.Clamp(dmg, 0f, 400f), false);
+            if (st != null) { if (_health.IsAlive) st.PermaStep(PermaPerks.Lander); }
         }
 
         [Rpc(SendTo.Server)]
