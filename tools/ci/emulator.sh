@@ -7,6 +7,8 @@ APK=$1; OUT=$2; mkdir -p "$OUT"
 get() { grep -oP "^$1=\K\S+" ci/emulator.trigger 2>/dev/null | tail -1; }
 API=$(get api); API=${API:-34}; W=$(get w); W=${W:-1600}; H=$(get h); H=${H:-720}; PLAY=$(get play); PLAY=${PLAY:-240}
 TAG=$(get image); TAG=${TAG:-google_apis}
+GPU=$(get gpu); GPU=${GPU:-swiftshader_indirect}
+TIER=$(get tier)                                                    # 0-3: keyfiyyət əl ilə (boşdursa oyunun öz seçimi)
 PKG=com.azeribaijanquarantine.game
 export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export ANDROID_SDK_ROOT=$ANDROID_HOME ANDROID_AVD_HOME=/tmp/avd
 mkdir -p $ANDROID_AVD_HOME
@@ -24,12 +26,12 @@ hw.lcd.density=280
 hw.ramSize=6144
 disk.dataPartition.size=9G
 hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader_indirect
+hw.gpu.mode=$GPU
 vm.heapSize=576
 hw.keyboard=yes
 I
-echo "== emulator"
-emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -memory 6144 -cores 4 -no-metrics > "$OUT/emulator.txt" 2>&1 &
+echo "== emulator ($GPU)"; emulator -help-gpu 2>/dev/null | head -40
+emulator -avd t -no-window -gpu $GPU -no-snapshot -no-audio -no-boot-anim -memory 6144 -cores 4 -no-metrics > "$OUT/emulator.txt" 2>&1 &
 EMU=$!
 timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || { echo "::error::emulator açılmadı"; tail -30 "$OUT/emulator.txt"; exit 1; }
 echo "ABI: $(adb shell getprop ro.product.cpu.abilist)   Android $(adb shell getprop ro.build.version.release)"
@@ -47,6 +49,13 @@ rm -rf /tmp/px && mkdir -p /tmp/px && cp "$APK" /tmp/px/a.apk && (cd /tmp/px && 
 "$BT/apksigner" sign --ks /tmp/emu.jks --ks-pass pass:android /tmp/px/b.apk && APK=/tmp/px/b.apk || echo "::warning::imza alınmadı"
 echo "== quraşdırma"
 timeout 900 adb install -g --no-streaming "$APK" || { echo "::error::APK qurulmadı"; exit 1; }
+if [ -n "$TIER" ]; then                                             # userdebug image: PlayerPrefs birbaşa yazılır
+  adb root >/dev/null; sleep 3; adb wait-for-device
+  D=/data/data/$PKG; U=$(adb shell stat -c %u $D | tr -d '\r'); P=$D/shared_prefs/$PKG.v2.playerprefs.xml
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <int name="bq_quality_mode" value="1" />\n    <int name="bq_quality_level" value="%s" />\n</map>\n' "$TIER" > /tmp/prefs.xml
+  adb push /tmp/prefs.xml /data/local/tmp/prefs.xml >/dev/null
+  adb shell "mkdir -p $D/shared_prefs && cp /data/local/tmp/prefs.xml $P && chown -R $U:$U $D/shared_prefs && chmod 771 $D/shared_prefs && chmod 660 $P && restorecon -R $D/shared_prefs"; adb shell ls -la $D/shared_prefs
+fi
 adb logcat -c; adb logcat -v time > "$OUT/logcat_full.txt" 2>/dev/null &
 LC=$!
 T0=$(date +%s)
@@ -60,7 +69,7 @@ ACT=$(adb shell cmd package resolve-activity --brief $PKG | tail -1 | tr -d '\r'
 echo "== açılış: $ACT"
 adb shell am start -W -n "$ACT" | tr '\n' ' '; echo
 # menyu görünənə qədər: Unity logunda "[BQ" və ya 150 s
-for i in 1 2 3 4 5 6 7 8; do sleep 15; shot "a_$i"; alive || break; done
+for i in 1 2 3; do sleep 15; shot "a_$i"; alive || break; done
 if ! alive; then echo "::error::oyun açılışda dayandı"; else
   mem menyu
   tap "$(u 446)" "$(u 370)"; sleep 12; shot b_solo
