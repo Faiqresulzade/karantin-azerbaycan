@@ -223,6 +223,9 @@ namespace BakuQuarantine.EditorTools
             var ps = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             var aih = ps.FindProperty("activeInputHandler");
             if (aih != null) { aih.intValue = 2; ps.ApplyModifiedPropertiesWithoutUndo(); }
+            // şeyder variantları yaddaşda 4 MB-lıq hissələrlə, ən çox 32 MB saxlanır (standart: 16 MB, limitsiz)
+            Set(ps, "m_DefaultShaderChunkSizeInMB", 4); Set(ps, "m_DefaultShaderChunkCount", 8);
+            ps.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ================================================================== 2) URP və keyfiyyət səviyyələri
@@ -307,6 +310,7 @@ namespace BakuQuarantine.EditorTools
                 Set(so, "m_EnableLODCrossFade", false);                  // keçid zamanı iki LOD birdən çəkilirdi
                 Set(so, "m_UpscalingFilter", t.Fsr ? 3 : 0);             // 0 Auto (bilinear), 3 FSR 1.0
                 Set(so, "m_UseSRPBatcher", true);
+                Set(so, "m_SupportsLightCookies", false);                // istifadə olunmur; variantları iki dəfə artırırdı
                 Set(so, "m_SupportsDynamicBatching", false);
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(a);
@@ -585,7 +589,7 @@ namespace BakuQuarantine.EditorTools
                     m.SetFloat("_ZWrite", 1f); m.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
                     m.SetOverrideTag("RenderType", "Opaque"); m.renderQueue = -1;
                 }
-                m.enableInstancing = true;
+                m.enableInstancing = false;                           // SRP Batcher var; instancing şeyder variantlarını iki dəfə artırırdı
                 EditorUtility.SetDirty(m);
             }
             Debug.Log($"[BQ] Xarici model materialları ({System.IO.Path.GetFileName(path)}): {list.materials.Length}");

@@ -96,8 +96,10 @@ namespace BakuQuarantine.EditorTools
                 targetGroup = BuildTargetGroup.Android,
                 options = BuildOptions.None,
             };
+            ShaderStripper.NoInstancing();
             var report = BuildPipeline.BuildPlayer(opts);
             var s = report.summary;
+            ShaderStripper.Report();
             Debug.Log($"[BQ-CI] Build: {s.result}, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}, xəta: {s.totalErrors}");
             PlayerSettings.SetScriptingBackend(nbt, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

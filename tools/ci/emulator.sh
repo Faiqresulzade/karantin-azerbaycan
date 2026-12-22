@@ -8,6 +8,7 @@ get() { grep -oP "^$1=\K\S+" ci/emulator.trigger 2>/dev/null | tail -1; }
 API=$(get api); API=${API:-34}; W=$(get w); W=${W:-1600}; H=$(get h); H=${H:-720}; PLAY=$(get play); PLAY=${PLAY:-240}
 TAG=$(get image); TAG=${TAG:-google_apis}
 GPU=$(get gpu); GPU=${GPU:-swiftshader_indirect}
+RAM=$(get ram); RAM=${RAM:-6144}
 TIER=$(get tier)                                                    # 0-3: keyfiyyət əl ilə (boşdursa oyunun öz seçimi)
 PKG=com.azeribaijanquarantine.game
 export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export ANDROID_SDK_ROOT=$ANDROID_HOME ANDROID_AVD_HOME=/tmp/avd
@@ -23,7 +24,7 @@ cat >> "$C" <<I
 hw.lcd.width=$H
 hw.lcd.height=$W
 hw.lcd.density=280
-hw.ramSize=6144
+hw.ramSize=$RAM
 disk.dataPartition.size=9G
 hw.gpu.enabled=yes
 hw.gpu.mode=$GPU
@@ -31,7 +32,7 @@ vm.heapSize=576
 hw.keyboard=yes
 I
 echo "== emulator ($GPU)"; emulator -help-gpu 2>/dev/null | head -40
-emulator -avd t -no-window -gpu $GPU -no-snapshot -no-audio -no-boot-anim -memory 6144 -cores 4 -no-metrics > "$OUT/emulator.txt" 2>&1 &
+emulator -avd t -no-window -gpu $GPU -no-snapshot -no-audio -no-boot-anim -memory $RAM -cores 4 -no-metrics > "$OUT/emulator.txt" 2>&1 &
 EMU=$!
 timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || { echo "::error::emulator açılmadı"; tail -30 "$OUT/emulator.txt"; exit 1; }
 echo "ABI: $(adb shell getprop ro.product.cpu.abilist)   Android $(adb shell getprop ro.build.version.release)"
@@ -64,7 +65,12 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "[$(el) s] 
 tap() { adb shell input tap "$1" "$2"; echo "[$(el) s] toxunuş $1,$2"; }
 u() { echo $(( $1 * H / 1080 )); }                                    # menyu vahidi (hündürlük 1080)
 alive() { [ -n "$(adb shell pidof $PKG)" ]; }
-mem() { adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS|TOTAL:|Native Heap|Graphics:|Java Heap:|Private Other" | head -8 | sed "s/^/[$1] /" | tee -a "$OUT/mem.txt"; }
+mem() {
+  adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS" | sed "s/^/[$1] /" | tee -a "$OUT/mem.txt"
+  adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+  adb shell "cat /proc/\$(pidof $PKG)/smaps" > /tmp/smaps.txt 2>/dev/null; python3 tools/ci/smaps.py /tmp/smaps.txt "$1" | tee -a "$OUT/mem.txt"
+  adb shell cat /proc/meminfo | grep -E "MemTotal|MemAvailable|SwapFree|SwapTotal" | tr '\n' ' '; echo
+}
 ACT=$(adb shell cmd package resolve-activity --brief $PKG | tail -1 | tr -d '\r')
 echo "== açılış: $ACT"
 adb shell am start -W -n "$ACT" | tr '\n' ' '; echo
