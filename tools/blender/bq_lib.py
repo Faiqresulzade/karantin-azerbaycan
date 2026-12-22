@@ -190,7 +190,31 @@ def box_uv(obj, tile_m=None):
     bm.to_mesh(me); bm.free()
 
 
+def fix_inside_out(bm):
+    """Qapalı hissələrdə (hər kənarı 2 üzlü: qutu, silindr, karniz...) üzlər içəri baxırsa çevirir. Açıq səthlərə (yer, otaq içi,
+    pəncərə dərinliyi) toxunmur. Qaytarır: çevrilən hissə sayı."""
+    bm.faces.ensure_lookup_table()
+    seen, fixed = set(), 0
+    for f0 in bm.faces:
+        if f0 in seen: continue
+        part, stack, closed, vol = [], [f0], True, 0.0
+        seen.add(f0); o = f0.verts[0].co.copy()
+        while stack:
+            f = stack.pop(); part.append(f)
+            vs = [v.co - o for v in f.verts]
+            for i in range(1, len(vs) - 1): vol += vs[0].dot(vs[i].cross(vs[i + 1]))
+            for e in f.edges:
+                if len(e.link_faces) != 2: closed = False
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); stack.append(g)
+        if closed and vol < -1e-7:
+            bmesh.ops.reverse_faces(bm, faces=part); fixed += 1
+    return fixed
+
+
 def new_obj(name, bm, mat_names, collection=None):
+    n = fix_inside_out(bm)
+    if n: print(f"  {name}: {n} hissənin üzü çölə çevrildi")
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new(name, me)

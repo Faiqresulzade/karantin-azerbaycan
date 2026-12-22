@@ -22,19 +22,26 @@ KIT_MATS = ["M_Ashlar", "M_RubbleStone", "M_PlasterOld", "M_TrimStone", "M_Glass
 ASHLAR, RUBBLE_ST, PLASTER, TRIM, GLASS, GLASS_BR, WOOD_P, WOOD_O, IRON, ROOF, RUBBLE = range(11)
 
 
+def _place(bm, verts, M, mat):
+    """Hissəni yerinə qoyur. Wall.M() güzgü matrisidir (X divar boyu, Y çölə, Z yuxarı - sol əlli), belə matris üzləri
+    içəri çevirir: oyunda yaxın üz görünmürdü, işıq bake-də isə divar qapalı qutunun içi kimi tam qara çıxırdı."""
+    bmesh.ops.transform(bm, matrix=M, verts=verts)
+    faces = list({f for v in verts for f in v.link_faces})
+    if M.determinant() < 0:
+        bmesh.ops.reverse_faces(bm, faces=faces)
+    for f in faces:
+        f.material_index = mat
+
+
 def add_box_m(bm, size, M, mat):
     """İstənilən fırlanma ilə qutu: M = dünya matrisi (mərkəz)."""
     r = bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.transform(bm, matrix=M @ Matrix.Diagonal((size[0], size[1], size[2], 1)), verts=r["verts"])
-    for f in {f for v in r["verts"] for f in v.link_faces}:
-        f.material_index = mat
+    _place(bm, r["verts"], M @ Matrix.Diagonal((size[0], size[1], size[2], 1)), mat)
 
 
 def add_cyl_m(bm, r, h, M, seg, mat, r2=None):
     res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)
-    bmesh.ops.transform(bm, matrix=M, verts=res["verts"])
-    for f in {f for v in res["verts"] for f in v.link_faces}:
-        f.material_index = mat
+    _place(bm, res["verts"], M, mat)
 
 
 def face(bm, pts, want, mat):
