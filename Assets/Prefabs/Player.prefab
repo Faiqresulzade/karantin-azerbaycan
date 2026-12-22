@@ -414,6 +414,7 @@ GameObject:
   - component: {fileID: 5229081578196700604}
   - component: {fileID: 8537963614116166166}
   - component: {fileID: 1647965668963978455}
+  - component: {fileID: 1164599083255837813}
   m_Layer: 12
   m_Name: Player
   m_TagString: Untagged
@@ -625,3 +626,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9c4ca4f09ec410d8ed7544d0551cd6c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BakuQuarantine.Player.PlayerVisual
+--- !u!114 &1164599083255837813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7559096183949856041}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7eb136e672de40148bb729073ca73f43, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BakuQuarantine.Player.PlayerGadget
+  ShowTopMostFoldoutHeaderGroup: 1

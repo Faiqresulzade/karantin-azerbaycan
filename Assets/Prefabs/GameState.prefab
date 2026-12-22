@@ -105,6 +105,7 @@ MonoBehaviour:
   PlayerPrefab: {fileID: 7559096183949856041, guid: 8a0971ea8311308b9a9e81c43b4d408f, type: 3}
   ThrowablePrefab: {fileID: 847374213973221306, guid: 66a3659dce862a3a991167c97c183a69, type: 3}
   PickupPrefab: {fileID: 8860872321265824393, guid: 527de736f7168190b9c6694ed8b678a7, type: 3}
+  GadgetPrefab: {fileID: 8451799128981763937, guid: 0c44d73e28bd0494d9774be9b2035253, type: 3}
 --- !u!114 &441814100300881149
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -127,6 +128,10 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
   SealSouls:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+  ChestFill:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
