@@ -70,7 +70,7 @@ u() { echo $(( $1 * H / 1080 )); }                                  # menyu vahi
 launch() {
   local k; for k in 1 2 3; do
     adb shell am start -W -n "$ACT" | grep -E "Status|LaunchState|TotalTime" | tr '\n' ' '; echo
-    sleep 7; alive && return; echo "[$(el) s] proses yoxdur, yenidən açılır"
+    sleep 7; alive && sleep 9; alive && return; echo "[$(el) s] proses yoxdur, yenidən açılır"
   done
 }
 mem() {
