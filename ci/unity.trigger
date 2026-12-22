@@ -1,6 +1,7 @@
-build=1
+build=0
 backend=il2cpp
-bake=1
-shots=1
+bake=0
+shots=0
+video=0
 compile=0
-# 2026-12-06 (f): qan gölməçəsi əvəz şeyderi
+# 2026-12-22 (a): BO2 mexanikaları faza 1-3 - yalnız quraşdırma + tüstü testi (APK sonda)
