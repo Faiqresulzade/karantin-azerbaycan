@@ -192,6 +192,7 @@ namespace BakuQuarantine.EditorTools
             PlayerSettings.companyName = "Karantin Azərbaycan";
             PlayerSettings.productName = "Karantin Azərbaycan";
             PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.SplashScreen.show = false;                   // Unity 6: Personal lisenziyada da söndürmək olur - menyu daha tez açılır
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.stripUnusedMeshComponents = true;     // istifadə olunmayan vertex kanalları (rəng, UV3...) build-dən çıxır
             // performans: GC kadrlara bölünür (bir dəfəlik 20-60 ms ilişmə əvəzinə), Android kadr ritmi (Swappy) sabit,
