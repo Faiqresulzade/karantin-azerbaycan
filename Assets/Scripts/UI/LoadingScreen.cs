@@ -171,7 +171,9 @@ namespace BakuQuarantine.UI
                 if (_op != null && !_sceneLoaded) SetProgress(0.08f + 0.72f * Mathf.Clamp01(_op.progress / 0.9f));
                 // ehtiyat: xəritə açılıb, amma isinmə (ShaderWarmup) heç başlamadısa - 20 s sonra açılsın
                 if (_sceneLoaded && Time.unscaledTime - _loadedAt > 20f) Hide();
-                if (Time.unscaledTime - _since > 90f) Hide();
+                // xəritə hələ yüklənirsə (çox zəif telefon), menyu geri açılmasın; 5 dəqiqə son hədddir
+                bool loading = _op != null && !_op.isDone;
+                if (Time.unscaledTime - _since > (loading ? 300f : 90f)) Hide();
             }
             Paint();
         }
