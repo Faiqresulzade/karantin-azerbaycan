@@ -35,7 +35,7 @@ Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.
 - **Easter egg-in ikinci yolu**: ocaq (İçərişəhər) / paylayıcı lövhə (28 May) → 14 m içində 75 s qal → bütün içkilər və oyun davam edir (evakuasiya əvəzinə). `WorldState.RitualPath` 1 = evakuasiya, 2 = şəhəri qoru.
 - Kiçiklər: qalxanı yerə sancmaq (düyməni saxla), snayperdə nəfəs (4 s sabit), 3 gizli nar → gizli musiqi, "Asan" çətinlik (zombi canı ×0.7, sayı ×0.75, sürət 3 raund gec, oyunçu +50; rekord yazılmır), daimi üstünlüklər 14-dür (Snayper Xalı, Tapançaçı, Usta Dülgər əlavə olundu).
 - **Tək oyun yadda qalır** (`SaveSlot`): hər raundun əvvəlində və çıxanda. Oyun bitəndə silinir.
-- **Co-op**: oyunun ortasında qoşulmaq (növbəti raunda qədər gözləyir), çıxıb qayıtmaq (xal və silah yerində), host çıxanda davam (`HostMigration`), ləqəb, işarə və 7 ifadə, otağa qayıdıb xəritəni dəyişmək. Protokol versiyası `RelayManager.Protocol`: RPC və ya şəbəkə dəyişəni dəyişəndə artır.
+- **Co-op**: oyunun ortasında qoşulmaq (növbəti raunda qədər gözləyir), çıxıb qayıtmaq (xal və silah yerində), host çıxanda davam (`HostMigration`), zəngdən qayıdanın öz otağına qoşulması (`RelayManager.AfterPause`), ləqəb, işarə və 7 ifadə, otağa qayıdıb xəritəni dəyişmək. Protokol versiyası `RelayManager.Protocol`: RPC və ya şəbəkə dəyişəni dəyişəndə artır.
 - **Yeni oyunçu**: `Coach` (17 oyun içi məsləhət), titrəmə, üç dil (`LocTr` - yeni açar oraya da yazılmalıdır, tüstü testi yoxlayır).
 
 ### Xidmətlər (Faig seçdi: video reklam, internet otağı, liderlər cədvəli, statistika, səhv hesabatı)
