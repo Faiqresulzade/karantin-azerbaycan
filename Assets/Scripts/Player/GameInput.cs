@@ -28,7 +28,9 @@ namespace BakuQuarantine.Player
         /// <summary>Birlikdə oyun: baxılan yeri yoldaşlara göstər.</summary>
         public static void PressPing() => _ping = true;
 
-        public static bool UsingTouch => Input.touchSupported && Application.isMobilePlatform;
+        /// <summary>Redaktorda da telefon düymələri qurulsun (mağaza şəkilləri).</summary>
+        public static bool ForceTouch;
+        public static bool UsingTouch => ForceTouch || Input.touchSupported && Application.isMobilePlatform;
         public static bool AutoFire => GameSettings.AutoFire;
         static bool Locked => Cursor.lockState == CursorLockMode.Locked;
 

@@ -1,0 +1,165 @@
+// Karantin Azərbaycan - Google Play ekran şəkilləri: xəritə Play rejimində açılır, oyunçu seçilmiş yerlərə qoyulur, əsl zombilər
+// qarşısına düzülür və oyunçunun öz kamerası böyük ölçüdə çəkilir (Shots/store/*.jpg). Yazı və çərçivə sonra tools/store/shots.py ilə.
+// CI: -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunStoreShots (xvfb, -force-glcore), xəritə: BQ_STORE_MAP=may28
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
+using BakuQuarantine.Networking;
+using BakuQuarantine.Player;
+using BakuQuarantine.World;
+using BakuQuarantine.Zombies;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BakuQuarantine.EditorGame
+{
+    public static partial class SmokeTest
+    {
+        sealed class StoreView
+        {
+            public string Name, Act = "";                     // Act: fire (atəş), boss, box, axe, hud
+            public float Route, Pitch, Near = 3.2f, Far = 13f;
+            public int Weapon, Zombies = 8;
+            public bool Upgraded, Back;
+        }
+
+        static readonly StoreView[] StoreIcheri =
+        {
+            new StoreView { Name = "i1_street", Route = 0.34f, Weapon = Weapons.Xezer, Zombies = 9, Act = "fire" },
+            new StoreView { Name = "i2_tower", Route = 0.80f, Weapon = Weapons.Bayil, Zombies = 9, Act = "fire", Pitch = -6f },
+            new StoreView { Name = "i3_wonder", Route = 0.50f, Weapon = Weapons.Atesgah, Zombies = 8, Act = "fire", Near = 5f },
+            new StoreView { Name = "i4_boss", Route = 0.64f, Weapon = Weapons.Abseron, Upgraded = true, Zombies = 4, Act = "boss", Near = 6f },
+            new StoreView { Name = "i5_box", Weapon = Weapons.Ko9, Upgraded = true, Zombies = 0, Act = "box" },
+            new StoreView { Name = "i6_hud", Route = 0.22f, Weapon = Weapons.Simsek, Zombies = 7, Act = "hud" },
+            new StoreView { Name = "i7_gate", Route = 0.10f, Weapon = Weapons.Ko9, Upgraded = true, Zombies = 8, Act = "fire", Near = 4.5f },
+        };
+
+        static readonly StoreView[] StoreMay28 =
+        {
+            new StoreView { Name = "m1_square", Route = 0.42f, Weapon = Weapons.Xezer, Zombies = 10, Act = "fire" },
+            new StoreView { Name = "m2_chain", Route = 0.52f, Weapon = Weapons.Pantoqraf, Zombies = 9, Act = "fire", Near = 4.5f },
+            new StoreView { Name = "m3_boss", Route = 0.62f, Weapon = Weapons.Bayil, Zombies = 4, Act = "boss", Near = 6f },
+            new StoreView { Name = "m4_hud", Route = 0.30f, Weapon = Weapons.Baki74, Zombies = 7, Act = "hud" },
+        };
+
+        const int StoreW = 2880, StoreH = 1620;
+        static bool _store; static StoreView[] _views; static int _vi; static Canvas[] _hud;
+
+        public static void RunStoreShots()
+        {
+            _batch = true; _quick = false; _store = true; _vi = 0;
+            bool may = System.Environment.GetEnvironmentVariable("BQ_STORE_MAP") == "may28";
+            _views = may ? StoreMay28 : StoreIcheri;
+            Directory.CreateDirectory("Shots/store");
+            ShaderUtil.allowAsyncCompilation = false;
+            GameInput.ForceTouch = true;                                     // HUD telefondakı kimi qurulsun
+            Begin(may ? May28Scene : IcheriScene);
+        }
+
+        static void TickStore(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws)
+        {
+            if (T > 1200) { Finish("ekran şəkilləri: vaxt bitdi"); return; }
+            if (ph == null || gs == null || ws == null || weap == null) return;
+            var cam = ph.GetComponent<MobileFPSController>()?.Cam;
+            if (cam == null) return;
+            if (ph.IsAlive) ph.Hp.Value = ph.MaxHp.Value;
+            double dt = T - _mark;
+            switch (_step)
+            {
+                case 0 when T > 6 && gs.State.Value == GameState.RoundActive:
+                    GameSettings.Hints = false;
+                    QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, true);     // Ultra
+                    ws.DoorMask.Value = ulong.MaxValue; st.Points.Value = 8650;
+                    for (int i = 0; i < ws.GenState.Count; i++) ws.GenState[i] = (byte)GenPhase.On;
+                    _hud = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas).ToArray();
+                    Next(1);
+                    break;
+                case 0 when T > 90: Finish("ekran şəkilləri: oyun başlamadı"); break;
+
+                // hazırlıq: zombilər doğulur, oyunçu yerinə qoyulur
+                case 1:
+                {
+                    if (_vi >= _views.Length) { Finish("ekran şəkilləri hazırdır: " + _views.Length); break; }
+                    var v = _views[_vi];
+                    GameInput.TouchFire = false;
+                    foreach (var z in ZombieAI.Active.ToArray()) if (z != null && !z.IsDead) Combat.DamageZombie(z, 1e8f, ulong.MaxValue, HitZone.Torso, DamageKind.Nuke);
+                    gs.Round.Value = 7 + _vi * 2;
+                    weap.ResetLoadoutRpc(Weapons.StartPistol, true); weap.GrantWeaponRpc(v.Weapon, v.Upgraded); weap.RefillAllRpc();
+                    if (v.Act == "box")
+                    {
+                        var box = MysteryBoxSpot.All.FirstOrDefault(s => s.Location == ws.BoxLocation.Value) ?? MysteryBoxSpot.All[0];
+                        TeleportLocal(ph, box.transform.position + box.transform.forward * 2.3f + Vector3.up * 0.1f);
+                        FaceDir(ph, -box.transform.forward); st.Points.Value = 8650;
+                        gs.HandleInteract(ph.OwnerClientId, box.Id);
+                    }
+                    else
+                    {
+                        StandOnRoute(ph, v.Route);
+                        if (v.Zombies > 0) gs.Spawner.StartRound(24, v.Zombies + 6, false);
+                        if (v.Act == "boss") gs.Spawner.SpawnBoss(9);
+                    }
+                    Next(2);
+                    break;
+                }
+                case 2 when ZombieAI.Active.Count(z => z != null && !z.IsDead && !z.IsBoss) >= _views[_vi].Zombies && dt > (_views[_vi].Act == "box" ? 4.6 : 3.0) || dt > 40:
+                {
+                    // zombilər qarşıda pilləli düzülür: yaxında 2-3, arxada qalanı; marşrutun istiqamətinə baxırlar
+                    var v = _views[_vi]; int n = 0;
+                    var fwd = ph.transform.forward; fwd.y = 0; fwd.Normalize(); var side = new Vector3(fwd.z, 0, -fwd.x);
+                    var live = ZombieAI.Active.Where(z => z != null && !z.IsDead && !z.IsBoss).Take(v.Zombies).ToList();
+                    float[] lanes = { -0.9f, 1.3f, 0.2f, -2.2f, 2.6f, -1.2f, 1.0f, -3.0f, 3.2f, 0f };
+                    foreach (var z in live)
+                    {
+                        float k = live.Count > 1 ? n / (float)(live.Count - 1) : 0f, d = Mathf.Lerp(v.Near, v.Far, k * k * 0.5f + k * 0.5f);
+                        var p = ph.transform.position + fwd * d + side * (lanes[n % lanes.Length] * (0.6f + d * 0.09f));
+                        if (NavMesh.SamplePosition(p, out var h, 2.5f, NavMesh.AllAreas)) z.ServerRelocate(h.position, null);
+                        n++;
+                    }
+                    var boss = ZombieAI.Active.FirstOrDefault(z => z != null && z.IsBoss && !z.IsDead);
+                    if (boss != null && NavMesh.SamplePosition(ph.transform.position + fwd * 6.5f, out var bh, 3f, NavMesh.AllAreas)) boss.ServerRelocate(bh.position, null);
+                    Debug.Log($"[BQ-SHOT] {v.Name}: zombi {live.Count}, boss {(boss != null ? "var" : "yox")}");
+                    Next(3);
+                    break;
+                }
+                case 3:
+                {
+                    var v = _views[_vi];
+                    var ctl = ph.GetComponent<MobileFPSController>();
+                    typeof(MobileFPSController).GetField("_pitch", Priv)?.SetValue(ctl, v.Pitch);
+                    if (v.Act == "fire" || v.Act == "boss") GameInput.TouchFire = dt > 0.45;
+                    if (dt < 0.62) break;
+                    string path = $"Shots/store/{v.Name}.jpg";
+                    try { StoreGrab(cam, path, v.Act == "hud"); Debug.Log("[BQ-SHOT] " + path); }
+                    catch (System.Exception e) { Debug.Log("[BQ-SHOT] çəkilmədi: " + e.Message); }
+                    // eyni səhnədən ikinci kadr: atəş və hərəkət başqa anda
+                    if (_sub++ < 2 && v.Act != "box") { _mark = T - 0.35; File.Copy(path, $"Shots/store/{v.Name}_{_sub}.jpg", true); break; }
+                    GameInput.TouchFire = false; _vi++;
+                    Next(1);
+                    break;
+                }
+            }
+        }
+
+        static void StoreGrab(Camera cam, string path, bool hud)
+        {
+            var rt = new RenderTexture(StoreW, StoreH, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            var on = new List<Canvas>();
+            float aspect = cam.aspect; cam.targetTexture = rt; cam.aspect = StoreW / (float)StoreH;
+            if (hud)
+                foreach (var c in _hud)
+                    if (c && c.enabled && (c.name == "HUD" || c.name == "TouchControls")) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = cam.nearClipPlane + 0.01f; on.Add(c); }
+            Canvas.ForceUpdateCanvases();
+            cam.Render(); cam.Render();
+            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var tex = new Texture2D(StoreW, StoreH, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, StoreW, StoreH), 0, 0); tex.Apply();
+            RenderTexture.active = prev; cam.targetTexture = null; cam.aspect = aspect;
+            foreach (var c in on) c.renderMode = RenderMode.ScreenSpaceOverlay;
+            File.WriteAllBytes(path, tex.EncodeToJPG(93));
+            Object.DestroyImmediate(tex); rt.Release(); Object.DestroyImmediate(rt);
+        }
+    }
+}

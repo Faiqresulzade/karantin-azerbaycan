@@ -206,6 +206,7 @@ namespace BakuQuarantine.EditorGame
             var nm = NetworkManager.Singleton;
             var weap = ph != null ? ph.GetComponent<WeaponSystem>() : null;
 
+            if (_store) { TickStore(ph, st, weap, gs, ws); return; }
             if (_step >= 60 && _step < 99 || _step >= 200) { TickBo2(ph, st, weap, gs, ws, nm); return; }
             switch (_step)
             {

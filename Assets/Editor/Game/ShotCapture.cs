@@ -81,7 +81,13 @@ namespace BakuQuarantine.EditorGame
                 cam.transform.SetPositionAndRotation(vw.pos, Quaternion.LookRotation(vw.look - vw.pos));
                 cam.aspect = KW / (float)KH;
                 string path = $"{KeyArtDir}/{mapKey}_{vw.kind}";
+                // kameranın dibindəki xırda əşya və taxtalı pəncərə mənzərəni bağlayır: yalnız bu kadr üçün gizlədilir
+                var near = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(r => r.enabled &&
+                    (r.gameObject.layer == Layers.Props || r.gameObject.layer == Layers.Barricade || r.gameObject.layer == Layers.Interactable || r.gameObject.layer == Layers.Decor) &&
+                    r.bounds.size.magnitude < 8f && Vector3.Distance(r.bounds.ClosestPoint(vw.pos), vw.pos) < 11f).ToList();
+                foreach (var r in near) r.enabled = false;
                 RenderTo(cam, KW, KH, path + ".jpg", 92);
+                foreach (var r in near) if (r) r.enabled = true;
                 File.WriteAllText(path + ".json", LampJson(cam));
                 File.Copy(path + ".jpg", $"Shots/ka_{mapKey}_{vw.kind}.jpg", true);
                 Debug.Log($"[BQ-SHOT] KeyArt {path}.jpg ({vw.pos.x:0},{vw.pos.z:0} -> {vw.look.x:0},{vw.look.y:0},{vw.look.z:0})");
