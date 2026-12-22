@@ -94,7 +94,9 @@ namespace BakuQuarantine.EditorTools
                 locationPathName = apk,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.None,
+                // LZ4: Android-də teksturalar və mesh-lər yalnız belə hissə-hissə (async upload) yüklənir. Standart ZIP-də hamısı əvvəl yaddaşa
+                // açılırdı: xəritə yüklənəndə ~200 MB artıq yer tuturdu və geri qaytarılmırdı (emulator ölçüsü, 2026-12-22)
+                options = BuildOptions.CompressWithLz4HC,
             };
             ShaderStripper.NoInstancing();
             var report = BuildPipeline.BuildPlayer(opts);
