@@ -25,9 +25,9 @@ MonoBehaviour:
     probeSamplingDebugTexture: {fileID: 0}
     probeVolumeBlendStatesCS: {fileID: 0}
   m_RendererFeatures:
-  - {fileID: 2624439273532099555}
-  - {fileID: 3694774552572606897}
-  m_RendererFeatureMap: e30b77499de16b24b1393e3be1794633
+  - {fileID: 2916705404036749927}
+  - {fileID: 4530455621457446231}
+  m_RendererFeatureMap: 679a12921c387a285785a4636269df3e
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -55,7 +55,7 @@ MonoBehaviour:
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 1
---- !u!114 &2624439273532099555
+--- !u!114 &2916705404036749927
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -81,7 +81,7 @@ MonoBehaviour:
     BlurQuality: 1
     Falloff: 100
     SampleCount: -1
---- !u!114 &3694774552572606897
+--- !u!114 &4530455621457446231
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
