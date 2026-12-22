@@ -182,7 +182,7 @@ namespace BakuQuarantine.Networking
             if (s == null) return;
             LastSnapshot = s;
             if (SoloRun) { if (disk) SaveSlot.Write(s); }
-            else if (NetworkManager.ConnectedClientsIds.Count > 1) SnapshotRpc(s.ToBytes(), PeerTable());
+            else if (NetworkManager.ConnectedClientsIds.Count > 1) SnapshotRpc(s.ToBytes(), LastPeers = PeerTable());
         }
 
         void TickCheckpoint()
@@ -197,6 +197,9 @@ namespace BakuQuarantine.Networking
         int _checkRound = -1;
 
         void OnApplicationPause(bool paused) { if (paused && IsSpawned && IsServer && SoloRun) Checkpoint(true); }
+
+        /// <summary>Son göndərilmiş oyunçu siyahısı (host arxa fondan qayıdanda kimə qoşulacağını bilsin).</summary>
+        public string LastPeers { get; private set; } = "";
 
         /// <summary>clientId|kod|ünvan siyahısı: host itəndə kimin yeni host olacağını hamı eyni cür hesablasın.</summary>
         string PeerTable()

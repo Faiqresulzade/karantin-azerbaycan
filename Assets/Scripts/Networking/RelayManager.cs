@@ -67,6 +67,9 @@ namespace BakuQuarantine.Networking
                 if (Peers.Count >= MaxPlayers) { r.Approved = false; r.Reason = "net_full"; return; }
             }
             string pid = p.Length > 1 && p[1].Length > 0 ? p[1] : "p" + q.ClientNetworkId;
+            // telefonu arxa fonda qalan oyunçu qayıdanda köhnə bağlantısı hələ açıq ola bilər: köhnəni bağla ki, yerinə özü otursun
+            var stale = Peers.Values.FirstOrDefault(x => x.Id == pid && x.Client != NetworkManager.ServerClientId && x.Client != q.ClientNetworkId);
+            if (stale != null) { Peers.Remove(stale.Client); nm.DisconnectClient(stale.Client); }
             while (Peers.Values.Any(x => x.Id == pid)) pid += "+";
             Peers[q.ClientNetworkId] = new Peer { Client = q.ClientNetworkId, Id = pid, Name = p.Length > 2 ? PlayerIdentity.Clean(p[2]) : "" };
             r.Approved = true;
@@ -183,6 +186,30 @@ namespace BakuQuarantine.Networking
 
         static bool IsMapScene => SceneManager.GetActiveScene().name != MenuScene;
         bool _leaving;
+        /// <summary>Qoşulduğumuz hostun ünvanı (Wi-Fi otağı): əlaqə bizim tərəfdən kəsilibsə, əvvəlcə ora qayıdılır.</summary>
+        public string HostAddress { get; private set; } = "";
+
+        // ============================================================ hostun telefonu arxa fonda qalıb (zəng, başqa tətbiq)
+        DateTime _pausedAt;
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) { _pausedAt = DateTime.UtcNow; return; }
+            if (_pausedAt != default) AfterPause((float)(DateTime.UtcNow - _pausedAt).TotalSeconds);
+            _pausedAt = default;
+        }
+
+        /// <summary>Host 15 saniyədən çox yox olubsa, dostlar artıq başqa telefonda davam edir - qayıdan host onlara client kimi qoşulur.</summary>
+        public async void AfterPause(float seconds)
+        {
+            var nm = NetworkManager.Singleton; var gs = GameStateManager.Instance;
+            if (seconds < 8f || IsSolo || ViaRelay || nm == null || !nm.IsServer || !IsMapScene || gs == null || !gs.IsSpawned || HostMigration.Running) return;
+            string seats = gs.LastPeers; var snap = gs.LastSnapshot;
+            if (string.IsNullOrEmpty(seats) || snap == null || gs.State.Value == Core.GameState.MatchEnded) return;
+            float until = Time.realtimeSinceStartup + 5f;                 // nəqliyyat qatı köhnə bağlantıların vaxtının keçdiyini görsün
+            while (this != null && nm.IsServer && nm.ConnectedClientsIds.Count > 1 && Time.realtimeSinceStartup < until) await Task.Yield();
+            if (this == null || !nm.IsServer || nm.ConnectedClientsIds.Count > 1 || _leaving || !IsMapScene) return;      // hamı yerindədir
+            HostMigration.HostBack(this, snap, seats);
+        }
 
         /// <summary>Bağlantı bərpa olunmadı: menyuya qayıt.</summary>
         public void GiveUp()
@@ -221,7 +248,7 @@ namespace BakuQuarantine.Networking
             else LoadMap();
         }
 
-        public Task<bool> JoinSeat(string address) => string.IsNullOrEmpty(address) ? Task.FromResult(false) : JoinLan(address, 5f, true);
+        public Task<bool> JoinSeat(string address, float timeout = 5f) => string.IsNullOrEmpty(address) ? Task.FromResult(false) : JoinLan(address, timeout, true);
 
         /// <summary>Host: hamı ilə birlikdə otağa (menyuya) qayıt - bağlantı və kod qalır, xəritəni dəyişmək olar.</summary>
         public void ReturnToRoom()
@@ -251,6 +278,8 @@ namespace BakuQuarantine.Networking
 
         // ============================================================ Eyni Wi-Fi (lokal şəbəkə)
         public const ushort LanPort = 7777;
+        /// <summary>Test üçün: bir kompüterdəki proseslər ayrı ünvanlarda (127.0.0.x) dinləsin.</summary>
+        public static string ListenAddress = "0.0.0.0";
         const string Abc = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";      // qarışdırılan hərflər (I, L, O, U) yoxdur
 
         /// <summary>Lokal IPv4 -> kod: 192.168.x.y üçün "W" + 4 simvol, digər ünvanlar üçün "X" + 7.</summary>
@@ -320,7 +349,7 @@ namespace BakuQuarantine.Networking
             var nm = NetworkManager.Singleton;
             if (nm.IsListening) return false;
             IsSolo = false;
-            nm.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", LanPort, "0.0.0.0");
+            nm.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", LanPort, ListenAddress);
             PrepareNet(true);
             bool ok = nm.StartHost();
             JoinCode = ok ? LanCode(ip) : "";
@@ -342,7 +371,7 @@ namespace BakuQuarantine.Networking
             bool In() => nm.IsConnectedClient || (nm.IsListening && nm.LocalClientId != NetworkManager.ServerClientId);
             while (ok && this != null && !In() && nm.IsListening && Time.realtimeSinceStartup < until) await Task.Yield();
             ok = ok && this != null && In();
-            if (ok) JoinCode = LanCode(address);
+            if (ok) { JoinCode = LanCode(address); HostAddress = address; }
             else
             {
                 string why = nm != null ? nm.DisconnectReason : "";
@@ -420,7 +449,7 @@ namespace BakuQuarantine.Networking
 
         public async void ReturnToMenu()
         {
-            _leaving = true; HostMigration.Abort();
+            _leaving = true; HostAddress = ""; HostMigration.Abort();
 #if BQ_ONLINE
             try { if (_session != null) await _session.LeaveAsync(); } catch { }
             _session = null;

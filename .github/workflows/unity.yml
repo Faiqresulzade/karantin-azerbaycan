@@ -278,11 +278,11 @@ jobs:
               rm -f $P/Library/ArtifactDB-lock $P/Library/SourceAssetDB-lock
             done
             df -h / | tail -1; free -g | head -2
-            ( timeout 22m unity-editor -batchmode -nographics -projectPath /project/.p2 -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunB -logFile /project/ci-logs/2j_trio_B.log; echo "B kod: $?" ) & P1=$!
+            ( timeout 24m unity-editor -batchmode -nographics -projectPath /project/.p2 -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunB -logFile /project/ci-logs/2j_trio_B.log; echo "B kod: $?" ) & P1=$!
             sleep 5
-            ( timeout 22m unity-editor -batchmode -nographics -projectPath /project/.p3 -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunC -logFile /project/ci-logs/2j_trio_C.log; echo "C kod: $?" ) & P2=$!
+            ( timeout 24m unity-editor -batchmode -nographics -projectPath /project/.p3 -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunC -logFile /project/ci-logs/2j_trio_C.log; echo "C kod: $?" ) & P2=$!
             sleep 5
-            timeout 22m $U -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunA -logFile /project/ci-logs/2j_trio_A.log; echo "A kod: $?"
+            timeout 24m $U -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunA -logFile /project/ci-logs/2j_trio_A.log; echo "A kod: $?"
             wait $P1 $P2
             grep -hE "\[BQ-COOP3\]" /project/ci-logs/2j_trio_*.log | tail -70
             rm -rf /project/.p2 /project/.p3

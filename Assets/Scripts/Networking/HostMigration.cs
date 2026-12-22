@@ -1,5 +1,6 @@
 // Karantin Azərbaycan - host çıxanda (və ya telefonu sönəndə) oyunun davamı (BO2 "host migration"). Hər oyunçuda matçın son surəti
-// və qalanların siyahısı var (GameStateManager.SnapshotRpc). Host itəndə hamı eyni sıra ilə baxır: ən əvvəl qoşulan yeni host olur
+// və qalanların siyahısı var (GameStateManager.SnapshotRpc). Əlaqə kəsiləndə əvvəlcə köhnə host yoxlanır (bəlkə bizim telefon arxa
+// fonda qalmışdı), cavab vermirsə hamı eyni sıra ilə baxır: ən əvvəl qoşulan yeni host olur
 // və matçı surətdən açır, qalanlar onun ünvanına qoşulur; o da cavab verməsə, növbəti. Raund əvvəldən başlayır.
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -23,11 +24,18 @@ namespace BakuQuarantine.Networking
         public static void Remember(byte[] data, string peers)
         {
             _data = data; _at = Time.realtimeSinceStartup;
-            _seats.Clear();
+            _seats.Clear(); _seats.AddRange(Parse(peers));
+        }
+
+        /// <summary>Test üçün: oyunçu kodu -> ünvan (bir kompüterdə hamının ünvanı eyni görünür).</summary>
+        public static System.Func<string, string> TestAddress;
+
+        static IEnumerable<Seat> Parse(string peers)
+        {
             foreach (var row in (peers ?? "").Split(';'))
             {
                 var c = row.Split('|');
-                if (c.Length == 3 && ulong.TryParse(c[0], out var id)) _seats.Add(new Seat { Client = id, Id = c[1], Address = c[2] });
+                if (c.Length == 3 && ulong.TryParse(c[0], out var id)) yield return new Seat { Client = id, Id = c[1], Address = TestAddress != null ? TestAddress(c[1]) : c[2] };
             }
         }
 
@@ -43,11 +51,13 @@ namespace BakuQuarantine.Networking
         /// <summary>Host itdi: matçı davam etdir. True - öhdəsinə götürdü (menyuya qayıtmaq lazım deyil).</summary>
         public static bool TryStart()
         {
-            if (Running || !Ready) return false;
-            var snap = MatchSnapshot.From(_data);
             var rm = RelayManager.Instance;
-            if (snap == null || rm == null || _seats.FindIndex(s => s.Id == PlayerIdentity.Id) < 0) return false;
-            if (rm.ViaRelay) { WaitForRoom(rm, snap); return true; }
+            if (Running || rm == null) return false;
+            var snap = Ready ? MatchSnapshot.From(_data) : null;
+            bool seated = snap != null && _seats.FindIndex(s => s.Id == PlayerIdentity.Id) >= 0;
+            if (rm.ViaRelay) { if (seated) WaitForRoom(rm, snap); return seated; }
+            if (!seated && string.IsNullOrEmpty(rm.HostAddress)) return false;
+            if (!seated) snap = null;
             Run(rm, snap, new List<Seat>(_seats));
             return true;
         }
@@ -58,12 +68,14 @@ namespace BakuQuarantine.Networking
             Forget();
             try
             {
-                Debug.Log($"[BQ-Net] Host itdi: raund {snap.Round}, qalan {seats.Count} oyunçu, davam edilir");
-                var map = Maps.ByKey(snap.Map);
+                Debug.Log($"[BQ-Net] Hostla əlaqə kəsildi: raund {(snap != null ? snap.Round : 0)}, qalan {seats.Count} oyunçu");
+                var map = snap != null ? Maps.ByKey(snap.Map) : Maps.Current;
                 RelayManager.SelectedMap = map.Id;
                 LoadingScreen.Show(map, Loc.Get("net_migrating"));
                 if (!await rm.StopNet()) { rm.GiveUp(); return; }
-                for (int i = 0; i < seats.Count; i++)
+                // bəlkə host oynayır, sadəcə bu telefon arxa fonda qalıb (zəng): əvvəlcə ona qayıtmağa çalış
+                if (await rm.JoinSeat(rm.HostAddress, 3.5f)) { Debug.Log("[BQ-Net] Eyni hosta qayıdıldı"); await Reveal(); return; }
+                for (int i = 0; snap != null && i < seats.Count; i++)
                 {
                     if (seats[i].Id == PlayerIdentity.Id)
                     {
@@ -80,6 +92,28 @@ namespace BakuQuarantine.Networking
                     }
                 }
                 rm.GiveUp();
+            }
+            catch (System.Exception e) { Debug.LogException(e); rm.GiveUp(); }
+            finally { Running = false; }
+        }
+
+        /// <summary>Host arxa fondan qayıtdı, dostları isə başqa telefonda davam edir: onlara qoşul, alınmasa matçı öz telefonunda davam etdir.</summary>
+        public static async void HostBack(RelayManager rm, MatchSnapshot snap, string peers)
+        {
+            Running = true;
+            Forget();
+            try
+            {
+                var seats = new List<Seat>(Parse(peers));
+                Debug.Log($"[BQ-Net] Host qayıtdı: {seats.Count} oyunçu başqa telefonda axtarılır");
+                var map = Maps.ByKey(snap.Map);
+                RelayManager.SelectedMap = map.Id;
+                LoadingScreen.Show(map, Loc.Get("net_migrating"));
+                if (!await rm.StopNet()) { rm.GiveUp(); return; }
+                for (int k = 0; k < 2; k++)
+                    foreach (var s in seats)
+                        if (await rm.JoinSeat(s.Address, 4f)) { await Reveal(); return; }
+                if (rm.HostResumed(snap, 1)) await Reveal(); else rm.GiveUp();
             }
             catch (System.Exception e) { Debug.LogException(e); rm.GiveUp(); }
             finally { Running = false; }

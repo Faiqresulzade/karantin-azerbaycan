@@ -1,6 +1,7 @@
 // Karantin Azərbaycan - üç oyunçulu avtomatik yoxlama: üç ayrı Unity prosesi (A host, B və C client) 127.0.0.1 üzərindən.
 // Ssenari: birlikdə başlayırlar -> A çıxır, B yeni host olur, C ona qoşulur -> A client kimi qayıdır (xalı yerindədir) ->
-// B də çıxır, C host olur, A ona qoşulur. CI: -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunA / RunB / RunC (coop=2)
+// B də çıxır, C host olur, A ona qoşulur -> A-nın telefonu 20 s "zəngdə" qalır və eyni hosta qayıdır -> C zəngdə qalır, A host olur,
+// C client kimi qayıdır. Zəng: əsas axın dondurulur, qarşı tərəf 15 saniyədən sonra bağlantını kəsir. CI: -executeMethod BakuQuarantine.EditorGame.CoopTrio.RunA / RunB / RunC (coop=2)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,10 +41,21 @@ namespace BakuQuarantine.EditorGame
             Application.runInBackground = true;
             Application.logMessageReceived += OnLog;
             PlayerIdentity.Override(new string(char.ToLower(role), 32), Nick);       // üç proses eyni PlayerPrefs-i görür
+            RelayManager.ListenAddress = Addr(char.ToLower(role)); HostMigration.TestAddress = pid => Addr(pid[0]);
             _t0 = EditorApplication.timeSinceStartup; _step = 0;
             EditorApplication.update += Tick;
             EditorApplication.isPlaying = true;
             Debug.Log(Tag + "başladı");
+        }
+
+        static string Addr(char r) => r == 'a' ? "127.0.0.1" : r == 'b' ? "127.0.0.2" : "127.0.0.3";
+
+        /// <summary>Telefon arxa fondadır: əsas axın 20 saniyə dayanır, sonra Unity-nin OnApplicationPause(false) çağırışı təqlid olunur.</summary>
+        static void PhoneCall()
+        {
+            Debug.Log($"{Tag}zəng: 20 s donur ({(Server ? "host" : "client")})");
+            System.Threading.Thread.Sleep(20000);
+            RelayManager.Instance.AfterPause(20f);
         }
 
         static void OnLog(string msg, string stack, LogType type)
@@ -86,7 +98,7 @@ namespace BakuQuarantine.EditorGame
         static void Tick()
         {
             if (!EditorApplication.isPlaying) { if (T > 60) Finish("Play rejimi dayandı"); return; }
-            if (T > 1000) { Check(false, $"vaxt bitdi (addım {_step}, {Who})"); Finish("vaxt"); return; }
+            if (T > 1150) { Check(false, $"vaxt bitdi (addım {_step}, {Who})"); Finish("vaxt"); return; }
             try
             {
                 if (Server && Gs != null && Gs.IsSpawned) foreach (var p in PlayerHealth.All) if (p != null && p.IsAlive) { p.ServerHide(5); p.Hp.Value = p.MaxHp.Value; }
@@ -137,18 +149,27 @@ namespace BakuQuarantine.EditorGame
                 case 3 when dt > 26 && SnapshotFull:
                     Check(true, $"Surət hamıya getdi: {Who}"); RelayManager.Instance.ReturnToMenu(); Next(4); break;
                 case 3 when dt > 70: Check(false, "Üç nəfərlik surət yaranmadı"); Finish("surət"); break;
-                case 4 when dt > 25 && LobbyUI.Instance != null && !Nm.IsListening: _ = RelayManager.Ensure().JoinLan("127.0.0.1", 15f); Next(5); break;
+                case 4 when dt > 25 && LobbyUI.Instance != null && !Nm.IsListening: _ = RelayManager.Ensure().JoinLan(Addr('b'), 15f); Next(5); break;
                 case 4 when dt > 60: Check(false, "A menyuya qayıtmadı"); Finish("menyu"); break;
                 case 5 when Gs != null && Me != null && Me.IsSpawned && PlayerStats.All.Count == 3 && dt > 4:
                     Check(!Server && Paid("Ayan"), $"Köhnə host client kimi qayıtdı, xalı yerindədir ({Who})"); Next(6); break;
-                case 5 when dt > 20 && _sub < 4 && !Nm.IsListening: _sub++; _mark = T; _ = RelayManager.Ensure().JoinLan("127.0.0.1", 15f); break;
+                case 5 when dt > 20 && _sub < 4 && !Nm.IsListening: _sub++; _mark = T; _ = RelayManager.Ensure().JoinLan(Addr('b'), 15f); break;
                 case 5 when dt > 100: Check(false, $"Köhnə host qayıda bilmədi ({Who})"); Finish("qayıtmadı"); break;
                 case 6 when Me != null && Me.IsAlive && dt > 2: Check(true, "Növbəti raundda oyuna girdi"); Next(7); break;
                 case 6 when dt > 120: Check(false, "A oyuna girmədi"); Next(7); break;
                 // B çıxır: C host olur
                 case 7 when Of("Babək") == null && Gs != null && Me != null && Me.IsSpawned && Of("Ceyhun") != null && !HostMigration.Running && dt > 5:
-                    Check(!Server && Paid("Ayan"), $"İkinci host dəyişməsi: C-yə qoşuldu ({Who})"); Finish("tamam"); break;
+                    Check(!Server && Paid("Ayan"), $"İkinci host dəyişməsi: C-yə qoşuldu ({Who})"); Next(8); break;
                 case 7 when dt > 160: Check(false, $"C-yə qoşulmadı ({Who})"); Finish("ikinci dəyişmə"); break;
+                case 8 when dt > 12: PhoneCall(); Next(9); break;
+                case 9 when dt > 3 && !HostMigration.Running && Me != null && Me.IsSpawned && Of("Ceyhun") != null:
+                    Check(!Server && Paid("Ayan"), $"A zəngdən sonra eyni hosta qayıtdı ({Who})"); Next(10); break;
+                case 9 when dt > 60: Check(false, $"A zəngdən sonra qayıtmadı (host {Server}, {Who})"); Finish("zəng"); break;
+                case 10 when Server && Gs != null && Gs.IsSpawned && Me != null: Check(Gs.ResumedMatch.Value, "C zəngdədir: A host oldu, oyun davam edir"); Next(11); break;
+                case 10 when dt > 130: Check(false, "A host olmadı"); Finish("host zəngi"); break;
+                case 11 when Of("Ceyhun") != null && dt > 3: Check(Paid("Ceyhun"), $"C zəngdən sonra client kimi qayıtdı ({Who})"); Next(12); break;
+                case 11 when dt > 80: Check(false, $"C qayıtmadı ({Who})"); Finish("host zəngi"); break;
+                case 12 when dt > 8: Finish("tamam"); break;
             }
         }
 
@@ -195,8 +216,18 @@ namespace BakuQuarantine.EditorGame
                 case 5 when dt > 220: Check(false, "C host olmadı"); Finish("ikinci dəyişmə"); break;
                 case 6 when Of("Ayan") != null && Of("Babək") == null && dt > 3: Check(Paid("Ayan") && Paid("Ceyhun"), $"A qoşuldu, xallar yerindədir ({Who})"); Next(7); break;
                 case 6 when dt > 60: Check(false, $"A qoşulmadı ({Who})"); Finish("A yoxdur"); break;
-                case 7 when Gs.State.Value == GameState.RoundActive && ZombieAI.Active.Any(z => z != null && !z.IsDead) && dt > 8: Check(true, $"Raund {Gs.Round.Value} davam edir"); Finish("tamam"); break;
+                case 7 when Gs.State.Value == GameState.RoundActive && ZombieAI.Active.Any(z => z != null && !z.IsDead) && dt > 8: Check(true, $"Raund {Gs.Round.Value} davam edir"); Next(8); break;
                 case 7 when dt > 60: Check(false, $"Raund başlamadı ({Gs.State.Value})"); Finish("raund"); break;
+                // A zəngdədir: düşür və eyni otağa qayıdır; sonra zəng C-yə gəlir (host)
+                case 8:
+                    if (_sub == 0 && Of("Ayan") == null) _sub = 1;
+                    if (_sub == 1 && Of("Ayan") != null) { _sub = 2; _mark = T; Check(Paid("Ayan"), $"Zəngdən qayıdan A-nın xalı yerindədir ({Who})"); }
+                    if (_sub == 2 && dt > 28) { PhoneCall(); Next(9); }
+                    else if (_sub < 2 && dt > 120) { Check(false, $"A zəngdən qayıtmadı ({Who})"); Finish("zəng"); }
+                    break;
+                case 9 when dt > 4 && !HostMigration.Running && Me != null && Me.IsSpawned && Of("Ayan") != null:
+                    Check(!Server && Paid("Ceyhun"), $"C zəngdən sonra yeni hosta client kimi qoşuldu ({Who})"); Finish("tamam"); break;
+                case 9 when dt > 90: Check(false, $"C zəngdən sonra qoşulmadı (host {Server}, {Who})"); Finish("host zəngi"); break;
             }
         }
     }
