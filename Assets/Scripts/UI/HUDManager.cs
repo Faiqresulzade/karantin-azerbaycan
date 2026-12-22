@@ -550,6 +550,7 @@ namespace BakuQuarantine.UI
             if (PerfGovernor.CpuMs > 0f || PerfGovernor.GpuMs > 0f) sb.Append(" ms");
             sb.Append("  ").Append(QualitySettings.names[PerfTiers.Level]).Append(QualityAutoSelector.IsAuto ? "*" : "")
               .Append(' ').Append(Mathf.RoundToInt(QualityAutoSelector.RenderScale * Mathf.Min(Screen.width, Screen.height))).Append('p');
+            if (PerfGovernor.MemoryMb > 0) sb.Append("  RAM ").Append(PerfGovernor.MemoryMb);
             if (LightBudget.Count > 0) sb.Append("  işıq ").Append(LightBudget.Lit).Append('/').Append(LightBudget.Count);
             return sb.ToString();
         }

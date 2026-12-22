@@ -14,6 +14,7 @@
 - `store=1` Google Play kadrları (`Shots/store`, `shots` budağında `store/`), yazılı variant: `tools/store/shots.py`.
 - `services_test=1` Google-un sınaq ID-ləri ilə Gradle yoxlaması, `online_check=1` + `compile=1` internet otağı kodunun kompilyasiyası.
 - Müddət: yalnız test ~25-30 dəq, bake ilə +15 dəq, IL2CPP yığımı +25-35 dəq.
+- **Emulator** (`ci/emulator.trigger` → `.github/workflows/emulator.yml`, ~8 dəq): private reponun `apk` budağındakı APK-nı Android emulatorunda açır, menyudan oyuna keçir, arxa fona atıb qaytarır, saxlanmış oyundan davam edir; kadrlar, log və yaddaş bölgüsü `emu` budağında. FPS ~1-dir (proqram renderi), sürət göstəricisi deyil. `gpu=swangle` istifadə et: köhnə `swiftshader` 261 uniform limitinə görə səhv şəkil verir. APK surəti yalnız orada dəyişdirilir (`tools/ci/emu_patch.py`).
 
 ## Yığım və buraxılış
 - APK sabit sınaq açarı ilə imzalanır (private repo `ci/debug.keystore`): yeni APK köhnənin üstünə qurulur. Versiya nömrəsi = workflow-un `run_number`-i.

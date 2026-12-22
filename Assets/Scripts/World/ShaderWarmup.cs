@@ -98,7 +98,7 @@ namespace BakuQuarantine.World
             Busy = false;
             if (_cover != null) Destroy(_cover.gameObject);
             LoadingScreen.Hide();
-            Debug.Log($"[BQ] Şeyder isinməsi bitdi: {(Time.realtimeSinceStartup - _started) * 1000f:0} ms");
+            Debug.Log($"[BQ] Şeyder isinməsi bitdi: {(Time.realtimeSinceStartup - _started) * 1000f:0} ms; yaddaş: {PerfGovernor.MemoryReport}");
             enabled = false;
         }
     }

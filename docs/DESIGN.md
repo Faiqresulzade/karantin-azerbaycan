@@ -48,7 +48,8 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 
 ## Qrafika və performans
 - Hər cihaz öz səviyyəsində işləyir: güclü telefonda Ultra və 60 FPS, zəif telefonda Low/Medium və 30 FPS. Bunun üçün mövcud URP Low/Medium/High/Ultra səviyyələri və `QualityAutoSelector` istifadə olunur.
-- Test telefonu köhnə və zəif cihazdır. Low/Medium səviyyələri onda yoxlanır.
+- Test telefonu köhnə və zəif cihazdır (4 GB RAM, Mali-G52). Low səviyyəsi onda yoxlanır.
+- Yaddaş (2026-12-22): Lit şeyderi 11 520 variantla yığılırdı və telefonda 474 MB yer tuturdu. `ShaderStripper` yalnız dörd səviyyənin işlətdiyi 240 variantı saxlayır. Yeni işıq növü, kölgə rejimi və ya səviyyə əlavə olunanda `ShaderStripper.Drop` da yenilənməlidir. FPS panelində tətbiqin yaddaşı ("RAM") görünür.
 - Qayda: sabit kadr tezliyi gözəllikdən önəmlidir ("donma" ən pis təcrübədir). Səviyyə GPU modelinə görə seçilir, oyun zamanı `PerfGovernor` əvvəlcə 3D render çözünürlüyünü endirir, sonra səviyyəni; UI həmişə tam çözünürlükdədir.
 - Mobil render qaydaları: Forward (Forward+ yox), eyni anda az realtime işıq (`LightBudget`), nöqtə işıqlarına kölgə yox (Ultra-da 1), kölgəni sadə mesh salır (`_ShadowProxy`), LOD keçid animasiyası yox, dərinlik teksturası/SSAO/MSAA yalnız güclü səviyyələrdə, uzaq müstəvi duman həddində.
 - Kod qaydaları: `Update`-də sətir yaratma, LINQ, `GetComponent`, `new GameObject`/`Instantiate` yoxdur - dəyər dəyişəndə yaz, keşlə, hovuzdan götür. Yeni effekt/material əlavə olunanda `ShaderWarmup`-a görünməsi təmin edilsin.

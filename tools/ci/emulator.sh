@@ -9,6 +9,7 @@ API=$(get api); API=${API:-34}; W=$(get w); W=${W:-1600}; H=$(get h); H=${H:-720
 TAG=$(get image); TAG=${TAG:-google_apis}
 GPU=$(get gpu); GPU=${GPU:-swiftshader_indirect}
 RAM=$(get ram); RAM=${RAM:-6144}
+MAP=$(get map); RESUME=$(get resume)                                # map=may28: ikinci xəritə; resume=1: bağla-aç, saxlanmış oyundan davam
 TIER=$(get tier)                                                    # 0-3: keyfiyyət əl ilə (boşdursa oyunun öz seçimi)
 PKG=com.azeribaijanquarantine.game
 export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export ANDROID_SDK_ROOT=$ANDROID_HOME ANDROID_AVD_HOME=/tmp/avd
@@ -79,6 +80,7 @@ for i in 1 2 3; do sleep 15; shot "a_$i"; alive || break; done
 if ! alive; then echo "::error::oyun açılışda dayandı"; else
   mem menyu
   tap "$(u 446)" "$(u 370)"; sleep 12; shot b_solo
+  if [ "$MAP" = "may28" ]; then tap "$(u 849)" "$(u 374)"; sleep 8; shot b_may28; fi
   tap "$(u 391)" "$(u 867)"
   N=$((PLAY / 20))
   for i in $(seq 1 $N); do sleep 20; shot "c_$(printf %02d $i)"; alive || break
@@ -90,6 +92,12 @@ if ! alive; then echo "::error::oyun açılışda dayandı"; else
   echo "== arxa fon və qayıdış"; adb shell input keyevent HOME; sleep 6; shot d_home
   adb shell am start -W -n "$ACT" | grep -E "Status|LaunchState" ; sleep 15; shot e_back
   echo "== Geri düyməsi"; adb shell input keyevent BACK; sleep 10; shot f_pause
+  if [ "$RESUME" = "1" ]; then
+    echo "== bağla-aç, saxlanmış oyundan davam"; adb shell am force-stop $PKG; sleep 3
+    adb shell am start -W -n "$ACT" | grep -E "Status|LaunchState"; sleep 45; shot g_menu
+    tap "$(u 446)" "$(u 370)"; sleep 12; shot g_solo; tap "$(u 391)" "$(u 867)"
+    for i in 1 2 3 4 5 6 7 8 9; do sleep 20; alive || break; done; shot g_resumed; sleep 25; shot g_resumed2
+  fi
 fi
 alive && echo "NƏTİCƏ: oyun işləyir" || echo "NƏTİCƏ: OYUN DAYANIB"
 sleep 2; kill $LC 2>/dev/null

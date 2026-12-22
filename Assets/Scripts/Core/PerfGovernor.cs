@@ -4,6 +4,7 @@
 //  2) Avto rejimdə: miqyas ən aşağıdadır və FPS yenə də hədəfin 80%-dən azdırsa - səviyyə bir pillə enir (yadda qalır).
 //  3) Low səviyyədə belə 60-a çatmırsa hədəf 30 FPS olur (sabit 30 dəyişkən 40-dan rahatdır).
 // Menyuda (kamera yoxdursa) və fasilədə işləmir. Göstəricilər PerfStats-da (FPS paneli üçün).
+using Unity.Profiling;
 using UnityEngine;
 
 namespace BakuQuarantine.Core
@@ -21,6 +22,13 @@ namespace BakuQuarantine.Core
         public static void ResetAverage() { _avgSum = 0f; _avgN = 0; }
         static float _avgSum; static int _avgN;
 
+        // yaddaş (release build-də də işləyən sayğaclar): zəif telefonda çökmənin əsas səbəbi yaddaşdır, FPS panelində görünsün
+        static ProfilerRecorder _sys, _used, _gc;
+        static int Mb(ProfilerRecorder r) => r.Valid ? (int)(r.LastValue / (1024 * 1024)) : 0;
+        /// <summary>Tətbiqin tutduğu yaddaş, MB (0 - ölçülmür).</summary>
+        public static int MemoryMb => Mb(_sys) > 0 ? Mb(_sys) : Mb(_used);
+        public static string MemoryReport => $"sistem {Mb(_sys)} MB, Unity {Mb(_used)} MB, C# {Mb(_gc)} MB";
+
         float _acc, _worst; int _frames;
         int _badSecs, _goodSecs, _warmup = 4;
         float _noUpUntil;                       // miqyas endikdən sonra bir müddət qaldırma yoxdur (yellənmə = hər dəfə RT yenidən ayrılır)
@@ -34,8 +42,15 @@ namespace BakuQuarantine.Core
             _inst = go.AddComponent<PerfGovernor>();
         }
 
-        void OnEnable() { QualityAutoSelector.OnTierChanged += ResetCounters; }
-        void OnDisable() { QualityAutoSelector.OnTierChanged -= ResetCounters; }
+        void OnEnable()
+        {
+            QualityAutoSelector.OnTierChanged += ResetCounters;
+            _sys = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "System Used Memory");
+            _used = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Total Used Memory");
+            _gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Used Memory");
+        }
+
+        void OnDisable() { QualityAutoSelector.OnTierChanged -= ResetCounters; _sys.Dispose(); _used.Dispose(); _gc.Dispose(); }
         void ResetCounters() { _badSecs = 0; _goodSecs = 0; _warmup = 3; }
 
         void Update()

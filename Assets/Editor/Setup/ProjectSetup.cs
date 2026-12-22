@@ -201,6 +201,7 @@ namespace BakuQuarantine.EditorTools
             PlayerSettings.Android.forceInternetPermission = true;      // eyni Wi-Fi otağı (soket) üçün INTERNET icazəsi
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.enableFrameTimingStats = true;
+            PlayerSettings.bakeCollisionMeshes = true;                   // kolliziya mesh-ləri build-də hazırlansın, telefonda xəritə açılanda yox
             PlayerSettings.SetMobileMTRendering(NamedBuildTarget.Android, true);
             PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Minimal);
