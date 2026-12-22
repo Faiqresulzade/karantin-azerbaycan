@@ -97,6 +97,7 @@ namespace BakuQuarantine.World
             _state = State.Done;
             Busy = false;
             if (_cover != null) Destroy(_cover.gameObject);
+            System.GC.Collect();                         // yüklənmədən qalan C# zibili pərdə altında təmizlənsin, oyun ortasında yox
             LoadingScreen.Hide();
             Debug.Log($"[BQ] Şeyder isinməsi bitdi: {(Time.realtimeSinceStartup - _started) * 1000f:0} ms; yaddaş: {PerfGovernor.MemoryReport}");
             enabled = false;

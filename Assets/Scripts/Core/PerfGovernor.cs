@@ -45,12 +45,25 @@ namespace BakuQuarantine.Core
         void OnEnable()
         {
             QualityAutoSelector.OnTierChanged += ResetCounters;
+            Application.lowMemory += OnLowMemory;
             _sys = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "System Used Memory");
             _used = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Total Used Memory");
             _gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Used Memory");
         }
 
-        void OnDisable() { QualityAutoSelector.OnTierChanged -= ResetCounters; _sys.Dispose(); _used.Dispose(); _gc.Dispose(); }
+        void OnDisable() { QualityAutoSelector.OnTierChanged -= ResetCounters; Application.lowMemory -= OnLowMemory; _sys.Dispose(); _used.Dispose(); _gc.Dispose(); }
+
+        /// <summary>Sistem yaddaşın bitdiyini xəbər verdi: istifadə olunmayan hər şey buraxılsın ki, oyun bağlanmasın.</summary>
+        static void OnLowMemory()
+        {
+            if (Time.unscaledTime < _lowAt) return;
+            _lowAt = Time.unscaledTime + 30f;
+            Debug.LogWarning("[BQ] Yaddaş azdır: " + MemoryReport);
+            Resources.UnloadUnusedAssets();
+            System.GC.Collect();
+            LastAction = "yaddaş";
+        }
+        static float _lowAt;
         void ResetCounters() { _badSecs = 0; _goodSecs = 0; _warmup = 3; }
 
         void Update()
