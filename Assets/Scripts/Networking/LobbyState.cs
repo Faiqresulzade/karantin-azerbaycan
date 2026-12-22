@@ -29,6 +29,9 @@ namespace BakuQuarantine.Networking
         /// <summary>Host-un "Xüsusi düşmənlər" seçimi - otaqdakı hamı görür; oyunda server öz ayarını oxuyur.</summary>
         public readonly NetworkVariable<bool> SpecialEnemies = new NetworkVariable<bool>(true);
 
+        /// <summary>Host-un oyun ayarları (MatchRules.Pack).</summary>
+        public readonly NetworkVariable<int> Rules = new NetworkVariable<int>(BakuQuarantine.Core.MatchRules.Default.Pack());
+
         void Awake() { Players = new NetworkList<LobbyPlayer>(); }
 
         public override void OnNetworkSpawn()

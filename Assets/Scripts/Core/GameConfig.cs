@@ -150,6 +150,7 @@ namespace BakuQuarantine.Core
         public const int BoxCost = 950, FireSaleBoxCost = 10;
         public const float BoxSpinTime = 4.2f, BoxPickTime = 12f, BoxMoveTime = 6f;
         public const int UpgradeCost = 5000, UpgradedAmmoCost = 4500;
+        public const int RepackCost = 2000;              // BO2: gücləndirilmiş silaha təsadüfi əlavə (patron dolmur)
         public const float UpgradeTime = 3.6f, UpgradePickTime = 15f;
 
         /// <summary>BO1/BO2 "oyuncaq ayı" şansı: ilk 4 istifadədə yox; 4-7 arası 15%; ilk köçdən əvvəl 8-də mütləq;
@@ -179,6 +180,11 @@ namespace BakuQuarantine.Core
         // BO2 avadanlığı: Semtex (yapışan, divardan), EMP (sandıqdan, zombiləri dondurur), Claymore (divardan mina, raundda +2)
         public const int SemtexCost = 250, ClaymoreCost = 1000, MaxMines = 2;
         public const float SemtexFuse = 2.4f, EmpFuse = 1.4f, EmpRadius = 9f, EmpStun = 5f;
+        // BO2: EMP radiusdakı içki maşınlarını söndürür (sahib olanlarda effekt də dayanır; tək oyunda Dirilmə İçkisi istisna),
+        // sandığı/gücləndiricini dayandırır, yerdəki bonusları və sirenaları silir, partlayışa düşən oyunçunun HUD-u itir
+        public const float EmpPerkRadius = 11f, EmpPerkOffTime = 45f, EmpHudTime = 4f;
+        // Kərkəs Şərbəti (BO2 Vulture Aid): divar arxasından görmə məsafəsi, ölən zombidən yaşıl qaz (içində zombilər görmür)
+        public const float VultureSightRange = 28f, VultureGasChance = 0.12f, VultureGasRadius = 2.4f, VultureGasLife = 12f, VultureGasLinger = 2.5f;
         public const float ClaymoreArm = 1f, ClaymoreTrigger = 2.6f, ClaymoreRadius = 4.5f, ClaymoreDamage = 1600f;
         public const float PenetrationFalloff = 0.75f;
         public const float FlopperBlastRadius = 5f, FlopperBlastDamage = 1500f;

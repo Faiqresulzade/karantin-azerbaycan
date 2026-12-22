@@ -77,9 +77,10 @@ namespace BakuQuarantine.UI
             // rekord (yerli oyunçunun xalı ilə)
             var map = Maps.Current;
             var me = PlayerStats.Local;
-            bool fresh = Records.Submit(map.Key, round, me != null ? me.Points.Value : 0);
+            bool ranked = gs.Rules.IsDefault;
+            bool fresh = ranked && Records.Submit(map.Key, round, me != null ? me.Points.Value : 0);
             var best = Records.Get(map.Key);
-            _record.text = fresh ? MenuKit.Spaced(Loc.Get("m_new_record")) : Loc.Format("m_best_fmt", best.Round, best.Points);
+            _record.text = !ranked ? Loc.Get("m_not_ranked") : fresh ? MenuKit.Spaced(Loc.Get("m_new_record")) : Loc.Format("m_best_fmt", best.Round, best.Points);
             _record.color = fresh ? UiKit.Brass : UiKit.Mute;
 
             // cədvəl (BO2: xala görə)

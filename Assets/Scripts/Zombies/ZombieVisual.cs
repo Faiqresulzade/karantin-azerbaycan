@@ -203,6 +203,14 @@ namespace BakuQuarantine.Zombies
             _bLegR = _anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
         }
 
+        /// <summary>Başın dünya nöqtəsi (humanoid sümük və ya primitiv baş).</summary>
+        public bool TryHeadPoint(out Vector3 p)
+        {
+            var b = _bHead != null ? _bHead : _model == null ? _head : null;
+            p = b != null ? b.position + Vector3.up * 0.08f : Vector3.zero;
+            return b != null;
+        }
+
         void RestoreBones()
         {
             foreach (var b in new[] { _bHead, _bArmL, _bArmR, _bLegL, _bLegR }) if (b) b.localScale = Vector3.one;

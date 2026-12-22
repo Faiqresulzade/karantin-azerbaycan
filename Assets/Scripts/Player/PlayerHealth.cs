@@ -7,6 +7,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using BakuQuarantine.Networking;
 using Unity.Netcode;
 using UnityEngine;
@@ -29,10 +30,19 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<Vector3> BodyPos = new NetworkVariable<Vector3>(Vector3.zero);   // kölgə əkizin bədəni
         public readonly NetworkVariable<int> CharacterId = new NetworkVariable<int>(0);
         public readonly NetworkVariable<bool> SelfReviving = new NetworkVariable<bool>(false);
+        /// <summary>EMP ilə müvəqqəti söndürülmüş içkilər (sahibdə qalır, effekti dayanır).</summary>
+        public readonly NetworkVariable<int> SuspendedPerks = new NetworkVariable<int>(0);
+        /// <summary>Bu vaxta qədər (server vaxtı) zombilər oyunçunu görmür: Kərkəs Şərbətinin yaşıl qazı.</summary>
+        public readonly NetworkVariable<double> StealthUntil = new NetworkVariable<double>(0);
 
         public bool IsAlive => Life.Value == LifeState.Alive;
         public bool IsDowned => Life.Value == LifeState.Downed;
         public bool IsDead => Life.Value == LifeState.Dead;
+        /// <summary>Zombilər bu oyunçunu hədəf ala bilər (canlıdır və gizlənməyib).</summary>
+        public bool IsTargetable => IsAlive && !IsStealthed;
+        public bool IsStealthed => IsSpawned && NetworkManager.ServerTime.Time < StealthUntil.Value;
+        /// <summary>Oyunçunun bütün içkiləri (EMP ilə söndürülənlər daxil) - limit və "artıq var" yoxlaması üçün.</summary>
+        public int OwnedPerks => PerkMask.Value | SuspendedPerks.Value;
         public float BleedLeft => Mathf.Max(0f, (float)(BleedEnd.Value - NetworkManager.ServerTime.Time));
         public CharacterDef Character => Characters.Get(CharacterId.Value);
 
@@ -44,7 +54,7 @@ namespace BakuQuarantine.Player
         // Məzar Daşı / Kölgə Əkizi üçün yıxılmadan əvvəlki vəziyyət
         int _savedPerks;
         int[] _savedSlots = { -1, -1, -1 };
-        int _savedUpg;
+        int _savedUpg, _savedAttach;
 
         public override void OnNetworkSpawn()
         {
@@ -59,6 +69,7 @@ namespace BakuQuarantine.Player
         void OnPauseResumed(double at, double secs)
         {
             BleedEnd.Value = GamePause.Shift(BleedEnd.Value, at, secs);
+            StealthUntil.Value = GamePause.Shift(StealthUntil.Value, at, secs);
             if (_selfReviveAt > 0) _selfReviveAt = GamePause.Shift(_selfReviveAt, at, secs);
         }
 
@@ -104,10 +115,11 @@ namespace BakuQuarantine.Player
         void GoDown()
         {
             int perks = PerkMask.Value;
+            SuspendedPerks.Value = 0;
             var ws = GetComponent<WeaponSystem>();
             var st = GetComponent<PlayerStats>();
             _savedPerks = perks & ~(1 << Perks.Tombstone) & ~(1 << Perks.WhosWho);
-            if (ws != null) { _savedSlots = new[] { ws.Slot0.Value, ws.Slot1.Value, ws.Slot2.Value }; _savedUpg = ws.UpgradeMask.Value; }
+            if (ws != null) { _savedSlots = new[] { ws.Slot0.Value, ws.Slot1.Value, ws.Slot2.Value }; _savedUpg = ws.UpgradeMask.Value; _savedAttach = ws.AttachPacked.Value; }
 
             Life.Value = LifeState.Downed;
             PerkMask.Value = 0;
@@ -118,6 +130,10 @@ namespace BakuQuarantine.Player
             if (st != null) { st.Downs.Value++; st.LosePoints(GameConfig.DownedPointLoss); }
             if (ws != null) ws.DownedRpc(Solo && Perks.Has(perks, Perks.Revive));
             GameStateManager.Instance?.OnPlayerDowned(this);
+
+            // BO2: İldırım Albalısı yıxılan anda da güclü elektrik dalğası verir
+            if (Perks.Has(perks, Perks.Cherry))
+                Combat.ServerShock(transform.position + Vector3.up, GameConfig.CherryRadius * 1.25f, GameConfig.CherryMaxDamage, OwnerClientId);
 
             _tombstoneArmed = Perks.Has(perks, Perks.Tombstone);
             if (Perks.Has(perks, Perks.WhosWho))
@@ -166,7 +182,7 @@ namespace BakuQuarantine.Player
             PerkMask.Value = _savedPerks;
             MaxHp.Value = Perks.Has(_savedPerks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp;
             Hp.Value = MaxHp.Value;
-            GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(_savedSlots[0], _savedSlots[1], _savedSlots[2], _savedUpg);
+            GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(_savedSlots[0], _savedSlots[1], _savedSlots[2], _savedUpg, _savedAttach);
         }
 
         /// <summary>Diriltmə Bıçağı (gücləndirilmiş atılan bıçaq): yıxılmış yoldaş uzaqdan dərhal dirilir.</summary>
@@ -193,7 +209,7 @@ namespace BakuQuarantine.Player
             var st = GetComponent<PlayerStats>(); if (st) st.LosePoints(GameConfig.BleedOutPointLoss);
             // Məzar Daşı (yalnız co-op): yıxılmadan əvvəlki silah və içkilər ölüm yerində qalır
             if (!Solo && _tombstoneArmed)
-                GameStateManager.Instance?.SpawnTombstone(this, transform.position, _savedPerks, _savedSlots, _savedUpg);
+                GameStateManager.Instance?.SpawnTombstone(this, transform.position, _savedPerks, _savedSlots, _savedUpg, _savedAttach);
             _tombstoneArmed = false;
             GameStateManager.Instance?.OnPlayerDied(this);
         }
@@ -205,7 +221,7 @@ namespace BakuQuarantine.Player
             if (!IsServer) return;
             Life.Value = LifeState.Alive;
             WhosWhoActive.Value = false;
-            PerkMask.Value = 0;
+            PerkMask.Value = 0; SuspendedPerks.Value = 0; StealthUntil.Value = 0;
             MaxHp.Value = GameConfig.PlayerBaseHp;
             Hp.Value = MaxHp.Value;
             ReviveProgress.Value = 0;
@@ -214,31 +230,55 @@ namespace BakuQuarantine.Player
         }
 
         /// <summary>Məzar Daşından bərpa (server).</summary>
-        public void ServerRestoreFromTombstone(int perks, int s0, int s1, int s2, int upg)
+        public void ServerRestoreFromTombstone(int perks, int s0, int s1, int s2, int upg, int attach)
         {
             PerkMask.Value = perks & ~(1 << Perks.Tombstone);
             MaxHp.Value = Perks.Has(perks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp;
             Hp.Value = MaxHp.Value;
-            GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(s0, s1, s2, upg);
+            GetComponent<WeaponSystem>()?.RestoreLoadoutRpc(s0, s1, s2, upg, attach);
         }
 
         public bool ServerAddPerk(int perk)
         {
-            if (!IsServer || Perks.Has(PerkMask.Value, perk)) return false;
-            if (Perks.CountOf(PerkMask.Value) >= GameConfig.MaxPerks) return false;
+            if (!IsServer || Perks.Has(OwnedPerks, perk)) return false;
+            if (Perks.CountOf(OwnedPerks) >= GameConfig.MaxPerks) return false;
             PerkMask.Value |= 1 << perk;
             if (perk == Perks.Armor) { MaxHp.Value = GameConfig.PlayerJuggHp; Hp.Value = MaxHp.Value; }
             PerkGrantedRpc(perk);
             return true;
         }
 
-        /// <summary>Generator gücü itəndə həmin içkinin effekti də dayanır (Origins kimi) - burada yalnız siyahıdan silinir.</summary>
-        public void ServerRemovePerk(int perk)
+        /// <summary>EMP: içkinin effekti müvəqqəti dayanır, amma oyunçuda qalır (off=false - geri qaytarır).</summary>
+        public void ServerSuspendPerk(int perk, bool off)
         {
             if (!IsServer) return;
-            PerkMask.Value &= ~(1 << perk);
-            if (perk == Perks.Armor) { MaxHp.Value = GameConfig.PlayerBaseHp; Hp.Value = Mathf.Min(Hp.Value, MaxHp.Value); }
+            int bit = 1 << perk;
+            if (off)
+            {
+                if ((PerkMask.Value & bit) == 0) return;
+                PerkMask.Value &= ~bit; SuspendedPerks.Value |= bit;
+                if (perk == Perks.Armor) { MaxHp.Value = GameConfig.PlayerBaseHp; Hp.Value = Mathf.Min(Hp.Value, MaxHp.Value); }
+            }
+            else
+            {
+                if ((SuspendedPerks.Value & bit) == 0) return;
+                SuspendedPerks.Value &= ~bit; PerkMask.Value |= bit;
+                if (perk == Perks.Armor && IsAlive) MaxHp.Value = GameConfig.PlayerJuggHp;      // can bərpa ilə dolur
+            }
         }
+
+        /// <summary>Zombilər ən azı bu qədər saniyə oyunçunu görmür.</summary>
+        public void ServerHide(double seconds)
+        {
+            if (!IsServer) return;
+            double until = NetworkManager.ServerTime.Time + seconds;
+            if (until > StealthUntil.Value) StealthUntil.Value = until;
+        }
+
+        /// <summary>Yerli oyunçunun HUD-u bu vaxta qədər (Time.time) söndürülüb (EMP).</summary>
+        public static float HudOffUntil { get; private set; }
+        [Rpc(SendTo.Owner)]
+        public void EmpHudRpc(float secs) => HudOffUntil = Time.time + secs;
 
         static Vector3 FindNearbySpawn(Vector3 from, float minD, float maxD)
         {

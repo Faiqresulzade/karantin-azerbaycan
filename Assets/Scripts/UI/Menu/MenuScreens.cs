@@ -222,7 +222,7 @@ namespace BakuQuarantine.UI
     // ====================================================================== TƏK OYUNÇU (BO2: fərdi oyun - xəritə, rejim, başla)
     public class SoloScreen : MenuScreen
     {
-        Text _title, _sub, _char, _crew, _record;
+        Text _title, _sub, _char, _crew, _record, _rules;
         Selector _map;
         public override string Backdrop => Art(RelayManager.SelectedMap, "menu");
 
@@ -232,7 +232,8 @@ namespace BakuQuarantine.UI
             _title = h.title; _sub = h.sub;
             BackButton();
             _map = Stagger(MenuKit.Selector(Root, "Map", TL, new Vector2(X, -330), 780, Loc.Get("m_map"), () => Maps.Get(RelayManager.SelectedMap).Name, ChangeMap));
-            Stagger(MenuKit.Selector(Root, "Mode", TL, new Vector2(X, -426), 780, Loc.Get("m_mode"), () => Loc.Get("m_mode_survival"), d => R.Toast(Loc.Get("m_mode_grief"))));
+            Stagger(MenuKit.Item(Root, "Rules", TL, new Vector2(X, -426), new Vector2(780, 84), Loc.Get("m_rules"), null, () => R.Push(LobbyUI.Rules), 34));
+            _rules = Stagger(UiKit.Label(Root, "RulesSum", TL, new Vector2(X + 380, -452), new Vector2(376, 34), "", 24, UiKit.Mute, TextAnchor.MiddleRight));
             Stagger(MenuKit.Selector(Root, "Special", TL, new Vector2(X, -522), 780, Loc.Get("m_special"),
                 () => Loc.Get(GameSettings.SpecialEnemies ? "on" : "off"), d => GameSettings.SpecialEnemies = !GameSettings.SpecialEnemies));
             _char = Info(-630, Loc.Get("m_character"), "");
@@ -265,6 +266,7 @@ namespace BakuQuarantine.UI
             var best = Records.Get(map.Key);
             _record.text = best.Any ? Loc.Format("m_record_fmt", best.Round, best.Points) : Loc.Get("m_record_none");
             _map?.Refresh();
+            if (_rules) _rules.text = MatchRules.FromSettings().Summary();
         }
 
         void Begin()
@@ -272,6 +274,24 @@ namespace BakuQuarantine.UI
             var map = Maps.Get(RelayManager.SelectedMap);
             if (!map.Available) { R.Toast(Loc.Get("coming_soon")); return; }
             LobbyUI.Instance?.StartSolo();
+        }
+    }
+
+    // ====================================================================== OYUN AYARLARI (BO2 custom game): tək oyunçu və host üçün eyni ekran
+    public class RulesScreen : MenuScreen
+    {
+        protected override void Build()
+        {
+            Header(Loc.Get("m_custom"), Loc.Get("m_rules"), Loc.Get("m_rules_note"));
+            BackButton();
+            Stagger(MenuKit.Selector(Root, "Round", TL, new Vector2(X, -330), 780, Loc.Get("r_start_round"), () => GameSettings.StartRound.ToString(), d =>
+            {
+                var a = MatchRules.StartRounds;
+                int i = System.Array.IndexOf(a, GameSettings.StartRound); if (i < 0) i = 0;
+                GameSettings.StartRound = a[((i + d) % a.Length + a.Length) % a.Length];
+            }));
+            Stagger(MenuKit.Toggle(Root, "Head", TL, new Vector2(X, -426), 780, Loc.Get("r_headshots"), () => GameSettings.HeadshotsOnly, v => GameSettings.HeadshotsOnly = v));
+            Stagger(MenuKit.Toggle(Root, "Magic", TL, new Vector2(X, -522), 780, Loc.Get("r_magic"), () => GameSettings.Magic, v => GameSettings.Magic = v));
         }
     }
 
@@ -304,7 +324,8 @@ namespace BakuQuarantine.UI
     public class LobbyScreen : MenuScreen
     {
         Text _title, _sub, _code, _status;
-        Selector _map, _mode, _special;
+        Selector _map, _special;
+        MenuEntry _rulesBtn; Text _rules;
         MenuEntry _ready, _start;
         readonly (RectTransform rt, Image bar, Text name, Text role, Text state)[] _slots = new (RectTransform, Image, Text, Text, Text)[RelayManager.MaxPlayers];
         int _shownMap = -1;
@@ -327,7 +348,8 @@ namespace BakuQuarantine.UI
                 RelayManager.SelectedMap = m;
                 LobbyState.Instance?.SetMapRpc(m);
             }));
-            _mode = Stagger(MenuKit.Selector(Root, "Mode", TL, new Vector2(X, -426), 780, Loc.Get("m_mode"), () => Loc.Get("m_mode_survival"), d => R.Toast(Loc.Get("m_mode_grief"))));
+            _rulesBtn = Stagger(MenuKit.Item(Root, "Rules", TL, new Vector2(X, -426), new Vector2(780, 84), Loc.Get("m_rules"), null, () => { if (IsHost) R.Push(LobbyUI.Rules); }, 34));
+            _rules = Stagger(UiKit.Label(Root, "RulesSum", TL, new Vector2(X + 380, -452), new Vector2(376, 34), "", 24, UiKit.Mute, TextAnchor.MiddleRight));
             // xüsusi düşmənlər: host seçir (server doğurur); sağda, otaq kodunun altında
             _special = Stagger(MenuKit.Selector(Root, "Special", TR, new Vector2(-90, -430), 540, Loc.Get("m_special"),
                 () => Loc.Get(SpecialOn ? "on" : "off"), d =>
@@ -382,7 +404,10 @@ namespace BakuQuarantine.UI
                 if (R.Backdrop) R.Backdrop.Show(Art(map, "menu"));
             }
             _map.SetLocked(!IsHost);
-            _mode.SetLocked(true);
+            _rulesBtn.SetEnabled(IsHost);
+            if (ls != null && ls.IsServer && ls.Rules.Value != MatchRules.FromSettings().Pack()) ls.Rules.Value = MatchRules.FromSettings().Pack();
+            string rs = (ls != null ? MatchRules.Unpack(ls.Rules.Value) : MatchRules.FromSettings()).Summary();
+            if (_rules.text != rs) _rules.text = rs;
             _special.SetLocked(!IsHost);
             _special.Refresh();
             _code.text = RelayManager.Instance != null && !string.IsNullOrEmpty(RelayManager.Instance.JoinCode) ? RelayManager.Instance.JoinCode : "------";

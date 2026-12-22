@@ -37,6 +37,11 @@ namespace BakuQuarantine.Networking
         public readonly NetworkVariable<bool> SpecialRound = new NetworkVariable<bool>(false);
         int _specialRound; Vector3 _lastKillPos;
         public readonly NetworkVariable<int> EggStage = new NetworkVariable<int>(0);
+        /// <summary>Oyun ayarları (MatchRules.Pack) - host oyun başlayanda yazır.</summary>
+        public readonly NetworkVariable<int> RulesPacked = new NetworkVariable<int>(MatchRules.Default.Pack());
+        public MatchRules Rules => MatchRules.Unpack(RulesPacked.Value);
+        /// <summary>Sandıq, içki, gücləndirici və bonuslar açıqdır (oyun hələ qurulmayıbsa - bəli).</summary>
+        public static bool MagicOn => Instance == null || !Instance.IsSpawned || Instance.Rules.Magic;
 
         double Now => NetworkManager.ServerTime.Time;
         public bool InstaKillActive => IsSpawned && Now < InstaKillUntil.Value;
@@ -66,10 +71,12 @@ namespace BakuQuarantine.Networking
             if (IsServer)
             {
                 GamePause.Resumed += OnPauseResumed;
+                var rules = MatchRules.FromSettings();
+                RulesPacked.Value = rules.Pack();
                 SpawnPlayers();
                 SetState(GameState.WaitingForPlayers, 1.0);
-                _bossRound = Random.Range(5, 8);
-                _specialRound = Random.Range(6, 9);
+                _bossRound = rules.StartRound + Random.Range(4, 7);
+                _specialRound = rules.StartRound + Random.Range(5, 8);
             }
         }
 
@@ -100,6 +107,8 @@ namespace BakuQuarantine.Networking
                 go.GetComponent<NetworkObject>().SpawnAsPlayerObject(id, true);
                 var ph = go.GetComponent<PlayerHealth>();
                 if (ph != null) ph.CharacterId.Value = Characters.ForSlot(Map, i).Id;
+                var ps = go.GetComponent<PlayerStats>();
+                if (ps != null) ps.Points.Value = Rules.StartPoints;
                 i++;
             }
         }
@@ -154,7 +163,7 @@ namespace BakuQuarantine.Networking
                     }
                     break;
                 case GameState.RoundBreak:
-                    if (timeUp) StartRound(Round.Value + 1);
+                    if (timeUp) StartRound(Round.Value == 0 ? Rules.StartRound : Round.Value + 1);
                     break;
                 case GameState.RoundActive:
                     ZombiesLeft.Value = _spawner.Remaining;
@@ -256,7 +265,9 @@ namespace BakuQuarantine.Networking
             }
             if (kind == DamageKind.Nuke) return;
             // Kərkəs Şərbəti: içkisi olan oyunçu varsa kiçik düşmələr
-            if (PlayerHealth.All.Any(p => p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Vulture)) && Random.value < 0.22f)
+            bool vulture = PlayerHealth.All.Any(p => p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Vulture));
+            if (vulture && Random.value < GameConfig.VultureGasChance) SpawnPickup(PickupType.VultureGas, PowerUpKind.MaxAmmo, pos, ulong.MaxValue);
+            else if (vulture && Random.value < 0.22f)
                 SpawnPickup(Random.value < 0.5f ? PickupType.VultureAmmo : PickupType.VulturePoints, PowerUpKind.MaxAmmo, pos + Random.insideUnitSphere * 0.5f, ulong.MaxValue);
             // BO2 power-up düşməsi
             if (_dropsThisRound >= GameConfig.PowerUpMaxPerRound) return;
@@ -300,6 +311,7 @@ namespace BakuQuarantine.Networking
         public Pickup SpawnPickup(PickupType type, PowerUpKind kind, Vector3 pos, ulong owner)
         {
             if (!IsServer || PickupPrefab == null) return null;
+            if (type == PickupType.PowerUp && !Rules.Magic) return null;
             var go = Instantiate(PickupPrefab, pos, Quaternion.identity);
             var p = go.GetComponent<Pickup>();
             p.ServerInit(type, kind, owner, 0f);
@@ -336,11 +348,11 @@ namespace BakuQuarantine.Networking
 
         public void OnPlayerDied(PlayerHealth ph) { }
 
-        public void SpawnTombstone(PlayerHealth ph, Vector3 pos, int perks, int[] slots, int upg)
+        public void SpawnTombstone(PlayerHealth ph, Vector3 pos, int perks, int[] slots, int upg, int attach)
         {
             var p = SpawnPickup(PickupType.Tombstone, PowerUpKind.MaxAmmo, pos, ph.OwnerClientId);
             if (p == null) return;
-            p.SavedPerks = perks; p.SavedUpg = upg;
+            p.SavedPerks = perks; p.SavedUpg = upg; p.SavedAttach = attach;
             p.SavedS0 = slots.Length > 0 ? slots[0] : -1; p.SavedS1 = slots.Length > 1 ? slots[1] : -1; p.SavedS2 = slots.Length > 2 ? slots[2] : -1;
         }
 

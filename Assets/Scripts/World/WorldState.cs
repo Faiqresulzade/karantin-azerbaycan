@@ -40,6 +40,9 @@ namespace BakuQuarantine.World
         public readonly NetworkVariable<int> PapWeapon = new NetworkVariable<int>(-1);
         public readonly NetworkVariable<ulong> PapUser = new NetworkVariable<ulong>(ulong.MaxValue);
         public readonly NetworkVariable<double> PapEnd = new NetworkVariable<double>(0);
+        /// <summary>Təkrar gücləndirmədə çıxan əlavə (0 = adi gücləndirmə).</summary>
+        public readonly NetworkVariable<byte> PapAttach = new NetworkVariable<byte>(0);
+        byte _papOldAttach;
 
         public readonly NetworkVariable<int> SoloQrBought = new NetworkVariable<int>(0);
         public readonly NetworkVariable<int> ContestedGen = new NetworkVariable<int>(-1);
@@ -95,6 +98,7 @@ namespace BakuQuarantine.World
             ContestEnd.Value = GamePause.Shift(ContestEnd.Value, at, secs);
             RitualEnd.Value = GamePause.Shift(RitualEnd.Value, at, secs);
             ShiftTraps(at, secs);
+            ShiftEmp(at, secs);
         }
 
         // ================================================================ zonalar və qapılar
@@ -168,7 +172,7 @@ namespace BakuQuarantine.World
         // ================================================================ sirli sandıq
         public bool FireSale => GameStateManager.Instance != null && GameStateManager.Instance.FireSaleActive;
         public bool BoxBusy => Box.Value != BoxPhase.Idle;
-        public bool BoxAt(int location) => (FireSale || BoxLocation.Value == location) && Box.Value != BoxPhase.Moving;
+        public bool BoxAt(int location) => GameStateManager.MagicOn && (FireSale || BoxLocation.Value == location) && Box.Value != BoxPhase.Moving;
         public int BoxCostNow => FireSale ? GameConfig.FireSaleBoxCost : GameConfig.BoxCost;
 
         public bool ServerUseBox(MysteryBoxSpot spot, PlayerHealth ph, PlayerStats st, WeaponSystem ws)
@@ -250,14 +254,20 @@ namespace BakuQuarantine.World
         void BoxMovedRpc(int loc) => GameEvents.BoxMoved(loc);
 
         // ================================================================ silah gücləndirici
-        public bool PowerForPap => GenState.Count == 0 || AllGeneratorsOn;
+        public bool PowerForPap => GameStateManager.MagicOn && (GenState.Count == 0 || AllGeneratorsOn);
 
         public bool ServerUsePap(PlayerHealth ph, PlayerStats st, WeaponSystem ws)
         {
             if (!IsServer || Pap.Value != PapPhase.Idle || !PowerForPap) return false;
             int id = ws.CurrentWeaponId;
-            if (id < 0 || ws.IsUpgraded(id) || !ws.HasWeapon(id)) return false;
-            if (!st.TrySpend(GameConfig.UpgradeCost)) return false;
+            if (id < 0 || !ws.HasWeapon(id)) return false;
+            // BO2: gücləndirilmiş silah 2000 xala təkrar qoyulur - təsadüfi əlavə (hazırkından fərqli), patron dolmur
+            bool repack = ws.IsUpgraded(id);
+            var cur = ws.AttachOf(id);
+            var att = repack ? Attachments.Pick(Weapons.Get(id), cur) : Attachment.None;
+            if (repack && att == Attachment.None) return false;
+            if (!st.TrySpend(repack ? GameConfig.RepackCost : GameConfig.UpgradeCost)) return false;
+            PapAttach.Value = (byte)att; _papOldAttach = (byte)cur;
             ws.RemoveWeaponRpc(id);
             Pap.Value = PapPhase.Working; PapWeapon.Value = id; PapUser.Value = ph.OwnerClientId;
             PapEnd.Value = Now + GameConfig.UpgradeTime;
@@ -267,7 +277,8 @@ namespace BakuQuarantine.World
         public bool ServerTakePap(PlayerHealth ph, WeaponSystem ws)
         {
             if (!IsServer || Pap.Value != PapPhase.Ready || ph.OwnerClientId != PapUser.Value) return false;
-            ws.GrantWeaponRpc(PapWeapon.Value, true);
+            if (PapAttach.Value != 0) ws.GrantRepackRpc(PapWeapon.Value, PapAttach.Value);
+            else ws.GrantWeaponRpc(PapWeapon.Value, true);
             ph.VoiceRpc("pap");
             Pap.Value = PapPhase.Idle; PapWeapon.Value = -1; PapUser.Value = ulong.MaxValue;
             return true;
@@ -380,6 +391,7 @@ namespace BakuQuarantine.World
             TickPap();
             TickGenerators();
             TickRitual();
+            TickEmp();
         }
     }
 }

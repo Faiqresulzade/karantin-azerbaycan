@@ -44,6 +44,13 @@ namespace BakuQuarantine.Player
         bool _wasGrounded = true; float _apexY;
         float _lungeUntil; Vector3 _lungeVel;
 
+        // ---- maneədən aşmaq (BO2 mantle)
+        const float MantleTime = 0.55f;
+        bool _mantling; float _mantleT; Vector3 _mFrom, _mTo; float _mArc;
+        static UnityEngine.AI.NavMeshPath _navPath;
+        static readonly Collider[] _overlap = new Collider[8];
+        public bool IsMantling => _mantling;
+
         public override void OnNetworkSpawn()
         {
             _cc = GetComponent<CharacterController>();
@@ -58,12 +65,14 @@ namespace BakuQuarantine.Player
             _cc.enabled = false;
             transform.position = pos;
             _cc.enabled = was && _health.Life.Value != LifeState.Dead;
+            _mantling = false;
             _vy = 0f; _diveAir = false; _wasGrounded = true; _apexY = pos.y; _hVel = Vector3.zero; _jumped = false;
         }
 
         /// <summary>Sahib hər kadr çağırır (MobileFPSController).</summary>
         public void Tick(Vector2 move, bool blocked)
         {
+            if (_mantling) { TickMantle(); return; }
             if (_cc == null || !_cc.enabled) return;
             float dt = Time.deltaTime;
             bool downed = _health.IsDowned;
@@ -109,7 +118,7 @@ namespace BakuQuarantine.Player
                 speed *= Perks.MoveMul(perks);
                 if (_stance == Stance.Crouch) speed *= GameConfig.CrouchSpeedMul;
                 else if (_stance == Stance.Prone) speed *= GameConfig.ProneSpeedMul;
-                if (ads) speed *= GameConfig.AdsSpeedMul;
+                if (ads) speed *= Attachments.AdsMove(_weapons.CurrentAttach);
                 if (_weapons != null) speed *= _weapons.CurrentDef.MoveMul;
                 if (move.y < -0.1f) speed *= GameConfig.BackwardSpeedMul;
             }
@@ -192,10 +201,67 @@ namespace BakuQuarantine.Player
         {
             if (_stance != Stance.Stand) { TrySetStance(_stance == Stance.Prone ? Stance.Crouch : Stance.Stand); return true; }
             // coyote: kənardan yenicə düşübsə də tullana bilər
+            if (TryMantle()) return true;
             if (_jumped || IsDiving || (!_cc.isGrounded && Time.time - _lastGroundedAt > CoyoteTime)) return false;
             _vy = Mathf.Sqrt(2f * -Physics.gravity.y * GameConfig.JumpHeight);
             _jumped = true;
             return true;
+        }
+
+        /// <summary>Qarşıda alçaq maneə (0.45-1.25 m) varsa və arxasında dayanmağa yer varsa üstündən aşır.
+        /// Enmə nöqtəsi NavMesh-də və oyunçudan çatılan olmalıdır: ödənişli keçidi, hasarı və xəritə sərhədini aşmaq olmur.</summary>
+        bool TryMantle()
+        {
+            if (_mantling || IsDiving || _health.IsDowned || (!_cc.isGrounded && Time.time - _lastGroundedAt > CoyoteTime)) return false;
+            var feet = transform.position; var fwd = transform.forward;
+            var box = feet + fwd * 0.7f + Vector3.up * 0.72f; var half = new Vector3(0.22f, 0.27f, 0.42f);
+            const int mask = Layers.EnvMask | (1 << Layers.Barricade) | (1 << Layers.Interactable);
+            int n = Physics.OverlapBoxNonAlloc(box, half, _overlap, transform.rotation, mask, QueryTriggerInteraction.Ignore);
+            if (n == 0) return false;
+            for (int i = 0; i < n; i++) if (_overlap[i].gameObject.layer == Layers.Barricade) return false;      // pullu keçid / barrikada
+            const float H = 1.5f, R = 0.22f;                      // bədən bu hündürlükdə maneənin üstündən keçir
+            for (float d = 1.2f; d <= 2.61f; d += 0.2f)
+            {
+                if (Physics.SphereCast(feet + Vector3.up * H, R, fwd, out _, d, mask, QueryTriggerInteraction.Ignore)) return false;   // çox hündürdür
+                if (!Physics.Raycast(feet + fwd * d + Vector3.up * H, Vector3.down, out var g, H + 1.3f, mask, QueryTriggerInteraction.Ignore)) continue;
+                float dy = g.point.y - feet.y;
+                if (dy > 0.4f || g.normal.y < 0.7f) continue;     // hələ maneənin üstüdür
+                var p = g.point + Vector3.up * 0.05f;
+                float r = _cc.radius * 0.95f;
+                if (Physics.CheckCapsule(p + Vector3.up * (r + 0.05f), p + Vector3.up * (GameConfig.StandHeight - r), r, mask, QueryTriggerInteraction.Ignore)) continue;
+                if (!Reachable(feet, p)) return false;
+                _mFrom = feet; _mTo = p; _mArc = 0.85f; _mantleT = 0f; _mantling = true;
+                _cc.enabled = false; IsSprinting = false; _vy = 0f; _hVel = Vector3.zero;
+                return true;
+            }
+            return false;
+        }
+
+        static bool Reachable(Vector3 from, Vector3 to)
+        {
+            if (!UnityEngine.AI.NavMesh.SamplePosition(from, out var a, 1.2f, UnityEngine.AI.NavMesh.AllAreas) ||
+                !UnityEngine.AI.NavMesh.SamplePosition(to, out var b, 0.8f, UnityEngine.AI.NavMesh.AllAreas)) return false;
+            if (_navPath == null) _navPath = new UnityEngine.AI.NavMeshPath();
+            return UnityEngine.AI.NavMesh.CalculatePath(a.position, b.position, UnityEngine.AI.NavMesh.AllAreas, _navPath) &&
+                   _navPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+        }
+
+        void TickMantle()
+        {
+            _mantleT += Time.deltaTime / MantleTime;
+            float t = Mathf.Clamp01(_mantleT), s = Mathf.SmoothStep(0f, 1f, t);
+            var prev = transform.position;
+            var p = Vector3.Lerp(_mFrom, _mTo, s);
+            p.y += Mathf.Sin(t * Mathf.PI) * _mArc;
+            transform.position = p;
+            Velocity = (p - prev) / Mathf.Max(Time.deltaTime, 1e-4f);
+            MoveAmount = 0.4f;
+            _eye = Mathf.Lerp(_eye, GameConfig.EyeStand - 0.35f * Mathf.Sin(t * Mathf.PI), Time.deltaTime * 12f);
+            if (t < 1f) return;
+            _mantling = false;
+            _cc.enabled = _health.Life.Value != LifeState.Dead;
+            _wasGrounded = true; _apexY = p.y; _lastGroundedAt = Time.time; _jumped = false;
+            LandImpact = Mathf.Max(LandImpact, 0.25f);
         }
 
         void StartDive()

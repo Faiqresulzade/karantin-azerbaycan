@@ -20,6 +20,8 @@ namespace BakuQuarantine.Gameplay
         {
             if (!IsServer || z == null || z.IsDead || dmg <= 0f) return false;
             var gs = GameStateManager.Instance;
+            // BO2 "Headshots Only": yalnız başa dəyən zərbə işləyir (tələlər və Bomba istisna - onlar xal vermir)
+            if (givePoints && zone != HitZone.Head && gs != null && gs.Rules.HeadshotsOnly) return false;
             if (gs != null && gs.InstaKillActive && !z.IsBoss && kind != DamageKind.Nuke) dmg = Mathf.Max(dmg, z.Health + 1f);
             bool killed = z.ServerDamage(dmg, attacker, zone, kind);
             var st = PlayerStats.ForClient(attacker);

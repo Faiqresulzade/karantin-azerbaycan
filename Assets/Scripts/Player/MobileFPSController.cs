@@ -170,7 +170,8 @@ namespace BakuQuarantine.Player
             }
             var t = _assistTarget;
             if (t == null) return look;
-            var dir = t.AimPoint - cam.position;
+            // Qartal Gözü (BO2 Deadshot): nişan alanda gövdə əvəzinə başa çəkilir
+            var dir = (ads && Perks.Has(_health.PerkMask.Value, Perks.Deadshot) ? t.HeadPoint : t.AimPoint) - cam.position;
             float yawTo = Mathf.DeltaAngle(_yaw, Quaternion.LookRotation(dir).eulerAngles.y);
             float pitchTo = Mathf.DeltaAngle(_pitch, Quaternion.LookRotation(dir).eulerAngles.x);
             float off = new Vector2(yawTo, pitchTo).magnitude;

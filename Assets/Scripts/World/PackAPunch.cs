@@ -1,6 +1,7 @@
 // Baku Quarantine - silah gücləndirici (BO2 Pack-a-Punch): bütün generatorlar yananda işləyir, 5000 xal,
 // 3.6 san gözləmə, 15 san ərzində götürülməsə silah itir.
 using BakuQuarantine.Core;
+using BakuQuarantine.Networking;
 using UnityEngine;
 
 namespace BakuQuarantine.World
@@ -20,13 +21,17 @@ namespace BakuQuarantine.World
         {
             var w = c.World;
             if (w == null || c.Weapons == null) return "";
+            if (!GameStateManager.MagicOn) return "";                 // oyun ayarı: sandıqsız/içkisiz
             if (!w.PowerForPap) return Loc.Get("need_power");
-            if (w.Pap.Value == PapPhase.Ready) return w.PapUser.Value == c.ClientId ? $"{Loc.Get("take")}: {Weapons.DisplayName(w.PapWeapon.Value, true)}" : "";
+            if (w.Pap.Value == PapPhase.Ready) return w.PapUser.Value == c.ClientId ? $"{Loc.Get("take")}: {Weapons.DisplayName(w.PapWeapon.Value, true)}{AttachSuffix(w)}" : "";
             if (w.Pap.Value != PapPhase.Idle) return "";
             int id = c.Weapons.CurrentWeaponId;
-            if (c.Weapons.LastStand || !c.Weapons.HasWeapon(id) || c.Weapons.IsUpgraded(id)) return "";
+            if (c.Weapons.LastStand || !c.Weapons.HasWeapon(id)) return "";
+            if (c.Weapons.IsUpgraded(id)) return Attachments.Any(Weapons.Get(id)) ? Price($"{Loc.Get("repack")}: {Weapons.DisplayName(id, true)}", GameConfig.RepackCost) : "";
             return Price($"{Loc.Get("upgrade")}: {Weapons.Get(id).Name}", GameConfig.UpgradeCost);
         }
+
+        static string AttachSuffix(WorldState w) => w.PapAttach.Value == 0 ? "" : " + " + Attachments.Name((Attachment)w.PapAttach.Value);
 
         public override bool ServerUse(InteractContext c)
         {
@@ -42,7 +47,7 @@ namespace BakuQuarantine.World
             if (w == null) return;
             if (Glow)
             {
-                Glow.enabled = w.PowerForPap;
+                Glow.enabled = w.PowerForPap && GameStateManager.MagicOn;
                 Glow.intensity = w.Pap.Value == PapPhase.Working ? 5f + Mathf.Sin(Time.time * 25f) * 2f : 3f;
             }
             int show = w.Pap.Value == PapPhase.Ready ? w.PapWeapon.Value : -99;

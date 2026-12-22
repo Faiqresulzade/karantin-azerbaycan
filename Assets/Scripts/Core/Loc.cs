@@ -66,7 +66,15 @@ namespace BakuQuarantine.Core
             { "m_back", new[] { "← GERİ", "← BACK" } },
             { "m_custom", new[] { "Tək oyunçu · fərdi oyun", "Solo · custom game" } },
             { "m_map", new[] { "Xəritə", "Map" } },
-            { "m_mode", new[] { "Rejim", "Mode" } },
+            { "m_rules", new[] { "OYUN AYARLARI", "GAME SETTINGS" } },
+            { "m_rules_note", new[] { "Standart olmayan ayarla oynanan oyun rekord sayılmır.", "Games with non-standard settings don't count as a best result." } },
+            { "r_start_round", new[] { "Başlanğıc raundu", "Starting round" } },
+            { "r_headshots", new[] { "Yalnız başa atəş", "Headshots only" } },
+            { "r_magic", new[] { "Sandıq, içki, bonuslar", "Box, perks, power-ups" } },
+            { "r_nomagic", new[] { "sandıqsız və içkisiz", "no box or perks" } },
+            { "r_round_fmt", new[] { "Raund {0}", "Round {0}" } },
+            { "r_standard", new[] { "standart", "standard" } },
+            { "m_not_ranked", new[] { "Fərdi ayarlar: rekord yazılmır", "Custom settings: no best result saved" } },
             { "m_special", new[] { "Xüsusi düşmənlər", "Special enemies" } },
             { "trap_electric", new[] { "Elektrik tələsi", "Electric trap" } },
             { "trap_activate", new[] { "İşə sal", "Activate" } },
@@ -74,8 +82,6 @@ namespace BakuQuarantine.Core
             { "z_exploder", new[] { "Partlayan", "Bloater" } },
             { "z_jumper", new[] { "Sıçrayan", "Leaper" } },
             { "z_burner", new[] { "Yanıq", "Burner" } },
-            { "m_mode_survival", new[] { "Sağ qalma", "Survival" } },
-            { "m_mode_grief", new[] { "Qrif · tezliklə", "Grief · soon" } },
             { "m_character", new[] { "Personaj", "Character" } },
             { "m_crew", new[] { "Heyət", "Crew" } },
             { "m_record", new[] { "Rekord", "Best" } },
@@ -115,7 +121,7 @@ namespace BakuQuarantine.Core
                 "<b>Ekranın sağı</b> — sürüşdür, ətrafa bax. Giroskop ayarlardadır.\n" +
                 "<b>ATƏŞ</b> — böyük düymə sağda, ikincisi solda. Basıb saxla; avtomatik atəş ayarlardadır.\n" +
                 "<b>NİŞAN</b> — toxun: nişangaha keç, yenə toxun: çıx.\n" +
-                "<b>TULLAN · ÇÖMƏL · UZAN</b> — sağ aşağıda. Qaçarkən UZAN — irəli atılıb yerə yat.\n" +
+                "<b>TULLAN · ÇÖMƏL · UZAN</b> — sağ aşağıda. Alçaq maneənin qarşısında TULLAN — üstündən aş. Qaçarkən UZAN — irəli atılıb yerə yat.\n" +
                 "<b>DOLDUR</b> — və ya aşağıdakı seçili silah yuvasına yenə toxun.\n" +
                 "<b>Silah yuvaları</b> — aşağıda ortada; toxun, silahı dəyiş.\n" +
                 "<b>QUMBARA</b> — basıb saxla: fitil yanır, burax: at.\n" +
@@ -127,7 +133,7 @@ namespace BakuQuarantine.Core
                 "<b>Right side of the screen</b> — swipe to look around. Gyro is in settings.\n" +
                 "<b>FIRE</b> — big button on the right, a second one on the left. Hold it; auto-fire is in settings.\n" +
                 "<b>AIM</b> — tap to aim down sights, tap again to leave.\n" +
-                "<b>JUMP · CROUCH · PRONE</b> — bottom right. PRONE while sprinting — dive.\n" +
+                "<b>JUMP · CROUCH · PRONE</b> — bottom right. JUMP at a low obstacle — climb over it. PRONE while sprinting — dive.\n" +
                 "<b>RELOAD</b> — or tap the selected weapon slot again.\n" +
                 "<b>Weapon slots</b> — bottom centre; tap to switch.\n" +
                 "<b>GRENADE</b> — hold to cook, release to throw.\n" +
@@ -169,7 +175,7 @@ namespace BakuQuarantine.Core
             { "tip_2", new[] { "Tək oyunda Dirilmə İçkisi 500 xaldır və səni 3 dəfə ayağa qaldırır.", "In solo, Revive Brew costs 500 and gets you back up 3 times." } },
             { "tip_3", new[] { "Güc yoxdursa içki maşınları və Gücləndirici işləmir — generatorları işə sal və zombilərdən qoru.", "Without power, perks and the upgrader stay dead — start the generators and defend them." } },
             { "tip_4", new[] { "Sirli Qutu 950 xala təsadüfi silah verir; bəzən qutu başqa yerə köçür.", "The Mystery Box gives a random weapon for 950; sometimes it moves away." } },
-            { "tip_5", new[] { "Gücləndirici 5000 xala silahını daha güclü versiyaya çevirir.", "The upgrader turns your weapon into a stronger version for 5000." } },
+            { "tip_5", new[] { "Gücləndirici 5000 xala silahını daha güclü versiyaya çevirir, sonra 2000 xala ona əlavə taxır.", "The upgrader makes your weapon stronger for 5000, then fits an attachment for 2000." } },
             { "tip_6", new[] { "Eyni anda ən çox 4 içki içmək olar.", "You can hold at most 4 perks at a time." } },
             { "tip_7", new[] { "Tam Patron bütün silahları doldurur, Ani Ölüm hər zombini bir zərbəyə yıxır.", "Full Ammo refills every weapon, One Shot drops any zombie in one hit." } },
             { "tip_8", new[] { "Dülgər bütün barrikadaları bərpa edir və 200 xal verir, Bomba isə 400.", "Carpenter rebuilds every barrier and pays 200, the Blast pays 400." } },
@@ -243,6 +249,9 @@ namespace BakuQuarantine.Core
             { "box", new[] { "Sirli Qutu", "Mystery Box" } },
             { "take", new[] { "Götür", "Take" } },
             { "upgrade", new[] { "Gücləndir", "Upgrade" } },
+            { "repack", new[] { "Əlavə tax", "Fit an attachment" } },
+            { "perk_emp", new[] { "Maşın EMP-dən söndü", "Machine knocked out by EMP" } },
+            { "stealth", new[] { "ZOMBİLƏR SƏNİ GÖRMÜR", "ZOMBIES CAN'T SEE YOU" } },
             { "need_power", new[] { "Güc yoxdur (generatorlar)", "No power (generators)" } },
             { "perk_limit", new[] { "İçki limiti: 4", "Perk limit: 4" } },
             { "open_door", new[] { "Keçidi aç", "Clear the way" } },

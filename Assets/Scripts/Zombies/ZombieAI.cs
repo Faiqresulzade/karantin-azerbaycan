@@ -87,6 +87,15 @@ namespace BakuQuarantine.Zombies
         public float MaxHealth => _maxHp;
         public Vector3 AimPoint => transform.position + Vector3.up * (IsCrawler ? 0.35f : IsBoss ? 1.7f : 1.2f);
         public BarricadeWindow Window => _window;
+        /// <summary>Baş nöqtəsi (Qartal Gözü): aktiv modelin baş zonası, tapılmasa hündürlüyə görə.</summary>
+        public Vector3 HeadPoint
+        {
+            get
+            {
+                if (_vis != null && _vis.TryHeadPoint(out var p)) return p;
+                return transform.position + Vector3.up * (IsCrawler ? 0.45f : IsBoss ? 2.3f : 1.62f);
+            }
+        }
 
         NavMeshAgent _agent;
         ZombieVisual _vis;
@@ -328,7 +337,7 @@ namespace BakuQuarantine.Zombies
                     {
                         foreach (var p in PlayerHealth.All)
                         {
-                            if (!p.IsAlive) continue;
+                            if (!p.IsTargetable) continue;
                             if (Vector3.Distance(p.transform.position, _window.transform.position) < 1.3f)
                             {
                                 _attackAt = Time.time + GameConfig.ZombieAttackCooldown;
@@ -396,7 +405,7 @@ namespace BakuQuarantine.Zombies
                 Vector3 dest;
                 if (decoy != null) dest = decoy.transform.position;
                 else if (focus != null && (GetInstanceID() & 1) == 0 && (_target == null || Vector3.Distance(_target.transform.position, focus.position) > 6f)) dest = focus.position;
-                else dest = _target != null ? _target.transform.position : transform.position;
+                else dest = _target != null ? _target.transform.position : WanderPoint();
                 _agent.SetDestination(dest);
                 ApplySpeed();
                 UpdateRelocation();
@@ -499,6 +508,19 @@ namespace BakuQuarantine.Zombies
         /// <summary>Test: bossu dərhal ən yaxın kilidlənə bilən obyektə göndərir (server).</summary>
         public void ServerForceLockRun() { if (IsServer && IsBoss) _nextLockAt = 0f; }
 
+        // hədəf yoxdur (hamı gizlənib): zombi yaxınlıqda məqsədsiz dolaşır
+        Vector3 _wander; float _wanderAt;
+        Vector3 WanderPoint()
+        {
+            if (Time.time >= _wanderAt || (_wander - transform.position).sqrMagnitude < 1f)
+            {
+                _wanderAt = Time.time + Random.Range(2f, 4f);
+                var o = Random.insideUnitCircle * 5f;
+                _wander = NavMesh.SamplePosition(transform.position + new Vector3(o.x, 0f, o.y), out var h, 2f, NavMesh.AllAreas) ? h.position : transform.position;
+            }
+            return _wander;
+        }
+
         void StartChase(Vector3 at)
         {
             Phase.Value = ZombiePhase.Chasing;
@@ -511,7 +533,7 @@ namespace BakuQuarantine.Zombies
             PlayerHealth best = null; float bd = float.MaxValue;
             foreach (var p in PlayerHealth.All)
             {
-                if (!p.IsAlive) continue;
+                if (!p.IsTargetable) continue;
                 float d = (p.transform.position - transform.position).sqrMagnitude;
                 if (d < bd) { bd = d; best = p; }
             }

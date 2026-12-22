@@ -17,7 +17,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.EditorGame
 {
-    public static class SmokeTest
+    public static partial class SmokeTest
     {
         static double _t0, _mark;
         static int _step, _killsBefore, _pointsBefore;
@@ -206,6 +206,7 @@ namespace BakuQuarantine.EditorGame
             var nm = NetworkManager.Singleton;
             var weap = ph != null ? ph.GetComponent<WeaponSystem>() : null;
 
+            if (_step >= 60 && _step < 99) { TickBo2(ph, st, weap, gs, ws, nm); return; }
             switch (_step)
             {
                 case 0 when T > 6:
@@ -619,8 +620,7 @@ namespace BakuQuarantine.EditorGame
                         knife?.Invoke(weap, null);
                         Debug.Log($"[BQ-TEST] Elektrik kasteti zərbəsi: zombi {(zg.IsDead ? "öldü" : "sağ (can " + zg.Health.ToString("0") + ")")}");
                     }
-                    ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
-                    _step = 30; _mark = T;
+                    _step = 60; _mark = T;                 // BO2 mexanikaları: SmokeTest.Bo2.cs, sonra 30-a qayıdır
                     break;
                 }
                 case 9 when T - _mark > 20:
@@ -657,7 +657,7 @@ namespace BakuQuarantine.EditorGame
                     Finish("tamamlandı");
                     break;
             }
-            if (T > 380 && _step < 99) Finish("vaxt bitdi");
+            if (T > 560 && _step < 99) Finish("vaxt bitdi");
         }
 
         static void TeleportLocal(PlayerHealth ph, Vector3 pos)

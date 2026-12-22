@@ -191,6 +191,7 @@ namespace BakuQuarantine.Gameplay
                     foreach (var z in BakuQuarantine.Zombies.ZombieAI.Active.ToArray())
                         if (z != null && !z.IsDead && Vector3.Distance(z.AimPoint, pos) <= GameConfig.EmpRadius) z.ServerStun(GameConfig.EmpStun);
                     BakuQuarantine.Networking.GameStateManager.Instance?.ShockFxRpc(pos, GameConfig.EmpRadius);
+                    BakuQuarantine.World.WorldState.Instance?.ServerEmp(pos);
                     break;
                 case ThrowableKind.Claymore:
                     // istiqamətli: partlayış mərkəzi minanın 1.4 m qarşısında

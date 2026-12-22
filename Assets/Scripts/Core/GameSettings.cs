@@ -17,6 +17,7 @@ namespace BakuQuarantine.Core
         static GoreLevel _gore;
         static bool _autoFire, _invertY, _showFps, _adsToggle, _crouchToggle, _specialEnemies, _aimAssist, _lookAccel;
         static string _layout;
+        static int _startRound = 1; static bool _headOnly, _magic = true;
 
         static void Ensure()
         {
@@ -39,6 +40,9 @@ namespace BakuQuarantine.Core
             _sfx = PlayerPrefs.GetFloat("bq_vol_sfx", 1f);
             _voice = PlayerPrefs.GetFloat("bq_vol_voice", 1f);
             _layout = PlayerPrefs.GetString("bq_layout", "");
+            _startRound = PlayerPrefs.GetInt("bq_rule_round", 1);
+            _headOnly = PlayerPrefs.GetInt("bq_rule_head", 0) == 1;
+            _magic = PlayerPrefs.GetInt("bq_rule_magic", 1) == 1;
         }
 
         static void Changed() { PlayerPrefs.Save(); OnChanged?.Invoke(); }
@@ -55,6 +59,10 @@ namespace BakuQuarantine.Core
         public static bool InvertY { get { Ensure(); return _invertY; } set { Ensure(); _invertY = value; PlayerPrefs.SetInt("bq_invert_y", value ? 1 : 0); Changed(); } }
         /// <summary>Xüsusi düşmənlər (partlayan/sıçrayan/yanıq zombilər) - ana menyuda host seçir; server oxuyur.</summary>
         public static bool SpecialEnemies { get { Ensure(); return _specialEnemies; } set { Ensure(); _specialEnemies = value; PlayerPrefs.SetInt("bq_special_enemies", value ? 1 : 0); Changed(); } }
+        // ---- oyun ayarları (MatchRules) - host menyuda seçir
+        public static int StartRound { get { Ensure(); return _startRound; } set { Ensure(); _startRound = Mathf.Clamp(value, 1, 20); PlayerPrefs.SetInt("bq_rule_round", _startRound); Changed(); } }
+        public static bool HeadshotsOnly { get { Ensure(); return _headOnly; } set { Ensure(); _headOnly = value; PlayerPrefs.SetInt("bq_rule_head", value ? 1 : 0); Changed(); } }
+        public static bool Magic { get { Ensure(); return _magic; } set { Ensure(); _magic = value; PlayerPrefs.SetInt("bq_rule_magic", value ? 1 : 0); Changed(); } }
         public static bool ShowFps { get { Ensure(); return _showFps; } set { Ensure(); _showFps = value; PlayerPrefs.SetInt("bq_fps", value ? 1 : 0); Changed(); } }
         public static bool AdsToggle { get { Ensure(); return _adsToggle; } set { Ensure(); _adsToggle = value; PlayerPrefs.SetInt("bq_ads_toggle", value ? 1 : 0); Changed(); } }
         public static bool CrouchToggle { get { Ensure(); return _crouchToggle; } set { Ensure(); _crouchToggle = value; PlayerPrefs.SetInt("bq_crouch_toggle", value ? 1 : 0); Changed(); } }

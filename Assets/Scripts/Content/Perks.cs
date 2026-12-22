@@ -28,13 +28,13 @@ namespace BakuQuarantine.Core
             "Daha çox can: 5 zərbəyə tab gətir", "Yoldaşları 2 dəfə sürətli dirilt; tək oyunda özünü dirilt",
             "Doldurma 2 dəfə sürətli", "Atəş sürəti +33%, zərər 2 dəfə", "Daha sürətli və uzun qaç", "Üçüncü silah daşı",
             "Daha dəqiq atəş, nişanda başa yönəl", "Ölsən, silah və içkilər məzar daşında qalır", "Yıxılanda kölgə əkizin doğulur",
-            "Doldurarkən ətrafa elektrik dalğası", "Zombilərdən patron və xal düşür, vacib yerlər görünür", "Partlayış və düşmə zərəri yoxdur; dalış partlayışı",
+            "Doldurarkən və yıxılanda ətrafa elektrik dalğası", "Patron və xal düşür, maşınlar divardan görünür, yaşıl qazda gizlənirsən", "Partlayış və düşmə zərəri yoxdur; dalış partlayışı",
         };
         public static readonly string[] DescEn =
         {
             "More health: survive 5 hits", "Revive allies 2x faster; self-revive in solo", "Reload 2x faster", "+33% fire rate, 2x damage",
             "Run faster and longer", "Carry a third weapon", "Better accuracy, aim snaps to heads", "Keep weapons and perks after death",
-            "Spawn a shadow twin when downed", "Electric blast when reloading", "Zombies drop ammo and points; see key spots", "No explosive or fall damage; dive blast",
+            "Spawn a shadow twin when downed", "Electric blast when reloading or going down", "Ammo and point drops, see machines through walls, hide in green gas", "No explosive or fall damage; dive blast",
         };
         public static readonly int[] Cost = { 2500, 1500, 3000, 2000, 2000, 4000, 1500, 2000, 2000, 2000, 3000, 2000 };
         public static readonly Color[] Colors =

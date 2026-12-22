@@ -37,6 +37,8 @@ namespace BakuQuarantine.UI
         bool _hitLethal;
         int _roundShown = -1; float _roundPulse;
         PlayerHealth _boundHealth;
+        Image _stealth; Text _stealthLbl; bool _stealthOn;
+        RectTransform _reticle; Image _reticleRing; bool _reticleOn; Text _attachLbl; float _attachUntil; Attachment _lastAttach;
 
         void Start()
         {
@@ -77,6 +79,11 @@ namespace BakuQuarantine.UI
             // can vinyeti (BQ: kənarlarda qırmızı radial), zərbə parıltısı
             _vignette = UiKit.Image(UiKit.Stretch(r, "DamageVignette"), new Color(0.6f, 0, 0, 0), UiKit.Radial);
             _hurtFlash = UiKit.Image(UiKit.Stretch(r, "HurtFlash"), new Color(1f, 0, 0, 0), UiKit.Radial);
+            // zombilərdən gizlənmə (Kərkəs qazı): yaşıl kənar + qısa yazı
+            _stealth = UiKit.Image(UiKit.Stretch(r, "Stealth"), new Color(0.35f, 0.8f, 0.15f, 0.55f), UiKit.Radial);
+            _stealthLbl = UiKit.Label(r, "StealthLbl", new Vector2(0.5f, 0), new Vector2(0, _touch ? 400 : 260), new Vector2(900, 40), Loc.Get("stealth"), 28, new Color(0.7f, 1f, 0.45f), TextAnchor.MiddleCenter, true);
+            _stealth.gameObject.SetActive(false); _stealthLbl.gameObject.SetActive(false);
+            gameObject.AddComponent<VultureVision>().Init((RectTransform)r);
 
             // yuxarı sol: raund (BO2: 1-5 təbaşir xətləri, sonra qırmızı rəqəm - stensil şrift)
             _round = UiKit.Label(r, "Round", new Vector2(0, 1), new Vector2(130 + lx, -95), new Vector2(260, 150), "", 130, Red, TextAnchor.MiddleLeft, false, UiKit.Display);
@@ -126,6 +133,12 @@ namespace BakuQuarantine.UI
                 UiKit.Image(_cross[i], new Color(0.95f, 0.94f, 0.9f, 0.9f));
                 var sh = _cross[i].gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = new Vector2(1, -1);
             }
+            _reticle = UiKit.At(r, "Reticle", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(120, 120));
+            _reticleRing = UiKit.Image(UiKit.Stretch(_reticle, "Ring"), new Color(1f, 0.12f, 0.08f, 0.55f), UiKit.RingThin);
+            UiKit.Image(UiKit.At(_reticle, "Dot", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(9, 9)), new Color(1f, 0.12f, 0.08f, 0.95f), UiKit.Circle);
+            _reticle.gameObject.SetActive(false);
+            _attachLbl = UiKit.Label(r, "Attach", new Vector2(0.5f, 0.5f), new Vector2(0, -260), new Vector2(900, 40), "", 30, new Color(0.8f, 0.6f, 1f), TextAnchor.MiddleCenter, true);
+            _attachLbl.gameObject.SetActive(false);
             // hitmarker (BQ: mərkəzdə boşluqlu X; öldürücü - qırmızı və qalın)
             var hm = UiKit.At(r, "Hitmarker", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70, 70));
             hm.localRotation = Quaternion.Euler(0, 0, 45f);
@@ -181,7 +194,7 @@ namespace BakuQuarantine.UI
         // taymerlər, komanda siyahısı) - bu, bir neçə saniyədən bir GC ilişməsi verirdi. Ölçü hesablamaları (preferredWidth)
         // da yalnız mətn dəyişəndə edilir.
         int _lastPoints = int.MinValue, _lastClip = -1, _lastReserve = -1, _lastWeaponId = int.MinValue, _lastLethal = -1, _lastTactical = -1;
-        int _lastPerkMask = -1, _lastWhos = -1, _lastTimer = -1;
+        int _lastSuspended = -1, _lastPerkMask = -1, _lastWhos = -1, _lastTimer = -1;
         bool _lastUpg, _lastCross = true, _lastHitOn, _lastHitLethal;
         float _lastSpread = -1f, _lastVignette = -1f, _teamAt, _heartAt;
         Color _lastCrossCol;
@@ -277,7 +290,7 @@ namespace BakuQuarantine.UI
             }
             var ws = _ws; var ctrl = _ctrl;
             bool ready = gs != null && h != null;
-            bool show = ready && gs.State.Value != GameState.MatchEnded;
+            bool show = ready && gs.State.Value != GameState.MatchEnded && Time.time >= PlayerHealth.HudOffUntil;   // EMP: HUD sönür
             if (_c.enabled != show) _c.enabled = show;
             if (!ready) return;
 
@@ -318,10 +331,12 @@ namespace BakuQuarantine.UI
             if (ws)
             {
                 int id = ws.CurrentWeaponId; bool upg = ws.CurrentUpgraded;
-                if (id != _lastWeaponId || upg != _lastUpg)
+                var att = ws.CurrentAttach;
+                if (id != _lastWeaponId || upg != _lastUpg || att != _lastAttach)
                 {
-                    _lastWeaponId = id; _lastUpg = upg;
-                    _weapon.text = UiKit.Up(Weapons.DisplayName(id, upg));
+                    if (att != Attachment.None && att != _lastAttach) { _attachLbl.text = Attachments.Name(att) + " - " + Attachments.Desc(att); _attachUntil = Time.time + 4f; _attachLbl.gameObject.SetActive(true); }
+                    _lastWeaponId = id; _lastUpg = upg; _lastAttach = att;
+                    _weapon.text = UiKit.Up(Weapons.DisplayName(id, upg)) + (att != Attachment.None ? " + " + UiKit.Up(Attachments.Name(att)) : "");
                     _weapon.color = upg ? new Color(0.8f, 0.55f, 1f) : UiKit.Brass;
                 }
                 int clip = ws.Clip, reserve = ws.Reserve;
@@ -349,6 +364,11 @@ namespace BakuQuarantine.UI
                 float spread = ws.IsAds ? 6f : 18f + (ws.IsFiring ? 10f : 0f);
                 var col = ws.AimOnTarget ? new Color(1f, 0.25f, 0.2f, 0.9f) : new Color(1, 1, 1, 0.85f);
                 bool showCross = h.Life.Value != LifeState.Dead && ws.AdsBlend < 0.6f;
+                // kollimator / optik: nişanda mərkəzdə qırmızı nöqtə (optikdə əlavə halqa)
+                bool dot = ws.AdsBlend > 0.85f && (att == Attachment.Reflex || att == Attachment.Optic);
+                if (dot != _reticleOn) { _reticleOn = dot; _reticle.gameObject.SetActive(dot); }
+                if (dot && _reticleRing.enabled != (att == Attachment.Optic)) _reticleRing.enabled = att == Attachment.Optic;
+                if (_attachUntil > 0f && Time.time > _attachUntil) { _attachUntil = 0f; _attachLbl.gameObject.SetActive(false); }
                 if (spread != _lastSpread)
                 {
                     _lastSpread = spread;
@@ -370,8 +390,10 @@ namespace BakuQuarantine.UI
                 for (int i = 0; i < 4; i++) { _hit[i].color = hc; _hit[i].rectTransform.sizeDelta = i < 2 ? new Vector2(_hitLethal ? 7 : 5, 26) : new Vector2(26, _hitLethal ? 7 : 5); }
             }
 
-            int perkMask = h.PerkMask.Value;
-            if (perkMask != _lastPerkMask) { _lastPerkMask = perkMask; UpdatePerks(perkMask); }
+            int perkMask = h.OwnedPerks, susp = h.SuspendedPerks.Value;
+            if (perkMask != _lastPerkMask || susp != _lastSuspended) { _lastPerkMask = perkMask; _lastSuspended = susp; UpdatePerks(perkMask, susp); }
+            bool hidden = h.IsAlive && h.IsStealthed;
+            if (hidden != _stealthOn) { _stealthOn = hidden; _stealth.gameObject.SetActive(hidden); _stealthLbl.gameObject.SetActive(hidden); }
 
             // can
             float hpFrac = h.MaxHp.Value > 0 ? h.Hp.Value / h.MaxHp.Value : 1f;
@@ -496,7 +518,7 @@ namespace BakuQuarantine.UI
             foreach (var t in _tally) t.color = c;
         }
 
-        void UpdatePerks(int mask)
+        void UpdatePerks(int mask, int suspended)
         {
             int n = 0;
             for (int p = 0; p < Perks.Count; p++)
@@ -510,7 +532,9 @@ namespace BakuQuarantine.UI
                 }
                 var icon = ArtLibrary.PerkIcon(p);
                 _perkIcons[n].sprite = icon != null ? icon : UiKit.Circle;
-                _perkIcons[n].color = icon != null ? Color.white : Perks.Colors[p];
+                var pc = icon != null ? Color.white : Perks.Colors[p];
+                if (Perks.Has(suspended, p)) pc = new Color(pc.r * 0.35f, pc.g * 0.35f, pc.b * 0.35f, 0.6f);      // EMP: söndürülüb
+                _perkIcons[n].color = pc;
                 _perkLetters[n].text = icon != null ? "" : Perks.Name(p).Substring(0, 1);
                 _perkIcons[n].gameObject.SetActive(true);
                 n++;

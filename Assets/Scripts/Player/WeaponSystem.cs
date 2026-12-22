@@ -142,27 +142,37 @@ namespace BakuQuarantine.Player
                 GameEvents.LocalWeapon(id, upgraded);
                 return;
             }
+            PlaceWeapon(id, upgraded);
+            GameEvents.LocalWeapon(id, upgraded);
+        }
+
+        /// <summary>Silahı boş yuvaya, yer yoxdursa əldəkinin yerinə qoyur (əlavəsiz, tam patronla). Yuvanı qaytarır.</summary>
+        int PlaceWeapon(int id, bool upgraded)
+        {
             int slots = SlotCount;
             int target = -1;
-            for (int i = 0; i < slots; i++) if (SlotWeapon(i) < 0) { target = i; break; }
+            for (int i = 0; i < slots; i++) if (SlotWeapon(i) == id) { target = i; break; }
+            for (int i = 0; i < slots && target < 0; i++) if (SlotWeapon(i) < 0) target = i;
             if (target < 0) target = Mathf.Clamp(Active.Value, 0, slots - 1);     // dolu: əldəkini dəyiş (BO2)
             int old = SlotWeapon(target);
             if (old >= 0) { UpgradeMask.Value &= ~(1 << old); _ammo.Remove(old); }
             SetSlot(target, id);
+            SetSlotAttach(target, Attachment.None);
             if (upgraded) UpgradeMask.Value |= 1 << id; else UpgradeMask.Value &= ~(1 << id);
             _ammo.Remove(id);
             Refill(id, false);
             Active.Value = target;
             _reloadEnd = 0; _switchUntil = Time.time + 0.45f;
-            GameEvents.LocalWeapon(id, upgraded);
+            return target;
         }
 
         /// <summary>Gücləndiriciyə verilən silah inventardan çıxır.</summary>
         [Rpc(SendTo.Owner)]
         public void RemoveWeaponRpc(int id)
         {
+            StashAmmo(id);
             for (int i = 0; i < 3; i++)
-                if (SlotWeapon(i) == id) { SetSlot(i, -1); UpgradeMask.Value &= ~(1 << id); _ammo.Remove(id); }
+                if (SlotWeapon(i) == id) { SetSlot(i, -1); SetSlotAttach(i, Attachment.None); UpgradeMask.Value &= ~(1 << id); _ammo.Remove(id); }
             CompactSlots();
         }
 
@@ -175,8 +185,10 @@ namespace BakuQuarantine.Player
         {
             for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), true);
             Lethal.Value = GameConfig.MaxGrenades;
+            if (_ownsTactical) Tactical.Value = GameConfig.MaxTactical;      // BO2: taktiki qumbaralar da dolur (sıfırlansa belə)
             if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;
         }
+        bool _ownsTactical;
 
         /// <summary>Kərkəs Şərbəti düşməsi: əldəki silaha bir az ehtiyat patron.</summary>
         [Rpc(SendTo.Owner)]
@@ -203,11 +215,12 @@ namespace BakuQuarantine.Player
         public void GrantTacticalKindRpc(int n, byte kind)
         {
             if (TacticalKind.Value != kind) { TacticalKind.Value = kind; Tactical.Value = 0; }
+            _ownsTactical = true;
             Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n);
         }
 
         [Rpc(SendTo.Owner)]
-        public void GrantTacticalRpc(int n) => Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n);
+        public void GrantTacticalRpc(int n) { _ownsTactical = true; Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n); }
 
         [Rpc(SendTo.Owner)]
         public void GrantBowieRpc() => HasBowie.Value = true;
@@ -219,7 +232,7 @@ namespace BakuQuarantine.Player
         [Rpc(SendTo.Owner)]
         public void DownedRpc(bool soloQuickRevive)
         {
-            if (Slot2.Value >= 0) { UpgradeMask.Value &= ~(1 << Slot2.Value); _ammo.Remove(Slot2.Value); Slot2.Value = -1; }
+            if (Slot2.Value >= 0) { UpgradeMask.Value &= ~(1 << Slot2.Value); _ammo.Remove(Slot2.Value); Slot2.Value = -1; SetSlotAttach(2, Attachment.None); }
             if (Active.Value > 1) Active.Value = 0;
             _lastStandUpgraded = soloQuickRevive;
             if (soloQuickRevive) _ammo.Remove(Weapons.StartPistol);
@@ -240,21 +253,21 @@ namespace BakuQuarantine.Player
         public void ResetLoadoutRpc(int startWeapon, bool resetEquipment)
         {
             Slot0.Value = startWeapon; Slot1.Value = -1; Slot2.Value = -1; Active.Value = 0;
-            UpgradeMask.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
+            UpgradeMask.Value = 0; AttachPacked.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
             Refill(startWeapon, false);
             if (resetEquipment)
             {
-                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; HasBowie.Value = false; HasGalva.Value = false;
+                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; _ownsTactical = false; HasBowie.Value = false; HasGalva.Value = false;
                 LethalKind.Value = 0; TacticalKind.Value = 0; HasClaymore.Value = false; Mines.Value = 0;
             }
             _reloadEnd = 0; _cooking = false;
         }
 
         [Rpc(SendTo.Owner)]
-        public void RestoreLoadoutRpc(int s0, int s1, int s2, int upg)
+        public void RestoreLoadoutRpc(int s0, int s1, int s2, int upg, int attach)
         {
             Slot0.Value = s0 >= 0 ? s0 : Weapons.StartPistol; Slot1.Value = s1; Slot2.Value = s2;
-            UpgradeMask.Value = upg; Active.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
+            UpgradeMask.Value = upg; AttachPacked.Value = attach; Active.Value = 0; _ammo.Clear(); _lastStandUpgraded = false;
             for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), false);
         }
 
@@ -265,10 +278,11 @@ namespace BakuQuarantine.Player
 
         void CompactSlots()
         {
-            var list = new List<int>();
-            for (int i = 0; i < 3; i++) if (SlotWeapon(i) >= 0) list.Add(SlotWeapon(i));
+            var list = new List<int>(); int att = 0;
+            for (int i = 0; i < 3; i++) if (SlotWeapon(i) >= 0) { att = WithAttach(att, list.Count, SlotAttach(i)); list.Add(SlotWeapon(i)); }
             if (list.Count == 0) list.Add(Weapons.StartPistol);
             for (int i = 0; i < 3; i++) SetSlot(i, i < list.Count ? list[i] : -1);
+            if (AttachPacked.Value != att) AttachPacked.Value = att;
             if (SlotWeapon(Active.Value) < 0) Active.Value = 0;
         }
 
@@ -303,6 +317,8 @@ namespace BakuQuarantine.Player
             if (_health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded))
             { IsFiring = false; IsAds = false; _cooking = false; UpdateViewmodel(); return; }
 
+            // Dəvə Yükü söndürülübsə (EMP) 3-cü yuva müvəqqəti əlçatmazdır
+            if (Active.Value >= SlotCount) Active.Value = 0;
             int id = CurrentWeaponId;
             var d = Weapons.Get(id);
             bool upg = CurrentUpgraded;
@@ -318,12 +334,13 @@ namespace BakuQuarantine.Player
             }
             else { GameInput.ConsumeSwap(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); }
 
-            bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked;
+            bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked || _motor.IsMantling;
 
             // ---- nişan (ADS)
             IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving;
-            _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime * 6f);
-            _ctrl.SetFov(Mathf.Lerp(72f, d.AdsFov, _adsBlend));
+            var att = CurrentAttach;
+            _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime * 6f * Attachments.AdsRate(att));
+            _ctrl.SetFov(Mathf.Lerp(72f, d.AdsFov * Attachments.AdsFov(att), _adsBlend));
 
             // ---- doldurma
             int mag = Weapons.MagFor(d, upg);
@@ -373,7 +390,7 @@ namespace BakuQuarantine.Player
         void StartReload(WeaponDef d, AmmoState a, int mag, int perks)
         {
             float t = a.clip == 0 ? d.ReloadEmpty : d.Reload;
-            _reloadDur = t * Perks.ReloadMul(perks);
+            _reloadDur = t * Perks.ReloadMul(perks) * Attachments.Reload(CurrentAttach);
             _reloadEnd = Time.time + _reloadDur;
             { var rc = ArtLibrary.WeaponSound(d, "Reload"); ProcAudio.PlayUi(rc != null ? rc : ProcAudio.Reload(), 0.7f); }
             if (Perks.Has(perks, Perks.Cherry) && Time.time >= _cherryReady)
@@ -391,7 +408,9 @@ namespace BakuQuarantine.Player
         void Shoot(WeaponDef d, bool upg, int perks)
         {
             var cam = _ctrl.Cam.transform;
-            float spread = Mathf.Lerp(d.SpreadHip, d.SpreadAds, _adsBlend) * Perks.SpreadMul(perks);
+            var att = CurrentAttach;
+            float spread = Mathf.Lerp(d.SpreadHip * Attachments.HipSpread(att), d.SpreadAds * Attachments.AdsSpread(att), _adsBlend) * Perks.SpreadMul(perks);
+            int maxPierce = d.Penetration + Attachments.Pierce(att);
             if (_motor.Stance == Stance.Crouch) spread *= 0.8f; else if (_motor.Stance == Stance.Prone) spread *= 0.6f;
             spread *= 1f + _motor.MoveAmount * (1f - _adsBlend) * 0.6f;
             var hits = new Dictionary<ZombieAI, HitAcc>();
@@ -430,7 +449,7 @@ namespace BakuQuarantine.Player
                             BakuQuarantine.Gameplay.Vfx.Spawn(zone == HitZone.Head ? "BloodDrops" : "Blood", h.point, Quaternion.LookRotation(-dir), 1.5f, 0.6f, 0.03f);
                             z.GetComponent<ZombieVisual>()?.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
                         }
-                        if (pierced >= d.Penetration) { end = h.point; break; }
+                        if (pierced >= maxPierce) { end = h.point; break; }
                         continue;
                     }
                     end = h.point;
@@ -462,7 +481,7 @@ namespace BakuQuarantine.Player
             if (_viewL != null) { _fireLeft = !_fireLeft; leftShot = _fireLeft; }
             if (leftShot) { _flashUntilL = Time.time + 0.05f; _kickL = Mathf.Min(1f, _kickL + 0.5f); }
             else { _flashUntil = Time.time + 0.05f; _kick = Mathf.Min(1f, _kick + 0.5f); }
-            float rec = d.Recoil * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
+            float rec = d.Recoil * Attachments.Recoil(att) * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
             _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
             var mzl = leftShot && _muzzleL != null ? _muzzleL : _muzzle;
             var src = mzl ? mzl.position : cam.position;

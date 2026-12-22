@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.Gameplay
 {
-    public enum PickupType : byte { PowerUp, VultureAmmo, VulturePoints, Tombstone }
+    public enum PickupType : byte { PowerUp, VultureAmmo, VulturePoints, Tombstone, VultureGas }
 
     public class Pickup : NetworkBehaviour
     {
@@ -20,7 +20,7 @@ namespace BakuQuarantine.Gameplay
         public readonly NetworkVariable<ulong> OwnerId = new NetworkVariable<ulong>(ulong.MaxValue);   // Məzar Daşı sahibi
 
         // Məzar Daşı məlumatı (server)
-        public int SavedPerks, SavedS0 = -1, SavedS1 = -1, SavedS2 = -1, SavedUpg;
+        public int SavedPerks, SavedS0 = -1, SavedS1 = -1, SavedS2 = -1, SavedUpg, SavedAttach;
 
         float _spawnTime, _lifetime;
         Transform _visual;
@@ -36,7 +36,7 @@ namespace BakuQuarantine.Gameplay
         {
             All.Add(this);
             _spawnTime = Time.time;
-            if (_lifetime <= 0f) _lifetime = Type.Value == PickupType.Tombstone ? 9999f : Type.Value == PickupType.PowerUp ? GameConfig.PowerUpLifetime : 20f;
+            if (_lifetime <= 0f) _lifetime = Type.Value == PickupType.Tombstone ? 9999f : Type.Value == PickupType.PowerUp ? GameConfig.PowerUpLifetime : Type.Value == PickupType.VultureGas ? GameConfig.VultureGasLife : 20f;
             BuildVisual();
             if (Type.Value == PickupType.PowerUp) GameEvents.PowerUpSpawned(Kind.Value, transform.position);
         }
@@ -50,6 +50,7 @@ namespace BakuQuarantine.Gameplay
             _visual = new GameObject("Visual").transform;
             _visual.SetParent(transform, false);
             _visual.localPosition = Vector3.up * 0.9f;
+            if (Type.Value == PickupType.VultureGas) { BuildGas(); return; }
             Color c; PrimitiveType shape; Vector3 scale;
             switch (Type.Value)
             {
@@ -79,10 +80,43 @@ namespace BakuQuarantine.Gameplay
             _light.color = Type.Value == PickupType.PowerUp ? new Color(0.4f, 1f, 0.4f) : c; _light.shadows = LightShadows.None;
         }
 
+        /// <summary>Yaşıl qaz buludu: Kərkəs Şərbəti olan oyunçu içində dayananda zombilər onu görmür.</summary>
+        void BuildGas()
+        {
+            _visual.localPosition = Vector3.up * 0.3f;
+            var ps = _visual.gameObject.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.4f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.4f); main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(0.45f, 0.85f, 0.2f, 0.32f); main.maxParticles = 24; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 7f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = GameConfig.VultureGasRadius * 0.7f; sh.rotation = new Vector3(90f, 0f, 0f);
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0f, 1f) });
+            col.color = new ParticleSystem.MinMaxGradient(g);
+            var r = _visual.GetComponent<ParticleSystemRenderer>();
+            var m = Resources.Load<Material>("FX/M_Smoke");
+            if (m) r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _renderers = new Renderer[] { r };
+            ps.Play();
+        }
+
+        /// <summary>BO2: Kərkəs düşmələrini və qazını yalnız bu içkisi olan oyunçu görür.</summary>
+        bool VisibleToLocal()
+        {
+            if (Type.Value != PickupType.VultureAmmo && Type.Value != PickupType.VulturePoints && Type.Value != PickupType.VultureGas) return true;
+            var me = PlayerHealth.Local;
+            return me != null && Perks.Has(me.PerkMask.Value, Perks.Vulture);
+        }
+
         void Update()
         {
             float age = Time.time - _spawnTime;
-            if (_visual && Type.Value != PickupType.Tombstone)
+            if (_visual && Type.Value != PickupType.Tombstone && Type.Value != PickupType.VultureGas)
             {
                 _visual.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
                 _visual.localPosition = Vector3.up * (0.9f + Mathf.Sin(Time.time * 2f) * 0.08f);
@@ -90,11 +124,20 @@ namespace BakuQuarantine.Gameplay
             // BO2: 15 san sonra yanıb-sönür
             bool blink = Type.Value == PickupType.PowerUp && age > GameConfig.PowerUpBlinkAfter;
             bool vis = !blink || Mathf.Repeat(age * (age > GameConfig.PowerUpLifetime - 4f ? 6f : 3f), 1f) < 0.6f;
+            vis &= VisibleToLocal();
             if (_renderers != null) foreach (var r in _renderers) if (r) r.enabled = vis;
             if (_light) _light.enabled = vis;
 
             if (!IsSpawned || !IsServer) return;
             if (age > _lifetime) { NetworkObject.Despawn(true); return; }
+            if (Type.Value == PickupType.VultureGas)
+            {
+                foreach (var p in PlayerHealth.All)
+                    if (p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Vulture) &&
+                        (p.transform.position - transform.position).sqrMagnitude < GameConfig.VultureGasRadius * GameConfig.VultureGasRadius)
+                        p.ServerHide(GameConfig.VultureGasLinger);
+                return;
+            }
             foreach (var p in PlayerHealth.All)
             {
                 if (!p.IsAlive || p.WhosWhoActive.Value) continue;
@@ -122,7 +165,7 @@ namespace BakuQuarantine.Gameplay
                     return true;
                 case PickupType.Tombstone:
                     if (p.OwnerClientId != OwnerId.Value) return false;
-                    p.ServerRestoreFromTombstone(SavedPerks, SavedS0, SavedS1, SavedS2, SavedUpg);
+                    p.ServerRestoreFromTombstone(SavedPerks, SavedS0, SavedS1, SavedS2, SavedUpg, SavedAttach);
                     return true;
             }
             return false;
