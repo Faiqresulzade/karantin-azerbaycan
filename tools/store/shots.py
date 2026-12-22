@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance
 
 PICK = [
     ("i1_street", ("HƏR RAUND DAHA ÇOX ZOMBİ", "HER RAUNT DAHA ÇOK ZOMBİ", "MORE ZOMBIES EVERY ROUND")),
-    ("i2_tower", ("QIZ QALASINA QƏDƏR DÖYÜŞ", "KIZ KULESİ'NE KADAR SAVAŞ", "FIGHT TO THE MAIDEN TOWER")),
+    ("i2_tower", ("QIZ QALASINA QƏDƏR DÖYÜŞ", "KIZ KALESİ'NE KADAR SAVAŞ", "FIGHT TO THE MAIDEN TOWER")),
     ("i4_boss", ("QALA KEŞİKÇİSİNİ DAYANDIR", "KALE BEKÇİSİNİ DURDUR", "STOP THE FORTRESS GUARD")),
     ("i3_wonder", ("MÖCÜZƏ SİLAHLARI TAP", "MUCİZE SİLAHLARI BUL", "FIND THE WONDER WEAPONS")),
     ("i5_box", ("BƏXTİNİ SANDIQDA SINA", "ŞANSINI SANDIKTA DENE", "TRY YOUR LUCK WITH THE BOX")),
@@ -18,7 +18,7 @@ PICK = [
 W, H = 1920, 1080
 
 
-def compose(src, text):
+def compose(src, text, room=W - 200):
     im = Image.open(src).convert("RGB").resize((W, H), Image.LANCZOS)
     im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.04)).enhance(1.08)
     a = np.asarray(im, np.float32)
@@ -28,7 +28,7 @@ def compose(src, text):
     size = 118
     f = ImageFont.truetype("BigShouldersStencil-Black.ttf", size)
     d = ImageDraw.Draw(im)
-    while d.textbbox((0, 0), text, font=f)[2] > W - 200:
+    while d.textbbox((0, 0), text, font=f)[2] > room:
         size -= 4; f = ImageFont.truetype("BigShouldersStencil-Black.ttf", size)
     b = d.textbbox((0, 0), text, font=f)
     x, ty = (W - (b[2] - b[0])) // 2 - b[0], 62 - b[1]
@@ -50,4 +50,5 @@ if __name__ == "__main__":
         for n, (name, texts) in enumerate(PICK, 1):
             p = f"{src}/{name}.jpg"
             if os.path.exists(p):
-                compose(p, texts[k]).save(f"{out}/{lang}/{n}_{name.split('_')[1]}.jpg", quality=93)
+                compose(p, texts[k], 1180 if "hud" in name else W - 200).save(         # hud: raund və xal yazının altında qalmasın
+                    f"{out}/{lang}/{n}_{name.split('_')[1]}.jpg", quality=93)
