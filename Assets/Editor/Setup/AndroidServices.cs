@@ -115,16 +115,21 @@ namespace BakuQuarantine.EditorTools
                 if (e == null) { e = d.CreateElement("meta-data"); e.SetAttribute("name", Droid, kv.Key); app.AppendChild(e); }
                 e.SetAttribute("value", Droid, kv.Value);
             }
-            if (noAdId)                                                  // reklamsız Firebase reklam identifikatoru istəməsin
-            {
-                const string AdId = "com.google.android.gms.permission.AD_ID";
-                XmlElement e = null;
-                foreach (XmlNode n in man.ChildNodes) if (n is XmlElement m && m.Name == "uses-permission" && m.GetAttribute("name", Droid) == AdId) e = m;
-                if (e == null) { e = d.CreateElement("uses-permission"); e.SetAttribute("name", Droid, AdId); man.AppendChild(e); }
-                man.SetAttribute("xmlns:tools", Tools);
-                e.SetAttribute("node", Tools, "remove");
-            }
+            if (noAdId) Drop(d, "com.google.android.gms.permission.AD_ID");          // reklamsız Firebase reklam identifikatoru istəməsin
+            // Play Asset Delivery kitabxanası gətirir, amma yalnız sonradan endirilən paketlərə lazımdır (bizdə hamısı quraşdırma ilə gəlir);
+            // qalsa, Play Console "ön plan xidməti" üçün izahat və video tələb edir
+            Drop(d, "android.permission.FOREGROUND_SERVICE_DATA_SYNC");
             d.Save(file);
+        }
+
+        /// <summary>Kitabxanadan gələn icazəni son manifestdən çıxarır.</summary>
+        static void Drop(XmlDocument d, string permission)
+        {
+            var man = d.DocumentElement; XmlElement e = null;
+            foreach (XmlNode n in man.ChildNodes) if (n is XmlElement m && m.Name == "uses-permission" && m.GetAttribute("name", Droid) == permission) e = m;
+            if (e == null) { e = d.CreateElement("uses-permission"); e.SetAttribute("name", Droid, permission); man.AppendChild(e); }
+            man.SetAttribute("xmlns:tools", Tools);
+            e.SetAttribute("node", Tools, "remove");
         }
 
         static Dictionary<string, string> ReadIds(string file)
