@@ -10,6 +10,7 @@
 ## Testlər (`ci/unity.trigger`)
 - `SmokeTest.cs` (0-15, 30, 50), `SmokeTest.Bo2.cs` (60-98), `SmokeTest.Quests.cs` (200-214): bir oyunda ardıcıl gedir, sonda ikinci şans və bank bonusu. `may28=1` eyni testi 28 May-da işlədir.
 - `coop=1` iki proses (qoşulma, alış, diriltmə, çıxıb qayıtmaq, host dəyişməsi); `coop=2` üç proses (iki dəfə host dəyişməsi, köhnə hostun qayıtması); `coop=3` hər ikisi.
+- `smoke=0` İçərişəhər tüstü testini ötürür (yalnız başqa mərhələ yoxlananda; son yığımda həmişə 1).
 - `store=1` Google Play kadrları (`Shots/store`, `shots` budağında `store/`), yazılı variant: `tools/store/shots.py`.
 - `services_test=1` Google-un sınaq ID-ləri ilə Gradle yoxlaması, `online_check=1` + `compile=1` internet otağı kodunun kompilyasiyası.
 - Müddət: yalnız test ~25-30 dəq, bake ilə +15 dəq, IL2CPP yığımı +25-35 dəq.

@@ -310,6 +310,10 @@ namespace BakuQuarantine.EditorGame
             Services.Simulate(false);
             Object.DestroyImmediate(router.gameObject);
 
+            var end = BakuQuarantine.UI.EndMatchUI.BuildPreview(cam);
+            Shot("m09_end");
+            foreach (var g in end) Object.DestroyImmediate(g);
+
             var load = BakuQuarantine.UI.LoadingScreen.BuildPreview(cam, Maps.Get(0), 0.62f);
             Shot("m06_loading");
             Object.DestroyImmediate(load);

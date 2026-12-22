@@ -58,6 +58,23 @@ namespace BakuQuarantine.UI
             _c.enabled = false;
         }
 
+        /// <summary>CI kadrı (ShotCapture): ekranın görünüşü, video düyməsi ilə.</summary>
+        public static GameObject[] BuildPreview(Camera cam)
+        {
+            var go = new GameObject("EndPreview"); var e = go.AddComponent<EndMatchUI>();
+            e.Start();
+            e._c.enabled = true; e._c.renderMode = RenderMode.ScreenSpaceCamera; e._c.worldCamera = cam; e._c.planeDistance = 1f;
+            e._title.text = UiKit.Up(Loc.Get("defeat")); e._sub.text = Loc.Format("survived", 14); e._record.text = Loc.Format("m_best_fmt", 17, 23480) + "   ·   " + Loc.Get("m_rank") + ": " + Profile.RankName(1);
+            e._card.sizeDelta = new Vector2(CardW, 74 + RowH);
+            UiKit.Label(e._card, "N", new Vector2(0, 1), new Vector2(ColX[0], -70), new Vector2(480, 50), "Kamran  ★", 34, UiKit.Paper, TextAnchor.MiddleLeft, true);
+            int[] vals = { 18650, 243, 96, 0, 2 };
+            for (int k = 0; k < vals.Length; k++) UiKit.Label(e._card, "V" + k, new Vector2(0, 1), new Vector2(ColX[k + 1], -70), new Vector2(160, 50), vals[k].ToString(), 34, k == 0 ? UiKit.Brass : UiKit.Paper, TextAnchor.MiddleLeft, false, UiKit.Mono);
+            e._room.gameObject.SetActive(false);
+            e._second.SetTitle(Loc.Format("ad_continue", 14)); e._secondNote.text = Loc.Get("ad_continue_note") + " · " + Loc.Get("ad_continue_board");
+            e._second.gameObject.SetActive(true); e._secondNote.gameObject.SetActive(true);
+            return new[] { go, e._c.gameObject };
+        }
+
         MenuEntry _second; Text _secondNote; bool _watching; float _secondAt;
 
         /// <summary>Video ekran açıq ikən də hazır ola bilər - düymə onda çıxır.</summary>
