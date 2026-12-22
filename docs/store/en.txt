@@ -18,7 +18,7 @@ Each map has its own crew, its own boss and its own wonder weapon.
 WEAPONS AND UPGRADES
 • 25 weapons, from pistols and machine guns to wonder weapons
 • Mystery box, wall weapons, upgrades and attachments
-• 12 drinks, each with a new power
+• 12 energy drinks, each with a new power
 • Shield, turbine, auto turret and launch pad: find the parts and build them yourself
 
 SECRETS

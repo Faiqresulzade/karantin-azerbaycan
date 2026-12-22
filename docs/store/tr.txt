@@ -18,7 +18,7 @@ Her haritanın kendi ekibi, kendi bossu ve kendi mucize silahı var.
 SİLAHLAR VE GÜÇLENME
 • 25 silah: tabancadan makineli tüfeğe, mucize silahlara kadar
 • Gizemli sandık, duvardan silah alma, güçlendirme ve eklentiler
-• 12 içecek: her biri yeni bir güç verir
+• 12 enerji içeceği: her biri yeni bir güç verir
 • Kalkan, türbin, otomatik taret ve fırlatma platformu: parçalarını bul ve kendin kur
 
 SIRLAR

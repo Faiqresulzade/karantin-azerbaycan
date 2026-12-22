@@ -291,6 +291,7 @@ namespace BakuQuarantine.EditorGame
                 }
                 case 83 when dt > 0.5:
                 {
+                    gs.InstaKillUntil.Value = 0;                       // Dalğıcdan düşən təsadüfi Ani Ölüm nəticəni dəyişməsin
                     _guest = gs.Spawner.SpawnGuest(ZombieAI.SpecialVolt);
                     Check(_guest != null, "Cərəyan Adam doğuldu");
                     if (_guest != null)

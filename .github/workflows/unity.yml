@@ -89,6 +89,7 @@ jobs:
           else
             B=$(get build); K=$(get bake); BE=$(get backend)
           fi
+          SM=$(get smoke); echo "BQ_SMOKE=${SM:-1}" >> $GITHUB_ENV                  # 0 = İçərişəhər tüstü testi keçilsin
           SH=$(get shots); echo "BQ_SHOTS=${SH:-1}" >> $GITHUB_ENV
           CO=$(get compile); echo "BQ_COMPILE=${CO:-0}" >> $GITHUB_ENV
           VI=$(get video); echo "BQ_VIDEO=${VI:-1}" >> $GITHUB_ENV
@@ -221,22 +222,40 @@ jobs:
             grep -E "\[BQ|error CS|Exception|Scripts have compiler errors|Shader error" /project/ci-logs/$n.log | tail -60
             [ $c -eq 0 ] || { echo "!!! $n uğursuz (kod $c)"; tail -40 /project/ci-logs/$n.log; exit $c; }
           }
+          # ilişən Unity prosesi növbəti mərhələləri bağlamasın: limit keçəndə hamısı öldürülür, layihə kilidi silinir
+          unstick() {
+            for p in /proc/[0-9]*; do tr '\0' ' ' < $p/cmdline 2>/dev/null | grep -q '^/opt/unity/Editor/Unity ' && kill -9 ${p#/proc/} 2>/dev/null; done
+            sleep 3; rm -f /project/Temp/UnityLockfile
+          }
+          gfx() { command -v xvfb-run >/dev/null || (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 mesa-utils >/dev/null 2>&1) || echo "apt xətası"; }
+          xu() {  # $1 = limit, $2 = log adı, qalanı arqumentlər: virtual ekran + OpenGL proqram renderi ilə
+            l=$1; n=$2; shift 2; gfx
+            timeout -k 15 $l xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project "$@" -logFile /project/ci-logs/$n.log; c=$?
+            if [ $c -eq 124 ] || [ $c -eq 137 ]; then echo "!!! $n vaxt limitini keçdi ($l)"; unstick; fi
+            return $c
+          }
+          tu() {  # eyni, qrafiksiz
+            l=$1; n=$2; shift 2
+            timeout -k 15 $l $U "$@" -logFile /project/ci-logs/$n.log; c=$?
+            if [ $c -eq 124 ] || [ $c -eq 137 ]; then echo "!!! $n vaxt limitini keçdi ($l)"; unstick; fi
+            return $c
+          }
           run 1_packages -executeMethod BakuQuarantine.EditorTools.CiEntry.InstallPackages
           if [ "${BQ_COMPILE:-0}" = "1" ]; then echo "===== yalnız kompilyasiya yoxlaması: OK"; exit 0; fi
           if [ -d /project/Assets/Imported ]; then run 1b_import -executeMethod BakuQuarantine.EditorImport.AssetPipeline.RunBatch; fi
           run 2_setup    -executeMethod BakuQuarantine.EditorTools.ProjectSetup.RunAllBatch
           run 2b_game    -executeMethod BakuQuarantine.EditorGame.GameSetup.RunBatch
-          echo "===== 2c_smoke"
-          $U -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch -logFile /project/ci-logs/2c_smoke.log; SC=$?
+          SC=0
+          if [ "${BQ_SMOKE:-1}" = "1" ]; then echo "===== 2c_smoke"; tu 22m 2c_smoke -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch; SC=$?; fi
           if [ "$BQ_VIDEO" = "1" ]; then
             # video üçün ayrıca keçid (virtual ekran, OpenGL proqram renderi - yavaşdır, nəticəsi build-i dayandırmır)
             echo "===== 2c3_video"
-            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"
+            gfx
             BQ_VIDEO=1 timeout 25m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
               -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch -logFile /project/ci-logs/2c3_video.log || echo "video keçidi: kod $? (build davam edir)"
             grep -E "\[BQ-TEST\] (Son|Video|video)" /project/ci-logs/2c3_video.log | tail -5
           fi
-          grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -60
+          grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log 2>/dev/null | tail -60
           [ $SC -eq 0 ] || echo "!!! Tüstü testi uğursuz (kod $SC) - build davam edir"
           # co-op: ikinci Unity prosesi ayrıca qovluqdan (Assets eynidir, Library surətidir), 127.0.0.1 üzərindən qoşulur
           if [ "${BQ_COOP:-0}" = "1" ] || [ "${BQ_COOP:-0}" = "3" ]; then
@@ -270,49 +289,42 @@ jobs:
           fi
           if [ "${BQ_MAY28:-1}" = "1" ] && [ -f /project/Assets/Scenes/03_Map_28May.unity ]; then
             echo "===== 2c2_smoke_may28"
-            $U -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatchMay28 -logFile /project/ci-logs/2c2_smoke_may28.log; SC2=$?
+            tu 22m 2c2_smoke_may28 -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatchMay28; SC2=$?
             grep -E "\[BQ-TEST\]" /project/ci-logs/2c2_smoke_may28.log | tail -40
             [ $SC2 -eq 0 ] || echo "!!! 28 May tüstü testi uğursuz (kod $SC2)"
           fi
           # lightmap bake: -nographics-də lightmapper işləmir (0 lightmap) - xvfb + OpenGL ilə ayrıca
           if [ "$BQ_BAKE" = "1" ]; then
             echo "===== 2g_bake (xvfb)"
-            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"
             # hər xəritə ayrıca prosesdə: ikisi birlikdə yaddaşı bitirirdi (kod 137)
             for MAPK in icherisheher may28; do
-              BQ_BAKE_MAP=$MAPK timeout 40m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
-                -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit -logFile /project/ci-logs/2g_bake_$MAPK.log; BKC=$?
+              export BQ_BAKE_MAP=$MAPK; xu 40m 2g_bake_$MAPK -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; BKC=$?
               grep -E "\[BQ\] Bake|Exception" /project/ci-logs/2g_bake_$MAPK.log | head -10
               echo "bake $MAPK kod: $BKC"; free -g | head -2
             done
           fi
           # occlusion culling (səhnələr hər dəfə yenidən qurulduğu üçün hər dəfə bake olunur) + performans auditi
           # -nographics-də occlusion bake "OK" deyir, amma data 0 bayt qalırdı (lightmap kimi) - xvfb + OpenGL ilə
-          if [ "$BQ_BAKE" != "1" ]; then (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"; fi
+          # 2026-12-22: bir dəfə səhnəni açandan sonra 40 dəq ilişdi və qalan mərhələləri bağladı - qısa limit, sonra bir dəfə təkrar
           echo "===== 2e_occlusion (xvfb)"
-          timeout 40m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
-            -executeMethod BakuQuarantine.EditorGame.PerfTools.BakeOcclusionBatch -quit -logFile /project/ci-logs/2e_occlusion.log; OCC=$?
+          xu 9m 2e_occlusion -executeMethod BakuQuarantine.EditorGame.PerfTools.BakeOcclusionBatch -quit; OCC=$?
+          if [ $OCC -ne 0 ]; then echo "occlusion təkrar"; xu 9m 2e_occlusion -executeMethod BakuQuarantine.EditorGame.PerfTools.BakeOcclusionBatch -quit; OCC=$?; fi
           grep -E "\[BQ-PERF\]|Exception" /project/ci-logs/2e_occlusion.log | head -10
           [ $OCC -eq 0 ] || echo "!!! 2e_occlusion uğursuz (kod $OCC) - build davam edir"
           echo "===== 2f_audit"
-          $U -executeMethod BakuQuarantine.EditorGame.PerfTools.AuditBatch -logFile /project/ci-logs/2f_audit.log; AUC=$?
+          tu 12m 2f_audit -executeMethod BakuQuarantine.EditorGame.PerfTools.AuditBatch; AUC=$?
           grep -E "\[BQ-PERF\]" /project/ci-logs/2f_audit.log | sed -E 's/^.*\[BQ-PERF\] //' | head -300
           [ $AUC -eq 0 ] || { echo "!!! audit uğursuz (kod $AUC)"; grep -E "Exception|error" /project/ci-logs/2f_audit.log | head -20; }
           if [ "$BQ_SHOTS" = "1" ]; then
             echo "===== 2d_shots (xvfb + OpenGL proqram renderi)"
-            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 mesa-utils >/dev/null 2>&1) || echo "apt xətası"
-            xvfb-run -a -s "-screen 0 1280x720x24" glxinfo -B 2>/dev/null | grep -E "renderer|version" | head -3
-            xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
-              -executeMethod BakuQuarantine.EditorGame.ShotCapture.RunBatch -quit -logFile /project/ci-logs/2d_shots.log; SHC=$?
+            xu 30m 2d_shots -executeMethod BakuQuarantine.EditorGame.ShotCapture.RunBatch -quit; SHC=$?
             grep -E "\[BQ-SHOT\]|Exception|error" /project/ci-logs/2d_shots.log | grep -vE "Shots/[0-9]" | head -40
             echo "shots kod: $SHC"
           fi
           if [ "${BQ_STORE:-0}" = "1" ]; then
             echo "===== 2i_store (Play rejimi, xvfb)"
-            (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 >/dev/null 2>&1) || echo "apt xətası"
             for MAPK in icherisheher may28; do
-              BQ_STORE_MAP=$MAPK timeout 25m xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project \
-                -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunStoreShots -logFile /project/ci-logs/2i_store_$MAPK.log; echo "store $MAPK kod: $?"
+              export BQ_STORE_MAP=$MAPK; xu 25m 2i_store_$MAPK -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunStoreShots; echo "store $MAPK kod: $?"
               grep -E "\[BQ-SHOT\]|\[BQ-TEST\] Son" /project/ci-logs/2i_store_$MAPK.log | tail -40
             done
           fi
@@ -333,7 +345,7 @@ jobs:
           # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
           [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore
           export BQ_RUN=${{ github.run_number }}
-          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE \
+          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks .ci-debug.keystore
 

@@ -1,11 +1,14 @@
-build=0
+build=1
 backend=il2cpp
 bake=1
 shots=1
 video=0
 compile=0
-coop=1
-may28=1
-services_test=0
+coop=2
+may28=0
+smoke=0
+store=1
+aab=1
+services_test=1
 online_check=0
-# 2026-12-22 (e): faza 3-6 yoxlaması (Təbərzin, Zaman Bombası, məşəllər, məsləhətlər, türkcə, ikinci şans, bank bonusu), 28 May tam test, dolğu işıqları ilə yeni bake
+# 2026-12-22 (f): üç oyunçulu test, yeni işıq, mağaza kadrları, xidmətlərin Gradle yoxlaması və ilk AAB (sınaq ID-ləri ilə - yayılmır)
