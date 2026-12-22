@@ -116,7 +116,7 @@ namespace BakuQuarantine.EditorGame
                     {
                         float k = live.Count > 1 ? n / (float)(live.Count - 1) : 0f, d = Mathf.Lerp(v.Near, v.Far, k * k * 0.5f + k * 0.5f);
                         var p = ph.transform.position + fwd * d + side * (lanes[n % lanes.Length] * (0.6f + d * 0.09f));
-                        if (Stand(p, ph.transform.position, 2.5f, out var at)) z.ServerRelocate(at, null);
+                        if (Stand(p, ph.transform.position, 2.5f, out var at)) { z.Special.Value = 0; z.ServerRelocate(at, null); }     // tullanan zombi kadrda havada qalırdı
                         n++;
                     }
                     var boss = ZombieAI.Active.FirstOrDefault(z => z != null && z.IsBoss && !z.IsDead);

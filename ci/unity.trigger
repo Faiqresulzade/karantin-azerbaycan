@@ -11,4 +11,4 @@ store=1
 aab=0
 services_test=0
 online_check=0
-# 2026-12-22 (g): son tam yoxlama və APK - yeni effektlər (HitFx), yığcam şeyderlər, LZ4HC, fənər dirəkləri, lobbi düzəlişi
+# 2026-12-23 (h): lülə alovu, güllə izi və divar izi yenidən; co-op testlərinin vaxtı düzəldi; son APK

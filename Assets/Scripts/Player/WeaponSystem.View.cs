@@ -111,14 +111,14 @@ namespace BakuQuarantine.Player
                 _muzzle.SetParent(_view, false);
                 _muzzle.localPosition = new Vector3(0, 0.01f, len + 0.14f);
             }
-            var flashQuad = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var flashQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(flashQuad.GetComponent<Collider>());
             flashQuad.name = "Flash";
             flashQuad.transform.SetParent(_muzzle, false);
-            flashQuad.transform.localScale = new Vector3(0.07f, 0.07f, 0.14f);
+            flashQuad.transform.localScale = Vector3.one * FlashSize;
             var fr = flashQuad.GetComponent<Renderer>();
             fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            if (EmisMat) { var m = new Material(EmisMat); m.SetColor("_EmissionColor", (d.IsWonder ? d.Tint : new Color(1f, 0.7f, 0.3f)) * 8f); fr.sharedMaterial = m; }
+            var fm = BakuQuarantine.Gameplay.HitFx.MuzzleMat(d.IsWonder ? Color.Lerp(d.Tint, Color.white, 0.25f) : Color.white); if (fm != null) fr.sharedMaterial = fm;
             _flash = _muzzle.gameObject.GetComponent<Light>();
             if (_flash == null) _flash = _muzzle.gameObject.AddComponent<Light>();
             _flash.type = LightType.Point; _flash.range = 6f; _flash.intensity = 3f; _flash.color = d.IsWonder ? d.Tint : new Color(1f, 0.75f, 0.4f);
@@ -289,10 +289,10 @@ namespace BakuQuarantine.Player
 
             bool flashOn = Time.time < _flashUntil;
             if (_flash && _flash.enabled != flashOn) _flash.enabled = flashOn;
-            if (_flashMesh && _flashMesh.gameObject.activeSelf != flashOn) _flashMesh.gameObject.SetActive(flashOn);
+            ShowFlash(_flashMesh, flashOn);
             bool flashOnL = Time.time < _flashUntilL;
             if (_flashL && _flashL.enabled != flashOnL) _flashL.enabled = flashOnL;
-            if (_flashMeshL && _flashMeshL.gameObject.activeSelf != flashOnL) _flashMeshL.gameObject.SetActive(flashOnL);
+            ShowFlash(_flashMeshL, flashOnL);
 
             if (_arms != null) _arms.SetPose(_armsPistol, false);   // qollar həmişə nişan pozasında - qaçışı silahın hərəkəti + IK verir
             if (_viewAnim)
@@ -484,6 +484,25 @@ namespace BakuQuarantine.Player
             }
         }
 
+        const float FlashSize = 0.3f;
+        /// <summary>Lülə alovu kameraya baxır; hər atəşdə bucağı və ölçüsü başqadır.</summary>
+        void ShowFlash(Transform f, bool on)
+        {
+            if (!f) return;
+            if (f.gameObject.activeSelf != on)
+            {
+                f.gameObject.SetActive(on);
+                if (on)
+                {
+                    float k = FlashSize * Random.Range(0.75f, 1.2f) * (1f - _adsBlend * 0.35f); var ls = f.parent.lossyScale;     // nişanda görüntünü tutmasın
+                    f.localScale = new Vector3(k / Mathf.Max(0.01f, Mathf.Abs(ls.x)), k / Mathf.Max(0.01f, Mathf.Abs(ls.y)), 1f);
+                    _flashRoll = Random.Range(0f, 360f);
+                }
+            }
+            if (on && _ctrl != null && _ctrl.Cam != null) f.rotation = _ctrl.Cam.transform.rotation * Quaternion.Euler(0f, 0f, _flashRoll);
+        }
+        float _flashRoll;
+
         // ---------------------------------------------------------------- iz və zərbə effektləri (hovuz)
         // Əvvəl hər güllə üçün yeni GameObject + LineRenderer + Material yaradılıb silinirdi, zərbə izi isə hər dəfə yeni
         // Quad primitivi idi (8 s yaşayırdı) - avtomatda saniyədə onlarla ayrılma və GC ilişmələri. İndi sabit hovuzlar.
@@ -502,12 +521,7 @@ namespace BakuQuarantine.Player
             if (_fxRoot != null) return;
             _fxRoot = new GameObject("WeaponFxPool");             // səhnə ilə birlikdə silinir, növbəti xəritədə yenidən qurulur
             _tracers = new LineRenderer[TracerPool]; _tracerUntil = new float[TracerPool];
-            if (EmisMat && _tracerMat == null)
-            {
-                _tracerMat = new Material(EmisMat) { name = "Tracer" };
-                var c = new Color(1f, 0.85f, 0.5f);
-                _tracerMat.SetColor("_BaseColor", c); _tracerMat.SetColor("_EmissionColor", c * 3f);
-            }
+            if (_tracerMat == null) _tracerMat = BakuQuarantine.Gameplay.HitFx.TracerMat();
             for (int i = 0; i < TracerPool; i++)
             {
                 var go = new GameObject("Tracer" + i);
@@ -520,11 +534,7 @@ namespace BakuQuarantine.Player
                 lr.enabled = false;
                 _tracers[i] = lr;
             }
-            if (BaseMat && _impactMat == null)
-            {
-                _impactMat = new Material(BaseMat) { name = "BulletHole" };
-                _impactMat.SetColor("_BaseColor", new Color(0.05f, 0.05f, 0.05f));
-            }
+            if (_impactMat == null) _impactMat = BakuQuarantine.Gameplay.HitFx.HoleMat();
             var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             _impacts = new Transform[ImpactPool];
             for (int i = 0; i < ImpactPool; i++)
@@ -536,7 +546,7 @@ namespace BakuQuarantine.Player
                 r.sharedMaterial = _impactMat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-                go.transform.localScale = Vector3.one * 0.06f;
+                go.transform.localScale = Vector3.one * 0.085f;
                 go.SetActive(false);
                 _impacts[i] = go.transform;
             }
@@ -565,7 +575,8 @@ namespace BakuQuarantine.Player
             var lr = _tracers[i];
             if (lr == null) return;
             lr.SetPosition(0, a); lr.SetPosition(1, b);
-            lr.startWidth = wonder ? 0.08f : 0.015f; lr.endWidth = wonder ? 0.05f : 0.01f;
+            lr.startWidth = wonder ? 0.08f : 0.012f; lr.endWidth = wonder ? 0.05f : 0.03f;       // adi iz lülədə görünmür, uzaqda parlayır
+            lr.startColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0f); lr.endColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0.7f);
             if (wonder && EmisMat)
             {
                 int key = ((int)(wonderTint.r * 255) << 16) | ((int)(wonderTint.g * 255) << 8) | (int)(wonderTint.b * 255);

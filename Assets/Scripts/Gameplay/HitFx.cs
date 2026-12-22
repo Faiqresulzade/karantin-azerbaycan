@@ -223,6 +223,21 @@ namespace BakuQuarantine.Gameplay
             }
         }
 
+        static Texture2D _flashTex, _holeTex;
+        static Material Mat(string n, string src, Texture tex, Color c)
+        {
+            var b = Resources.Load<Material>(src); if (b == null) return null;
+            var m = new Material(b) { name = n }; m.SetColor("_BaseColor", c);
+            if (tex != null) m.SetTexture("_BaseMap", tex);
+            return m;
+        }
+        /// <summary>Lülə alovu: ulduz şəkilli, kənarı yumşaq (əvvəl parlaq ağ kürə idi).</summary>
+        public static Material MuzzleMat(Color c) { if (_flashTex == null) _flashTex = Tex("MuzzleStar", 128, Star(128)); return Mat("Muzzle", "FX/M_FireAdd", _flashTex, c); }
+        /// <summary>Güllə izi (xətt): rəng və şəffaflıq LineRenderer-dən gəlir, ucları əriyir.</summary>
+        public static Material TracerMat() => Mat("Tracer", "FX/M_FireAdd", null, Color.white);
+        /// <summary>Divarda güllə yeri: kənarı dağınıq tünd ləkə (əvvəl qara kvadrat idi).</summary>
+        public static Material HoleMat() { if (_holeTex == null) _holeTex = Tex("BulletHole", 64, Puff(64)); return Mat("BulletHole", "FX/M_Smoke", _holeTex, new Color(0.02f, 0.018f, 0.016f, 1f)); }
+
         // ================================================================ teksturalar (kodla)
         static Texture2D Tex(string n, int size, Color32[] px)
         {
@@ -240,6 +255,29 @@ namespace BakuQuarantine.Gameplay
         }
         static float Fbm(float x, float y) => Noise(x, y) * 0.5f + Noise(x * 2.1f + 7f, y * 2.1f + 3f) * 0.27f + Noise(x * 4.3f + 1f, y * 4.3f + 9f) * 0.15f + Noise(x * 8.7f + 5f, y * 8.7f + 2f) * 0.08f;
         static float Step(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3f - 2f * x); }
+
+        /// <summary>Lülə alovu: isti mərkəz və uzunluğu fərqli altı dil.</summary>
+        public static Color32[] Star(int s)
+        {
+            var ang = new[] { 0.1f, 1.25f, 2.05f, 3.2f, 4.3f, 5.35f }; var len = new[] { 0.95f, 0.6f, 0.8f, 0.9f, 0.55f, 0.75f };
+            var px = new Color32[s * s];
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                {
+                    float u = (x + 0.5f) / s * 2f - 1f, v = (y + 0.5f) / s * 2f - 1f, r = Mathf.Sqrt(u * u + v * v), n = Fbm(u * 3f + 13f, v * 3f + 4f);
+                    float m = 0f;
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float cx = Mathf.Cos(ang[i]), cy = Mathf.Sin(ang[i]), t = u * cx + v * cy, d = Mathf.Abs(v * cx - u * cy);
+                        if (t <= 0f || t > len[i]) continue;
+                        float k = 1f - t / len[i], w = 0.03f + 0.13f * k;
+                        m = Mathf.Max(m, Step(0f, 1f, 1f - d / w) * k * (0.6f + n * 0.8f));
+                    }
+                    float core = Step(0.42f, 0f, r), glow = Step(1f, 0f, r) * 0.28f, a = Mathf.Clamp01(m * 1.1f + core + glow * (0.5f + n)) * Step(1f, 0.85f, r), hot = Mathf.Clamp01(core * 1.1f + m * 0.35f);
+                    px[y * s + x] = new Color32(255, (byte)(Mathf.Lerp(0.62f, 0.97f, hot) * 255f), (byte)(Mathf.Lerp(0.28f, 0.85f, hot) * 255f), (byte)(a * 255f));
+                }
+            return px;
+        }
 
         /// <summary>Tüstü/toz topası: kənarı səs-küylə yeyilmiş yumşaq bulud, üstü bir az açıq.</summary>
         public static Color32[] Puff(int s)

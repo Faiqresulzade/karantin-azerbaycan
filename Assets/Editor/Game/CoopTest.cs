@@ -253,8 +253,10 @@ namespace BakuQuarantine.EditorGame
                     Check(LobbyUI.Instance != null && !nm.IsListening, "Client menyuya qayıtdı");
                     _ = RelayManager.Ensure().JoinLan("127.0.0.1", 20f); Next(11); break;
                 // raundun ortasında yenidən qoşulma
-                case 11 when gs != null && me != null && me.IsSpawned && dt > 4:
-                    Check(me.IsDead || gs.State.Value != GameState.RoundActive, $"Qayıdanda növbəti raundu gözləyir ({me.Life.Value})");
+                // yeni doğulan obyektin server dəyərləri bir neçə kadr sonra gəlir; yavaş yükləmədə host artıq 2-ci raunda keçmiş ola bilər
+                case 11 when _sub == 0 && gs != null && me != null && me.IsSpawned && dt > 4: _sub = 1; _mark = T; break;
+                case 11 when _sub == 1 && gs != null && me != null && me.IsSpawned && dt > 1.5:
+                    Check(me.IsDead || gs.State.Value != GameState.RoundActive || gs.Round.Value >= 2, $"Qayıdanda növbəti raundu gözləyir ({me.Life.Value})");
                     Check(me.GetComponent<PlayerStats>().Points.Value > GameConfig.StartPoints + 100, $"Xal bərpa olundu ({me.GetComponent<PlayerStats>().Points.Value})");
                     Next(12); break;
                 case 11 when dt > 90: Check(false, "Oyunun ortasında qoşulmaq alınmadı"); Finish("qayıtmadı"); break;

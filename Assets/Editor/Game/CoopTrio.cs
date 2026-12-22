@@ -125,16 +125,22 @@ namespace BakuQuarantine.EditorGame
                 if (T > 480) { Check(false, "Host-a qoşulmaq alınmadı"); Finish("otaq"); }
                 return;
             }
-            if (_role == 'A' && _sub == 0 && ls != null && ls.AllReady()) { LobbyUI.Instance.HostStart(); _sub = 1; }
+            if (_role == 'A' && _sub == 0 && ls != null && ls.AllReady())
+            {
+                _loaded.Clear(); Nm.SceneManager.OnLoadComplete += (id, scene, mode) => { if (id != Nm.LocalClientId) _loaded.Add(id); };
+                LobbyUI.Instance.HostStart(); _sub = 1;
+            }
             if (Gs != null && Me != null && PlayerHealth.All.Count == 3 && Gs.State.Value == GameState.RoundActive && dt > 4)
             {
                 Check(PlayerStats.All.Select(s => s.DisplayName).Distinct().Count() == 3, $"Üç oyunçu, üç ad ({Who})");
                 Check(PlayerHealth.All.Select(p => p.CharacterId.Value).Distinct().Count() == 3, "Üç fərqli personaj");
                 Next(2);
             }
-            if (dt > 220) { Check(false, $"Matç başlamadı (oyunçu {PlayerHealth.All.Count})"); Finish("matç yoxdur"); }
+            if (dt > 260) { Check(false, $"Matç başlamadı (oyunçu {PlayerHealth.All.Count})"); Finish("matç yoxdur"); }
         }
 
+        static readonly System.Collections.Generic.HashSet<ulong> _loaded = new System.Collections.Generic.HashSet<ulong>();
+        static double _allIn;
         static void SetPay() { foreach (var kv in Pay) { var s = Of(kv.Key); if (s != null) s.Points.Value = kv.Value; } }
 
         // ================================================================ A: host -> çıxır -> client kimi qayıdır -> C-yə keçir
@@ -145,10 +151,12 @@ namespace BakuQuarantine.EditorGame
             {
                 case 2:
                     Check(Gs.Spawner.Remaining <= GameConfig.ZombiesForRound(1, 3) + 1 && Gs.Spawner.Remaining > GameConfig.ZombiesForRound(1, 1), $"Zombi sayı üç nəfərə görədir ({Gs.Spawner.Remaining}, üç nəfər üçün {GameConfig.ZombiesForRound(1, 3)})");
-                    SetPay(); Next(3); break;
-                case 3 when dt > 26 && SnapshotFull:
+                    SetPay(); _allIn = 0; Next(3); break;
+                // B və C yavaş yükləyə bilər: 26 saniyə hamı xəritəni açandan sonra sayılır (tez çıxanda onlar menyuya düşürdü)
+                case 3 when _allIn == 0 && (_loaded.Count >= 2 || dt > 150): _allIn = T; Debug.Log($"{Tag}hamı yüklədi: {_loaded.Count}, {dt:0} s"); break;
+                case 3 when _allIn > 0 && T - _allIn > 26 && SnapshotFull:
                     Check(true, $"Surət hamıya getdi: {Who}"); RelayManager.Instance.ReturnToMenu(); Next(4); break;
-                case 3 when dt > 70: Check(false, "Üç nəfərlik surət yaranmadı"); Finish("surət"); break;
+                case 3 when dt > 230: Check(false, "Üç nəfərlik surət yaranmadı"); Finish("surət"); break;
                 case 4 when dt > 25 && LobbyUI.Instance != null && !Nm.IsListening: _ = RelayManager.Ensure().JoinLan(Addr('b'), 15f); Next(5); break;
                 case 4 when dt > 60: Check(false, "A menyuya qayıtmadı"); Finish("menyu"); break;
                 case 5 when Gs != null && Me != null && Me.IsSpawned && PlayerStats.All.Count == 3 && dt > 4:
@@ -182,7 +190,7 @@ namespace BakuQuarantine.EditorGame
                 case 2 when Paid("Babək"): Check(HostMigration.Ready || dt >= 0, "Xal gəldi"); Next(3); break;
                 case 2 when dt > 60: Check(false, $"Xal gəlmədi ({Who})"); Finish("xal"); break;
                 case 3 when Server && Gs != null && Gs.IsSpawned && Me != null: Check(Gs.ResumedMatch.Value, "B yeni host oldu, matç davam edir"); Next(4); break;
-                case 3 when dt > 150: Check(false, "B host olmadı"); Finish("dəyişmə"); break;
+                case 3 when dt > 260: Check(false, "B host olmadı"); Finish("dəyişmə"); break;
                 case 4 when PlayerStats.All.Count >= 2 && Of("Ceyhun") != null && dt > 3: Check(Paid("Ceyhun") && Paid("Babək"), $"C yeni hosta qoşuldu, xallar yerindədir ({Who})"); Next(5); break;
                 case 4 when dt > 60: Check(false, $"C qoşulmadı ({Who})"); Finish("C yoxdur"); break;
                 case 5 when Of("Ayan") != null && dt > 2: Check(Paid("Ayan"), $"Köhnə host qayıtdı ({Who})"); Next(6); break;
@@ -209,7 +217,7 @@ namespace BakuQuarantine.EditorGame
                 case 2 when dt > 60: Check(false, $"Xal gəlmədi ({Who})"); Finish("xal"); break;
                 case 3 when Of("Ayan") == null && !HostMigration.Running && Me != null && Me.IsSpawned && Of("Babək") != null && dt > 20:
                     Check(!Server && Paid("Ceyhun"), $"C yeni hosta (B) keçdi ({Who})"); Next(4); break;
-                case 3 when dt > 170: Check(false, $"C yeni hosta keçmədi ({Who})"); Finish("dəyişmə"); break;
+                case 3 when dt > 280: Check(false, $"C yeni hosta keçmədi ({Who})"); Finish("dəyişmə"); break;
                 case 4 when Of("Ayan") != null: Check(true, "Köhnə host C-nin ekranında göründü"); Next(5); break;
                 case 4 when dt > 160: Check(false, "Köhnə host görünmədi"); Next(5); break;
                 case 5 when Server && Gs != null && Gs.IsSpawned && Me != null: Check(Gs.ResumedMatch.Value, "C yeni host oldu (ikinci dəyişmə)"); Next(6); break;
