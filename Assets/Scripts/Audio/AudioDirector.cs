@@ -29,6 +29,7 @@ namespace BakuQuarantine.Audio
             GameEvents.OnPowerUpGrabbed += OnPowerUp;
             GameEvents.OnLocalPerk += OnPerk;
             GameEvents.OnVoiceLine += OnVoice;
+            GameEvents.OnSecretMusic += OnSecret;
             GameSettings.OnChanged += ApplyVolumes;
             ApplyVolumes();
         }
@@ -41,6 +42,7 @@ namespace BakuQuarantine.Audio
             GameEvents.OnPowerUpGrabbed -= OnPowerUp;
             GameEvents.OnLocalPerk -= OnPerk;
             GameEvents.OnVoiceLine -= OnVoice;
+            GameEvents.OnSecretMusic -= OnSecret;
             GameSettings.OnChanged -= ApplyVolumes;
         }
 
@@ -66,6 +68,12 @@ namespace BakuQuarantine.Audio
             var c = ArtLibrary.RandomSound(path);
             if (c == null || src == null) return;
             src.Stop(); src.clip = c; src.Play();
+        }
+
+        /// <summary>Gizli narlar: Music/Secret (yoxdursa menyu musiqisi). Boss musiqisi onu kəsə bilər.</summary>
+        void OnSecret()
+        {
+            Play(_music, ArtLibrary.RandomSound("Music/Secret") != null ? "Music/Secret" : "Music/Menu");
         }
 
         void OnRoundStarted(int r) => Play(_stinger, "Music/RoundStart");

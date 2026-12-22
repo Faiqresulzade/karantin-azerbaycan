@@ -1,6 +1,6 @@
 // Baku Quarantine - toxunma (TouchControlsUI), giroskop və PC (klaviatura/siçan) girişinin ümumi qatı.
 // PC: WASD, Shift qaçış, Space tullanma, C çömel (saxla = uzan), V bıçaq, G qumbara (saxla = bişir), F sirena,
-//     E istifadə, X avadanlıq (qoy/götür/qalxan), R doldur, Q/təkər silah dəyiş, sağ düymə nişan, sol düymə atəş.
+//     B Təbərzin (saxla = doldur), E istifadə, X avadanlıq (qoy/götür/qalxan; qalxanda saxla = yerə sanc), R doldur, Q/təkər silah dəyiş, sağ düymə nişan, sol düymə atəş.
 using BakuQuarantine.Core;
 using UnityEngine;
 
@@ -10,7 +10,7 @@ namespace BakuQuarantine.Player
     {
         // ---- toxunma UI-dan yazılır
         public static Vector2 TouchMove;
-        public static bool TouchFire, TouchAds, TouchInteract, TouchCrouch, TouchGrenade, TouchSprint;
+        public static bool TouchFire, TouchAds, TouchInteract, TouchCrouch, TouchGrenade, TouchSprint, TouchAxe, TouchGadget;
         static Vector2 _touchLook;
         static bool _reload, _swap, _jump, _knife, _tactical, _prone, _mine, _gadget, _ping;
         /// <summary>Joystiki yuxarı itələyib kilidə buraxanda: avtomatik qaçış (Böyük Qayıdış / PUBG).</summary>
@@ -38,7 +38,7 @@ namespace BakuQuarantine.Player
         public static void ResetTouch()
         {
             TouchMove = Vector2.zero; _touchLook = Vector2.zero;
-            TouchFire = TouchAds = TouchInteract = TouchCrouch = TouchGrenade = TouchSprint = false;
+            TouchFire = TouchAds = TouchInteract = TouchCrouch = TouchGrenade = TouchSprint = TouchAxe = TouchGadget = false;
             _reload = _swap = _jump = _knife = _tactical = _prone = _mine = _gadget = _ping = false; AutoRun = false;
         }
 
@@ -113,6 +113,10 @@ namespace BakuQuarantine.Player
         public static bool Sprint => AutoRun || TouchSprint || Input.GetKey(KeyCode.LeftShift) || TouchMove.magnitude > 0.96f;
         public static bool CrouchHeld => TouchCrouch || Input.GetKey(KeyCode.C) || Input.GetKey(KeyCode.LeftControl);
         public static bool GrenadeHeld => TouchGrenade || Input.GetKey(KeyCode.G);
+        /// <summary>Təbərzin: saxla = doldur, burax = at.</summary>
+        public static bool AxeHeld => TouchAxe || Input.GetKey(KeyCode.B);
+        /// <summary>Avadanlıq düyməsi basılı saxlanılır (qalxanı yerə sancmaq).</summary>
+        public static bool GadgetHeld => TouchGadget || Input.GetKey(KeyCode.X);
 
         public static bool ConsumeReload() { bool r = _reload || Input.GetKeyDown(KeyCode.R); _reload = false; return r; }
         public static bool ConsumeJump() { bool r = _jump || Input.GetKeyDown(KeyCode.Space); _jump = false; return r; }

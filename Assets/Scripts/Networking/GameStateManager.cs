@@ -163,7 +163,7 @@ namespace BakuQuarantine.Networking
                     break;
                 case GameState.RoundActive:
                     ZombiesLeft.Value = _spawner.Remaining;
-                    if (_bossQueued && _spawner.ToSpawn <= Mathf.CeilToInt(GameConfig.ZombiesForRound(Round.Value, Mathf.Max(1, players.Count)) * 0.6f))
+                    if (_bossQueued && _spawner.ToSpawn <= Mathf.CeilToInt(ZombieCount(Round.Value, Mathf.Max(1, players.Count)) * 0.6f))
                         SpawnBossNow();
                     if (_spawner.RoundCleared) EndRound();
                     break;
@@ -175,6 +175,13 @@ namespace BakuQuarantine.Networking
             WatchPowerUpScore();
         }
 
+        /// <summary>Raunddakı zombi sayı; "Asan" çətinlikdə dörddə üçü.</summary>
+        int ZombieCount(int r, int players)
+        {
+            int n = GameConfig.ZombiesForRound(r, players);
+            return Rules.Easy ? Mathf.Max(3, Mathf.RoundToInt(n * GameConfig.EasyCount)) : n;
+        }
+
         void StartRound(int r)
         {
             Round.Value = r;
@@ -182,7 +189,7 @@ namespace BakuQuarantine.Networking
             bool special = r >= _specialRound && !_bossQueued && r < _bossRound;
             if (r >= _specialRound) _specialRound = r + Random.Range(4, 7);
             SpecialRound.Value = special;
-            _spawner.StartRound(r, special ? Mathf.Min(48, 10 + players * 8 + r) : GameConfig.ZombiesForRound(r, players), special);
+            _spawner.StartRound(r, special ? Mathf.Min(48, 10 + players * 8 + r) : ZombieCount(r, players), special);
             _dropsThisRound = 0;
             foreach (var st in PlayerStats.All) { st.RebuildPointsThisRound = 0; st.PermaRoundStart(r); }
             RespawnDead();
@@ -198,7 +205,7 @@ namespace BakuQuarantine.Networking
             if (special) AnnounceRpc("special", 0);
         }
 
-        int _hookRound;
+        int _hookRound, _hookNow;             // _hookNow: Dalğıc bu raunda çağırılıb (surət raundu əvvəldən başladanda təkrar gəlsin)
         /// <summary>Qonaq düşmənlər (BO2): Dəmir Dalğıc 8-ci raunddan, sonra hər 3-5 raunddan bir (oyunçu çoxdursa iki);
         /// Kabus və Cərəyan Adam şansla. Boss və sürü raundlarında gəlmirlər. "Xüsusi düşmənlər" ayarı ilə sönür.</summary>
         void QueueGuests(int r, bool special)
@@ -207,7 +214,7 @@ namespace BakuQuarantine.Networking
             if (_hookRound == 0) _hookRound = Mathf.Max(GameConfig.HookFirstRound, r + (r > 1 ? 1 : 0));
             if (r >= _hookRound && !_bossQueued)
             {
-                _hookRound = r + Random.Range(3, 6);
+                _hookRound = r + Random.Range(3, 6); _hookNow = r;
                 _spawner.QueueGuest(ZombieAI.SpecialHooker, Random.Range(12f, 22f));
                 if (r >= 16 && PlayerHealth.All.Count >= 3) _spawner.QueueGuest(ZombieAI.SpecialHooker, Random.Range(30f, 45f));
                 return;                                     // bir raundda bir növ
@@ -365,7 +372,14 @@ namespace BakuQuarantine.Networking
                     break;
                 case PowerUpKind.Carpenter:
                     WorldState.Instance?.ServerRepairAll();
-                    foreach (var st in PlayerStats.All) st.AddPoints(GameConfig.CarpenterPoints);
+                    foreach (var st in PlayerStats.All)
+                    {
+                        // Usta Dülgər: bonusu özü götürübsə xal iki qat, qalxanı da təmir olunur
+                        bool own = st.OwnerClientId == grabber, builder = own && st.HasPerma(PermaPerks.Builder);
+                        st.AddPoints(GameConfig.CarpenterPoints * (builder ? 2 : 1));
+                        if (builder && st.TryGetComponent<PlayerGadget>(out var pg)) pg.ServerRepairShield();
+                        if (own) st.PermaStep(PermaPerks.Builder);
+                    }
                     break;
                 case PowerUpKind.FireSale: FireSaleUntil.Value = Now + GameConfig.PowerUpDuration; break;
                 case PowerUpKind.ZombieBlood:                 // yalnız götürən oyunçu (Origins)
@@ -384,7 +398,7 @@ namespace BakuQuarantine.Networking
         // ================================================================ oyunçu hadisələri (server)
         public void OnPlayerDowned(PlayerHealth ph) { }
 
-        public void OnPlayerDied(PlayerHealth ph) { }
+        public void OnPlayerDied(PlayerHealth ph) => BombOwnerLost(ph.OwnerClientId);
 
         public void SpawnTombstone(PlayerHealth ph, Vector3 pos, int perks, int[] slots, int upg, int attach)
         {
@@ -453,6 +467,16 @@ namespace BakuQuarantine.Networking
 
         [Rpc(SendTo.ClientsAndHost)]
         public void ChainFxRpc(Vector3[] points) => Fx.Chain(points);
+
+        /// <summary>Alışmış zombinin üstündə alov (yanğın tələsi).</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        public void BurnFxRpc(NetworkObjectReference zombie, float secs)
+        {
+            if (!zombie.TryGet(out var no) || no == null) return;
+            var fx = Vfx.Attach("Burn", no.transform, Vector3.up * 0.9f, 1f);
+            if (fx != null) Destroy(fx, secs);
+            ProcAudio.PlayAt(ProcAudio.Ignite(), no.transform.position + Vector3.up, 0.7f, 22f);
+        }
 
         // ================================================================ host əmrləri
         public void HostRestart() { if (IsServer) RelayManager.Instance?.LoadMap(); }

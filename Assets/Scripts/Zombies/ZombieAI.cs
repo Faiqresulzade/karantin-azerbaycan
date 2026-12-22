@@ -159,6 +159,7 @@ namespace BakuQuarantine.Zombies
             if (!keepHealth)
             {
                 _maxHp = IsBoss ? BossHealth(_round) : GameConfig.ZombieHealth(_round);
+                if (GameStateManager.Instance != null && GameStateManager.Instance.Rules.Easy) _maxHp *= GameConfig.EasyHealth;
                 _hp = _maxHp;
                 Lost.Value = 0;
                 DeathPush.Value = Vector3.zero;

@@ -46,9 +46,10 @@ namespace BakuQuarantine.EditorGame
         static void TickBo2(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm)
         {
             if (ph == null || gs == null || ws == null) { Finish("BO2 testi: obyektlər yoxdur"); return; }
-            if (T > 680) { Finish("BO2 testi: vaxt bitdi, addım " + _step); return; }
+            if (T > 880) { Finish("BO2 testi: vaxt bitdi, addım " + _step); return; }
             if (ph.IsAlive) { ph.Hp.Value = ph.MaxHp.Value; if (_step != 61 && _step != 80 && _step != 81 && _step != 83 && _step != 90) ph.ServerHide(3.0); }
             double dt = T - _mark;
+            if (_step >= 200) { TickQuests(ph, st, weap, gs, ws, nm, dt); return; }
 
             switch (_step)
             {
@@ -189,7 +190,7 @@ namespace BakuQuarantine.EditorGame
                     Check(box != null, "Mükafat sandığı var");
                     var ctx = InteractContext.For(ph);
                     if (box != null) Debug.Log("[BQ-TEST] Tapşırıqlar: " + box.Prompt(ctx));
-                    foreach (var c in SoulChest.All) for (int i = 0; i < GameConfig.ChestSouls; i++) ws.ServerZombieDied(c.transform.position + Vector3.right);
+                    foreach (var c in SoulChest.All) for (int i = 0; i < GameConfig.ChestSouls + GameConfig.HeadMeals * 2; i++) ws.ServerZombieDied(c.transform.position + Vector3.right);   // yaxındakı ac şir də pay ala bilər
                     Check(ws.ChestsFull == 4, $"Ruh sandıqları doldu ({ws.ChestsFull}/4)");
                     st.Headshots.Value = GameConfig.ChallengeHeadshots; st.Spent.Value = GameConfig.ChallengeSpend; st.GenMask.Value = (1 << ws.GenState.Count) - 1;
                     // əlavə taxılmış Xəzər AR əldədir: 1-ci mükafat yeni əlavə, 2 içki, 3 bonuslar, 4 içki yeri
@@ -495,7 +496,7 @@ namespace BakuQuarantine.EditorGame
                     }
                     Debug.Log($"[BQ-TEST] Zonalar: qapı {DoorBuy.All.Count}, dairəvi yol {MapMarkers.Loops.Count}, pəncərə zonaları {string.Join(",", BarricadeWindow.All.Select(w => w.Zone))}");
                     ws.DoorMask.Value = _doors | 1UL;
-                    Next(98);
+                    Next(200);
                     break;
                 }
 

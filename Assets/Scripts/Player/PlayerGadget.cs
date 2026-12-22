@@ -1,5 +1,6 @@
 // Karantin Azərbaycan - oyunçunun apardığı avadanlıq (bir yuva). Turbin/turel/platforma: düymə qarşına qoyur, yaxındakı öz
-// avadanlığını geri götürür. Qalxan: arxada olanda arxadan, qaldırılanda öndən qoruyur; qaldırılmış halda atəş = itələmə zərbəsi.
+// avadanlığını geri götürür. Qalxan: arxada olanda arxadan, qaldırılanda öndən qoruyur; qaldırılmış halda atəş = itələmə zərbəsi;
+// düyməni saxlayanda yerə sancılır və maneə olur (PlacedGadget).
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
 using BakuQuarantine.Networking;
@@ -24,6 +25,7 @@ namespace BakuQuarantine.Player
         public PlacedGadget NearOwn { get; private set; }
 
         PlayerHealth _health; MobileFPSController _ctrl;
+        float _pressAt;
         Transform _view, _back; Gadget _backShown; float _bashReady, _bashAnim, _nearAt; bool _fireWas; double _bashServer;
 
         public override void OnNetworkSpawn() { _health = GetComponent<PlayerHealth>(); _ctrl = GetComponent<MobileFPSController>(); }
@@ -38,11 +40,18 @@ namespace BakuQuarantine.Player
 
         void OwnerTick()
         {
-            bool press = GameInput.ConsumeGadget();
+            bool press = GameInput.ConsumeGadget(), held = GameInput.GadgetHeld;
             if (Time.time >= _nearAt) { _nearAt = Time.time + 0.2f; NearOwn = PlacedGadget.NearOwn(OwnerClientId, transform.position); }
             if (!_health.IsAlive || _health.WhosWhoActive.Value) { Lower(); return; }
             if (Raised.Value && HeldKind != Gadget.Shield) Lower();
-            if (press) Press();
+            // qalxan: qısa basış qaldırır/endirir, 0.45 s saxlamaq yerə sancır (BO2: arxanı qoruyan maneə); digərləri dərhal qoyulur
+            if (HeldKind == Gadget.Shield)
+            {
+                if (press) _pressAt = Time.time;
+                if (_pressAt > 0f && Time.time - _pressAt > 0.45f && held) { _pressAt = 0f; Lower(); PlaceRpc(); }
+                else if (_pressAt > 0f && !held) { _pressAt = 0f; Raised.Value = !Raised.Value; }
+            }
+            else { _pressAt = 0f; if (press) Press(); }
             bool fire = GameInput.Fire;
             if (ShieldUp && fire && !_fireWas && Time.time >= _bashReady)
             {
@@ -57,7 +66,6 @@ namespace BakuQuarantine.Player
 
         void Press()
         {
-            if (HeldKind == Gadget.Shield) { Raised.Value = !Raised.Value; return; }
             if (HeldKind != Gadget.None) PlaceRpc();
             else if (NearOwn != null) PickupRpc(NearOwn.NetworkObject);
         }
@@ -80,7 +88,7 @@ namespace BakuQuarantine.Player
         public PlacedGadget ServerPlace()
         {
             var g = HeldKind; var gs = GameStateManager.Instance;
-            if (!IsServer || g == Gadget.None || g == Gadget.Shield || gs == null || gs.GadgetPrefab == null || !_health.IsAlive) return null;
+            if (!IsServer || g == Gadget.None || gs == null || gs.GadgetPrefab == null || !_health.IsAlive) return null;
             var want = transform.position + transform.forward * 1.3f;
             // qarşıda divar varsa ayağının altına
             if (Physics.Linecast(transform.position + Vector3.up * 0.7f, want + Vector3.up * 0.7f, Layers.EnvMask, QueryTriggerInteraction.Ignore)) want = transform.position + transform.forward * 0.4f;
@@ -113,6 +121,14 @@ namespace BakuQuarantine.Player
             Wear(dmg / GameConfig.ShieldHp);
             ClangRpc();
             return true;
+        }
+
+        /// <summary>"Usta Dülgər" üstünlüyü: əldəki və yerə sancılmış qalxan təzələnir.</summary>
+        public void ServerRepairShield()
+        {
+            if (!IsServer) return;
+            if (HeldKind == Gadget.Shield) Charge.Value = 1f;
+            PlacedGadget.Of(OwnerClientId, Gadget.Shield)?.ServerRepair();
         }
 
         void Wear(float k)

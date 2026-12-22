@@ -1,6 +1,7 @@
-// Karantin Azərbaycan - elektrik tələsi (BO2): divardakı açar 1000 xala işə salınır (generator gücü lazımdır),
-// 25 s küçəni elektrik qövsləri kəsir - zonaya girən zombi yanır (xal verilmir, BO2 kimi), oyunçuya da zərər var;
-// sonra 50 s soyuyur. Vəziyyət WorldState.TrapEnd/TrapReady siyahılarındadır; qövslər hər peer-də çəkilir.
+// Karantin Azərbaycan - küçə tələləri (BO2). Divardakı açar 1000 xala işə salınır, xal verilmir, oyunçuya da zərər var.
+//  Elektrik: generator gücü lazımdır, 25 s küçəni qövslər kəsir - girən zombi dərhal ölür; sonra 50 s soyuyur.
+//  Yanğın (Fire): qaz borusu, cərəyan istəmir, 20 s; girən zombi alışır və 1.4 s sonra ölür, odlu zombiyə təsir etmir; 45 s soyuyur.
+// Vəziyyət WorldState.TrapEnd/TrapReady siyahılarındadır (Index hər iki növ üçün ümumidir); effektlər hər peer-də çəkilir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
@@ -13,6 +14,7 @@ namespace BakuQuarantine.World
     public class ElectricTrap : Interactable
     {
         public int Index;
+        public bool Fire;
         public int RequiredGenerator = -1;
         public Vector3 ZoneCenter, ZoneHalf;          // dünya mərkəzi, yarım ölçü (zona fırlanması ZoneRot)
         public Quaternion ZoneRot = Quaternion.identity;
@@ -20,6 +22,12 @@ namespace BakuQuarantine.World
         public Light Indicator;
 
         public const float ActiveTime = 25f, Cooldown = 50f;
+        float ActiveSecs => Fire ? GameConfig.FireTrapTime : ActiveTime;
+        float CooldownSecs => Fire ? GameConfig.FireTrapCooldown : Cooldown;
+        // yanan zombilər: ölüm vaxtı (server)
+        readonly Dictionary<ZombieAI, float> _burning = new Dictionary<ZombieAI, float>();
+        readonly List<ZombieAI> _tmp = new List<ZombieAI>();
+        GameObject[] _flames;
         public static List<ElectricTrap> All => SceneRegistry.Get<ElectricTrap>(t => t.Index);
 
         ulong _activator = ulong.MaxValue;
@@ -30,7 +38,7 @@ namespace BakuQuarantine.World
         AudioSource _hum;
         static Material _arcMat;
 
-        bool Powered(WorldState w) => w == null || w.GeneratorOn(RequiredGenerator) || WorldState.TurbineNear(transform.position);
+        bool Powered(WorldState w) => Fire || w == null || w.GeneratorOn(RequiredGenerator) || WorldState.TurbineNear(transform.position);
 
         public override string Prompt(InteractContext c)
         {
@@ -39,7 +47,7 @@ namespace BakuQuarantine.World
             if (!Powered(w)) return Loc.Get("need_power");
             if (w.TrapActive(Index)) return "";
             if (!w.TrapReady(Index)) return Loc.Get("trap_cooldown");
-            return Price($"{Loc.Get("trap_activate")}: {Loc.Get("trap_electric")}", Cost);
+            return Price($"{Loc.Get("trap_activate")}: {Loc.Get(Fire ? "trap_fire" : "trap_electric")}", Cost);
         }
 
         public override bool ServerUse(InteractContext c)
@@ -48,7 +56,7 @@ namespace BakuQuarantine.World
             if (w == null || c.Stats == null || !Powered(w) || w.TrapActive(Index) || !w.TrapReady(Index)) return false;
             if (!c.Stats.TrySpend(Cost)) return false;
             _activator = c.ClientId;
-            w.ServerActivateTrap(Index, ActiveTime, Cooldown);
+            w.ServerActivateTrap(Index, ActiveSecs, CooldownSecs);
             return true;
         }
 
@@ -62,8 +70,10 @@ namespace BakuQuarantine.World
         {
             var w = WorldState.Instance;
             bool on = w != null && w.TrapActive(Index);
-            UpdateVisual(on, w);
-            if (!on || w == null || !w.IsServer || Time.time < _nextTick) return;
+            if (Fire) UpdateFlames(on, w); else UpdateVisual(on, w);
+            if (w == null || !w.IsServer) return;
+            if (Fire) { FireTick(on); return; }
+            if (!on || Time.time < _nextTick) return;
             _nextTick = Time.time + 0.2f;
             foreach (var z in ZombieAI.Active.ToArray())
             {
@@ -74,6 +84,79 @@ namespace BakuQuarantine.World
             }
             foreach (var p in PlayerHealth.All)
                 if (p != null && p.IsAlive && InZone(p.transform.position + Vector3.up * 0.5f)) p.ServerDamage(18f, false);
+        }
+
+        // ================================================================ yanğın
+        void FireTick(bool on)
+        {
+            // alışanlar zonadan çıxsa da yanıb ölür
+            if (_burning.Count > 0)
+            {
+                _tmp.Clear();
+                foreach (var kv in _burning) if (kv.Key == null || kv.Key.IsDead || !kv.Key.IsSpawned || Time.time >= kv.Value) _tmp.Add(kv.Key);
+                foreach (var z in _tmp)
+                {
+                    _burning.Remove(z);
+                    if (z != null && z.IsSpawned && !z.IsDead) Combat.DamageZombie(z, 1e7f, _activator, HitZone.Torso, DamageKind.Fire, false);
+                }
+            }
+            if (!on || Time.time < _nextTick) return;
+            _nextTick = Time.time + 0.25f;
+            foreach (var z in ZombieAI.Active.ToArray())
+            {
+                if (z == null || z.IsDead || z.Special.Value == ZombieAI.SpecialBurner || !InZone(z.transform.position + Vector3.up * 0.5f)) continue;
+                if (z.IsElite || z.IsGuest) { Combat.DamageZombie(z, GameConfig.FireTrapEliteDamage, _activator, HitZone.Torso, DamageKind.Fire, false); continue; }
+                if (_burning.ContainsKey(z)) continue;
+                _burning[z] = Time.time + GameConfig.FireTrapBurn;
+                Networking.GameStateManager.Instance?.BurnFxRpc(z.NetworkObject, GameConfig.FireTrapBurn + 1.2f);
+            }
+            foreach (var p in PlayerHealth.All)
+                if (p != null && p.IsAlive && InZone(p.transform.position + Vector3.up * 0.5f)) p.ServerDamage(GameConfig.FireTrapPlayerDamage, false);
+        }
+
+        void UpdateFlames(bool on, WorldState w)
+        {
+            if (Indicator) Indicator.color = on ? new Color(1f, 0.55f, 0.15f) : w != null && w.TrapReady(Index) ? new Color(0.2f, 1f, 0.3f) : new Color(1f, 0.15f, 0.1f);
+            if (on != _visualOn)
+            {
+                _visualOn = on;
+                if (on) BuildFlames();
+                else
+                {
+                    if (_flames != null) foreach (var f in _flames) if (f) Destroy(f);
+                    _flames = null;
+                    if (_flash) _flash.enabled = false;
+                    if (_hum) _hum.Stop();
+                }
+            }
+            if (!on) return;
+            if (_flash) _flash.intensity = 2.6f + Mathf.PerlinNoise(Time.time * 9f, Index) * 2.2f;
+        }
+
+        void BuildFlames()
+        {
+            if (PostA == null || PostB == null) return;
+            if (_flash == null)
+            {
+                var fl = new GameObject("FlameLight"); fl.transform.position = ZoneCenter + Vector3.up * 0.6f; fl.transform.SetParent(transform, true);
+                _flash = fl.AddComponent<Light>(); _flash.type = LightType.Point; _flash.color = new Color(1f, 0.5f, 0.15f); _flash.range = 10f; _flash.shadows = LightShadows.None;
+                _hum = gameObject.AddComponent<AudioSource>();
+                _hum.spatialBlend = 1f; _hum.maxDistance = 30f; _hum.rolloffMode = AudioRolloffMode.Linear; _hum.loop = true;
+                _hum.clip = ProcAudio.Flames(); _hum.volume = 0.8f * GameSettings.SfxVolume;
+            }
+            _flash.enabled = true; _hum.Play();
+            ProcAudio.PlayAt(ProcAudio.Ignite(), ZoneCenter, 1f, 35f);
+            // alovlar boru boyunca, ~1.4 m aralıqla (ən çoxu 7 - telefon üçün)
+            var a = PostA.position; var b = PostB.position;
+            int n = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(a, b) / 1.4f), 2, 7);
+            _flames = new GameObject[n];
+            for (int i = 0; i < n; i++)
+            {
+                var g = new GameObject("Flame" + i); g.transform.SetParent(transform, false);
+                g.transform.SetPositionAndRotation(Vector3.Lerp(a, b, (i + 0.5f) / n) + Vector3.up * 0.05f, Quaternion.identity);
+                if (Vfx.Attach("FireFloor", g.transform, Vector3.zero, 0.9f) == null) Vfx.Attach("Burn", g.transform, Vector3.up * 0.4f, 1f);
+                _flames[i] = g;
+            }
         }
 
         void UpdateVisual(bool on, WorldState w)

@@ -292,8 +292,9 @@ namespace BakuQuarantine.UI
                 int i = System.Array.IndexOf(a, GameSettings.StartRound); if (i < 0) i = 0;
                 GameSettings.StartRound = a[((i + d) % a.Length + a.Length) % a.Length];
             }));
-            Stagger(MenuKit.Toggle(Root, "Head", TL, new Vector2(X, -426), 780, Loc.Get("r_headshots"), () => GameSettings.HeadshotsOnly, v => GameSettings.HeadshotsOnly = v));
-            Stagger(MenuKit.Toggle(Root, "Magic", TL, new Vector2(X, -522), 780, Loc.Get("r_magic"), () => GameSettings.Magic, v => GameSettings.Magic = v));
+            Stagger(MenuKit.Toggle(Root, "Easy", TL, new Vector2(X, -426), 780, Loc.Get("r_easy_long"), () => GameSettings.EasyMode, v => GameSettings.EasyMode = v));
+            Stagger(MenuKit.Toggle(Root, "Head", TL, new Vector2(X, -522), 780, Loc.Get("r_headshots"), () => GameSettings.HeadshotsOnly, v => GameSettings.HeadshotsOnly = v));
+            Stagger(MenuKit.Toggle(Root, "Magic", TL, new Vector2(X, -618), 780, Loc.Get("r_magic"), () => GameSettings.Magic, v => GameSettings.Magic = v));
         }
     }
 

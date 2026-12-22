@@ -246,7 +246,7 @@ namespace BakuQuarantine.Player
                 }
             }
             // qumbara
-            bool gVis = _cooking || Time.time < _throwUntil;
+            bool gVis = _cooking || Time.time < _throwUntil && !_throwAxe;
             if (_grenadeModel)
             {
                 _grenadeModel.gameObject.SetActive(gVis);
@@ -257,6 +257,7 @@ namespace BakuQuarantine.Player
                 }
                 if (gVis) pos += new Vector3(0, -0.15f, 0);
             }
+            UpdateAxeView(ref pos);
             // içki: silah aşağı enir, şüşə ağıza qalxır (sağ əl IK ilə şüşədə)
             float du = DrinkProgress;
             bool drinking = du >= 0f && du < 1f;

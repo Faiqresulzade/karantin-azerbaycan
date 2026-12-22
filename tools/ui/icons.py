@@ -41,6 +41,7 @@ ICONS = {
     "say": f'<path d="M4.5 5h15v10.5h-8L7 19.5v-4H4.5z" {OS}/><circle cx="8.6" cy="10.2" r="1.1" {F}/><circle cx="12" cy="10.2" r="1.1" {F}/><circle cx="15.4" cy="10.2" r="1.1" {F}/>',
     # Təbərzin (tapşırıqla açılan silah), Zaman Bombası, od tələsi
     "axe": f'<path d="M6 21L15.5 6.5" {OS} stroke-width="2.4"/><path d="M12.2 7.2c.4-3 2.4-4.9 5.6-5 2.6 2.4 3.4 6 1.8 9.4-2-1.8-4.2-3.2-7.4-4.4z" {F}/>',
+    "emp": f'<path d="M13.6 2.4L5.4 13.6h5.3l-1.3 8L18 10.2h-5.5z" {F}/>',
     "clock": f'<circle cx="12" cy="13" r="7.8" {OS}/><path d="M12 8.6V13l3 2.2M9.5 2.6h5M12 2.6v2.6" {OS}/>',
     "flame": f'<path d="M12.4 2.5c.6 3.4-4.9 6-4.9 11.2A4.6 4.6 0 0 0 12 18.6a4.6 4.6 0 0 0 4.6-4.9c0-2-.9-3.4-1.9-4.7-.3 1.4-.9 2.2-1.8 2.6.6-3.4.5-6.5-.5-9.1z" {F}/><path d="M6 21.4h12" {OS}/>',
     # sirena (BO2 "Monkey Bomb" əvəzi): qırmızı işıqlı qutu + səs dalğaları

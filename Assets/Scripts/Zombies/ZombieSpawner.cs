@@ -65,6 +65,14 @@ namespace BakuQuarantine.Zombies
                     if (z != null && !z.IsDead) z.ServerDamage(1e9f, ulong.MaxValue, HitZone.Torso, DamageKind.Nuke);
         }
 
+        /// <summary>Zaman Bombası: bütün zombilər izsiz yox olur (öldürmə, ruh və bonus sayılmır).</summary>
+        public void ServerClear()
+        {
+            _running = false; _toSpawn = 0; _guests.Clear(); FocusTarget = null;
+            foreach (var z in ZombieAI.Active.ToArray())
+                if (z != null && z.IsSpawned) z.NetworkObject.Despawn(true);
+        }
+
         void Update()
         {
             var nm = NetworkManager.Singleton;
@@ -158,7 +166,8 @@ namespace BakuQuarantine.Zombies
             var look = Quaternion.LookRotation(Flat(NearestPlayerPos(pos) - pos));
             var z = _pool.SpawnAt(pos, look);
             if (z == null) return false;
-            z.ServerInit(this, _round, _special ? ZombieGait.Sprint : GameConfig.RollGait(_round), window);
+            bool easy = Networking.GameStateManager.Instance != null && Networking.GameStateManager.Instance.Rules.Easy;
+            z.ServerInit(this, _round, _special ? ZombieGait.Sprint : GameConfig.RollGait(easy ? Mathf.Max(1, _round - GameConfig.EasyGaitRounds) : _round), window);
             if (_special) z.ServerScaleHealth(0.55f);       // sürü: tez gəlir, tez ölür
             else if (GameSettings.SpecialEnemies && _round >= 4)
             {

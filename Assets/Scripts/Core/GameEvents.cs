@@ -29,6 +29,9 @@ namespace BakuQuarantine.Core
         public static event Action<string, Color, string> OnSubtitle;       // danışan, rəng, mətn
         public static event Action<string> OnNotice;                        // hazır mətn (qoşuldu/çıxdı və s.)
 
+        public static event Action OnSecretMusic;                          // gizli narların üçü də tapıldı
+        public static event Action<int> OnTimeTravel;                      // Zaman Bombası: qayıdılan raund
+
         public static void RoundStarted(int r) => OnRoundStarted?.Invoke(r);
         public static void RoundEnded(int r) => OnRoundEnded?.Invoke(r);
         public static void Announce(string key, int arg) => OnAnnounce?.Invoke(key, arg);
@@ -49,5 +52,7 @@ namespace BakuQuarantine.Core
         public static void MatchEnded(MatchResult r) => OnMatchEnded?.Invoke(r);
         public static void Subtitle(string who, Color c, string text) => OnSubtitle?.Invoke(who, c, text);
         public static void Notice(string text) => OnNotice?.Invoke(text);
+        public static void SecretMusic() => OnSecretMusic?.Invoke();
+        public static void TimeTravel(int round) => OnTimeTravel?.Invoke(round);
     }
 }

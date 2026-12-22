@@ -49,6 +49,7 @@ namespace BakuQuarantine.Networking
         void OnClientGone(ulong id)
         {
             if (!IsSpawned || !IsServer || id == NetworkManager.ServerClientId) return;
+            BombOwnerLost(id);
             var peer = RelayManager.PeerOf(id);
             if (peer != null && State.Value != GameState.MatchEnded) NoticeNameRpc("net_left", peer.Name.Length > 0 ? peer.Name : "P" + (id + 1));
         }
@@ -80,6 +81,7 @@ namespace BakuQuarantine.Networking
                 ps.Nick.Value = peer != null ? peer.Name : "";
                 ps.Points.Value = Rules.StartPoints;
             }
+            if (Rules.Easy && ph != null) ph.ServerRefreshMaxHp(true);
             // raund gedərkən qoşulan növbəti raundda oyuna girir (BO2)
             bool wait = late && (State.Value == GameState.RoundActive || State.Value == GameState.Extraction);
             if (wait && ph != null) ph.ServerWaitForRound();
@@ -144,9 +146,14 @@ namespace BakuQuarantine.Networking
             if (!IsServer || w == null || _applyWorld != null || w.RitualStarted) return null;
             if (State.Value != GameState.RoundActive && State.Value != GameState.RoundBreak) return null;
             int next = State.Value == GameState.RoundActive ? Round.Value : Round.Value == 0 ? Rules.StartRound : Round.Value + 1;
+            // surət raundu əvvəldən başladır: bu raunda düşən boss, sürü və Dalğıc təkrar gəlməlidir
+            bool active = State.Value == GameState.RoundActive;
             var s = new MatchSnapshot
             {
-                Map = Map.Key, Rules = RulesPacked.Value, Round = next, BossRound = _bossRound, SpecialRound = _specialRound, HookRound = _hookRound,
+                Map = Map.Key, Rules = RulesPacked.Value, Round = next,
+                BossRound = active && (_bossQueued || _boss != null) ? Round.Value : _bossRound,
+                SpecialRound = active && SpecialRound.Value ? Round.Value : _specialRound,
+                HookRound = active && _hookNow == Round.Value ? Round.Value : _hookRound,
                 DropInc = _dropIncrement, DropAt = _scoreToDrop,
             };
             w.Capture(s);

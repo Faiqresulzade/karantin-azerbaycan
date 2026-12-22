@@ -57,6 +57,11 @@ namespace BakuQuarantine.EditorGame
                                      0.46f, 0.64f,  0.50f, 0.68f,  0.55f, 0.73f,      // turel
                                      0.59f, 0.71f,  0.66f, 0.76f,  0.84f, 0.90f };    // platforma (son hissə 3-cü zonada)
             public float Reward = 0.175f;                                         // mükafat sandığı (1-ci zona)
+            // tapşırıqlar: üç daş şir və Təbərzinin yeri, dörd məşəl (izolyator), ikinci yolun ocağı, yanğın tələsi, gizli narlar
+            public float[] Heads = { 0.11f, 0.45f, 0.88f };
+            public float AxeStand = 0.31f, Hearth = 0.60f, FireTrap = 0.19f;
+            public float[] Torches = { 0.08f, 0.39f, 0.68f, 0.90f };
+            public float[] Nars = { 0.16f, 0.54f, 0.83f };
             public bool TrainExtraction;
             public bool BatteryEgg;          // Easter egg obyektləri: daş möhür (false) və ya akkumulyator + dispetçer pultu (true)
         }
@@ -87,6 +92,7 @@ namespace BakuQuarantine.EditorGame
                                 10.34f, 10.72f, 0.50f, 0.66f, 20.12f, 20.28f,       // turel (2-ci zona + arxa küçə)
                                 0.59f, 0.61f,  10.66f, 10.76f, 0.84f, 0.90f },      // platforma
                 Seals = new[] { 0.22f, 0.48f, 0.86f },
+                Heads = new[] { 0.11f, 0.45f, 10.68f }, Torches = new[] { 0.08f, 0.39f, 0.72f, 10.40f }, Nars = new[] { 0.28f, 0.63f, 20.16f },
             },
             new MapLayout
             {
@@ -104,6 +110,7 @@ namespace BakuQuarantine.EditorGame
                 Pap = 0.95f,
                 Windows = new[] { 0.035f, 0.08f, 0.13f, 0.17f, 0.21f, 0.27f, 0.34f, 0.41f, 0.5f, 0.57f, 0.64f, 0.71f, 0.8f, 0.86f, 0.93f },
                 Seals = new[] { 0.2f, 0.5f, 0.84f },
+                Heads = new[] { 0.12f, 0.46f, 0.83f }, AxeStand = 0.35f, Hearth = 0.53f, FireTrap = 0.22f, Torches = new[] { 0.09f, 0.40f, 0.61f, 0.87f },
                 TrainExtraction = true, BatteryEgg = true,
             },
         };
@@ -197,6 +204,11 @@ namespace BakuQuarantine.EditorGame
             Mat("GenBody", new Color(0.25f, 0.28f, 0.2f), 0.35f, 0.5f);
             Mat("SealStone", new Color(0.36f, 0.33f, 0.29f), 0.25f);
             Mat("SealGlow", new Color(0.4f, 0.7f, 1f), 0.6f, 0f, new Color(0.35f, 0.65f, 1f) * 4f);
+            Mat("LionStone", new Color(0.46f, 0.42f, 0.35f), 0.3f);
+            Mat("Bone", new Color(0.78f, 0.74f, 0.62f), 0.4f);
+            Mat("ValveRed", new Color(0.55f, 0.07f, 0.05f), 0.45f, 0.4f);
+            Mat("TorchGlow", new Color(1f, 0.6f, 0.25f), 0.4f, 0f, new Color(1f, 0.42f, 0.08f) * 6f);
+            Mat("NarRed", new Color(0.52f, 0.05f, 0.07f), 0.65f);
             Mat("RitualRing", new Color(0.25f, 0.45f, 0.8f), 0.4f, 0f, new Color(0.2f, 0.45f, 1f) * 2f);
             for (int i = 0; i < Perks.Count; i++)
             {
@@ -620,6 +632,7 @@ namespace BakuQuarantine.EditorGame
             foreach (var (ff, fgen) in lay.Fizz) Fizz(inter, fz++, ff, Mathf.Min(fgen, gens.Count - 1));
             Reward(inter, lay.Reward);
             BankAt(inter, lay.Bank); LockerAt(inter, lay.Locker);
+            AxeStandAt(inter, lay.AxeStand); HearthAt(inter, lay.Hearth, lay.BatteryEgg);
             for (int b = 0; b < lay.Benches.Length; b++) BenchAt(inter, (Gadget)(b + 1), lay.Benches[b]);
             int ch = 0;
             foreach (var cf in lay.Chests) Chest(inter, ch++, cf);
@@ -631,11 +644,17 @@ namespace BakuQuarantine.EditorGame
 
             // ---- elektrik tələləri (BO2): ən sonda - zona bütün maşın/silah/pəncərə/qapılardan aralı seçilir
             int trapIdx = 0;
-            foreach (var (tf, tgen) in lay.Traps) ElectricTrapAt(inter, trapIdx++, tf, Mathf.Min(tgen, gens.Count - 1));
+            foreach (var (tf, tgen) in lay.Traps) TrapAt(inter, trapIdx++, tf, Mathf.Min(tgen, gens.Count - 1), false);
+            TrapAt(inter, trapIdx++, lay.FireTrap, -1, true);                    // yanğın tələsi: cərəyansız, 1-ci zonada
 
             // ---- avadanlıq hissələri: ən sonda, qalan boş divar diblərinə (1.6 m aralı)
             for (int k = 0; k < Gadgets.Count * Gadgets.PartsPer; k++)
                 PartAt(inter, (Gadget)(k / Gadgets.PartsPer + 1), k % Gadgets.PartsPer, lay.Parts[k * 2], lay.Parts[k * 2 + 1]);
+
+            // ---- divardan asılan tapşırıq obyektləri: yer tutmurlar, ona görə ən sonda və daha sıx
+            for (int k = 0; k < lay.Heads.Length; k++) LionHeadAt(inter, k, lay.Heads[k]);
+            for (int k = 0; k < lay.Torches.Length; k++) TorchAt(inter, k, lay.Torches[k], lay.BatteryEgg);
+            for (int k = 0; k < lay.Nars.Length; k++) NarAt(inter, k, lay.Nars[k]);
 
             // ---- güc işıqları (bütün generatorlar yananda)
             var zl = new GameObject("ZoneLights").transform; zl.SetParent(fx, false);
@@ -787,7 +806,7 @@ namespace BakuQuarantine.EditorGame
         /// <summary>BO2 elektrik tələsi: küçənin eni boyu 2.2 m-lik zona, iki tərəfdə dirək, zonadan 3.4 m kənarda divarda açar.
         /// Bütün digər interaktivlərdən sonra qoyulur: marşrutda ±40 m axtarılır, zona digər əşyalardan küçə boyu ≥3.1 m aralı olur
         /// (oyunçu maşından/pəncərədən istifadə edəndə tələnin içində dayanmasın).</summary>
-        static void ElectricTrapAt(Transform parent, int index, float f0, int gen)
+        static void TrapAt(Transform parent, int index, float f0, int gen, bool fire)
         {
             float len = 0f; var prev = MapMarkers.RoutePoint(0f);
             for (int i = 1; i <= 200; i++) { var q = MapMarkers.RoutePoint(i / 200f); len += Vector3.Distance(prev, q); prev = q; }
@@ -836,7 +855,14 @@ namespace BakuQuarantine.EditorGame
 
             var t = new GameObject($"I_Trap_{index}").transform; t.SetParent(parent, false); t.SetPositionAndRotation(pp, pr);
             Part(t, "Panel", PrimitiveType.Cube, new Vector3(0, 1.3f, 0.04f), new Vector3(0.45f, 0.6f, 0.08f), M["BossArmor"]);
-            Part(t, "Lever", PrimitiveType.Cube, new Vector3(0.1f, 1.35f, 0.1f), new Vector3(0.05f, 0.25f, 0.05f), M["BoardDark"], Quaternion.Euler(-25f, 0, 0));
+            if (fire)
+            {
+                // qaz klapanı: qırmızı çarx və yerə enən boru
+                Part(t, "Wheel", PrimitiveType.Cylinder, new Vector3(0.05f, 1.3f, 0.13f), new Vector3(0.28f, 0.015f, 0.28f), M["ValveRed"], Quaternion.Euler(90f, 0, 0));
+                Part(t, "Axle", PrimitiveType.Cylinder, new Vector3(0.05f, 1.3f, 0.1f), new Vector3(0.05f, 0.05f, 0.05f), M["BoardDark"], Quaternion.Euler(90f, 0, 0));
+                Part(t, "Pipe", PrimitiveType.Cylinder, new Vector3(0.05f, 0.55f, 0.08f), new Vector3(0.06f, 0.55f, 0.06f), M["GenBody"]);
+            }
+            else Part(t, "Lever", PrimitiveType.Cube, new Vector3(0.1f, 1.35f, 0.1f), new Vector3(0.05f, 0.25f, 0.05f), M["BoardDark"], Quaternion.Euler(-25f, 0, 0));
             Part(t, "Warn", PrimitiveType.Cube, new Vector3(0, 1.67f, 0.045f), new Vector3(0.4f, 0.06f, 0.01f), M["Chalk"]);
             var lamp = PointLight(t, "Indicator", new Vector3(-0.12f, 1.52f, 0.25f), new Color(1f, 0.15f, 0.1f), 1.6f, 1.2f);
             var root = new GameObject($"TrapZone_{index}").transform; root.SetParent(parent, false);
@@ -844,16 +870,146 @@ namespace BakuQuarantine.EditorGame
             Transform PostAt(string nm, Vector3 at)
             {
                 var pt = new GameObject(nm).transform; pt.SetParent(root, true); pt.position = Ground(at);
+                if (fire) { Part(pt, "Valve", PrimitiveType.Cylinder, new Vector3(0, 0.12f, 0), new Vector3(0.14f, 0.12f, 0.14f), M["ValveRed"]); return pt; }
                 Part(pt, "Pole", PrimitiveType.Cylinder, new Vector3(0, 1.1f, 0), new Vector3(0.12f, 1.1f, 0.12f), M["BossArmor"]);
                 Part(pt, "Coil", PrimitiveType.Cylinder, new Vector3(0, 2.25f, 0), new Vector3(0.22f, 0.06f, 0.22f), M["BoxGlow"]);
                 return pt;
             }
             var postA = PostAt("PostA", mid + side * half); var postB = PostAt("PostB", mid - side * half);
+            if (fire)
+            {
+                // küçəni kəsən qaz borusu və ucluqlar
+                var a = postA.position + Vector3.up * 0.06f; var b = postB.position + Vector3.up * 0.06f;
+                var pipe = Part(root, "GasPipe", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.07f, Vector3.Distance(a, b) * 0.5f, 0.07f), M["GenBody"]).transform;
+                pipe.position = (a + b) * 0.5f; pipe.rotation = Quaternion.FromToRotation(Vector3.up, (b - a).normalized);
+                int nz = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(a, b) / 1.4f), 2, 7);
+                for (int k = 0; k < nz; k++)
+                    Part(root, "Nozzle" + k, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.09f, 0.05f, 0.09f), M["ValveRed"]).transform.position = Vector3.Lerp(a, b, (k + 0.5f) / nz) + Vector3.up * 0.05f;
+            }
             var it = t.gameObject.AddComponent<ElectricTrap>();
-            it.Index = index; it.Cost = 1000; it.RequiredGenerator = gen; it.Indicator = lamp;
+            it.Index = index; it.Fire = fire; it.Cost = fire ? GameConfig.FireTrapCost : 1000; it.RequiredGenerator = gen; it.Indicator = lamp;
             it.ZoneCenter = mid + Vector3.up * 1.1f; it.ZoneHalf = new Vector3(half, 1.2f, 1.1f); it.ZoneRot = Quaternion.LookRotation(dir);
             it.PostA = postA; it.PostB = postB;
-            Log($"Elektrik tələsi {index}: marşrut {bestF:0.000}, küçə eni {2f * half:0.0} m, ən yaxın əşya {bestScore:0.0} m, açar {(panelOk ? "divarda" : "ehtiyat yerdə")}");
+            Log($"{(fire ? "Yanğın" : "Elektrik")} tələsi {index}: marşrut {bestF:0.000}, küçə eni {2f * half:0.0} m, ən yaxın əşya {bestScore:0.0} m, açar {(panelOk ? "divarda" : "ehtiyat yerdə")}");
+        }
+
+        // ================================================================ tapşırıq obyektləri
+        /// <summary>Divardakı daş şir başı (LionHead): yalı, çənəsi hərəkətlidir, gözləri oyananda yanır.</summary>
+        static void LionHeadAt(Transform parent, int index, float f)
+        {
+            var t = Spot(parent, "LionHead_" + index, f, 1.9f);
+            Part(t, "Rim", PrimitiveType.Cube, new Vector3(0, 1.75f, 0.02f), new Vector3(1.12f, 1.12f, 0.07f), M["BossArmor"]);
+            Part(t, "Plate", PrimitiveType.Cube, new Vector3(0, 1.75f, 0.06f), new Vector3(0.96f, 0.96f, 0.08f), M["SealStone"]);
+            var head = Pivot(t, "Head", new Vector3(0, 1.77f, 0.1f));
+            for (int i = 0; i < 11; i++)
+            {
+                float a = (i / 11f * 360f + 90f) * Mathf.Deg2Rad;
+                Part(head, "Mane" + i, PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * 0.29f, Mathf.Sin(a) * 0.3f, 0.03f), new Vector3(0.15f, 0.24f, 0.14f), M["SealStone"], Quaternion.Euler(0, 0, a * Mathf.Rad2Deg - 90f + (i % 2 == 0 ? 8f : -8f)));
+            }
+            Part(head, "Skull", PrimitiveType.Sphere, new Vector3(0, 0.03f, 0.1f), new Vector3(0.46f, 0.48f, 0.4f), M["LionStone"]);
+            Part(head, "Brow", PrimitiveType.Cube, new Vector3(0, 0.12f, 0.27f), new Vector3(0.32f, 0.07f, 0.08f), M["LionStone"], Quaternion.Euler(12f, 0, 0));
+            Part(head, "Snout", PrimitiveType.Cube, new Vector3(0, -0.04f, 0.3f), new Vector3(0.21f, 0.13f, 0.2f), M["LionStone"]);
+            Part(head, "Nose", PrimitiveType.Cube, new Vector3(0, 0.01f, 0.405f), new Vector3(0.1f, 0.05f, 0.03f), M["BoardDark"]);
+            Part(head, "Mouth", PrimitiveType.Cube, new Vector3(0, -0.13f, 0.24f), new Vector3(0.17f, 0.08f, 0.18f), M["WindowHole"]);
+            var eyes = Pivot(head, "Eyes", Vector3.zero);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Part(head, "Ear" + s, PrimitiveType.Sphere, new Vector3(0.18f * s, 0.25f, 0.1f), new Vector3(0.13f, 0.13f, 0.08f), M["LionStone"]);
+                Part(eyes, "Eye" + s, PrimitiveType.Sphere, new Vector3(0.095f * s, 0.06f, 0.285f), Vector3.one * 0.055f, M["FlareRed"]);
+                Part(head, "Fang" + s, PrimitiveType.Cube, new Vector3(0.065f * s, -0.12f, 0.37f), new Vector3(0.022f, 0.06f, 0.022f), M["Bone"]);
+            }
+            var jaw = Pivot(head, "Jaw", new Vector3(0, -0.15f, 0.14f));
+            Part(jaw, "JawMesh", PrimitiveType.Cube, new Vector3(0, -0.035f, 0.13f), new Vector3(0.18f, 0.06f, 0.2f), M["LionStone"]);
+            for (int s = -1; s <= 1; s += 2) Part(jaw, "FangLow" + s, PrimitiveType.Cube, new Vector3(0.05f * s, 0.015f, 0.21f), new Vector3(0.02f, 0.045f, 0.02f), M["Bone"]);
+            eyes.gameObject.SetActive(false);
+            var c = t.gameObject.AddComponent<LionHead>();
+            c.Index = index; c.Head = head; c.Jaw = jaw; c.Eyes = eyes.gameObject;
+            c.Glow = PointLight(t, "Glow", new Vector3(0, 1.7f, 0.75f), new Color(1f, 0.35f, 0.15f), 3.6f, 1.5f); c.Glow.enabled = false;
+        }
+
+        /// <summary>Təbərzinin asıldığı daş taxça; divarda təbaşirlə baltanın şəkli.</summary>
+        static void AxeStandAt(Transform parent, float f)
+        {
+            var t = Spot(parent, "I_AxeStand", f, 3f);
+            Part(t, "Back", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.04f), new Vector3(1.2f, 1.5f, 0.08f), M["SealStone"]);
+            var ledge = Part(t, "Ledge", PrimitiveType.Cube, new Vector3(0, 0.4f, 0.26f), new Vector3(1.2f, 0.8f, 0.45f), M["SealStone"], null, true);
+            var ob = ledge.AddComponent<NavMeshObstacle>(); ob.carving = true;
+            // təbaşir: sap və iki aypara tiyə
+            Part(t, "ChalkShaft", PrimitiveType.Cube, new Vector3(0, 1.4f, 0.09f), new Vector3(0.04f, 0.8f, 0.01f), M["Chalk"]);
+            for (int s = -1; s <= 1; s += 2)
+                for (int k = -1; k <= 1; k++)
+                    Part(t, $"ChalkBlade{s}{k}", PrimitiveType.Cube, new Vector3((0.21f - 0.03f * Mathf.Abs(k)) * s, 1.66f + 0.12f * k, 0.09f), new Vector3(0.035f, 0.14f, 0.01f), M["Chalk"], Quaternion.Euler(0, 0, -24f * k * s));
+            var a = t.gameObject.AddComponent<AxeStand>();
+            a.Slot = Pivot(t, "Slot", new Vector3(0, 1.42f, 0.34f));
+            a.Glow = PointLight(t, "Glow", new Vector3(0, 1.6f, 0.9f), new Color(0.45f, 0.7f, 1f), 4.5f, 2.4f); a.Glow.enabled = false;
+        }
+
+        /// <summary>Tapşırıq məşəli (28 May: izolyator). Altındakı lövhədə 1-4 nöqtə - yandırma sırası.</summary>
+        static void TorchAt(Transform parent, int index, float f, bool electric)
+        {
+            var t = Spot(parent, "Torch_" + index, f, 1.5f);
+            Transform flame; GameObject ember;
+            if (electric)
+            {
+                Part(t, "Arm", PrimitiveType.Cube, new Vector3(0, 2.15f, 0.16f), new Vector3(0.08f, 0.08f, 0.34f), M["BossArmor"]);
+                for (int k = 0; k < 4; k++) Part(t, "Disc" + k, PrimitiveType.Cylinder, new Vector3(0, 2.24f + k * 0.075f, 0.3f), new Vector3(0.24f - k * 0.025f, 0.022f, 0.24f - k * 0.025f), M["LionStone"]);
+                ember = Part(t, "Ember", PrimitiveType.Sphere, new Vector3(0, 2.57f, 0.3f), Vector3.one * 0.13f, M["BoxGlow"]);
+                flame = Pivot(t, "Flame", new Vector3(0, 2.57f, 0.3f));
+            }
+            else
+            {
+                Part(t, "Arm", PrimitiveType.Cube, new Vector3(0, 2.05f, 0.12f), new Vector3(0.06f, 0.06f, 0.26f), M["BossArmor"]);
+                Part(t, "Stick", PrimitiveType.Cylinder, new Vector3(0, 2.12f, 0.26f), new Vector3(0.06f, 0.24f, 0.06f), M["Crate"], Quaternion.Euler(14f, 0, 0));
+                Part(t, "Bowl", PrimitiveType.Cylinder, new Vector3(0, 2.36f, 0.31f), new Vector3(0.2f, 0.05f, 0.2f), M["BossArmor"], Quaternion.Euler(14f, 0, 0));
+                ember = Part(t, "Ember", PrimitiveType.Sphere, new Vector3(0, 2.42f, 0.32f), new Vector3(0.15f, 0.08f, 0.15f), M["TorchGlow"]);
+                flame = Pivot(t, "Flame", new Vector3(0, 2.46f, 0.32f));
+            }
+            Part(t, "Plaque", PrimitiveType.Cube, new Vector3(0, 1.62f, 0.03f), new Vector3(0.56f, 0.2f, 0.05f), M["BoardDark"]);
+            var dots = new GameObject[4];
+            for (int k = 0; k < 4; k++) dots[k] = Part(t, "Dot" + k, PrimitiveType.Sphere, new Vector3(-0.18f + 0.12f * k, 1.62f, 0.06f), new Vector3(0.065f, 0.065f, 0.03f), M["Chalk"]);
+            ember.SetActive(false);
+            var q = t.gameObject.AddComponent<QuestTorch>();
+            q.Index = index; q.Electric = electric; q.Flame = flame; q.Ember = ember; q.Dots = dots;
+            q.Glow = PointLight(t, "Glow", new Vector3(0, 2.6f, 0.7f), electric ? new Color(0.45f, 0.7f, 1f) : new Color(1f, 0.6f, 0.25f), 6f, 2.5f); q.Glow.enabled = false;
+        }
+
+        /// <summary>Easter egg-in ikinci yolu: şəhər ocağı (28 May: elektrik paylayıcısı). Yandırıb 75 s qorunur.</summary>
+        static void HearthAt(Transform parent, float f, bool electric)
+        {
+            var t = Spot(parent, "I_Ritual_B", f, 3.6f);
+            Transform circle;
+            if (electric)
+            {
+                var body = Part(t, "Cabinet", PrimitiveType.Cube, new Vector3(0, 0.95f, 0.4f), new Vector3(1.7f, 1.9f, 0.6f), M["GenBody"], null, true);
+                body.AddComponent<NavMeshObstacle>().carving = true;
+                for (int k = 0; k < 3; k++) Part(t, "Switch" + k, PrimitiveType.Cube, new Vector3(-0.5f + k * 0.5f, 1.2f, 0.72f), new Vector3(0.1f, 0.34f, 0.08f), M["ValveRed"], Quaternion.Euler(k == 1 ? 20f : -20f, 0, 0));
+                Part(t, "Warn", PrimitiveType.Cube, new Vector3(0, 1.72f, 0.71f), new Vector3(1.4f, 0.09f, 0.02f), M["Chalk"]);
+                circle = Pivot(t, "Circle", new Vector3(0, 2.05f, 0.4f));
+                for (int k = 0; k < 3; k++) Part(circle, "Coil" + k, PrimitiveType.Sphere, new Vector3(-0.5f + k * 0.5f, 0, 0), Vector3.one * 0.2f, M["BoxGlow"]);
+            }
+            else
+            {
+                var stone = Part(t, "Base", PrimitiveType.Cylinder, new Vector3(0, 0.28f, 0.75f), new Vector3(1.35f, 0.28f, 1.35f), M["SealStone"], null, true);
+                stone.AddComponent<NavMeshObstacle>().carving = true;
+                Part(t, "Rim", PrimitiveType.Cylinder, new Vector3(0, 0.58f, 0.75f), new Vector3(1.2f, 0.04f, 1.2f), M["LionStone"]);
+                Part(t, "Coals", PrimitiveType.Cylinder, new Vector3(0, 0.62f, 0.75f), new Vector3(0.95f, 0.02f, 0.95f), M["BoardDark"]);
+                circle = Pivot(t, "Circle", new Vector3(0, 0.66f, 0.75f));
+                Part(circle, "Embers", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.9f, 0.015f, 0.9f), M["TorchGlow"]);
+            }
+            var r = t.gameObject.AddComponent<EggRitual>();
+            r.Path = 2; r.Electric = electric; r.Circle = circle;
+            r.Glow = PointLight(t, "Glow", new Vector3(0, 1.7f, 1.1f), new Color(1f, 0.6f, 0.2f), 9f, 1f); r.Glow.enabled = false;
+            circle.gameObject.SetActive(false);
+        }
+
+        /// <summary>Gizli nar: divarın dibində, balaca.</summary>
+        static void NarAt(Transform parent, int index, float f)
+        {
+            var t = Spot(parent, "I_Nar_" + index, f, 1.3f);
+            var v = Pivot(t, "Visual", new Vector3(0.22f, 0.09f, 0.16f));
+            Part(v, "Body", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.18f, 0.17f, 0.18f), M["NarRed"]);
+            Part(v, "Crown", PrimitiveType.Cylinder, new Vector3(0, 0.09f, 0), new Vector3(0.06f, 0.02f, 0.06f), M["NarRed"]);
+            var n = t.gameObject.AddComponent<HiddenNar>(); n.Index = index; n.Visual = v.gameObject;
         }
 
         static void PerkMachine(Transform parent, int perk, float f, int gen)

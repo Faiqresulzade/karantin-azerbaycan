@@ -2,6 +2,7 @@
 //  1) bütün generatorlar yanır → möhürlər oyanmağa hazır olur
 //  2) hər möhürü oyat (saxla); yaxınında öldürülən zombilərin ruhu möhürə axır (12 ruh)
 //  3) dolmuş möhürü götür → 4) üç möhürlə Qız Qalasında ritualı başlat və 60 s sağ qal → 5) evakuasiya → qələbə
+//  İkinci yol (BO2 Buried-dəki kimi seçim): möhürləri şəhərin içindəki ocağa apar, 75 s onu qoru → hamıya bütün içkilər, oyun davam edir
 using BakuQuarantine.Core;
 using BakuQuarantine.Networking;
 using Unity.Netcode;
@@ -27,9 +28,10 @@ namespace BakuQuarantine.World
         public bool RitualRunning => RitualStarted && !_ritualFinished && NetworkManager != null && NetworkManager.ServerTime.Time < RitualEnd.Value;
         public float RitualLeft => RitualStarted ? Mathf.Max(0f, (float)(RitualEnd.Value - NetworkManager.ServerTime.Time)) : 0f;
 
-        /// <summary>GameStateManager.EggStage: 0 enerji lazımdır, 1 möhürlər, 2 ritual hazırdır, 3 ritual, 4 evakuasiya.</summary>
+        /// <summary>GameStateManager.EggStage: 0 enerji lazımdır, 1 möhürlər, 2 ritual hazırdır, 3 ritual, 4 evakuasiya, 5 şəhər qorundu (ikinci yol).</summary>
         int ComputeEggStage()
         {
+            if (DefendDone.Value) return 5;
             if (RitualStarted) return _ritualFinished ? 4 : 3;
             if (SealState.Count > 0 && SealsTaken >= SealState.Count) return 2;
             return AllGeneratorsOn ? 1 : 0;
@@ -69,7 +71,7 @@ namespace BakuQuarantine.World
                 }
                 return;     // bir ruh - bir möhür
             }
-            FillChest(pos);
+            if (!FeedHead(pos)) FillChest(pos);
         }
 
         public bool ServerTakeSeal(int i)
@@ -81,13 +83,16 @@ namespace BakuQuarantine.World
             return true;
         }
 
-        public bool ServerStartRitual()
+        /// <param name="path">1 - evakuasiya (oyun qələbə ilə bitir), 2 - şəhəri qoru (oyun davam edir)</param>
+        public bool ServerStartRitual(int path = 1)
         {
-            if (!IsServer || RitualStarted || SealState.Count == 0 || SealsTaken < SealState.Count) return false;
-            RitualEnd.Value = NetworkManager.ServerTime.Time + GameConfig.RitualTime;
+            if (!IsServer || RitualStarted || DefendDone.Value || SealState.Count == 0 || SealsTaken < SealState.Count) return false;
+            float time = path == 2 ? GameConfig.DefendTime : GameConfig.RitualTime;
+            RitualPath.Value = (byte)path;
+            RitualEnd.Value = NetworkManager.ServerTime.Time + time;
             _ritualFinished = false;
-            GameStateManager.Instance?.AnnounceAll("ritual", Mathf.RoundToInt(GameConfig.RitualTime));
-            var r = EggRitual.Instance;
+            GameStateManager.Instance?.AnnounceAll(path == 2 ? "defend" : "ritual", Mathf.RoundToInt(time));
+            var r = EggRitual.Of(path);
             if (r != null && GameStateManager.Instance != null && GameStateManager.Instance.Spawner != null)
                 GameStateManager.Instance.Spawner.FocusTarget = r.transform;
             PushEggStage();
@@ -97,13 +102,15 @@ namespace BakuQuarantine.World
         void TickRitual()
         {
             if (!RitualStarted || _ritualFinished) { if (Time.frameCount % 30 == 0) PushEggStage(); return; }
+            var r = EggRitual.Of(RitualPath.Value);
+            if (RitualPath.Value == 2) TickDefend(r);
             if (NetworkManager.ServerTime.Time < RitualEnd.Value) return;
             _ritualFinished = true;
             var gs = GameStateManager.Instance;
             if (gs != null)
             {
-                if (gs.Spawner != null && EggRitual.Instance != null && gs.Spawner.FocusTarget == EggRitual.Instance.transform) gs.Spawner.FocusTarget = null;
-                gs.StartExtraction();
+                if (gs.Spawner != null && r != null && gs.Spawner.FocusTarget == r.transform) gs.Spawner.FocusTarget = null;
+                if (RitualPath.Value == 2) FinishDefend(); else gs.StartExtraction();
             }
             PushEggStage();
         }

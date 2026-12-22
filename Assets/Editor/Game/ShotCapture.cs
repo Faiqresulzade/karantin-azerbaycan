@@ -361,6 +361,16 @@ namespace BakuQuarantine.EditorGame
             Near("14_window", Object.FindObjectsByType<BakuQuarantine.World.BarricadeWindow>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
             Near("15_pap", Object.FindObjectsByType<BakuQuarantine.World.PackAPunch>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
             Near("16_wallbuy", Object.FindObjectsByType<BakuQuarantine.World.WallBuy>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
+            // tapşırıq obyektləri işlək halda: oyanmış daş şir, yanan məşəl, ocaq, Təbərzin, yanğın tələsinin klapanı
+            var lion = Object.FindObjectsByType<BakuQuarantine.World.LionHead>(FindObjectsSortMode.None).OrderBy(x => x.Index).FirstOrDefault();
+            if (lion) { lion.Eyes.SetActive(true); lion.Glow.enabled = true; lion.Jaw.localRotation = Quaternion.Euler(18f, 0, 0); shots.Add(("22_lion", lion.transform.position + lion.transform.forward * 2.0f + lion.transform.right * 0.5f + eye, lion.transform.position + Vector3.up * 1.7f)); }
+            var torch = Object.FindObjectsByType<BakuQuarantine.World.QuestTorch>(FindObjectsSortMode.None).OrderBy(x => x.Index).FirstOrDefault();
+            if (torch) { torch.Ember.SetActive(true); torch.Glow.enabled = true; shots.Add(("23_torch", torch.transform.position + torch.transform.forward * 2.4f + torch.transform.right * 0.4f + eye, torch.transform.position + Vector3.up * 2.0f)); }
+            var hearth = Object.FindObjectsByType<BakuQuarantine.World.EggRitual>(FindObjectsSortMode.None).FirstOrDefault(x => x.Path == 2);
+            if (hearth) { hearth.Circle.gameObject.SetActive(true); hearth.Glow.enabled = true; hearth.Glow.intensity = 3.5f; Near("24_hearth", hearth.transform); }
+            var axe = Object.FindFirstObjectByType<BakuQuarantine.World.AxeStand>();
+            if (axe) { Gadgets.BuildAxe(axe.Slot); axe.Glow.enabled = true; Near("25_axe", axe.transform); }
+            Near("26_firetrap", Object.FindObjectsByType<BakuQuarantine.World.ElectricTrap>(FindObjectsSortMode.None).FirstOrDefault(x => x.Fire)?.transform);
             // real abidələr (Blender spec faylındakı Landmark_* markerləri): marşrutun ən yaxın nöqtəsindən baxış
             int li = 0;
             foreach (var lm in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name.StartsWith("Landmark_")).OrderBy(t => t.name))

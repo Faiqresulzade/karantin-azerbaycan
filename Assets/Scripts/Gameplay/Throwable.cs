@@ -1,6 +1,7 @@
 // Baku Quarantine - atılmış qumbara / sirena (server fizikası, NetworkTransform ilə client-lərə).
 // Sirena: 8 san ərzində radiusdakı zombiləri özünə çəkir (BO2 "monkey bomb" mexanikası), sonra partlayır.
 // Semtex: ilk toxunduğu yerə (zombiyə də) yapışır, 2.4 s sonra partlayır. EMP: radiusdakı zombiləri 5 s dondurur (xal vermir).
+// Təbərzin və Zaman Bombasının modeli Throwable.Axe.cs-dədir.
 // Claymore: yerdə durur, 1 s sonra silahlanır, qarşısındakı konusa zombi girəndə istiqamətli partlayır; oyunçu başına 2.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
@@ -10,7 +11,7 @@ using UnityEngine;
 namespace BakuQuarantine.Gameplay
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class Throwable : NetworkBehaviour
+    public partial class Throwable : NetworkBehaviour
     {
         public static readonly List<Throwable> ActiveDecoys = new List<Throwable>();
 
@@ -45,7 +46,9 @@ namespace BakuQuarantine.Gameplay
         {
             _rb = GetComponent<Rigidbody>();
             _spawnedAt = Time.time;
-            if (IsServer && !IsMine)
+            bool still = IsMine || IsAxe || IsTimeBomb;                 // fizika ilə uçmayanlar
+            if (still && TryGetComponent<Collider>(out var col)) col.enabled = false;
+            if (IsServer && !still)
             {
                 _rb.isKinematic = false;
                 _rb.linearVelocity = _initVel;
@@ -59,10 +62,15 @@ namespace BakuQuarantine.Gameplay
             }
             if (IsDecoy) ActiveDecoys.Add(this);
             if (IsMine) ActiveMines.Add(this);
+            if (IsAxe) Axes.Add(this);
+            All.Add(this);
             BuildVisual();
         }
 
-        public override void OnNetworkDespawn() { ActiveDecoys.Remove(this); ActiveMines.Remove(this); }
+        /// <summary>Səhnədəki bütün atılmış əşyalar (Zaman Bombası qayıdanda silinir).</summary>
+        public static readonly List<Throwable> All = new List<Throwable>();
+
+        public override void OnNetworkDespawn() { ActiveDecoys.Remove(this); ActiveMines.Remove(this); Axes.Remove(this); All.Remove(this); }
 
         // Semtex: ilk toqquşmada yapışır (zombiyə dəyibsə onunla hərəkət edir)
         void OnCollisionEnter(Collision c)
@@ -84,6 +92,8 @@ namespace BakuQuarantine.Gameplay
         {
             var mat = Resources.Load<Material>("FX/M_Base");
             var emis = Resources.Load<Material>("FX/M_Emissive");
+            if (IsAxe) { BuildAxeVisual(); return; }
+            if (IsTimeBomb) { BuildTimeBombVisual(); return; }
             if (IsMine || Kind.Value == ThrowableKind.Semtex || Kind.Value == ThrowableKind.Emp) { BuildGadget(mat, emis); return; }
             var model = ArtLibrary.Equipment(IsDecoy ? "decoy" : "frag");
             if (model != null)
@@ -152,6 +162,8 @@ namespace BakuQuarantine.Gameplay
 
         void Update()
         {
+            if (IsAxe) { AxeAnimate(); if (IsSpawned && IsServer) AxeTick(); return; }
+            if (IsTimeBomb) { TimeBombAnimate(); return; }
             if (_light) _light.enabled = Mathf.Repeat(Time.time * (IsMine ? 1.2f : 3f), 1f) < (IsMine ? 0.15f : 0.5f);
             if (!IsSpawned || !IsServer) return;
             if (_stuck && _stuckTo != null)

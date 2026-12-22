@@ -28,7 +28,7 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<bool> HasGalva = new NetworkVariable<bool>(false, AllR, OwnerW);
         public readonly NetworkVariable<int> Lethal = new NetworkVariable<int>(GameConfig.StartGrenades, AllR, OwnerW);
         public readonly NetworkVariable<int> Tactical = new NetworkVariable<int>(0, AllR, OwnerW);
-        // BO2 avadanlığı: öldürücü növü (0 qumbara, 1 Semtex), taktiki növü (0 sirena, 1 EMP), Claymore minaları
+        // BO2 avadanlığı: öldürücü növü (0 qumbara, 1 Semtex), taktiki növü (0 sirena, 1 EMP, 2 Zaman Bombası), Claymore minaları
         public readonly NetworkVariable<byte> LethalKind = new NetworkVariable<byte>(0, AllR, OwnerW);
         public readonly NetworkVariable<byte> TacticalKind = new NetworkVariable<byte>(0, AllR, OwnerW);
         public readonly NetworkVariable<bool> HasClaymore = new NetworkVariable<bool>(false, AllR, OwnerW);
@@ -41,7 +41,7 @@ namespace BakuQuarantine.Player
         public float ReloadProgress => IsReloading ? 1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, _reloadDur) : 1f;
         public bool IsSwitching => Time.time < _switchUntil;
         public bool IsKnifing => Time.time < _knifeUntil;
-        public bool IsThrowing => _cooking || Time.time < _throwUntil;
+        public bool IsThrowing => _cooking || _axeCharging || Time.time < _throwUntil;
         public bool BlocksSprint => IsFiring || _cooking;
         public bool LastStand => _health != null && _health.IsDowned;
         public bool AimOnTarget { get; private set; }
@@ -190,7 +190,7 @@ namespace BakuQuarantine.Player
         {
             for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), true);
             Lethal.Value = GameConfig.MaxGrenades;
-            if (_ownsTactical) Tactical.Value = GameConfig.MaxTactical;      // BO2: taktiki qumbaralar da dolur (sıfırlansa belə)
+            if (_ownsTactical) Tactical.Value = TacticalKind.Value == 2 ? 1 : GameConfig.MaxTactical;      // BO2: taktiki qumbaralar da dolur (sıfırlansa belə); Zaman Bombası - bir dənə
             if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;
         }
         bool _ownsTactical;
@@ -221,7 +221,7 @@ namespace BakuQuarantine.Player
         {
             if (TacticalKind.Value != kind) { TacticalKind.Value = kind; Tactical.Value = 0; }
             _ownsTactical = true;
-            Tactical.Value = Mathf.Min(GameConfig.MaxTactical, Tactical.Value + n);
+            Tactical.Value = Mathf.Min(kind == 2 ? 1 : GameConfig.MaxTactical, Tactical.Value + n);
         }
 
         [Rpc(SendTo.Owner)]
@@ -243,7 +243,7 @@ namespace BakuQuarantine.Player
             if (soloQuickRevive) _ammo.Remove(Weapons.StartPistol);
             var ls = Ammo(LastStandWeapon());
             if (ls.clip + ls.reserve == 0) Refill(LastStandWeapon(), false);
-            _reloadEnd = 0; _cooking = false;
+            _reloadEnd = 0; _cooking = false; _axeCharging = false;
         }
 
         [Rpc(SendTo.Owner)]
@@ -262,7 +262,7 @@ namespace BakuQuarantine.Player
             Refill(startWeapon, false);
             if (resetEquipment)
             {
-                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; _ownsTactical = false; HasBowie.Value = false; HasGalva.Value = false;
+                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; _ownsTactical = false; HasBowie.Value = false; HasGalva.Value = false; HasAxe.Value = false; _axeOut = false;
                 LethalKind.Value = 0; TacticalKind.Value = 0; HasClaymore.Value = false; Mines.Value = 0;
             }
             _reloadEnd = 0; _cooking = false;
@@ -321,7 +321,7 @@ namespace BakuQuarantine.Player
             EnsureViewmodel();
             if (_view) _view.gameObject.SetActive(_health.Life.Value != LifeState.Dead);
             if (_health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded))
-            { IsFiring = false; IsAds = false; _cooking = false; UpdateViewmodel(); return; }
+            { IsFiring = false; IsAds = false; _cooking = false; _axeCharging = false; UpdateViewmodel(); return; }
 
             // Dəvə Yükü söndürülübsə (EMP) 3-cü yuva müvəqqəti əlçatmazdır
             if (Active.Value >= SlotCount) Active.Value = 0;
@@ -338,7 +338,7 @@ namespace BakuQuarantine.Player
                 if (GameInput.ConsumeKnife()) TryKnife();
                 UpdateThrowables(perks);
             }
-            else { if (GameInput.ConsumeSwap() && _gadget != null) _gadget.Lower(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); }
+            else { if (GameInput.ConsumeSwap() && _gadget != null) _gadget.Lower(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); _axeCharging = false; }
 
             bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked || _motor.IsMantling;
 
@@ -347,6 +347,7 @@ namespace BakuQuarantine.Player
             var att = CurrentAttach;
             _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime * 6f * Attachments.AdsRate(att));
             _ctrl.SetFov(Mathf.Lerp(72f, d.AdsFov * Attachments.AdsFov(att), _adsBlend));
+            UpdateBreath(d);
 
             // ---- doldurma
             int mag = Weapons.MagFor(d, upg);
@@ -475,6 +476,7 @@ namespace BakuQuarantine.Player
             }
             float splashR = Weapons.SplashRadius(d, upg);
             if ((splashR > 0f || Weapons.HasExplosiveRounds(d, upg)) && hadImpact) SplashRpc(impact, d.Id);
+            else if (d.IsWonder && d.Id == Maps.Current.WonderWeapon && hadImpact) TorchRpc(lastEnd, d.Id);
 
             // yerli effektlər
             OnFiredAnim();
@@ -572,9 +574,32 @@ namespace BakuQuarantine.Player
             if (Perks.Has(_health.PerkMask.Value, Perks.Deadshot) && head > 0) dmg *= 1.25f;
             var kind = d.Kind == DamageKind.Bullet ? DamageKind.Bullet : d.Kind;
             if (d.Splash > 0f) kind = DamageKind.Bullet;     // birbaşa zərbə güllə sayılır; partlayış ayrıca
-            Combat.DamageZombie(z, dmg, OwnerClientId, best, kind);
+            if (Combat.DamageZombie(z, dmg, OwnerClientId, best, kind)) PermaWeaponKill(d, best, kind);
             if (d.Chain > 0)                                  // Pantoqraf: ildırım növbəti zombilərə keçir
                 Combat.ServerChain(z, ServerUpgraded(weaponId) ? d.UpgChain : d.Chain, d.ChainRange, dmg, OwnerClientId);
+        }
+
+        /// <summary>Silah növünə bağlı daimi üstünlüklər: snayper və tapança öldürmələri.</summary>
+        void PermaWeaponKill(WeaponDef d, HitZone zone, DamageKind kind)
+        {
+            if (_stats == null) return;
+            if (d.Class == WeaponClass.Sniper)
+            {
+                if (_stats.HasPerma(PermaPerks.Sniper)) _stats.AddPoints(GameConfig.PermaSniperPoints); else _stats.PermaStep(PermaPerks.Sniper);
+            }
+            else if (d.Class == WeaponClass.Pistol && !d.Ballistic)
+            {
+                _stats.PistolKillsThisRound++;
+                if (_stats.HasPerma(PermaPerks.Pistolero)) _stats.AddPoints(GameConfig.KillPoints(zone, kind)); else _stats.PermaStep(PermaPerks.Pistolero);
+            }
+        }
+
+        /// <summary>Partlayışsız möcüzə silahın dəydiyi nöqtə: tapşırıq məşəli (izolyator) ola bilər.</summary>
+        [Rpc(SendTo.Server)]
+        void TorchRpc(Vector3 point, int weaponId)
+        {
+            if (ServerOwns(weaponId) && Vector3.Distance(point, transform.position) <= Weapons.Get(weaponId).Range + 6f)
+                BakuQuarantine.World.WorldState.Instance?.ServerTorchHit(point, weaponId, _health);
         }
 
         [Rpc(SendTo.Server)]
@@ -588,6 +613,7 @@ namespace BakuQuarantine.Player
             if (Weapons.HasExplosiveRounds(d, upg)) { r = d.UpgSplash; dmg = d.UpgSplashDamage; }
             if (r <= 0f || dmg <= 0f) return;
             if (Vector3.Distance(point, transform.position) > d.Range + 6f) return;
+            BakuQuarantine.World.WorldState.Instance?.ServerTorchHit(point, weaponId, _health);
             var kind = d.IsWonder ? (d.Kind == DamageKind.Fire ? DamageKind.Fire : DamageKind.Wonder) : DamageKind.Explosive;
             Combat.ServerExplosion(point, r, dmg, OwnerClientId, kind, true);
         }

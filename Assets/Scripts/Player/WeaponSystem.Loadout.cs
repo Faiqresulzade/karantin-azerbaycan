@@ -10,7 +10,7 @@ namespace BakuQuarantine.Player
     {
         // 0-2 yuvalar, 3 aktiv, 4 gücləndirmə maskası, 5 əlavələr, 6-11 (daraq, ehtiyat) × 3, 12 bayraqlar, 13-17 qumbara/taktiki/mina
         const int LoadoutSize = 24;
-        const int FlagBowie = 1, FlagGalva = 2, FlagClaymore = 4, FlagTactical = 8;
+        const int FlagBowie = 1, FlagGalva = 2, FlagClaymore = 4, FlagTactical = 8, FlagAxe = 16;
 
         int[] _reported;            // server: clientin son bildirdiyi patron (6) + bayraq
         int[] _sent; float _reportAt;
@@ -22,7 +22,7 @@ namespace BakuQuarantine.Player
             a[0] = Slot0.Value; a[1] = Slot1.Value; a[2] = Slot2.Value; a[3] = Active.Value; a[4] = UpgradeMask.Value; a[5] = AttachPacked.Value;
             var am = IsOwner ? AmmoReport() : _reported;
             for (int i = 0; i < 6; i++) a[6 + i] = am != null ? am[i] : -1;
-            a[12] = (HasBowie.Value ? FlagBowie : 0) | (HasGalva.Value ? FlagGalva : 0) | (HasClaymore.Value ? FlagClaymore : 0) | (am != null ? am[6] : 0);
+            a[12] = (HasBowie.Value ? FlagBowie : 0) | (HasGalva.Value ? FlagGalva : 0) | (HasClaymore.Value ? FlagClaymore : 0) | (HasAxe.Value ? FlagAxe : 0) | (am != null ? am[6] : 0);
             a[13] = Lethal.Value; a[14] = LethalKind.Value; a[15] = Tactical.Value; a[16] = TacticalKind.Value; a[17] = Mines.Value;
             return a;
         }
@@ -68,6 +68,7 @@ namespace BakuQuarantine.Player
                 var m = Ammo(w); m.clip = Mathf.Clamp(a[6 + i * 2], 0, m.clip); m.reserve = Mathf.Clamp(a[7 + i * 2], 0, m.reserve);
             }
             HasBowie.Value = (a[12] & FlagBowie) != 0; HasGalva.Value = (a[12] & FlagGalva) != 0; HasClaymore.Value = (a[12] & FlagClaymore) != 0; _ownsTactical = (a[12] & FlagTactical) != 0;
+            HasAxe.Value = (a[12] & FlagAxe) != 0; _axeOut = false; _axeCharging = false;
             Lethal.Value = a[13]; LethalKind.Value = (byte)a[14]; Tactical.Value = a[15]; TacticalKind.Value = (byte)a[16]; Mines.Value = a[17];
             _reloadEnd = 0; _cooking = false; _switchUntil = Time.time + 0.45f;
         }

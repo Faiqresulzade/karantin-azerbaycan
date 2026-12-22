@@ -35,6 +35,7 @@ namespace BakuQuarantine.UI
                 new Spec { id = "tactical", side = 1, x = 200, y = 224, size = 44 },
                 new Spec { id = "mine", side = 1, x = 140, y = 236, size = 44 },
                 new Spec { id = "gadget", side = 1, x = 80, y = 246, size = 44 },
+                new Spec { id = "axe", side = 1, x = 254, y = 242, size = 46 },
                 new Spec { id = "interact", side = 1, x = 338, y = 164, size = 62 },
                 new Spec { id = "fire2", side = 0, x = 54, y = 266, size = 68 },
                 new Spec { id = "ping", side = 0, x = 122, y = 282, size = 42 },
@@ -131,7 +132,7 @@ namespace BakuQuarantine.UI
             public void OnInitializePotentialDrag(PointerEventData e) { if (LookWhileHeld || Editing) e.useDragThreshold = false; }
             public string Id;
             public Action<bool> OnHold; public Action OnTap; public bool LookWhileHeld;
-            public Image Bg, Ring, Icon; public Text Badge; public GameObject BadgeGo;
+            public Image Bg, Ring, Icon, Fill; public Text Badge; public GameObject BadgeGo;
             public int BadgeN = int.MinValue;
             public CanvasGroup Group;
             public TouchControlsUI Owner;
@@ -309,7 +310,8 @@ namespace BakuQuarantine.UI
             Add("grenade", "frag", hold: v => GameInput.TouchGrenade = v, badge: true);
             Add("tactical", "siren", tap: GameInput.PressTactical, badge: true);
             Add("mine", "frag", tap: GameInput.PressMine, badge: true);
-            Add("gadget", "shield", tap: GameInput.PressGadget, badge: true);
+            Add("gadget", "shield", hold: v => GameInput.TouchGadget = v, tap: GameInput.PressGadget, badge: true);
+            Add("axe", "axe", hold: v => GameInput.TouchAxe = v, look: true);
             Add("interact", "hand", hold: v => GameInput.TouchInteract = v);
             Add("ping", "ping", tap: GameInput.PressPing);
             Add("say", "say", tap: () => ShowPhrases(_phrases == null || !_phrases.gameObject.activeSelf));
@@ -452,6 +454,7 @@ namespace BakuQuarantine.UI
         // ================================================================ hər kadr
         PlayerHealth _boundH; MobileFPSController _bCtrl; WeaponSystem _bWs; PlayerMotor _bMotor; PlayerGadget _bGad; Gadget _gadIcon = Gadget.Shield;
         bool _lastAutorun; string _autorunText;
+        int _tacIcon = 0; float _axeFillShown = -1f;
         float _lastSlotW = -1f; int _lastShown = -1; float _lastHpW = -1f;
 
         void Update()
@@ -477,6 +480,17 @@ namespace BakuQuarantine.UI
                 SetCount("grenade", ws.Lethal.Value);
                 SetCount("tactical", ws.Tactical.Value);
                 SetVisible("tactical", Editing || ws.Tactical.Value > 0);
+                // taktiki yuvanın nişanı növünə görə: sirena, EMP, Zaman Bombası (qoyulubsa yanır)
+                if (_tacIcon != ws.TacticalKind.Value && _buttons.TryGetValue("tactical", out var tb))
+                {
+                    _tacIcon = ws.TacticalKind.Value;
+                    var sp = UiKit.Icon(_tacIcon == 2 ? "clock" : _tacIcon == 1 ? "emp" : "siren");
+                    if (sp) tb.Icon.sprite = sp;
+                }
+                var gsm = BakuQuarantine.Networking.GameStateManager.Instance;
+                SetOn("tactical", _tacIcon == 2 && gsm != null && gsm.BombPlaced && h != null && gsm.BombOwner.Value == h.OwnerClientId);
+                SetVisible("axe", Editing || ws.HasAxe.Value);
+                if (ws.HasAxe.Value) SetFill("axe", ws.AxeFill, ws.AxeCharging);
                 SetCount("mine", ws.Mines.Value);
                 SetVisible("mine", Editing || ws.Mines.Value > 0);
             }
@@ -604,6 +618,24 @@ namespace BakuQuarantine.UI
         {
             if (Editing || !_buttons.TryGetValue(id, out var b) || b.On == on) return;
             b.On = on; b.Paint();
+        }
+
+        /// <summary>Düymənin içində dairəvi doluluq: doldurulanda artır, soyuyanda dolub itir (Təbərzin).</summary>
+        void SetFill(string id, float v, bool charging)
+        {
+            if (!_buttons.TryGetValue(id, out var b)) return;
+            if (b.Fill == null)
+            {
+                b.Fill = UiKit.Image(UiKit.Stretch(b.transform, "Fill"), Brass(0.6f), UiKit.Disc);
+                b.Fill.type = Image.Type.Filled; b.Fill.fillMethod = Image.FillMethod.Radial360; b.Fill.fillOrigin = (int)Image.Origin360.Top;
+                b.Fill.transform.SetSiblingIndex(0);
+            }
+            float show = charging ? v : v >= 1f ? 0f : v;
+            if (Mathf.Abs(show - _axeFillShown) > 0.01f || show == 0f && _axeFillShown != 0f)
+            {
+                _axeFillShown = show; b.Fill.fillAmount = show;
+                b.Fill.color = charging ? (v >= 1f ? new Color(0.45f, 0.75f, 1f, 0.8f) : Brass(0.7f)) : new Color(1f, 1f, 1f, 0.16f);
+            }
         }
 
         void SetCount(string id, int n)

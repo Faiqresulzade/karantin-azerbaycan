@@ -111,6 +111,7 @@ namespace BakuQuarantine.Player
         public void ServerDamage(float dmg, bool fromZombie = true, Vector3? from = null)
         {
             if (!IsServer || !IsAlive) return;
+            if (from.HasValue && BakuQuarantine.World.PlacedGadget.ShieldBlocks(from.Value, transform.position, dmg)) return;
             if (from.HasValue && TryGetComponent<PlayerGadget>(out var gad) && gad.ServerAbsorb(dmg, from.Value)) return;
             _lastHitTime = Time.time;
             Hp.Value = Mathf.Max(0f, Hp.Value - dmg);
@@ -126,7 +127,8 @@ namespace BakuQuarantine.Player
         {
             var st = GetComponent<PlayerStats>();
             return (Perks.Has(perks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp)
-                 + (st != null && st.HasPerma(PermaPerks.Armor) ? GameConfig.PermaArmorHp : 0f);
+                 + (st != null && st.HasPerma(PermaPerks.Armor) ? GameConfig.PermaArmorHp : 0f)
+                 + (GameStateManager.Instance != null && GameStateManager.Instance.Rules.Easy ? GameConfig.EasyPlayerHp : 0f);
         }
 
         public void ServerRefreshMaxHp(bool heal)
@@ -167,7 +169,7 @@ namespace BakuQuarantine.Player
             }
             _selfReviveDur = GameConfig.SoloQuickReviveTime * ReviveMul(this);
             _selfReviveAt = (Solo && Perks.Has(perks, Perks.Revive)) ? NetworkManager.ServerTime.Time + _selfReviveDur : -1;
-            if (st != null) st.PermaLose(PermaPerks.HalfOff);
+            if (st != null) { st.PermaLose(PermaPerks.HalfOff); st.PermaLose(PermaPerks.Sniper); }
             SelfReviving.Value = _selfReviveAt > 0;
             VoiceRpc("downed");
         }
@@ -300,6 +302,17 @@ namespace BakuQuarantine.Player
             if (perk == Perks.Armor) { MaxHp.Value = MaxHpFor(PerkMask.Value); Hp.Value = MaxHp.Value; }
             PerkGrantedRpc(perk);
             return true;
+        }
+
+        /// <summary>Easter egg-in ikinci yolu (BO2 Buried mükafatı): bütün içkilər birdən, limitə baxmadan.</summary>
+        public void ServerAllPerks()
+        {
+            if (!IsServer || !IsAlive) return;
+            int all = (1 << Perks.Count) - 1;
+            if (Solo) all &= ~(1 << Perks.Tombstone);                       // tək oyunda mənasızdır
+            PerkMask.Value = all & ~SuspendedPerks.Value;
+            MaxHp.Value = MaxHpFor(PerkMask.Value); Hp.Value = MaxHp.Value;
+            PerkGrantedRpc(Perks.Armor);
         }
 
         /// <summary>EMP: içkinin effekti müvəqqəti dayanır, amma oyunçuda qalır (off=false - geri qaytarır).</summary>

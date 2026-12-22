@@ -197,7 +197,7 @@ namespace BakuQuarantine.EditorGame
 
         static void Tick()
         {
-            if (!EditorApplication.isPlaying) { if (T > 20 && _step < 99) Finish("Play rejimi dayandı"); return; }
+            if (!EditorApplication.isPlaying) { if (T > 20 && _step != 99) Finish("Play rejimi dayandı"); return; }
             var gs = GameStateManager.Instance;
             var ws = WorldState.Instance;
             var ph = PlayerHealth.Local;
@@ -206,7 +206,7 @@ namespace BakuQuarantine.EditorGame
             var nm = NetworkManager.Singleton;
             var weap = ph != null ? ph.GetComponent<WeaponSystem>() : null;
 
-            if (_step >= 60 && _step < 99) { TickBo2(ph, st, weap, gs, ws, nm); return; }
+            if (_step >= 60 && _step < 99 || _step >= 200) { TickBo2(ph, st, weap, gs, ws, nm); return; }
             switch (_step)
             {
                 case 0 when T > 6:
@@ -657,7 +657,7 @@ namespace BakuQuarantine.EditorGame
                     Finish("tamamlandı");
                     break;
             }
-            if (T > 680 && _step < 99) Finish("vaxt bitdi");
+            if (T > 900 && _step < 99) Finish("vaxt bitdi");
         }
 
         static void TeleportLocal(PlayerHealth ph, Vector3 pos)

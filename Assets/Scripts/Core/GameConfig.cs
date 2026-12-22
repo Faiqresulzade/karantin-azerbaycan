@@ -157,7 +157,7 @@ namespace BakuQuarantine.Core
         // ================================================================ daimi inkişaf (BO2): bank, daimi üstünlüklər
         public const int BankStep = 1000, BankFee = 100, BankCap = 250000;
         public const float PermaArmorHp = 90f, PermaHeadMul = 2f;
-        public const int PermaArmorEarnRound = 5, PermaArmorMaxRound = 15, PermaDoubleEarn = 5000, PermaLuckyMul = 3, CashBackMax = 1000;
+        public const int PermaArmorEarnRound = 5, PermaArmorMaxRound = 15, PermaDoubleEarn = 5000, PermaLuckyMul = 3, CashBackMax = 1000, PermaSniperPoints = 50;
 
         // ================================================================ qonaq düşmənlər (BO2): raund sayına girmir, ayrıca gəlir
         // Dəmir Dalğıc (Panzer Soldat): zirehli, oyunçunu qarmaqla çəkir, yaxında alov; başına atəş qarmağı buraxdırır
@@ -237,5 +237,33 @@ namespace BakuQuarantine.Core
         // → 4) Qız Qalasında ritual, 60 s sağ qal → 5) evakuasiya (60 s) → qələbə
         public const int SealCount = 3, SealSoulsNeeded = 12;
         public const float SealSoulRadius = 7f, RitualTime = 60f, RitualHoldTime = 2.5f, SealHoldTime = 1.5f;
+        // ikinci yol: şəhəri qoru (evakuasiya əvəzinə) - müddət yalnız oyunçu ocağın yanındadırsa gedir; sonda hamıya bütün içkilər
+        public const float DefendTime = 75f, DefendRadius = 14f;
+
+        // ================================================================ Təbərzin (BO2 Hell's Retriever)
+        // hər daş şir yaxınında ölən 6 zombini yeyir; üçü də doyanda hər oyunçu Təbərzini götürə bilər: atılır, kəsir, qayıdır
+        public const int HeadMeals = 6;
+        public const float HeadRadius = 5.5f, AxeSpeed = 24f, AxeCooldown = 4f, AxeChargeA = 0.6f, AxeChargeB = 1.5f;
+        /// <summary>Doldurma səviyyəsinə görə (0 - dərhal atılan): zərər, uçuş məsafəsi, kəsilən zombi sayı.</summary>
+        public static readonly float[] AxeDamage = { 1500f, 3500f, 8000f }, AxeDist = { 14f, 22f, 32f };
+        public static readonly int[] AxeHits = { 3, 6, 12 };
+
+        // ================================================================ yanğın tələsi: cərəyan istəmir (qaz), zombi alışıb bir az sonra ölür
+        public const int FireTrapCost = 1000;
+        public const float FireTrapTime = 20f, FireTrapCooldown = 45f, FireTrapBurn = 1.4f, FireTrapPlayerDamage = 10f, FireTrapEliteDamage = 250f;
+
+        // ================================================================ Zaman Bombası (BO2 Buried): qoyulan anın surəti, sonra həmin raunda qayıdış
+        public const float TimeBombPause = 4f;
+        public const int TimeBombWeight = 4;
+
+        // ================================================================ dörd məşəl: möcüzə silahı pulsuz gücləndirən tapşırıq
+        public const float TorchHitRadius = 1.7f;
+
+        // ================================================================ snayper nəfəsi: nişanda bu qədər saniyə sabit, sonra əl titrəyir
+        public const float BreathTime = 4f, BreathRecover = 1.6f, SwayDegrees = 0.55f;
+
+        // ================================================================ "Asan" çətinlik (BO2 Easy)
+        public const float EasyHealth = 0.7f, EasyCount = 0.75f, EasyPlayerHp = 50f;
+        public const int EasyGaitRounds = 3;
     }
 }

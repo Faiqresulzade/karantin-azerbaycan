@@ -79,12 +79,17 @@ namespace BakuQuarantine.Player
         [Rpc(SendTo.Owner)]
         void PermaNoticeRpc(int i, bool on) => GameEvents.Announce(on ? "perma_on" : "perma_off", i);
 
+        /// <summary>Server: bu raundda tapança ilə öldürülənlər ("Tapançaçı" sıfır olanda itir).</summary>
+        public int PistolKillsThisRound { get; set; }
+
         /// <summary>Raund bitdi: Nişançı (bu raundda baş yoxdursa) və Dülgər (sınıq pəncərə qalıb, taxta vurulmayıbsa) itir.</summary>
         public void PermaRoundEnd(bool windowsBroken)
         {
             if (!IsServer) return;
             if (Headshots.Value == _headsAtRound) PermaLose(PermaPerks.Marksman);
             if (windowsBroken && BoardsRepaired.Value == _boardsAtRound) PermaLose(PermaPerks.Carpenter);
+            if (PistolKillsThisRound == 0) PermaLose(PermaPerks.Pistolero);
+            PistolKillsThisRound = 0;
             _headsAtRound = Headshots.Value; _boardsAtRound = BoardsRepaired.Value;
         }
 

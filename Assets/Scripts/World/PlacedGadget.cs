@@ -1,5 +1,5 @@
 // Karantin Azərbaycan - yerə qoyulmuş avadanlıq (server): turbin cərəyan verir və yeyilir, turel cərəyanla atəş açır,
-// platforma üstünə çıxan zombiləri havaya atır. Sahibi yaxınlaşıb düymə ilə geri götürə bilər (qalan ömrü ilə).
+// platforma üstünə çıxan zombiləri havaya atır, yerə sancılmış qalxan arxasındakı oyunçunu qoruyur. Sahibi yaxınlaşıb düymə ilə geri götürə bilər (qalan ömrü ilə).
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
@@ -29,6 +29,29 @@ namespace BakuQuarantine.World
 
         public void ServerInit(Gadget kind, ulong owner, float charge) { Kind.Value = kind; Owner.Value = owner; Charge.Value = _charge = Mathf.Clamp01(charge); }
         public float ChargeNow => _charge;
+        public void ServerRepair() { if (IsServer) _charge = 1f; }
+
+        /// <summary>Yerə sancılmış qalxan zərbə ilə oyunçunun arasındadırsa zərbəni o udur (server).</summary>
+        public static bool ShieldBlocks(Vector3 from, Vector3 to, float dmg)
+        {
+            for (int i = 0; i < Active.Count; i++)
+            {
+                var g = Active[i];
+                if (g == null || !g.IsSpawned || g.Kind.Value != Gadget.Shield) continue;
+                // parça (yerüstü) qalxanın 0.9 m enli xəttini kəsirmi
+                var t = g.transform; var a = t.InverseTransformPoint(from); var b = t.InverseTransformPoint(to);
+                if (Mathf.Abs(b.z) > 1.7f || a.z * b.z >= 0f) continue;
+                float x = Mathf.Lerp(a.x, b.x, a.z / (a.z - b.z));
+                if (Mathf.Abs(x) > 0.6f) continue;
+                g._charge -= dmg / GameConfig.ShieldHp;
+                g.ClangRpc();
+                return true;
+            }
+            return false;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void ClangRpc() => ProcAudio.PlayAt(ProcAudio.BoardSlam(), transform.position + Vector3.up * 0.6f, 0.7f, 18f);
 
         public override void OnNetworkSpawn() => Active.Add(this);
         public override void OnNetworkDespawn() => Active.Remove(this);
@@ -161,6 +184,16 @@ namespace BakuQuarantine.World
         void BuildVisual()
         {
             _model = Gadgets.Build(Kind.Value, transform);
+            if (Kind.Value == Gadget.Shield)
+            {
+                _model.localPosition = new Vector3(0f, 0.55f, 0f); _model.localScale = new Vector3(1.4f, 1f, 1.4f);
+                if (IsServer)
+                {
+                    // zombilər sancılmış qalxanın yanından keçir (dar yerdə keçid bağlanır)
+                    var ob = gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+                    ob.shape = UnityEngine.AI.NavMeshObstacleShape.Box; ob.center = new Vector3(0f, 0.6f, 0f); ob.size = new Vector3(0.95f, 1.2f, 0.18f); ob.carving = true;
+                }
+            }
             _spinT = _model.Find("Spin"); _head = _model.Find("Head"); _plate = _model.Find("Plate");
             foreach (var r in _model.GetComponentsInChildren<Renderer>()) if (r.name == "Lamp") _lamp = r;
             if (Kind.Value == Gadget.Turret)

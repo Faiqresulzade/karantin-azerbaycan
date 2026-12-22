@@ -38,6 +38,9 @@ namespace BakuQuarantine.UI
         int _roundShown = -1; float _roundPulse;
         PlayerHealth _boundHealth;
         Image _stealth; Text _stealthLbl; bool _stealthOn;
+        RectTransform _bomb; Text _bombNum; int _bombShown; Image _bombRing;               // Zaman Bombası: qaytarılacaq raund (BO2-dəki dairə)
+        Image _warp; float _warpAt = -9f;                                                   // zaman qayıdanda ağ-yaşıl parıltı
+        RectTransform _breathRt; Image _breathBar; bool _breathOn;
         RectTransform _reticle; Image _reticleRing; bool _reticleOn; Text _attachLbl; float _attachUntil; Attachment _lastAttach;
 
         void Start()
@@ -51,6 +54,7 @@ namespace BakuQuarantine.UI
             GameEvents.OnRoundStarted += OnRound;
             GameEvents.OnSubtitle += OnSubtitle;
             GameEvents.OnNotice += OnNotice;
+            GameEvents.OnTimeTravel += OnTimeTravel;
             if (GetComponent<TeamOverlay>() == null) gameObject.AddComponent<TeamOverlay>();
             if (GetComponent<BakuQuarantine.Audio.AudioDirector>() == null) gameObject.AddComponent<BakuQuarantine.Audio.AudioDirector>();
         }
@@ -63,7 +67,10 @@ namespace BakuQuarantine.UI
             GameEvents.OnRoundStarted -= OnRound;
             GameEvents.OnSubtitle -= OnSubtitle;
             GameEvents.OnNotice -= OnNotice;
+            GameEvents.OnTimeTravel -= OnTimeTravel;
         }
+
+        void OnTimeTravel(int round) => _warpAt = Time.unscaledTime;
 
         void OnNotice(string text)
         {
@@ -169,6 +176,17 @@ namespace BakuQuarantine.UI
             UiKit.Image(_subPanel, new Color(0.06f, 0.07f, 0.05f, 0.66f));
             _subtitle = UiKit.Text(UiKit.Stretch(_subPanel, "T"), "", 34, UiKit.TextMain, TextAnchor.MiddleCenter);
             _subtitle.supportRichText = true;
+            // Zaman Bombası: raund göstəricisinin altında dairə, içində qayıdılacaq raund
+            _bomb = UiKit.At(r, "TimeBomb", new Vector2(0, 1), new Vector2(64 + lx, -205), new Vector2(76, 76));
+            UiKit.Image(_bomb, new Color(0f, 0f, 0f, 0.45f), UiKit.Disc);
+            _bombRing = UiKit.Image(UiKit.Stretch(_bomb, "Ring"), new Color(0.45f, 1f, 0.6f, 0.95f), UiKit.Ring);
+            _bombNum = UiKit.Text(UiKit.Stretch(_bomb, "N"), "", 38, new Color(0.7f, 1f, 0.8f), TextAnchor.MiddleCenter, false, UiKit.Display);
+            _bomb.gameObject.SetActive(false);
+            // snayper nəfəsi: nişangahın altında nazik xətt
+            _breathBar = UiKit.Bar(r, "Breath", new Vector2(0.5f, 0.5f), new Vector2(0, -96), new Vector2(170, 5), new Color(0, 0, 0, 0.45f), new Color(0.75f, 0.9f, 1f, 0.85f));
+            _breathRt = (RectTransform)_breathBar.transform.parent; _breathRt.gameObject.SetActive(false);
+            _warp = UiKit.Image(UiKit.Stretch(r, "Warp"), new Color(0.75f, 1f, 0.85f, 0f), UiKit.Square);
+            _warp.gameObject.SetActive(false);
             _whos = UiKit.Label(r, "WhosWho", new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(1200, 44), "", 30, new Color(0.85f, 0.55f, 1f), TextAnchor.MiddleCenter, true);
 
         }
@@ -185,7 +203,9 @@ namespace BakuQuarantine.UI
             else if (s.Contains("{0}")) s = string.Format(s, arg);
             else if (key == "gen_on" || key == "gen_done" || key == "gen_lost" || key == "gen_attack" || key == "gen_defended") s += $" ({arg})";
             _announce.text = s;
-            _announce.color = key.StartsWith("powerup_") || key == "perma_on" || key == "gd_built" || key == "gd_ready" ? new Color(0.5f, 1f, 0.5f) : Red;
+            bool good = key.StartsWith("powerup_") || key == "perma_on" || key == "gd_built" || key == "gd_ready" || key == "heads_done" || key == "axe_got" || key == "torch_done"
+                        || key == "torch_lit" || key == "head_full" || key == "defend_done" || key.StartsWith("bomb_");
+            _announce.color = good ? new Color(0.5f, 1f, 0.5f) : Red;
             _announceUntil = Time.time + 3.2f;
         }
 
@@ -329,6 +349,7 @@ namespace BakuQuarantine.UI
                 else _lastPowerSec[i] = -1;
             }
             UpdateGenerators();
+            UpdateQuestHud(gs, ws);
 
             // xal + komanda (komanda siyahısı saniyədə 4 dəfə)
             if (st && st.Points.Value != _lastPoints) { _lastPoints = st.Points.Value; _points.text = Num(_lastPoints); }
@@ -360,7 +381,7 @@ namespace BakuQuarantine.UI
                 if (lethal != _lastLethal || tact != _lastTactical)
                 {
                     _lastLethal = lethal; _lastTactical = tact;
-                    _equip.text = $"{Loc.Get("frag")} ×{lethal}" + (tact > 0 ? $"   {Loc.Get("decoy")} ×{tact}" : "");
+                    _equip.text = $"{Loc.Get("frag")} ×{lethal}" + (tact > 0 ? $"   {Loc.Get(ws.TacticalKind.Value == 2 ? "timebomb" : ws.TacticalKind.Value == 1 ? "emp" : "decoy")} ×{tact}" : "");
                 }
                 bool lowMag = clip <= quarter && reserve > 0;
                 string rl = ws.IsReloading ? "" : clip == 0 && reserve == 0 ? Loc.Get("no_ammo") : lowMag ? Loc.Get("reload_hint") : "";
@@ -476,6 +497,26 @@ namespace BakuQuarantine.UI
                 if (_subPanel.gameObject.activeSelf != sub) _subPanel.gameObject.SetActive(sub);
                 if (sub) _subPanel.sizeDelta = new Vector2(Mathf.Min(1500f, _subtitle.preferredWidth + 60f), 56);
             }
+        }
+
+        void UpdateQuestHud(GameStateManager gs, WeaponSystem ws)
+        {
+            int br = gs.BombRound.Value;
+            if (br != _bombShown)
+            {
+                _bombShown = br;
+                _bomb.gameObject.SetActive(br > 0);
+                if (br > 0) _bombNum.text = Num(br);
+            }
+            if (br > 0) { var c = _bombRing.color; c.a = 0.55f + 0.4f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI)); _bombRing.color = c; }
+            float w = Time.unscaledTime - _warpAt;
+            bool warp = w < 1.6f;
+            if (_warp.gameObject.activeSelf != warp) _warp.gameObject.SetActive(warp);
+            if (warp) _warp.color = new Color(0.75f, 1f, 0.85f, w < 0.15f ? w / 0.15f : Mathf.Clamp01(1f - (w - 0.15f) / 1.45f));
+            float b = ws ? ws.Breath : -1f;
+            bool on = b >= 0f && b < 0.999f;
+            if (on != _breathOn) { _breathOn = on; _breathRt.gameObject.SetActive(on); }
+            if (on) { _breathBar.fillAmount = b; _breathBar.color = b < 0.3f ? new Color(1f, 0.45f, 0.35f, 0.9f) : new Color(0.75f, 0.9f, 1f, 0.85f); }
         }
 
         void UpdateTeam(PlayerStats st)

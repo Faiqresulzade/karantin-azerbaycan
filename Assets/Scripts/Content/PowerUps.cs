@@ -51,14 +51,14 @@ namespace BakuQuarantine.Core
     }
 
     /// <summary>Atılan avadanlıq: öldürücü (qumbara) və taktiki (sirena - zombiləri cəlb edib partlayır).</summary>
-    public enum ThrowableKind : byte { Frag, Decoy, Semtex, Emp, Claymore }
+    public enum ThrowableKind : byte { Frag, Decoy, Semtex, Emp, Claymore, Axe, TimeBomb }
 
     public static class Equipment
     {
         public static string Name(ThrowableKind k) => k switch
         {
             ThrowableKind.Frag => Loc.Get("frag"), ThrowableKind.Semtex => Loc.Get("semtex"), ThrowableKind.Emp => Loc.Get("emp"),
-            ThrowableKind.Claymore => Loc.Get("claymore"), _ => Loc.Get("decoy"),
+            ThrowableKind.Claymore => Loc.Get("claymore"), ThrowableKind.Axe => Loc.Get("axe"), ThrowableKind.TimeBomb => Loc.Get("timebomb"), _ => Loc.Get("decoy"),
         };
     }
 }

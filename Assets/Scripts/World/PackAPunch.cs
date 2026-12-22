@@ -28,6 +28,7 @@ namespace BakuQuarantine.World
             int id = c.Weapons.CurrentWeaponId;
             if (c.Weapons.LastStand || !c.Weapons.HasWeapon(id)) return "";
             if (c.Weapons.IsUpgraded(id)) return Attachments.Any(Weapons.Get(id)) ? Price($"{Loc.Get("repack")}: {Weapons.DisplayName(id, true)}", GameConfig.RepackCost) : "";
+            if (w.FreeUpgrade(id)) return Loc.Format("upgrade_free", Weapons.Get(id).Name);
             return Price($"{Loc.Get("upgrade")}: {Weapons.Get(id).Name}", GameConfig.UpgradeCost);
         }
 

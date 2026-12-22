@@ -20,6 +20,7 @@ namespace BakuQuarantine.World
     {
         public const int ItemDecoy = -2;      // sandıqdan sirena çıxır
         public const int ItemEmp = -3;        // sandıqdan EMP qumbarası
+        public const int ItemTimeBomb = -4;   // sandıqdan Zaman Bombası (eyni anda oyunda bir dənə)
 
         public static WorldState Instance { get; private set; }
 
@@ -62,6 +63,7 @@ namespace BakuQuarantine.World
             SealSouls = new NetworkList<byte>();
             TrapEnd = new NetworkList<double>();
             TrapReadyAt = new NetworkList<double>();
+            HeadFed = new NetworkList<byte>();
         }
 
         public override void OnNetworkSpawn()
@@ -78,6 +80,7 @@ namespace BakuQuarantine.World
             foreach (var w in BarricadeWindow.All) Boards.Add((byte)GameConfig.BoardsPerWindow);
             InitTraps();
             InitObjectives();
+            InitQuests();
             InitGadgets();
             GenState.Clear(); GenProgress.Clear();
             foreach (var g in GeneratorPoint.All) { GenState.Add((byte)GenPhase.Off); GenProgress.Add(0f); }
@@ -213,10 +216,13 @@ namespace BakuQuarantine.World
             var pst = ph.GetComponent<PlayerStats>();
             bool lucky = pst != null && pst.HasPerma(PermaPerks.Lucky);        // Bəxtli Sandıq: möcüzə silah ehtimalı artır
             int W(WeaponDef w) => lucky && w.IsWonder ? w.BoxWeight * GameConfig.PermaLuckyMul : w.BoxWeight;
-            int total = pool.Sum(W) + (ws.Tactical.Value < GameConfig.MaxTactical ? 8 : 0);
+            var gs = GameStateManager.Instance;
+            int bomb = gs != null && gs.Round.Value >= 2 && gs.BombFree ? GameConfig.TimeBombWeight : 0;
+            int total = pool.Sum(W) + bomb + (ws.TacticalKind.Value == 2 || ws.Tactical.Value < GameConfig.MaxTactical ? 8 : 0);
             if (total <= 0) return pool.Count > 0 ? pool[0].Id : Weapons.Qala14;
             int r = Random.Range(0, total);
             foreach (var w in pool) { if (r < W(w)) return w.Id; r -= W(w); }
+            if (r < bomb) return ItemTimeBomb;
             return Random.value < 0.4f ? ItemEmp : ItemDecoy;
         }
 
@@ -227,6 +233,7 @@ namespace BakuQuarantine.World
             int item = BoxWeapon.Value;
             if (item == ItemDecoy) ws.GrantTacticalKindRpc(GameConfig.MaxTactical, 0);
             else if (item == ItemEmp) ws.GrantTacticalKindRpc(GameConfig.MaxTactical, 1);
+            else if (item == ItemTimeBomb) ws.GrantTacticalKindRpc(1, 2);
             else if (item >= 0) { ws.GrantWeaponRpc(item, false); ph.GetComponent<PlayerStats>()?.PermaStep(PermaPerks.Lucky); }
             Box.Value = BoxPhase.Idle; BoxSpot.Value = -1; BoxWeapon.Value = -1; BoxUser.Value = ulong.MaxValue;
             ph.VoiceRpc(item >= 0 && Weapons.Get(item).IsWonder ? "box_wonder" : "box_weapon");
@@ -271,12 +278,13 @@ namespace BakuQuarantine.World
             if (!IsServer || Pap.Value != PapPhase.Idle || !PowerForPap) return false;
             int id = ws.CurrentWeaponId;
             if (id < 0 || !ws.HasWeapon(id)) return false;
+            bool free = !ws.IsUpgraded(id) && FreeUpgrade(id);           // dörd məşəl yandırılıb
             // BO2: gücləndirilmiş silah 2000 xala təkrar qoyulur - təsadüfi əlavə (hazırkından fərqli), patron dolmur
             bool repack = ws.IsUpgraded(id);
             var cur = ws.AttachOf(id);
             var att = repack ? Attachments.Pick(Weapons.Get(id), cur) : Attachment.None;
             if (repack && att == Attachment.None) return false;
-            if (!st.TrySpend(repack ? GameConfig.RepackCost : GameConfig.UpgradeCost)) return false;
+            if (!free && !st.TrySpend(repack ? GameConfig.RepackCost : GameConfig.UpgradeCost)) return false;
             PapAttach.Value = (byte)att; _papOldAttach = (byte)cur;
             ws.RemoveWeaponRpc(id);
             Pap.Value = PapPhase.Working; PapWeapon.Value = id; PapUser.Value = ph.OwnerClientId;

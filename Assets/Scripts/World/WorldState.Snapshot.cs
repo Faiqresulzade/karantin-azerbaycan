@@ -20,6 +20,7 @@ namespace BakuQuarantine.World
             s.Seals = ToArray(SealState); s.Souls = ToArray(SealSouls); s.Chests = ToArray(ChestFill);
             s.BoxLocation = BoxLocation.Value; s.BoxUses = _boxUses; s.BoxMoved = BoxMovedOnce.Value;
             s.SoloQr = SoloQrBought.Value; s.PartMask = PartMask.Value; s.PartSeed = PartSeed.Value; s.Built = BuiltMask.Value; s.Fizz = FizzLocation.Value;
+            s.Extra = CaptureExtra();
         }
 
         public void Apply(MatchSnapshot s)
@@ -35,6 +36,7 @@ namespace BakuQuarantine.World
             Fizz.Value = FizzPhase.Idle; FizzPerk.Value = -1; FizzUser.Value = ulong.MaxValue; if (s.Fizz >= 0) FizzLocation.Value = s.Fizz;
             SoloQrBought.Value = s.SoloQr; PartMask.Value = s.PartMask; PartSeed.Value = s.PartSeed; BuiltMask.Value = (byte)s.Built;
             RitualEnd.Value = 0; _ritualFinished = false;
+            ApplyExtra(s.Extra);
             if (Locked.Count > 0) Locked.Clear();
             for (int i = 0; i < TrapEnd.Count; i++) { TrapEnd[i] = 0; TrapReadyAt[i] = 0; }
             if (GameStateManager.Instance != null && GameStateManager.Instance.Spawner != null) GameStateManager.Instance.Spawner.FocusTarget = null;

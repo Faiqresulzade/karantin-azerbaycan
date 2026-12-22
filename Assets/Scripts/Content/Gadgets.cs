@@ -33,7 +33,8 @@ namespace BakuQuarantine.Core
         static Transform P(Transform parent, PrimitiveType t, Vector3 pos, Vector3 scale, Material m, Quaternion? rot = null, string name = "P")
         {
             var go = GameObject.CreatePrimitive(t);
-            Object.Destroy(go.GetComponent<Collider>());
+            var col = go.GetComponent<Collider>();
+            if (Application.isPlaying) Object.Destroy(col); else Object.DestroyImmediate(col);          // CI kadrları redaktorda çəkilir
             go.name = name; go.layer = parent.gameObject.layer;
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos; go.transform.localScale = scale; go.transform.localRotation = rot ?? Quaternion.identity;
@@ -100,6 +101,46 @@ namespace BakuQuarantine.Core
                     P(root, PrimitiveType.Sphere, new Vector3(0.68f, 0.4f, 0.3f), Vector3.one * 0.08f, _glow, null, "Lamp");
                     break;
             }
+            return root;
+        }
+
+        static Material _wood, _edge;
+        /// <summary>Təbərzin: ağac sap (+Y), iki aypara tiyə (±X), üstündə kiçik nizə. Hündürlüyü ~0.75 m, mərkəzi başlığa yaxın.</summary>
+        public static Transform BuildAxe(Transform parent)
+        {
+            Mats();
+            Mat(ref _wood, "M_Base", new Color(0.3f, 0.17f, 0.08f), 0.3f, 0f);
+            Mat(ref _edge, "M_Emissive", new Color(0.7f, 0.9f, 1f), 0.7f, 0.3f, new Color(0.35f, 0.65f, 1f) * 2.2f);
+            var root = new GameObject("Tabarzin").transform; root.gameObject.layer = parent.gameObject.layer; root.SetParent(parent, false);
+            P(root, PrimitiveType.Cylinder, new Vector3(0, -0.2f, 0), new Vector3(0.035f, 0.36f, 0.035f), _wood);
+            P(root, PrimitiveType.Cylinder, new Vector3(0, -0.5f, 0), new Vector3(0.05f, 0.03f, 0.05f), _steel);
+            P(root, PrimitiveType.Cylinder, new Vector3(0, 0.14f, 0), new Vector3(0.055f, 0.07f, 0.055f), _steel);
+            P(root, PrimitiveType.Cube, new Vector3(0, 0.26f, 0), new Vector3(0.022f, 0.12f, 0.022f), _steel, Quaternion.Euler(0, 45f, 0));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                P(root, PrimitiveType.Cube, new Vector3(0.09f * s, 0.14f, 0), new Vector3(0.13f, 0.08f, 0.018f), _steel);
+                // aypara tiyə: üç maili lövhə, kənarında parlaq xətt
+                for (int k = -1; k <= 1; k++)
+                {
+                    var q = Quaternion.Euler(0, 0, -24f * k * s);
+                    P(root, PrimitiveType.Cube, new Vector3((0.165f - 0.02f * Mathf.Abs(k)) * s, 0.14f + 0.09f * k, 0), new Vector3(0.05f, 0.105f, 0.014f), _steel, q);
+                    P(root, PrimitiveType.Cube, new Vector3((0.193f - 0.028f * Mathf.Abs(k)) * s, 0.14f + 0.095f * k, 0), new Vector3(0.012f, 0.108f, 0.01f), _edge, q);
+                }
+            }
+            return root;
+        }
+
+        /// <summary>Zaman Bombası: ayaqlı saat - gövdə, parlaq siferblat, fırlanan əqrəb ("Hand").</summary>
+        public static Transform BuildTimeBomb(Transform parent)
+        {
+            Mats();
+            var root = new GameObject("TimeBomb").transform; root.gameObject.layer = parent.gameObject.layer; root.SetParent(parent, false);
+            P(root, PrimitiveType.Cylinder, new Vector3(0, 0.05f, 0), new Vector3(0.34f, 0.05f, 0.34f), _dark);
+            P(root, PrimitiveType.Cylinder, new Vector3(0, 0.3f, 0), new Vector3(0.36f, 0.06f, 0.36f), _rust, Quaternion.Euler(90f, 0, 0));
+            P(root, PrimitiveType.Cylinder, new Vector3(0, 0.3f, 0.055f), new Vector3(0.3f, 0.012f, 0.3f), _glow, Quaternion.Euler(90f, 0, 0), "Lamp");
+            for (int i = 0; i < 2; i++) P(root, PrimitiveType.Cylinder, new Vector3(-0.12f + 0.24f * i, 0.5f, 0), new Vector3(0.09f, 0.03f, 0.09f), _steel, Quaternion.Euler(0, 0, i == 0 ? 25f : -25f));
+            var hand = new GameObject("Hand").transform; hand.gameObject.layer = root.gameObject.layer; hand.SetParent(root, false); hand.localPosition = new Vector3(0, 0.3f, 0.075f);
+            P(hand, PrimitiveType.Cube, new Vector3(0, 0.055f, 0), new Vector3(0.014f, 0.12f, 0.008f), _dark);
             return root;
         }
 

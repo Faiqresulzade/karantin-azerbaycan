@@ -94,6 +94,28 @@ namespace BakuQuarantine.Core
         /// <summary>Partlayan zombinin fitili: fısıltı + yüksələn ton (0.9 s).</summary>
         public static AudioClip Fuse() => Make("fuse", 0.9f, (t, r) =>
             r * 0.22f * (0.6f + 0.4f * Mathf.Sin(2 * Mathf.PI * 30 * t)) + Mathf.Sin(2 * Mathf.PI * (300f + 900f * t) * t) * 0.2f * (t / 0.9f));
+        /// <summary>Daş şirin nəriltisi.</summary>
+        public static AudioClip Growl() => Make("growl", 0.9f, (t, r) =>
+        {
+            float f = 62f + 26f * Mathf.Sin(2 * Mathf.PI * 5.5f * t) - 18f * t;
+            float saw = Mathf.Repeat(f * t, 1f) * 2f - 1f;
+            return (saw * 0.45f + r * 0.35f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.9f)) * (0.75f + 0.25f * Mathf.Sin(2 * Mathf.PI * 31f * t));
+        });
+        /// <summary>Məşəl alışır.</summary>
+        public static AudioClip Ignite() => Make("ignite", 0.7f, (t, r) => r * Mathf.Exp(-t * 5f) * Mathf.Clamp01(t * 14f) * 0.7f + Mathf.Sin(2 * Mathf.PI * (90 + 160 * t) * t) * Mathf.Exp(-t * 6f) * 0.3f);
+        /// <summary>Yanğın tələsinin dövrlü alov səsi.</summary>
+        public static AudioClip Flames() => Make("flames", 1.6f, (t, r) => r * (0.28f + 0.12f * Mathf.Sin(2 * Mathf.PI * 3.1f * t) + 0.1f * Mathf.Sin(2 * Mathf.PI * 7.5f * t)));
+        /// <summary>Təbərzin doldurulur: hər səviyyədə daha uca ton.</summary>
+        public static AudioClip Charge(int level) => Make("charge" + level, 0.35f, (t, r) => Mathf.Sin(2 * Mathf.PI * (330 + 165 * level) * t * (1f + t * 0.6f)) * Mathf.Exp(-t * 7f) * 0.45f);
+        /// <summary>Təbərzin ələ qayıdır.</summary>
+        public static AudioClip Catch() => Make("catch", 0.22f, (t, r) => (r * 0.5f + Mathf.Sin(2 * Mathf.PI * 190 * t) * 0.6f) * Mathf.Exp(-t * 26f));
+        /// <summary>Zaman Bombası: saat tıqqıltısı və geri qayıdış.</summary>
+        public static AudioClip Tick() => Make("tick", 0.09f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 2100 * t) * 0.5f + r * 0.3f) * Mathf.Exp(-t * 90f));
+        public static AudioClip TimeWarp() => Make("warp", 1.8f, (t, r) =>
+        {
+            float k = 1f - t / 1.8f;
+            return Mathf.Sin(2 * Mathf.PI * (120f + 900f * k * k) * t) * 0.35f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 1.8f)) + r * 0.12f * (1f - k);
+        });
         public static AudioClip Step() => Make("step", 0.16f, (t, r) => (r * 0.55f * Mathf.Exp(-t * 70f) + Mathf.Sin(2 * Mathf.PI * 85f * t) * 0.45f * Mathf.Exp(-t * 38f)) * 0.7f);
         public static AudioClip Hitmarker() => Make("hit", 0.06f, (t, r) => Mathf.Sin(2 * Mathf.PI * 2400 * t) * Mathf.Exp(-t * 60) * 0.5f);
         public static AudioClip Purchase() => Make("buy", 0.5f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 880 * t) + Mathf.Sin(2 * Mathf.PI * 1320 * t)) * 0.25f * Mathf.Exp(-t * 6));
@@ -179,6 +201,7 @@ namespace BakuQuarantine.Core
             for (int v = 0; v < 3; v++) Groan(v);
             Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli(); Fuse(); BladeLaunch(); WoodCrack(); BoardSlam(); DirtBurst(); Step();
             UiMove(); UiSelect(); UiBack();
+            Growl(); Ignite(); Flames(); for (int v = 0; v < 3; v++) Charge(v); Catch(); Tick(); TimeWarp();
         }
     }
 }

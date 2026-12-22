@@ -7,9 +7,9 @@ namespace BakuQuarantine.Core
     public static class PermaPerks
     {
         public const int Reviver = 0, Armor = 1, Marksman = 2, Carpenter = 3, Avenger = 4, Lander = 5, CashBack = 6, Keeper = 7,
-                         Lucky = 8, Rookie = 9, HalfOff = 10;
-        public const int Count = 11;
-        static readonly int[] Goals = { 17, 3, 100, 74, 2, 5, 15, 3, 10, 10, 2 };
+                         Lucky = 8, Rookie = 9, HalfOff = 10, Sniper = 11, Pistolero = 12, Builder = 13;
+        public const int Count = 14;
+        static readonly int[] Goals = { 17, 3, 100, 74, 2, 5, 15, 3, 10, 10, 2, 40, 80, 6 };
 
         public static int Goal(int i) => Goals[i];
         public static bool Has(int mask, int i) => (mask & (1 << i)) != 0;

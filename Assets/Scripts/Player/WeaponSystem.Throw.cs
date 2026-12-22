@@ -30,13 +30,34 @@ namespace BakuQuarantine.Player
                 if (!held || cooked >= GameConfig.GrenadeFuse) Throw(ThrowableKind.Frag, Mathf.Max(0.05f, GameConfig.GrenadeFuse - cooked), !held);
             }
             _grenadeWasHeld = held;
+            UpdateAxe(canThrow && !_cooking);
 
             if (GameInput.ConsumeTactical() && canThrow && !_cooking && Tactical.Value > 0)
             {
-                if (TacticalKind.Value == 1) Throw(ThrowableKind.Emp, GameConfig.EmpFuse, false);
+                if (TacticalKind.Value == 2) UseTimeBomb();
+                else if (TacticalKind.Value == 1) Throw(ThrowableKind.Emp, GameConfig.EmpFuse, false);
                 else Throw(ThrowableKind.Decoy, GameConfig.DecoyLifetime, false);
             }
             if (GameInput.ConsumeMine() && canThrow && !_cooking && Mines.Value > 0) PlaceMine();
+        }
+
+        float _bombReady;
+        /// <summary>Zaman Bombası (BO2 Buried): birinci basış yerə qoyur (o anın surəti), ikincisi həmin raunda qaytarır.</summary>
+        void UseTimeBomb()
+        {
+            if (Time.time < _bombReady) return;
+            _bombReady = Time.time + 1.2f; _throwUntil = Time.time + 0.45f; _throwAxe = true;
+            TimeBombRpc();
+        }
+
+        [Rpc(SendTo.Server)]
+        void TimeBombRpc() { if (!ServerUseTimeBomb()) _stats.InteractResultRpc(false); }
+
+        public bool ServerUseTimeBomb()
+        {
+            var gs = GameStateManager.Instance;
+            if (!IsServer || gs == null || !_health.IsAlive || TacticalKind.Value != 2 || Tactical.Value <= 0) return false;
+            return gs.BombPlaced && gs.BombOwner.Value == OwnerClientId ? gs.ServerTriggerBomb(_health) : gs.ServerPlaceBomb(_health);
         }
 
         /// <summary>Claymore: oyunçunun 1 m qarşısında yerə, baxdığı istiqamətə.</summary>
@@ -46,7 +67,7 @@ namespace BakuQuarantine.Player
             var f = cam.forward; f.y = 0f; if (f.sqrMagnitude < 0.01f) f = transform.forward; f.Normalize();
             var start = transform.position + f * 1.0f + Vector3.up * 1.2f;
             var p = Physics.Raycast(start, Vector3.down, out var hit, 3f, Layers.EnvMask, QueryTriggerInteraction.Ignore) ? hit.point : transform.position + f * 1.0f;
-            Mines.Value = Mathf.Max(0, Mines.Value - 1);
+            Mines.Value = Mathf.Max(0, Mines.Value - 1); _throwAxe = false;
             _throwUntil = Time.time + 0.45f;
             OnThrowAnim();
             PlaceMineRpc(p, f);
@@ -68,7 +89,7 @@ namespace BakuQuarantine.Player
 
         void Throw(ThrowableKind kind, float fuseLeft, bool inHand)
         {
-            _cooking = false;
+            _cooking = false; _throwAxe = false;
             _throwUntil = Time.time + 0.45f;
             OnThrowAnim();
             if (kind == ThrowableKind.Frag || kind == ThrowableKind.Semtex) Lethal.Value = Mathf.Max(0, Lethal.Value - 1);

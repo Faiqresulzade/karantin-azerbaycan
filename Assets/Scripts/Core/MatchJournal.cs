@@ -35,6 +35,7 @@ namespace BakuQuarantine.Core
         public static void Commit(int round, int points, int kills, int heads, int downs, int revives)
         {
             if (!_open || !_ranked || round <= 0) return;
+            round = Mathf.Max(round, _round);              // Zaman Bombası raundu geri qaytarır: çatılmış raund silinmir
             if (round == _round && kills == _kills && heads == _heads && downs == _downs && revives == _revives) return;
             Profile.AddProgress(!_counted, _late ? 0 : round, Mathf.Max(0, round - _round), Mathf.Max(0, kills - _kills), Mathf.Max(0, heads - _heads),
                 Mathf.Max(0, downs - _downs), Mathf.Max(0, revives - _revives), Profile.Today);
