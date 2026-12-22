@@ -430,8 +430,8 @@ namespace BakuQuarantine.EditorGame
                     else if (T - _mark > 70) { Check(false, $"Raund bitmədi (state={gs.State.Value}, qalan={gs.ZombiesLeft.Value})"); _step = 9; _mark = T; }
                     break;
 
-                case 9 when gs.State.Value == GameState.RoundActive && gs.Round.Value == 2:
-                    Check(true, "Raund 2 başladı");
+                case 9 when gs.State.Value == GameState.RoundActive && gs.Round.Value >= 2:       // ritual zamanı raund 1 bitmiş ola bilər: onda bu, 3-cüdür
+                    Check(true, $"Növbəti raund başladı ({gs.Round.Value})");
                     Check(weap.Lethal.Value >= GameConfig.StartGrenades, $"Qumbaralar ({weap.Lethal.Value})");
                     if (_quick) { Finish("tamamlandı (qısa)"); break; }
                     _step = 40; _mark = T;
@@ -631,7 +631,7 @@ namespace BakuQuarantine.EditorGame
                     break;
                 }
                 case 9 when T - _mark > 20:
-                    Check(false, $"Raund 2 başlamadı (state={gs.State.Value})");
+                    Check(false, $"Növbəti raund başlamadı (state={gs.State.Value}, raund {gs.Round.Value})");
                     if (_quick) { Finish("raund 2 yoxdur"); break; }
                     ws.ServerSetRitualEnd(nm.ServerTime.Time + 0.5);
                     _step = 30; _mark = T;

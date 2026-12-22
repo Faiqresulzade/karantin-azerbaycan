@@ -176,6 +176,8 @@ namespace BakuQuarantine.EditorGame
                     Check(!Server && Paid("Ayan"), $"A zəngdən sonra eyni hosta qayıtdı ({Who})"); Next(10); break;
                 case 9 when dt > 60: Check(false, $"A zəngdən sonra qayıtmadı (host {Server}, {Who})"); Finish("zəng"); break;
                 case 10 when Server && Gs != null && Gs.IsSpawned && Me != null: Check(Gs.ResumedMatch.Value, "C zəngdədir: A host oldu, oyun davam edir"); Next(11); break;
+                // zəng qısa çəkdi: A əvvəlcə köhnə hostu yoxlayır və ona qayıdır - bu da düzgün nəticədir
+                case 10 when dt > 60 && !Server && !HostMigration.Running && Me != null && Me.IsSpawned && Of("Ceyhun") != null: Check(Paid("Ayan") && Paid("Ceyhun"), $"C zəngdən qayıtdı, A yenə onunladır ({Who})"); Next(12); break;
                 case 10 when dt > 130: Check(false, "A host olmadı"); Finish("host zəngi"); break;
                 case 11 when Of("Ceyhun") != null && dt > 3: Check(Paid("Ceyhun"), $"C zəngdən sonra client kimi qayıtdı ({Who})"); Next(12); break;
                 case 11 when dt > 80: Check(false, $"C qayıtmadı ({Who})"); Finish("host zəngi"); break;
@@ -236,7 +238,8 @@ namespace BakuQuarantine.EditorGame
                     else if (_sub < 2 && dt > 120) { Check(false, $"A zəngdən qayıtmadı ({Who})"); Finish("zəng"); }
                     break;
                 case 9 when dt > 4 && !HostMigration.Running && Me != null && Me.IsSpawned && Of("Ayan") != null:
-                    Check(!Server && Paid("Ceyhun"), $"C zəngdən sonra yeni hosta client kimi qoşuldu ({Who})"); Finish("tamam"); break;
+                    if (Server && dt < 75) break;                                // A bizə qayıda, ya da özü host ola bilər
+                    Check(Paid("Ceyhun") && Paid("Ayan"), $"C zəngdən sonra oyun davam edir ({(Server ? "host" : "client")}, {Who})"); Finish("tamam"); break;
                 case 9 when dt > 90: Check(false, $"C zəngdən sonra qoşulmadı (host {Server}, {Who})"); Finish("host zəngi"); break;
             }
         }
