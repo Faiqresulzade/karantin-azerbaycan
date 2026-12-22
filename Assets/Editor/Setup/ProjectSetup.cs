@@ -197,6 +197,7 @@ namespace BakuQuarantine.EditorTools
             // performans: GC kadrlara bölünür (bir dəfəlik 20-60 ms ilişmə əvəzinə), Android kadr ritmi (Swappy) sabit,
             // FrameTimingManager CPU/GPU vaxtını ölçür (FPS paneli və PerfGovernor üçün)
             PlayerSettings.gcIncremental = true;
+            PlayerSettings.Android.forceInternetPermission = true;      // eyni Wi-Fi otağı (soket) üçün INTERNET icazəsi
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.enableFrameTimingStats = true;
             PlayerSettings.SetMobileMTRendering(NamedBuildTarget.Android, true);

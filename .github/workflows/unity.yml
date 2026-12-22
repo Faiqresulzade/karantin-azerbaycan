@@ -93,8 +93,19 @@ jobs:
           CO=$(get compile); echo "BQ_COMPILE=${CO:-0}" >> $GITHUB_ENV
           VI=$(get video); echo "BQ_VIDEO=${VI:-1}" >> $GITHUB_ENV
           AB=$(get aab); echo "BQ_AAB=${AB:-0}" >> $GITHUB_ENV
+          CP=$(get coop); echo "BQ_COOP=${CP:-0}" >> $GITHUB_ENV          # iki prosesli co-op testi
+          M2=$(get may28); echo "BQ_MAY28=${M2:-1}" >> $GITHUB_ENV        # 28 May qısa testi
           echo "BQ_BUILD=${B:-0}" >> $GITHUB_ENV; echo "BQ_BAKE=${K:-0}" >> $GITHUB_ENV; echo "BQ_BACKEND=${BE:-mono}" >> $GITHUB_ENV
           echo "build=${B:-0} bake=${K:-0} backend=${BE:-mono}"
+
+      # İnternet üzərindən co-op: ci/online.id-də Unity Cloud layihəsinin ID-si varsa kod açılır (ID gizli deyil)
+      - name: Onlayn (ci/online.id)
+        run: |
+          ID=$(grep -v '^#' ci/online.id 2>/dev/null | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1)
+          if [ -z "$ID" ]; then echo "layihə ID-si yoxdur - internet otağı bağlıdır, eyni Wi-Fi otağı işləyir"; exit 0; fi
+          sed -i -E "s/^(  cloudProjectId:).*/\1 $ID/; s/^(  cloudEnabled:).*/\1 1/" ProjectSettings/ProjectSettings.asset
+          grep -E "cloudProjectId|cloudEnabled" ProjectSettings/ProjectSettings.asset
+          echo "-define:BQ_ONLINE" > Assets/csc.rsp
 
       - name: Unity image seç (ProjectVersion-dakı 6000.x üçün ən son Android image)
         id: img
@@ -215,7 +226,18 @@ jobs:
           fi
           grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -60
           [ $SC -eq 0 ] || echo "!!! Tüstü testi uğursuz (kod $SC) - build davam edir"
-          if [ -f /project/Assets/Scenes/03_Map_28May.unity ]; then
+          # co-op: ikinci Unity prosesi ayrıca qovluqdan (Assets eynidir, Library surətidir), 127.0.0.1 üzərindən qoşulur
+          if [ "${BQ_COOP:-0}" = "1" ]; then
+            echo "===== 2h_coop"
+            mkdir -p /project2 && for d in Assets Packages ProjectSettings; do ln -sfn /project/$d /project2/$d; done
+            cp -a /project/Library /project2/Library && rm -f /project2/Library/ArtifactDB-lock /project2/Library/SourceAssetDB-lock; du -sh /project2/Library | cut -f1
+            ( timeout 20m unity-editor -batchmode -nographics -projectPath /project2 -executeMethod BakuQuarantine.EditorGame.CoopTest.RunClient -logFile /project/ci-logs/2h_coop_client.log; echo "client kod: $?" ) & CLP=$!
+            timeout 20m $U -executeMethod BakuQuarantine.EditorGame.CoopTest.RunHost -logFile /project/ci-logs/2h_coop_host.log; echo "host kod: $?"
+            wait $CLP
+            grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_host.log | tail -45; grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_client.log | tail -45
+            rm -rf /project2
+          fi
+          if [ "${BQ_MAY28:-1}" = "1" ] && [ -f /project/Assets/Scenes/03_Map_28May.unity ]; then
             echo "===== 2c2_smoke_may28"
             $U -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatchMay28 -logFile /project/ci-logs/2c2_smoke_may28.log; SC2=$?
             grep -E "\[BQ-TEST\]" /project/ci-logs/2c2_smoke_may28.log | tail -40
@@ -267,7 +289,7 @@ jobs:
           if [ "$BQ_AAB" = "1" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks
           fi
-          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO \
+          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks
 

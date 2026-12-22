@@ -1,4 +1,12 @@
-# Növbəti sessiya üçün qeyd (2026-12-04)
+# Növbəti sessiya üçün qeyd (2026-12-22)
+
+## 2026-12-22: BO2-də olub bizdə olmayan mexanikalar (8 faza)
+- Mexanikaların siyahısı və qərarlar: `docs/DESIGN.md` "BO2 mexanikaları". Kod: `WeaponSystem.Attach`, `WorldState.Emp/Objectives/Gadgets`, `ZombieAI.Guests`, `PlayerStats.Profile`, `Core/Profile`, `PlayerGadget`, `PlacedGadget`.
+- Testlər: `SmokeTest.Bo2.cs` (addım 60-98, faza-faza; 94-95 xəritədə əlçatanlıq), `CoopTest.cs` (iki Unity prosesi, `ci/unity.trigger` `coop=1`). `may28=0` 28 May testini ötürür.
+- Birlikdə oyna: eyni Wi-Fi otağı (`RelayManager.CreateLan/JoinLan`, 5 və ya 8 simvollu kod) hesabsız işləyir. İnternet otağı üçün Unity Cloud layihə ID-si `ci/online.id`-ə yazılmalıdır (CI `BQ_ONLINE`-ı özü açır).
+- Lokal yoxlama: `pip install bpy` ilə `build_map.py --no-render` bu maşında işləyir (teksturalar olmadan stub lazımdır).
+
+# Əvvəlki qeyd (2026-12-04)
 
 > Dizayn qərarları (BO2 mexanikaları, qrafika, realizm, asset-lər, lisenziya): əvvəlcə `docs/DESIGN.md`-ni oxu.
 > Asset-lərin oyuna bağlanması: `docs/ASSETS.md`.
@@ -88,4 +96,4 @@
 - `ci/unity.trigger`: açarlar AYRI sətirlərdə olmalıdır (`^açar=` oxunur; bir sətirdə yazılanda yalnız birincisi oxunurdu).
 - Zəif telefonda real test: FPS panelindəki CPU/GPU ms rəqəmləri hansının darboğaz olduğunu göstərir; `PerfTiers` cədvəli ilə dəqiqləşdir.
 - Play Store: AAB + asset paketləri, IL2CPP arm64.
-- Sonra: Grief, bank/şkaf/rütbələr, iOS, yeni xəritələr.
+- Sonra: iOS, yeni xəritələr, 28 May üçün dairəvi yollar (Faig İçərişəhəri bəyənsə).

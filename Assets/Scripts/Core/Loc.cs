@@ -19,7 +19,7 @@ namespace BakuQuarantine.Core
             { "solo", new[] { "TƏK OYNA", "PLAY SOLO" } },
             { "create", new[] { "OTAQ YARAT", "CREATE ROOM" } },
             { "join", new[] { "OTAĞA QOŞUL", "JOIN ROOM" } },
-            { "code_hint", new[] { "6 simvollu kod", "6-character code" } },
+            { "code_hint", new[] { "Otaq kodu", "Room code" } },
             { "online_soon", new[] { "Onlayn rejim tezliklə", "Online mode coming soon" } },
             { "settings", new[] { "AYARLAR", "SETTINGS" } },
             { "quality", new[] { "Qrafika", "Graphics" } },
@@ -52,9 +52,9 @@ namespace BakuQuarantine.Core
             { "m_zombies", new[] { "ZOMBİLƏR", "ZOMBIES" } },
             { "m_solo", new[] { "TƏK OYUNÇU", "SOLO" } },
             { "m_solo_sub", new[] { "Xəritə və rejim seç, tək başına sağ qal", "Pick a map and a mode, survive on your own" } },
-            { "m_online", new[] { "ONLAYN", "ONLINE" } },
-            { "m_online_sub", new[] { "2–4 nəfər birlikdə · otaq kodu ilə", "2–4 players together · with a room code" } },
-            { "m_online_off", new[] { "Onlayn rejim tezliklə açılacaq", "Online mode is coming soon" } },
+            { "m_online", new[] { "BİRLİKDƏ OYNA", "PLAY TOGETHER" } },
+            { "m_online_sub", new[] { "2–4 nəfər · eyni Wi-Fi və ya internet, otaq kodu ilə", "2–4 players · same Wi-Fi or internet, with a room code" } },
+            { "m_online_off", new[] { "İnternet üzərindən otaq tezliklə açılacaq", "Internet rooms are coming soon" } },
             { "m_settings_sub", new[] { "Qrafika, nəzarət, səs, dil", "Graphics, controls, audio, language" } },
             { "m_controls", new[] { "NƏZARƏT", "CONTROLS" } },
             { "m_controls_sub", new[] { "Düymələr və hərəkətlər", "Buttons and moves" } },
@@ -128,6 +128,14 @@ namespace BakuQuarantine.Core
             { "gd_ready", new[] { "BÜTÜN HİSSƏLƏR TAPILDI - DƏZGAHA GEDİN", "ALL PARTS FOUND - GO TO THE WORKBENCH" } },
             { "gd_built", new[] { "{0} YIĞILDI", "{0} BUILT" } },
             { "gd_broken", new[] { "{0} dağıldı - dəzgahdan yenisini götür", "{0} broke - take a new one from the workbench" } },
+            { "lan_create", new[] { "EYNİ Wİ-Fİ-DA OTAQ", "SAME WI-FI ROOM" } },
+            { "lan_create_sub", new[] { "İnternet lazım deyil · hotspot da olar", "No internet needed · a hotspot works too" } },
+            { "lan_created", new[] { "Otaq hazırdır, kodu dostlarına de", "Room is ready, share the code" } },
+            { "lan_no_wifi", new[] { "Wi-Fi tapılmadı: Wi-Fi-a qoşul və ya hotspot aç", "No Wi-Fi: connect to Wi-Fi or turn on a hotspot" } },
+            { "lan_fail", new[] { "Otaq açılmadı, yenidən yoxla", "Could not open the room, try again" } },
+            { "lan_not_found", new[] { "Otaq tapılmadı: kod və Wi-Fi eyni olmalıdır", "Room not found: check the code and the Wi-Fi" } },
+            { "net_joined", new[] { "Otağa qoşuldun", "Joined the room" } },
+            { "net_lost", new[] { "Əlaqə kəsildi", "Connection lost" } },
             { "m_rules", new[] { "OYUN AYARLARI", "GAME SETTINGS" } },
             { "m_rules_note", new[] { "Standart olmayan ayarla oynanan oyun rekord sayılmır.", "Games with non-standard settings don't count as a best result." } },
             { "r_start_round", new[] { "Başlanğıc raundu", "Starting round" } },
@@ -214,13 +222,13 @@ namespace BakuQuarantine.Core
                 "<b>Karantin Azərbaycan</b> şəxsi məlumat toplamır və heç kimə ötürmür.\n\n" +
                 "• Ayarlar, düymə düzülüşü, rekordlar və oyundaxili inkişaf (bank, rütbə, daimi üstünlüklər) yalnız telefonun özündə saxlanır; oyunu silsən, onlar da silinir.\n" +
                 "• Oyunda reklam, analitika və alış yoxdur.\n" +
-                "• Onlayn rejim (açılanda) oyunçuları otaq kodu ilə birləşdirmək üçün Unity Gaming Services xidmətindən istifadə edir. Bunun üçün anonim identifikator yaradılır; ad, e-poçt, yer məlumatı soruşulmur.\n" +
+                "• Eyni Wi-Fi otağında telefonlar birbaşa bir-biri ilə əlaqə qurur, serverə heç nə getmir. İnternet otağı (açılanda) oyunçuları otaq kodu ilə birləşdirmək üçün Unity Gaming Services xidmətindən istifadə edir. Bunun üçün anonim identifikator yaradılır; ad, e-poçt, yer məlumatı soruşulmur.\n" +
                 "• İnternet yalnız onlayn rejimdə lazımdır; kamera, mikrofon və kontaktlar istifadə olunmur.\n\n" +
                 "Tam məxfilik siyasəti: faiqresulzade.github.io/karantin-azerbaycan-privacy\nSuallar: faigrasulzada@gmail.com",
                 "<b>Karantin Azerbaijan</b> does not collect personal data and does not share any data.\n\n" +
                 "• Settings, button layout, best results and in-game progress (bank, rank, permanent upgrades) are stored only on your phone; uninstalling the game removes them.\n" +
                 "• The game has no ads, no analytics and no purchases.\n" +
-                "• Online mode (once available) uses Unity Gaming Services to connect players by room code. An anonymous identifier is created for this; no name, e-mail or location is requested.\n" +
+                "• In a same Wi-Fi room the phones talk directly to each other and nothing goes to a server. Internet rooms (once available) use Unity Gaming Services to connect players by room code. An anonymous identifier is created for this; no name, e-mail or location is requested.\n" +
                 "• Internet access is only needed for online mode; the camera, microphone and contacts are not used.\n\n" +
                 "Full privacy policy: faiqresulzade.github.io/karantin-azerbaycan-privacy\nQuestions: faigrasulzada@gmail.com" } },
             // ---- fasilə, yükləmə, oyun sonu

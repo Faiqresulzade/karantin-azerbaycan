@@ -1,6 +1,6 @@
 # Baku Quarantine: dizayn qərarları
 
-Son yenilənmə: 2026-12-04. Növbəti sessiyalar işə bu fayldan və `HANDOFF.md`-dən başlamalıdır.
+Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.md`-dən başlamalıdır.
 
 ## Məqsəd
 - Oyun BO2 Zombies-in eyni mexanikalı kopyasıdır. Fərqli olan yalnız xəritələrdir.
@@ -14,11 +14,19 @@ Son yenilənmə: 2026-12-04. Növbəti sessiyalar işə bu fayldan və `HANDOFF.
 - Evakuasiya və qələbə yalnız Easter egg-in sonu kimi qalır.
 - İçkilər: BO2-dəki bütün içkilər, yerli adlarla. 4 içki limiti.
 - Var: pəncərə barrikadaları, hər xəritənin öz boss-u, hər xəritənin öz möcüzə silahı (universal Plazma Tapançadan əlavə).
-- Yoxdur: tikilən əşyalar (buildables).
-- Rejimlər: əvvəl Survival (1–4 nəfər co-op), Grief sonra.
-- Bank, silah şkafı, rütbə nişanları və liderlər cədvəli sonra, hesab sistemi ilə birlikdə gələcək.
+- Rejim: yalnız Survival (1–4 nəfər co-op). Grief və Turned olmayacaq (Faig, 2026-12-22).
+- Bank, silah şkafı, rütbə və daimi üstünlüklər telefonda saxlanır, hesab sistemi yoxdur (Faig, 2026-12-22). Yalnız adi ayarlı oyunda işləyir.
 - Qan və parçalanma BO2 səviyyəsindədir, ayarlarda azaltmaq olar.
 - Personajlar: BO2 kimi hər xəritədə öz danışıqları olan yeni 4 personaj.
+
+### BO2 mexanikaları (2026-12-22-də əlavə olundu)
+- Hərəkət və ayarlar: alçaq maneədən aşmaq; oyun ayarları (başlanğıc raundu 1/5/10/15/20, yalnız baş, sandıqsız/içkisiz) - dəyişdirilmiş ayarla rekord və inkişaf yazılmır.
+- Gücləndirici 2.0: gücləndirilmiş silah 2000 xala təkrar qoyulur, təsadüfi əlavə (7 növ), patron dolmur.
+- Xəritə içi: 4 tapşırıq + mükafat sandığı, 4 ruh sandığı (25 ruh), Bəxt Maşını (1500, təsadüfi içki, yer dəyişir), Zombi Qanı, Xal Kisəsi.
+- Qonaq düşmənlər (raund sayına girmir): Dəmir Dalğıc (8-ci raunddan; qarmağı başa atəş buraxdırır), Kabus (xal oğurlayır, öləndə qaytarır), Cərəyan Adam (güllə zəif, bıçaq/EMP güclü; Tam Patron salır). "Xüsusi düşmənlər" ayarı ilə sönür.
+- Daimi inkişaf: bank (1000-1000, çıxarış haqqı 100, hədd 250 000), silah şkafı (1 silah, patron olduğu kimi), 11 daimi üstünlük (`Content/PermaPerks.cs`), 5 rütbə. Menyuda "Döyüş Qeydi".
+- Avadanlıq: qalxan, turbin, avtomat turel, atıcı platforma. Hər biri 3 hissə + dəzgah; hissələr komandanındır, yığılandan sonra dəzgahdan pulsuz götürülür. Oyunçuda bir yuva, düymə: qoy / geri götür / qalxanı qaldır.
+- Faig hələ seçməyib (sual cavabsız qaldı, əlavə OLUNMAYIB): Afterlife/ruh rejimi, teleport/nəqliyyat, tapşırıqla açılan silah, divara silah çəkmək.
 
 ### BO2 standartı ilə ediləcəklər
 Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış, bıçaq, qumbaralar, power-up-lar (Max Ammo, Insta-Kill, Double Points, Nuke, Carpenter, Fire Sale), güllənin bir neçə zombidən keçməsi, ayağı qopan sürünən zombilər, sandığın yer dəyişməsi, yıxılanda tapança ilə son müdafiə, BO2 xal dəyərləri.
@@ -58,7 +66,8 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Real açıq yerlər OSM-dən: parklar və bağlar (ot, cığırlar, ağaclar - OSM-dəki `natural=tree` nöqtələri dəqiq yerində), meydanlar, arxeoloji qazıntılar, tarixi kompleks hasarları. Küçə kənarında bina yoxdursa, arxada isə ev varsa - həyət divarı (İçərişəhərə xas kor daş divar, taxta darvaza).
 - Teksturalar foto-skan (Poly Haven, CC0, `tools/textures/polyhaven.json`), real ölçü ilə (`Assets/Art/Textures/scales.json`); prosedurallar yalnız boşluqlar üçün (şüşə, ot, yarpaq, ablaq).
 - Oynanan sahə marşrut boyu dəhlizdir (İçərişəhər 36 m, 28 May 40 m): dəhlizin kənarına çıxan küçə və meydanlara metal hasar qoyulur, zombilər o çıxışlardan gəlir (BO2 xəritə sərhədi kimi). Arxadakı real şəhər görünür, amma ora getmək olmur.
-- Zona sərhədləri bu dəhlizdə əlaqəlilik yoxlaması ilə qurulur (`tools/blender/zones.py`): marşrutu kəsən barrikada + paralel yollardan keçid qalmasın deyə əlavə barrikadalar (`_Z12`/`_Z23` teqi ilə eyni qapıya bağlanır). Yoxlama planı: `preview/<xəritə>_layout.png`.
+- İçərişəhərdə dairəvi yollar var (`build_map.py` `LOOP_VIA`): Xan sarayının altındakı qərb küçəsi + köndələn küçə 4-cü zonadır, üç pullu keçidi var (2→4 şimal, 2→4 köndələn, 4→3). Unity yolu `Loop_<yol>_<sıra>_Z<zona>` markerlərindən oxuyur; düzülüşdə 10.xx/20.xx faizləri bu yollardır (`MapMarkers.PathPoint`). 28 May hələ xəttidir.
+- Zona sərhədi: İçərişəhərdə iki zonanı tək başına ayıran ən qısa düz xətt (`zones.line_cut`). 28 May köhnə üsulla: marşrutu kəsən barrikada + əlavə barrikadalar (`_Z12`/`_Z23` teqi ilə eyni qapıya bağlanır). Yoxlama planı: `preview/<xəritə>_layout.png`.
 - Maşın, ağac, lampa, küçə əşyaları - xarici yüksək poliqonlu pulsuz modellər (Poly Haven CC0, Sketchfab CC-BY), `tools/assets/assets.json`.
 - Pəncərələrin arxasında saxta otaqlar (interior mapping), marşruta yaxın bir neçə binanın birinci mərtəbəsinə girmək olur (BO2 daxili zonaları kimi).
 - Atmosfer: gecə, ay işığı, natrium lampaların halosu və işıq konusu, yerə yayılan duman, narın yağış, islaq daş; işıq CI-da bake olunur.

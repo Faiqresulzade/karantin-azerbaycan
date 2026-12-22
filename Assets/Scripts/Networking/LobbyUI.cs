@@ -128,7 +128,18 @@ namespace BakuQuarantine.Networking
             _busy = true; _router.Toast(Loc.Get("loading"));
             bool ok = await _rm.CreateOnline();
             _busy = false;
-            if (!ok || this == null) return;
+            if (ok && this != null) OpenRoom();
+        }
+
+        /// <summary>Eyni Wi-Fi-da otaq (internet və hesab lazım deyil).</summary>
+        public void CreateWifiRoom()
+        {
+            if (_busy || _rm == null) return;
+            if (_rm.CreateLan()) OpenRoom();
+        }
+
+        void OpenRoom()
+        {
             var nm = NetworkManager.Singleton;
             if (nm != null && nm.IsServer && LobbyState.Instance == null && LobbyStatePrefab != null)
                 Instantiate(LobbyStatePrefab).GetComponent<NetworkObject>().Spawn(true);
@@ -141,7 +152,8 @@ namespace BakuQuarantine.Networking
             code = (code ?? "").Trim();
             if (code.Length < 4) { _router.Toast(Loc.Get("code_hint")); return; }
             _busy = true; _router.Toast(Loc.Get("loading"));
-            bool ok = await _rm.JoinOnline(code);
+            var lan = RelayManager.LanAddress(code);
+            bool ok = lan != null ? await _rm.JoinLan(lan) : await _rm.JoinOnline(code);
             _busy = false;
             if (ok && this != null) _router.Push(Lobby);
         }

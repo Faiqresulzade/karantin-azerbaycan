@@ -184,7 +184,7 @@ namespace BakuQuarantine.UI
             Stagger(MenuKit.Item(Root, "Solo", TL, new Vector2(X, y), size, Loc.Get("m_solo"), Loc.Get("m_solo_sub"), () => R.Push(LobbyUI.Solo)));
             y -= step;
             Stagger(MenuKit.Item(Root, "Online", TL, new Vector2(X, y), size, Loc.Get("m_online"),
-                RelayManager.OnlineAvailable ? Loc.Get("m_online_sub") : Loc.Get("m_online_off"), () => R.Push(LobbyUI.Online)));
+                Loc.Get("m_online_sub"), () => R.Push(LobbyUI.Online)));
             y -= step;
             Stagger(MenuKit.Item(Root, "Record", TL, new Vector2(X, y), size, Loc.Get("m_profile"), Loc.Get("m_profile_sub"), () => R.Push(LobbyUI.Record)));
             y -= step;
@@ -355,13 +355,15 @@ namespace BakuQuarantine.UI
             BackButton();
             _create = Stagger(MenuKit.Item(Root, "Create", TL, new Vector2(X, -330), new Vector2(780, 84), Loc.Get("create"), Loc.Get("m_create_sub"),
                 () => LobbyUI.Instance?.CreateRoom()));
-            _code = Stagger(MenuKit.Input(Root, "Code", TL, new Vector2(X, -426), new Vector2(460, 84), Loc.Get("code_hint"), 8));
-            _join = Stagger(MenuKit.Item(Root, "Join", TL, new Vector2(X + 480, -426), new Vector2(300, 84), Loc.Get("m_join_btn"), null,
+            Stagger(MenuKit.Item(Root, "Wifi", TL, new Vector2(X, -426), new Vector2(780, 84), Loc.Get("lan_create"), Loc.Get("lan_create_sub"),
+                () => LobbyUI.Instance?.CreateWifiRoom()));
+            _code = Stagger(MenuKit.Input(Root, "Code", TL, new Vector2(X, -522), new Vector2(460, 84), Loc.Get("code_hint"), 8));
+            _join = Stagger(MenuKit.Item(Root, "Join", TL, new Vector2(X + 480, -522), new Vector2(300, 84), Loc.Get("m_join_btn"), null,
                 () => LobbyUI.Instance?.JoinRoom(_code.text), 34));
-            _note = Stagger(UiKit.Label(Root, "Note", TL, new Vector2(X, -540), new Vector2(900, 40), "", 26, UiKit.Mute, TextAnchor.UpperLeft));
+            _note = Stagger(UiKit.Label(Root, "Note", TL, new Vector2(X, -636), new Vector2(900, 40), "", 26, UiKit.Mute, TextAnchor.UpperLeft));
             if (!RelayManager.OnlineAvailable)
             {
-                _create.SetEnabled(false); _join.SetEnabled(false); _code.interactable = false;
+                _create.SetEnabled(false);
                 _note.text = Loc.Get("m_online_off");
             }
         }
