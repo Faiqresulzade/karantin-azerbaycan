@@ -120,8 +120,9 @@ namespace BakuQuarantine.EditorGame
                     if (dt > 480) { Check(false, $"Otaq dolmadı ({(ls != null ? ls.Players.Count : 0)})"); Finish("otaq"); }
                     return;
                 }
-                if (Nm != null && Nm.IsConnectedClient && ls != null) { if (_sub == 0) { _sub = 1; _mark = T; } else if (dt > 1.5) { LobbyUI.Instance.ToggleReady(); Next(1); } return; }
-                if (T > 6 && LobbyUI.Instance != null && dt > 5) { _mark = T + 8; _ = RelayManager.Ensure().JoinLan("127.0.0.1"); }
+                if (Nm != null && Nm.IsConnectedClient && ls != null) { if (_sub == 0) { _sub = 1; _mark = T; if (_role == 'B') System.IO.File.WriteAllText(BIn, "1"); } else if (dt > 1.5) { LobbyUI.Instance.ToggleReady(); Next(1); } return; }
+                // növbəti host ən əvvəl qoşulandır: test B-ni gözləyir, ona görə C yalnız B-dən sonra girir
+                if (T > 6 && LobbyUI.Instance != null && dt > 5 && (_role != 'C' || System.IO.File.Exists(BIn) || T > 300)) { _mark = T + 8; _ = RelayManager.Ensure().JoinLan("127.0.0.1"); }
                 if (T > 480) { Check(false, "Host-a qoşulmaq alınmadı"); Finish("otaq"); }
                 return;
             }
@@ -141,6 +142,7 @@ namespace BakuQuarantine.EditorGame
 
         static readonly System.Collections.Generic.HashSet<ulong> _loaded = new System.Collections.Generic.HashSet<ulong>();
         static double _allIn;
+        static string BIn => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "bq_trio_b_in");
         static void SetPay() { foreach (var kv in Pay) { var s = Of(kv.Key); if (s != null) s.Points.Value = kv.Value; } }
 
         // ================================================================ A: host -> çıxır -> client kimi qayıdır -> C-yə keçir
