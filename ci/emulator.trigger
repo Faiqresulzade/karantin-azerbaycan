@@ -9,5 +9,5 @@ w=1280
 h=576
 play=200
 map=may28
-tier=1
-n=9
+tier=3
+n=10
