@@ -27,7 +27,9 @@ jobs:
           git clone -q --depth 1 --branch apk "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" /tmp/apkb
           cat /tmp/apkb/*.part* > /tmp/game.apk; cat /tmp/apkb/COMMIT /tmp/apkb/SHA256 2>/dev/null; sha256sum /tmp/game.apk; ls -la /tmp/game.apk; rm -rf /tmp/apkb
       - name: Emulatorda aç
-        run: bash tools/ci/emulator.sh /tmp/game.apk /tmp/emu 2>&1 | tee /tmp/emu_run.txt
+        run: |
+          S=emulator.sh; grep -q '^coop=1' ci/emulator.trigger && S=emu_coop.sh
+          bash tools/ci/$S /tmp/game.apk /tmp/emu 2>&1 | tee /tmp/emu_run.txt
       - name: Nəticəni "emu" budağına yaz
         if: always()
         run: |
