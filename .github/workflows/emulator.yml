@@ -1,0 +1,36 @@
+name: Android emulator (APK yoxlaması)
+# Private reponun "apk" budağındakı APK-nı emulatorda açır (tools/ci/emulator.sh). Kadrlar və log private reponun "emu" budağına yazılır.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/emulator.trigger"
+permissions:
+  contents: read
+concurrency:
+  group: emulator
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm; nproc; free -g | head -2; df -h / | tail -1
+      - name: APK (private repo, apk budağı)
+        run: |
+          git clone -q --depth 1 --branch apk "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" /tmp/apkb
+          cat /tmp/apkb/*.part* > /tmp/game.apk; cat /tmp/apkb/COMMIT /tmp/apkb/SHA256 2>/dev/null; sha256sum /tmp/game.apk; ls -la /tmp/game.apk; rm -rf /tmp/apkb
+      - name: Emulatorda aç
+        run: bash tools/ci/emulator.sh /tmp/game.apk /tmp/emu 2>&1 | tee /tmp/emu_run.txt
+      - name: Nəticəni "emu" budağına yaz
+        if: always()
+        run: |
+          mkdir -p /tmp/emu && cp /tmp/emu_run.txt /tmp/emu/run.txt 2>/dev/null || true
+          cd /tmp/emu && rm -rf .git && git init -q && git checkout -q -b emu && git add . && git -c user.name=emu-bot -c user.email=emu-bot@users.noreply.github.com commit -qm "Emulator @ ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" emu
