@@ -26,7 +26,22 @@ Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.
 - Qonaq düşmənlər (raund sayına girmir): Dəmir Dalğıc (8-ci raunddan; qarmağı başa atəş buraxdırır), Kabus (xal oğurlayır, öləndə qaytarır), Cərəyan Adam (güllə zəif, bıçaq/EMP güclü; Tam Patron salır). "Xüsusi düşmənlər" ayarı ilə sönür.
 - Daimi inkişaf: bank (1000-1000, çıxarış haqqı 100, hədd 250 000), silah şkafı (1 silah, patron olduğu kimi), 11 daimi üstünlük (`Content/PermaPerks.cs`), 5 rütbə. Menyuda "Döyüş Qeydi".
 - Avadanlıq: qalxan, turbin, avtomat turel, atıcı platforma. Hər biri 3 hissə + dəzgah; hissələr komandanındır, yığılandan sonra dəzgahdan pulsuz götürülür. Oyunçuda bir yuva, düymə: qoy / geri götür / qalxanı qaldır.
-- Faig hələ seçməyib (sual cavabsız qaldı, əlavə OLUNMAYIB): Afterlife/ruh rejimi, teleport/nəqliyyat, tapşırıqla açılan silah, divara silah çəkmək.
+- Faig seçmədi (2026-12-22, əlavə OLUNMUR): Afterlife/ruh rejimi, teleport/nəqliyyat, divara silah çəkmək, qazıntı, köməkçi personaj. Dörd böyük mexanikadan yalnız tapşırıqla açılan silahı seçdi.
+
+### İkinci mərhələ (2026-12-22, Faig-in seçimləri ilə)
+- **Təbərzin** (tapşırıq silahı, BO2 Hell's Retriever): 3 daş şir, hər birinin 5.5 m yaxınlığında 6 zombi öldür → balta öz yerindən götürülür. Ayrıca düymə, saxla = doldur (0.6 / 1.5 s): zərər 1500 / 3500 / 8000, məsafə 14 / 22 / 32 m, 3 / 6 / 12 hədəf, 4 s gözləmə, geri qayıdır və yolda bonusları gətirir. Ölüm onu itirir. Kod: `WeaponSystem.Axe`, `Throwable.Axe`, `LionHead`, `AxeStand`.
+- **Zaman Bombası** (taktiki yuva, sandıqdan, 2-ci raunddan, oyunda bir dənə): birinci basış anı yadda saxlayır, ikinci basış xəritəni və hamının xalını, silahını, içkisini, yerini həmin ana qaytarır; öldürmə sayı, bank və daimi üstünlüklər qayıtmır. Raund yenidən başlayır, Tam Patron yenisini verir. Kod: `GameStateManager.TimeBomb`, `MatchSnapshot`.
+- **Yanğın tələsi**: 1000 xal, elektriksiz, 20 s yanır, 45 s soyuyur. **Dörd məşəl / izolyator**: xəritənin möcüzə silahı ilə nöqtə sırası ilə vur → silah gücləndirilir (atan dərhal, qalanlar gücləndiricidə pulsuz).
+- **Easter egg-in ikinci yolu**: ocaq (İçərişəhər) / paylayıcı lövhə (28 May) → 14 m içində 75 s qal → bütün içkilər və oyun davam edir (evakuasiya əvəzinə). `WorldState.RitualPath` 1 = evakuasiya, 2 = şəhəri qoru.
+- Kiçiklər: qalxanı yerə sancmaq (düyməni saxla), snayperdə nəfəs (4 s sabit), 3 gizli nar → gizli musiqi, "Asan" çətinlik (zombi canı ×0.7, sayı ×0.75, sürət 3 raund gec, oyunçu +50; rekord yazılmır), daimi üstünlüklər 14-dür (Snayper Xalı, Tapançaçı, Usta Dülgər əlavə olundu).
+- **Tək oyun yadda qalır** (`SaveSlot`): hər raundun əvvəlində və çıxanda. Oyun bitəndə silinir.
+- **Co-op**: oyunun ortasında qoşulmaq (növbəti raunda qədər gözləyir), çıxıb qayıtmaq (xal və silah yerində), host çıxanda davam (`HostMigration`), ləqəb, işarə və 7 ifadə, otağa qayıdıb xəritəni dəyişmək. Protokol versiyası `RelayManager.Protocol`: RPC və ya şəbəkə dəyişəni dəyişəndə artır.
+- **Yeni oyunçu**: `Coach` (17 oyun içi məsləhət), titrəmə, üç dil (`LocTr` - yeni açar oraya da yazılmalıdır, tüstü testi yoxlayır).
+
+### Xidmətlər (Faig seçdi: video reklam, internet otağı, liderlər cədvəli, statistika, səhv hesabatı)
+- Reklam yalnız könüllüdür: (1) tək oyun bitəndə bir dəfə son raundun əvvəlindən davam (liderlər cədvəlinə düşmür), (2) Döyüş Qeydində banka +2000, gündə 5 dəfə. Oyunu kəsən reklam yoxdur, ilk matçdan əvvəl heç nə göstərilmir.
+- Kitabxanalar yalnız açarı olanda APK-ya düşür: `ci/services.id` (AdMob, Play Games), private repoda `google-services.json` (Firebase), `ci/online.id` (Unity Cloud). Java: `tools/android/*.java`, Gradle: `Assets/Editor/Setup/AndroidServices.cs`, C#: `Core/Services.cs`. Kitabxana versiyasını yeniləyəndə `ci/unity.trigger`-də `services_test=1` ilə yığ (o APK heç kimə verilmir).
+- Razılıq: AİƏ, Böyük Britaniya, İsveçrədə reklam üçün Google pəncərəsi; həmin yerlərdə və Türkiyədə statistika yalnız "bəli" deyəndən sonra. Oyundakı məxfilik mətni build-də olan xidmətlərə görə yığılır (`Services.PrivacyText`), saytdakı səhifə ilə uyğun saxlanmalıdır (`docs/store/privacy.html`).
 
 ### BO2 standartı ilə ediləcəklər
 Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış, bıçaq, qumbaralar, power-up-lar (Max Ammo, Insta-Kill, Double Points, Nuke, Carpenter, Fire Sale), güllənin bir neçə zombidən keçməsi, ayağı qopan sürünən zombilər, sandığın yer dəyişməsi, yıxılanda tapança ilə son müdafiə, BO2 xal dəyərləri.
@@ -37,6 +52,8 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Qayda: sabit kadr tezliyi gözəllikdən önəmlidir ("donma" ən pis təcrübədir). Səviyyə GPU modelinə görə seçilir, oyun zamanı `PerfGovernor` əvvəlcə 3D render çözünürlüyünü endirir, sonra səviyyəni; UI həmişə tam çözünürlükdədir.
 - Mobil render qaydaları: Forward (Forward+ yox), eyni anda az realtime işıq (`LightBudget`), nöqtə işıqlarına kölgə yox (Ultra-da 1), kölgəni sadə mesh salır (`_ShadowProxy`), LOD keçid animasiyası yox, dərinlik teksturası/SSAO/MSAA yalnız güclü səviyyələrdə, uzaq müstəvi duman həddində.
 - Kod qaydaları: `Update`-də sətir yaratma, LINQ, `GetComponent`, `new GameObject`/`Instantiate` yoxdur - dəyər dəyişəndə yaz, keşlə, hovuzdan götür. Yeni effekt/material əlavə olunanda `ShaderWarmup`-a görünməsi təmin edilsin.
+
+- İşıq: küçə lampaları tam baked. Bake vaxtı kölgəsiz dolğu işıqları qoyulur (`ProjectSetup.BakeFills`), çünki ACES tünd yerləri sıxır və telefonda qapqara görünürdü. Light probe lampaya 2 m-dən yaxın qoyulmur, parlaqlığı `ClampProbes` ilə kəsilir. Ayarlarda "Parlaqlıq" (qamma) var.
 
 ## UI
 - UI Böyük Qayıdış-dan götürülür (Faig, 2026-12-04): eyni düzülüş, ikonlar, silah yuvaları (silah silueti + patron), şriftlər (Big Shoulders Stencil, Barlow Condensed, JetBrains Mono - OFL) və rənglər (mis #e8c872, kağız #f2efe6, təhlükə #ff4b3e). BO2-yə xas elementlər (təbaşir raund sayğacı, xal) bu üslubda qalır.
@@ -56,7 +73,7 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 
 ## Xəritələr
 - İndi: İçərişəhər (Qoşa Qala → Qız Qalası). Boss: Qala Keşikçisi. Möcüzə silah: Atəşgah. Easter egg: "Üç Möhür" → Qız Qalasında ritual → helikopterlə evakuasiya.
-- Növbəti: 28 May (Tesla abidəsi → 28 May metrosu → Vağzal meydanı → perronlar). Boss: Maşinist. Easter egg: 3 akkumulyator → dispetçer pultu → "Son Qatar" ilə evakuasiya. Hazırlıq: `tools/blender/build_may28.py` + `may28_kit.py`, `MapDef.Available` smoke testdən sonra açılır.
+- İkinci: 28 May (Tesla abidəsi → 28 May metrosu → Vağzal meydanı → perronlar). Boss: Maşinist. Easter egg: 3 akkumulyator → dispetçer pultu → "Son Qatar" ilə evakuasiya. Tam tüstü testi var (`RunBatchMay28`). Dairəvi yollar hələ yoxdur: Faig əvvəl İçərişəhərdəkiləri oynayıb qərar verəcək.
 - Daha çox xəritə zamanla əlavə olunacaq.
 
 ### Realizm: binalar real həyatdakı kimi (1:1)
@@ -101,4 +118,6 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - `GameConfig`-dəki statik cədvəllər mərhələli şəkildə data-ya köçürülür.
 
 ## Açıq işlər
-- Asset-lər gələndə: silah/personaj/zombi modelləri, səslər, musiqi (`docs/ASSETS.md`).
+- Faig-dən: telefonda FPS və balans rəyi, Unity Cloud Project ID, AdMob / Firebase / Play Games ID-ləri, imza açarı (GitHub Secrets).
+- 28 May-da dairəvi yollar (İçərişəhər rəyindən sonra). Dost siyahısı və təsadüfi oyunçu axtarışı yoxdur.
+- Asset-lər gələndə: personajların səsyazması, yeni modellər (`docs/ASSETS.md`).

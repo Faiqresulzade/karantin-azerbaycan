@@ -1,10 +1,24 @@
-# Növbəti sessiya üçün qeyd (2026-12-22)
+# Növbəti sessiya üçün qeyd (2026-12-22, axşam)
 
-## 2026-12-22: BO2-də olub bizdə olmayan mexanikalar (8 faza)
-- Mexanikaların siyahısı və qərarlar: `docs/DESIGN.md` "BO2 mexanikaları". Kod: `WeaponSystem.Attach`, `WorldState.Emp/Objectives/Gadgets`, `ZombieAI.Guests`, `PlayerStats.Profile`, `Core/Profile`, `PlayerGadget`, `PlacedGadget`.
-- Testlər: `SmokeTest.Bo2.cs` (addım 60-98, faza-faza; 94-95 xəritədə əlçatanlıq), `CoopTest.cs` (iki Unity prosesi, `ci/unity.trigger` `coop=1`). `may28=0` 28 May testini ötürür.
-- Birlikdə oyna: eyni Wi-Fi otağı (`RelayManager.CreateLan/JoinLan`, 5 və ya 8 simvollu kod) hesabsız işləyir. İnternet otağı üçün Unity Cloud layihə ID-si `ci/online.id`-ə yazılmalıdır (CI `BQ_ONLINE`-ı özü açır).
-- Lokal yoxlama: `pip install bpy` ilə `build_map.py --no-render` bu maşında işləyir (teksturalar olmadan stub lazımdır).
+> Əvvəlcə `docs/DESIGN.md`: qərarlar və bütün mexanikalar oradadır.
+
+## Vəziyyət
+- İki mərhələ bitib: BO2 mexanikaları (8 faza) və qalan işlər (8 faza: səhvlər, co-op, tapşırıq silahı və Zaman Bombası, yeni oyunçu, 28 May tam testi, xidmətlər, Google Play hazırlığı, son APK).
+- Faig-dən gözlənilən: bax DESIGN "Açıq işlər". ID-lər gələndə: `ci/services.id`, `ci/online.id`, private repoda kökdə `google-services.json`; sonra `services_test=0` ilə adi yığım.
+- İnternet otağında host dəyişməsi (`RelayManager.Watch`, `HostMigration.WaitForRoom`) yazılıb, amma Unity Cloud ID-si olmadığı üçün heç işə salınmayıb: ID gələn kimi iki proseslə yoxla.
+
+## Testlər (`ci/unity.trigger`)
+- `SmokeTest.cs` (0-15, 30, 50), `SmokeTest.Bo2.cs` (60-98), `SmokeTest.Quests.cs` (200-214): bir oyunda ardıcıl gedir, sonda ikinci şans və bank bonusu. `may28=1` eyni testi 28 May-da işlədir.
+- `coop=1` iki proses (qoşulma, alış, diriltmə, çıxıb qayıtmaq, host dəyişməsi); `coop=2` üç proses (iki dəfə host dəyişməsi, köhnə hostun qayıtması); `coop=3` hər ikisi.
+- `store=1` Google Play kadrları (`Shots/store`, `shots` budağında `store/`), yazılı variant: `tools/store/shots.py`.
+- `services_test=1` Google-un sınaq ID-ləri ilə Gradle yoxlaması, `online_check=1` + `compile=1` internet otağı kodunun kompilyasiyası.
+- Müddət: yalnız test ~25-30 dəq, bake ilə +15 dəq, IL2CPP yığımı +25-35 dəq.
+
+## Yığım və buraxılış
+- APK sabit sınaq açarı ilə imzalanır (private repo `ci/debug.keystore`): yeni APK köhnənin üstünə qurulur. Versiya nömrəsi = workflow-un `run_number`-i.
+- Google Play: `build=1 aab=1`; `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASS` secret-ləri lazımdır (açarı Faig özü yaradır). AAB private reponun `aab` budağına yazılır.
+- Mağaza mətnləri `docs/store/{az,tr,en}.txt`, ikon və banner private repoda `store/` və `Assets/Art/Icon` (yaradan skriptlər `tools/store/`).
+- 400 MiB-dan böyük APK söhbətə iki hissə ilə göndərilir (`.001`, `.002` + `birlesdir.bat`).
 
 # Əvvəlki qeyd (2026-12-04)
 
