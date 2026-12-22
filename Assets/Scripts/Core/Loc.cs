@@ -17,7 +17,7 @@ namespace BakuQuarantine.Core
             // ---- menyu
             { "title", new[] { "KARANTİN AZƏRBAYCAN", "KARANTIN AZERBAIJAN" } },
             { "solo", new[] { "TƏK OYNA", "PLAY SOLO" } },
-            { "create", new[] { "OTAQ YARAT", "CREATE ROOM" } },
+            { "create", new[] { "İNTERNET OTAĞI", "INTERNET ROOM" } },
             { "join", new[] { "OTAĞA QOŞUL", "JOIN ROOM" } },
             { "code_hint", new[] { "Otaq kodu", "Room code" } },
             { "online_soon", new[] { "Onlayn rejim tezliklə", "Online mode coming soon" } },

@@ -298,6 +298,8 @@ namespace BakuQuarantine.EditorGame
             router.Push(BakuQuarantine.Networking.LobbyUI.Online); Shot("m04_online");
             router.ResetTo(BakuQuarantine.Networking.LobbyUI.Main);
             router.Push(BakuQuarantine.Networking.LobbyUI.Controls); Shot("m05_controls");
+            router.ResetTo(BakuQuarantine.Networking.LobbyUI.Main);
+            router.Push(BakuQuarantine.Networking.LobbyUI.Record); Shot("m08_record");
             Object.DestroyImmediate(router.gameObject);
 
             var load = BakuQuarantine.UI.LoadingScreen.BuildPreview(cam, Maps.Get(0), 0.62f);

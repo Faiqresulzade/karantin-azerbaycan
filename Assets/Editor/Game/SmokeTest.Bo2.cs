@@ -399,8 +399,13 @@ namespace BakuQuarantine.EditorGame
                     if (_sub == 0)
                     {
                         Check(PlacedGadget.NearOwn(ph.OwnerClientId, ph.transform.position) == _pad, "Öz avadanlığı yaxında tanınır");
+                        gs.Spawner.StartRound(gs.Round.Value, 12, false);              // platforma və turel üçün təzə zombilər (bir dəfə)
+                        _sub = 2; _mark = T; break;
+                    }
+                    if (_sub == 2)
+                    {
                         _guest = AnyZombie();
-                        if (_guest == null) { gs.Spawner.StartRound(gs.Round.Value, 8, false); _sub = 0; if (dt > 12) { Check(false, "Platforma üçün zombi doğulmadı"); Next(92); } break; }
+                        if (_guest == null) { if (dt > 25) { Check(false, "Platforma üçün zombi doğulmadı"); Next(92); } break; }
                         _guest.ServerRelocate(_pad.transform.position, null);
                         _sub = 1; _mark = T; break;
                     }
@@ -420,8 +425,13 @@ namespace BakuQuarantine.EditorGame
                         Check(tb != null && WorldState.TurbineNear(ph.transform.position), "Turbin cərəyan verir");
                         gad.ServerGive(Gadget.Turret); _pad = gad.ServerPlace();
                         Check(_pad != null && ws.PowerAt(_pad.transform.position), "Turel qoyuldu və cərəyanı var");
+                        _sub = 2; _mark = T; break;
+                    }
+                    if (_sub == 2)
+                    {
                         _guest = AnyZombie(); _hpWas = _guest != null ? _guest.Health : 0f;
-                        if (_guest == null || _pad == null) { Next(93); break; }
+                        if (_pad == null) { Next(93); break; }
+                        if (_guest == null) { if (dt > 25) { Check(false, "Turel üçün zombi doğulmadı"); Next(93); } break; }
                         _guest.ServerRelocate(_pad.transform.position + _pad.transform.forward * 4f, null);
                         _sub = 1; _mark = T; break;
                     }
@@ -471,6 +481,7 @@ namespace BakuQuarantine.EditorGame
                 {
                     var sp = MapMarkers.First("PlayerSpawn_1").position;
                     var bad = Interactable.All.Where(i => !(i is DoorBuy) && !(i is BarricadeWindow) && i.isActiveAndEnabled && !Reach(sp, i.transform.position + i.transform.forward * 0.9f)).Select(i => i.name).ToArray();
+                    foreach (var i in Interactable.All.Where(i => bad.Contains(i.name))) Debug.Log($"[BQ-TEST] {i.name}: {i.transform.position}, ön {i.transform.forward}, yaxın: " + string.Join(", ", Interactable.All.Where(o => o != i).OrderBy(o => (o.transform.position - i.transform.position).sqrMagnitude).Take(3).Select(o => $"{o.name} {Vector3.Distance(o.transform.position, i.transform.position):0.0} m")));
                     Check(bad.Length == 0, "Qapılar açıq: bütün obyektlərə çatmaq olur" + (bad.Length > 0 ? " - çatılmır: " + string.Join(", ", bad) : ""));
                     for (int k = 0; k < MapMarkers.Loops.Count; k++)
                     {

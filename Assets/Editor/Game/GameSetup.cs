@@ -503,6 +503,8 @@ namespace BakuQuarantine.EditorGame
 
         static bool FreeSpot(float f, float minDist, out Vector3 pos, out Quaternion rot)
         {
+            // 1-ci keçid: önü boş və marşrutdan yeriməklə çatılan yer; tapılmasa 2-ci keçid yalnız məsafəyə baxır
+            for (int pass = 0; pass < 2; pass++)
             for (int k = 0; k < 24; k++)
             {
                 float bas = Mathf.Floor(f / 10f) * 10f;                    // 10+: dairəvi yol (MapMarkers.PathPoint)
@@ -512,6 +514,8 @@ namespace BakuQuarantine.EditorGame
                     var (p, r, ok) = WallSpot(ff, _envMask, side);
                     if (!ok) continue;
                     if (Placed.Any(q => Vector3.Distance(q, p) < minDist)) continue;
+                    if (pass == 0 && !Usable(p, r, ff)) continue;
+                    if (pass == 1) Log($"QEYD: marşrut {ff:0.000} - önü tam açıq yer tapılmadı");
                     pos = p; rot = r; Placed.Add(p);
                     return true;
                 }
@@ -520,6 +524,21 @@ namespace BakuQuarantine.EditorGame
             var (p2, r2, _) = WallSpot(f, _envMask, 0);
             pos = p2; rot = r2; Placed.Add(p2);
             return false;
+        }
+
+        /// <summary>Obyektin önündə oyunçu dura bilir (heç nə ilə toqquşmur) və oraya yoldan NavMesh ilə qısa, tam yol var.</summary>
+        static bool Usable(Vector3 p, Quaternion r, float f)
+        {
+            var road = MapMarkers.PathPoint(f);
+            if (!NavMesh.SamplePosition(road, out var from, 3f, NavMesh.AllAreas)) return true;        // NavMesh yoxdur - yoxlamaq mümkün deyil
+            var front = p + r * new Vector3(0, 0, 0.95f);
+            if (!NavMesh.SamplePosition(front, out var to, 0.5f, NavMesh.AllAreas)) return false;
+            var path = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) return false;
+            float len = 0f; for (int i = 1; i < path.corners.Length; i++) len += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+            if (len > 25f) return false;
+            Physics.SyncTransforms();                                                                  // əvvəl qoyulan obyektlərin kolliziyası
+            return !Physics.CheckCapsule(front + Vector3.up * 0.55f, front + Vector3.up * 1.4f, 0.36f, ~0, QueryTriggerInteraction.Ignore);
         }
 
         static Transform Spot(Transform parent, string name, float f, float minDist = 3f)
