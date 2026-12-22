@@ -1161,13 +1161,13 @@ namespace BakuQuarantine.EditorTools
             var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES);
             var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(1.25f); bl.scatter.Override(0.72f);
             var ca = prof.Add<ColorAdjustments>(true);
-            ca.postExposure.Override(1.0f); ca.contrast.Override(8f); ca.saturation.Override(-10f);
+            ca.postExposure.Override(1.0f); ca.contrast.Override(5f); ca.saturation.Override(-10f);
             ca.colorFilter.Override(new Color(0.93f, 0.97f, 1f));
             var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.3f); vg.smoothness.Override(0.45f);
             var fg = prof.Add<FilmGrain>(true); fg.type.Override(FilmGrainLookup.Thin1); fg.intensity.Override(0.15f);
             // kino rəng tonlaması: soyuq (ay) kölgələr, isti (natrium lampa) parlaq yerlər
             var smh = prof.Add<ShadowsMidtonesHighlights>(true);
-            smh.shadows.Override(new Vector4(0.92f, 0.97f, 1.08f, -0.02f));
+            smh.shadows.Override(new Vector4(0.94f, 0.98f, 1.06f, 0f));
             smh.midtones.Override(new Vector4(1f, 0.99f, 0.97f, 0f));
             smh.highlights.Override(new Vector4(1.08f, 1.0f, 0.9f, 0.03f));
             var chr = prof.Add<ChromaticAberration>(true); chr.intensity.Override(0.06f);
@@ -1183,8 +1183,11 @@ namespace BakuQuarantine.EditorTools
             // light probe-lar: marşrut boyu dəhlizdə şəbəkə (yanlara ±5/±10 m), 1 və 3.5 m hündürlükdə; binaların içinə düşənlər atılır.
             // Xarici yüksək poliqonlu modellər (maşın, ağac) və zombilər bu probe-larla işıqlanır.
             var pts = new List<Vector3>();
+            // lampanın öz başına düşən nöqtə olmasın: baked lampa 0.3 m-dən zondu partladır, yaxındakı ağac və maşın ağarırdı
+            var heads = all.Where(g => g.name.StartsWith("LampLight_") || g.name.StartsWith("LampFlicker_")).Select(g => g.transform.position).ToList();
             void AddPt(Vector3 p)
             {
+                if (heads.Any(h => (h - p).sqrMagnitude < 4f)) return;
                 if (Physics.CheckSphere(p, 0.35f, ~0, QueryTriggerInteraction.Ignore)) return;
                 if (pts.Any(q => (q - p).sqrMagnitude < 9f)) return;
                 pts.Add(p);
@@ -1493,8 +1496,11 @@ namespace BakuQuarantine.EditorTools
                     // dar küçədə divarlar göyün az hissəsini görür - bake vaxtı ambient artırılır ki, kölgədəki divar da oxunsun
                     Color a0 = RenderSettings.ambientSkyColor, a1 = RenderSettings.ambientEquatorColor, a2 = RenderSettings.ambientGroundColor;
                     RenderSettings.ambientSkyColor = Boost(a0); RenderSettings.ambientEquatorColor = Boost(a1); RenderSettings.ambientGroundColor = Boost(a2);
+                    var fills = BakeFills();
                     var t0 = DateTime.Now;
                     bool ok = Lightmapping.Bake();
+                    foreach (var f in fills) UnityEngine.Object.DestroyImmediate(f);
+                    ClampProbes();
                     RenderSettings.ambientSkyColor = a0; RenderSettings.ambientEquatorColor = a1; RenderSettings.ambientGroundColor = a2;
                     EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
                     EditorSceneManager.SaveOpenScenes();
@@ -1505,6 +1511,43 @@ namespace BakuQuarantine.EditorTools
                 EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
+        /// <summary>Dolğu işıqları: kölgəsiz, yalnız bake vaxtı (oyunda yükü yoxdur). Ay düşməyən divar, taxtalı pəncərə və talvarın altı da
+        /// telefonda oxunsun - ACES tünd hissəni sıxdığı üçün belə yerlər tam qara görünürdü. Aya əks tərəf bir az güclüdür.</summary>
+        static List<GameObject> BakeFills()
+        {
+            var list = new List<GameObject>();
+            var moon = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
+            var m = moon ? moon.transform.forward : Vector3.forward; m.y = 0f; m = m.sqrMagnitude < 1e-3f ? Vector3.forward : m.normalized;
+            var side = new Vector3(m.z, 0f, -m.x);
+            void Fill(Vector3 dir, Color c, float k)
+            {
+                var l = new GameObject("BakeFill").AddComponent<Light>();
+                l.type = LightType.Directional; l.transform.rotation = Quaternion.LookRotation(dir.normalized);
+                l.color = c; l.intensity = k; l.bounceIntensity = 0f; l.shadows = LightShadows.None; l.lightmapBakeType = LightmapBakeType.Baked;
+                list.Add(l.gameObject);
+            }
+            var cool = new Color(0.74f, 0.83f, 1f); var pale = new Color(0.88f, 0.9f, 1f);
+            Fill(-m + Vector3.down * 0.25f, cool, 0.085f);
+            Fill(side + Vector3.down * 0.25f, pale, 0.06f); Fill(-side + Vector3.down * 0.25f, pale, 0.06f);
+            Fill(m + Vector3.down * 0.25f, cool, 0.03f);
+            Fill(Vector3.up, pale, 0.035f);                                       // talvar və tavanın altı
+            return list;
+        }
+
+        /// <summary>Lampaya çox yaxın zondların parlaqlığını kəsir (personaj və ağac ağarmasın) və paylanmanı loga yazır.</summary>
+        static void ClampProbes()
+        {
+            var lp = LightmapSettings.lightProbes;
+            if (lp == null || lp.count == 0) return;
+            var sh = lp.bakedProbes;
+            float Lum(int i) => sh[i][0, 0] * 0.2126f + sh[i][1, 0] * 0.7152f + sh[i][2, 0] * 0.0722f;
+            var all = Enumerable.Range(0, sh.Length).Select(Lum).OrderBy(x => x).ToArray();
+            float mid = all[all.Length / 2], max = Mathf.Max(0.5f, mid * 4f); int cut = 0;
+            for (int i = 0; i < sh.Length; i++) { float y = Lum(i); if (y > max) { sh[i] *= max / y; cut++; } }
+            if (cut > 0) { lp.bakedProbes = sh; EditorUtility.SetDirty(lp); }
+            Debug.Log($"[BQ] Zond parlaqlığı: ən az {all[0]:0.000}, orta {mid:0.000}, 90% {all[all.Length * 9 / 10]:0.000}, ən çox {all[all.Length - 1]:0.000}; hədd {max:0.00}, kəsilən {cut}");
         }
 
         /// <summary>Bake ambienti: xətti işıqda 1.6 dəfə (rəng gamma fəzasındadır).</summary>

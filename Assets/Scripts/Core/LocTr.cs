@@ -302,6 +302,7 @@ namespace BakuQuarantine.Core
             { "m_new_game", "YENİ OYUN" },
             { "m_new_game_q", "Kayıtlı oyun (raunt {0}) silinecek. Yeni oyun başlasın mı?" },
             { "m_vibration", "Titreşim" },
+            { "m_bright", "Parlaklık" },
             { "m_hints", "Oyun içi ipuçları" },
             { "coach_move", "Soldaki çubukla hareket et; sonuna kadar itersen koşarsın" },
             { "coach_move_pc", "<b>W A S D</b> — hareket, <b>Shift</b> — koş" },

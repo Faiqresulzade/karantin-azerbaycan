@@ -13,7 +13,7 @@ namespace BakuQuarantine.World
     {
         GameObject _cones, _mist;
         readonly List<Renderer> _propProxies = new List<Renderer>(), _foliageProxies = new List<Renderer>();
-        Bloom _bloom; FilmGrain _grain; ChromaticAberration _chroma;
+        Bloom _bloom; FilmGrain _grain; ChromaticAberration _chroma; LiftGammaGain _gamma;
 
         void Start()
         {
@@ -32,12 +32,23 @@ namespace BakuQuarantine.World
                 if (p.TryGet(out Bloom b)) _bloom = b;
                 if (p.TryGet(out FilmGrain g)) _grain = g;
                 if (p.TryGet(out ChromaticAberration c)) _chroma = c;
+                if (_gamma == null) _gamma = p.TryGet(out LiftGammaGain lg) ? lg : p.Add<LiftGammaGain>(true);
             }
-            Apply();
+            Apply(); Brightness();
             QualityAutoSelector.OnTierChanged += Apply;
+            GameSettings.OnChanged += Brightness;
         }
 
-        void OnDestroy() => QualityAutoSelector.OnTierChanged -= Apply;
+        void OnDestroy() { QualityAutoSelector.OnTierChanged -= Apply; GameSettings.OnChanged -= Brightness; }
+
+        /// <summary>Ayarlardakı parlaqlıq: qamma (tünd yerlər açılır, parlaq yerlər ağarmır).</summary>
+        void Brightness()
+        {
+            if (_gamma == null) return;
+            float k = (GameSettings.Brightness - 0.5f) * 2f;                       // -1..1
+            _gamma.active = Mathf.Abs(k) > 0.01f;
+            _gamma.gamma.Override(new Vector4(1f, 1f, 1f, k > 0f ? k * 0.45f : k * 0.3f));
+        }
 
         void Apply()
         {

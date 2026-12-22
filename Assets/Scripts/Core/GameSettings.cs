@@ -12,7 +12,7 @@ namespace BakuQuarantine.Core
         public static event Action OnChanged;
 
         static bool _loaded;
-        static float _sens, _adsSens, _gyroSens, _music, _sfx, _voice;
+        static float _sens, _adsSens, _gyroSens, _music, _sfx, _voice, _bright;
         static GyroMode _gyro;
         static GoreLevel _gore;
         static bool _autoFire, _invertY, _showFps, _adsToggle, _crouchToggle, _specialEnemies, _aimAssist, _lookAccel;
@@ -46,6 +46,7 @@ namespace BakuQuarantine.Core
             _easy = PlayerPrefs.GetInt("bq_rule_easy", 0) == 1;
             _vibration = PlayerPrefs.GetInt("bq_vibration", 1) == 1;
             _hints = PlayerPrefs.GetInt("bq_hints", 1) == 1;
+            _bright = PlayerPrefs.GetFloat("bq_bright", 0.5f);
         }
 
         static void Changed() { PlayerPrefs.Save(); OnChanged?.Invoke(); }
@@ -71,6 +72,8 @@ namespace BakuQuarantine.Core
         public static bool Vibration { get { Ensure(); return _vibration; } set { Ensure(); _vibration = value; PlayerPrefs.SetInt("bq_vibration", value ? 1 : 0); Changed(); } }
         /// <summary>Oyun içi məsləhətlər (Coach).</summary>
         public static bool Hints { get { Ensure(); return _hints; } set { Ensure(); _hints = value; PlayerPrefs.SetInt("bq_hints", value ? 1 : 0); Changed(); } }
+        /// <summary>Ekranın parlaqlığı 0..1 (0.5 = oyunun öz görünüşü) - TierVisuals tətbiq edir.</summary>
+        public static float Brightness { get { Ensure(); return _bright; } set { Ensure(); _bright = Mathf.Clamp01(value); PlayerPrefs.SetFloat("bq_bright", _bright); Changed(); } }
         public static bool ShowFps { get { Ensure(); return _showFps; } set { Ensure(); _showFps = value; PlayerPrefs.SetInt("bq_fps", value ? 1 : 0); Changed(); } }
         public static bool AdsToggle { get { Ensure(); return _adsToggle; } set { Ensure(); _adsToggle = value; PlayerPrefs.SetInt("bq_ads_toggle", value ? 1 : 0); Changed(); } }
         public static bool CrouchToggle { get { Ensure(); return _crouchToggle; } set { Ensure(); _crouchToggle = value; PlayerPrefs.SetInt("bq_crouch_toggle", value ? 1 : 0); Changed(); } }

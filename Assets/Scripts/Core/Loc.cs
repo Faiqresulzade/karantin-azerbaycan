@@ -315,6 +315,7 @@ namespace BakuQuarantine.Core
             { "m_new_game", new[] { "YENİ OYUN", "NEW GAME" } },
             { "m_new_game_q", new[] { "Saxlanmış oyun (raund {0}) silinəcək. Yeni oyun başlasın?", "The saved game (round {0}) will be deleted. Start a new one?" } },
             { "m_vibration", new[] { "Titrəmə", "Vibration" } },
+            { "m_bright", new[] { "Parlaqlıq", "Brightness" } },
             { "m_hints", new[] { "Oyun içi məsləhətlər", "In-game hints" } },
             { "coach_move", new[] { "Soldakı çubuqla hərəkət et; sona qədər itələsən, qaçırsan", "Move with the left stick; push it all the way to sprint" } },
             { "coach_move_pc", new[] { "<b>W A S D</b> — hərəkət, <b>Shift</b> — qaç", "<b>W A S D</b> to move, <b>Shift</b> to sprint" } },

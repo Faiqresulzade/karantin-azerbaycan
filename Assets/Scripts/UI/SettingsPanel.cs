@@ -57,6 +57,7 @@ namespace BakuQuarantine.UI
                 if (nxt < -1) nxt = max;
                 QualityAutoSelector.Set(nxt);
             });
+            g.Slider(Loc.Get("m_bright"), 0f, 1f, () => GameSettings.Brightness, v => GameSettings.Brightness = v, Pct);
             g.Toggle(Loc.Get("fps"), () => GameSettings.ShowFps, v => GameSettings.ShowFps = v);
             g.Note(Loc.Get("m_quality_note"));
 
