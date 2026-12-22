@@ -89,6 +89,7 @@ if ! alive; then echo "::error::oyun açılışda dayandı"; else
     [ $((i % 3)) = 0 ] && adb shell input swipe $((W * 60 / 100)) $((H * 45 / 100)) $((W * 72 / 100)) $((H * 45 / 100)) 400
   done
   alive && mem oyun
+  [ "$(get memsample)" = "1" ] && alive && python3 tools/ci/memsample.py /tmp/smaps.txt "$(adb shell pidof $PKG | tr -d '\r')" "$OUT" | tee -a "$OUT/mem.txt"
   echo "== arxa fon və qayıdış"; adb shell input keyevent HOME; sleep 6; shot d_home
   adb shell am start -W -n "$ACT" | grep -E "Status|LaunchState" ; sleep 15; shot e_back
   echo "== Geri düyməsi"; adb shell input keyevent BACK; sleep 10; shot f_pause
