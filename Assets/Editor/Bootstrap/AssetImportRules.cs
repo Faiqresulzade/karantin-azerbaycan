@@ -45,6 +45,14 @@ namespace BakuQuarantine.EditorTools
                 ui.maxTextureSize = 512;
                 return;
             }
+            if (assetPath.StartsWith("Assets/Art/Icon/"))
+            {
+                // tətbiqin ikonu (tools/store/icon.py): sıxılmır, kiçildilmiş nüsxələri build vaxtı Unity özü çıxarır
+                var ic = (TextureImporter)assetImporter;
+                ic.mipmapEnabled = false; ic.alphaIsTransparency = true; ic.wrapMode = TextureWrapMode.Clamp; ic.npotScale = TextureImporterNPOTScale.None;
+                ic.textureCompression = TextureImporterCompression.Uncompressed; ic.maxTextureSize = 1024;
+                return;
+            }
             if (!assetPath.StartsWith("Assets/Art/Textures/"))
                 return;
             var ti = (TextureImporter)assetImporter;
