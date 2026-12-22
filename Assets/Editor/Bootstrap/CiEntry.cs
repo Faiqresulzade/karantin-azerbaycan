@@ -62,6 +62,11 @@ namespace BakuQuarantine.EditorTools
             bool aab = Environment.GetEnvironmentVariable("BQ_AAB") == "1";
             EditorUserBuildSettings.buildAppBundle = aab;
             PlayerSettings.Android.splitApplicationBinary = aab;
+            // hər yığımın öz nömrəsi: Play Console eyni versionCode-u ikinci dəfə qəbul etmir, telefonda isə yeni APK köhnənin üstünə qurulur
+            int.TryParse(Environment.GetEnvironmentVariable("BQ_RUN"), out int run);
+            int code0 = PlayerSettings.Android.bundleVersionCode; string ver0 = PlayerSettings.bundleVersion;
+            PlayerSettings.Android.bundleVersionCode = Mathf.Max(1, run); PlayerSettings.bundleVersion = "1.0." + Mathf.Max(1, run);
+            Debug.Log($"[BQ-CI] Versiya {PlayerSettings.bundleVersion} ({PlayerSettings.Android.bundleVersionCode})");
             string ks = Environment.GetEnvironmentVariable("BQ_KEYSTORE");
             if (aab && !string.IsNullOrEmpty(ks) && File.Exists(ks))
             {
@@ -96,6 +101,7 @@ namespace BakuQuarantine.EditorTools
             Debug.Log($"[BQ-CI] Build: {s.result}, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}, xəta: {s.totalErrors}");
             PlayerSettings.SetScriptingBackend(nbt, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.bundleVersionCode = code0; PlayerSettings.bundleVersion = ver0;
             PlayerSettings.Android.useCustomKeystore = false;           // açar yolu/parol layihə faylına yazılmasın
             PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keystorePass = ""; PlayerSettings.Android.keyaliasPass = "";
             AssetDatabase.SaveAssets();

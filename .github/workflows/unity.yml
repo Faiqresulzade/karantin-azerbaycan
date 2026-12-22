@@ -289,6 +289,7 @@ jobs:
           fi
           if [ "$BQ_BUILD" = "1" ]; then
             # bake-dən sonra GI keşi diski doldururdu (89%) və build 2 saatdan çox ilişdi - keşi sil, build-ə 80 dəq limit
+            [ -f /project/.ci-debug.keystore ] && mkdir -p /root/.android && cp /project/.ci-debug.keystore /root/.android/debug.keystore && echo "sınaq açarı: sabit"
             rm -rf /root/.cache/unity3d/GiCache /root/.config/unity3d/GiCache /project/Library/il2cpp_cache 2>/dev/null; df -h / | tail -1
             TO=200m run 3_build  -executeMethod BakuQuarantine.EditorTools.CiEntry.BuildAndroid
             echo "===== Build ölçüsü (Unity Build Report)"
@@ -300,9 +301,12 @@ jobs:
           if [ "$BQ_AAB" = "1" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks
           fi
-          docker run --rm -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST \
+          # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
+          [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore
+          export BQ_RUN=${{ github.run_number }}
+          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
-          rm -f .ci-keystore.jks
+          rm -f .ci-keystore.jks .ci-debug.keystore
 
       # Unity logları public artifact əvəzinə private repo-nun "logs" budağına (asset yolları, cihaz məlumatı public olmasın)
       - name: Logları private "logs" budağına yaz
