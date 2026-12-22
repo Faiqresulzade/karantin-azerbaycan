@@ -27,6 +27,7 @@ namespace BakuQuarantine.Core
         public static event Action<string, ulong> OnVoiceLine;          // danışıq hadisəsi açarı, kim üçün
         public static event Action<MatchResult> OnMatchEnded;
         public static event Action<string, Color, string> OnSubtitle;       // danışan, rəng, mətn
+        public static event Action<string> OnNotice;                        // hazır mətn (qoşuldu/çıxdı və s.)
 
         public static void RoundStarted(int r) => OnRoundStarted?.Invoke(r);
         public static void RoundEnded(int r) => OnRoundEnded?.Invoke(r);
@@ -47,5 +48,6 @@ namespace BakuQuarantine.Core
         public static void VoiceLine(string key, ulong who) => OnVoiceLine?.Invoke(key, who);
         public static void MatchEnded(MatchResult r) => OnMatchEnded?.Invoke(r);
         public static void Subtitle(string who, Color c, string text) => OnSubtitle?.Invoke(who, c, text);
+        public static void Notice(string text) => OnNotice?.Invoke(text);
     }
 }

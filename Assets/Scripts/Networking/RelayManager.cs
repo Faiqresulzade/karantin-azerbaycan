@@ -4,7 +4,11 @@
 // Onlayn (Unity Relay, 6 simvollu kod): ci/online.id faylına Unity Cloud layihəsinin ID-si yazılanda CI özü açır (BQ_ONLINE).
 // Eyni Wi-Fi: internet və hesab lazım deyil - host-un lokal ünvanı qısa koda çevrilir (5 və ya 8 simvol).
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
+using BakuQuarantine.Core;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -22,6 +26,51 @@ namespace BakuQuarantine.Networking
         public const string MenuScene = "01_MainMenu";
         public const string MapScene = "02_Map_Icherisheher";
         public const int MaxPlayers = 4;
+        /// <summary>Şəbəkə dilinin versiyası: fərqli versiyalı oyunlar bir otağa düşməsin (RPC/dəyişən dəyişəndə artır).</summary>
+        public const int Protocol = 3;
+
+        // ============================================================ otaqdakı oyunçular (yalnız hostda)
+        public sealed class Peer { public ulong Client; public string Id = "", Name = ""; }
+        static readonly Dictionary<ulong, Peer> Peers = new Dictionary<ulong, Peer>();
+        public static Peer PeerOf(ulong id) => Peers.TryGetValue(id, out var p) ? p : null;
+
+        /// <summary>Oyunçunun ünvanı (host dəyişəndə qalanlar ona qoşulur); Relay-də boş.</summary>
+        public static string AddressOf(ulong id)
+        {
+            var t = NetworkManager.Singleton != null ? NetworkManager.Singleton.GetComponent<UnityTransport>() : null;
+            if (t == null || t.Protocol == UnityTransport.ProtocolType.RelayUnityTransport) return "";
+            string s = t.GetEndpoint(id).ToString();
+            int k = s.LastIndexOf(':');
+            return k > 0 ? s.Substring(0, k) : s;
+        }
+
+        /// <summary>Hər başlanğıcdan əvvəl: qoşulma yoxlaması və bu oyunçunun kimliyi.</summary>
+        void PrepareNet(bool host)
+        {
+            var nm = NetworkManager.Singleton;
+            _leaving = false;
+            if (host) Peers.Clear();
+            nm.NetworkConfig.ConnectionApproval = true;
+            nm.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes($"{Protocol}|{PlayerIdentity.Id}|{PlayerIdentity.Name}");
+            nm.ConnectionApprovalCallback = Approve;
+        }
+
+        static void Approve(NetworkManager.ConnectionApprovalRequest q, NetworkManager.ConnectionApprovalResponse r)
+        {
+            var nm = NetworkManager.Singleton;
+            r.CreatePlayerObject = false; r.Pending = false;
+            var p = q.Payload != null && q.Payload.Length > 0 && q.Payload.Length < 256 ? Encoding.UTF8.GetString(q.Payload).Split('|') : Array.Empty<string>();
+            if (q.ClientNetworkId != NetworkManager.ServerClientId)
+            {
+                foreach (var id in Peers.Keys.Where(k => k != NetworkManager.ServerClientId && !nm.ConnectedClientsIds.Contains(k)).ToList()) Peers.Remove(id);
+                if (p.Length < 3 || p[0] != Protocol.ToString()) { r.Approved = false; r.Reason = "net_version"; return; }
+                if (Peers.Count >= MaxPlayers) { r.Approved = false; r.Reason = "net_full"; return; }
+            }
+            string pid = p.Length > 1 && p[1].Length > 0 ? p[1] : "p" + q.ClientNetworkId;
+            while (Peers.Values.Any(x => x.Id == pid)) pid += "+";
+            Peers[q.ClientNetworkId] = new Peer { Client = q.ClientNetworkId, Id = pid, Name = p.Length > 2 ? PlayerIdentity.Clean(p[2]) : "" };
+            r.Approved = true;
+        }
 
         /// <summary>Menyuda seçilmiş xəritə (Maps.All indeksi).</summary>
         public static int SelectedMap { get; set; }
@@ -84,13 +133,59 @@ namespace BakuQuarantine.Networking
         {
             var nm = NetworkManager.Singleton;
             if (nm == null) return;
-            // Client tərəfi: hostla əlaqə kəsildi -> menyuya qayıt
-            if (!nm.IsServer && clientId == nm.LocalClientId && !_joining)
-            {
-                Status(Core.Loc.Get("net_lost"));
-                ReturnToMenu();
-            }
+            // Client tərəfi: hostla əlaqə kəsildi -> matç gedirdisə başqa telefonda davam, yoxsa menyu
+            if (nm.IsServer || clientId != nm.LocalClientId || _joining || _leaving || HostMigration.Running) return;
+            if (IsMapScene && HostMigration.TryStart()) return;
+            GiveUp();
         }
+
+        static bool IsMapScene => SceneManager.GetActiveScene().name != MenuScene;
+        bool _leaving;
+
+        /// <summary>Bağlantı bərpa olunmadı: menyuya qayıt.</summary>
+        public void GiveUp()
+        {
+            BakuQuarantine.UI.LoadingScreen.Hide();
+            Status(Core.Loc.Get("net_lost"));
+            ReturnToMenu();
+        }
+
+        // ============================================================ host dəyişməsi (HostMigration)
+        /// <summary>Köhnə bağlantını tam söndürür.</summary>
+        public async Task<bool> StopNet()
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm == null) return false;
+            if (nm.IsListening || nm.IsServer || nm.IsClient) nm.Shutdown();
+            float until = Time.realtimeSinceStartup + 6f;
+            await Task.Yield();
+            while (this != null && (nm.ShutdownInProgress || nm.IsListening) && Time.realtimeSinceStartup < until) await Task.Yield();
+            return this != null && !nm.IsListening;
+        }
+
+        /// <summary>Bu telefon yeni hostdur: xəritə onsuz da açıqdır, oyun obyekti surətdən yenidən yaranır.</summary>
+        public bool HostResumed(Core.MatchSnapshot snap, int expected)
+        {
+            if (!CreateLan()) return false;
+            GameStateManager.PendingResume = snap; GameStateManager.ExpectedPlayers = Mathf.Max(1, expected);
+            var boot = FindFirstObjectByType<MapBootstrap>();
+            if (boot != null && IsMapScene && Core.Maps.Current.Key == snap.Map) boot.SpawnState();
+            else LoadMap();
+            return true;
+        }
+
+        public Task<bool> JoinSeat(string address) => string.IsNullOrEmpty(address) ? Task.FromResult(false) : JoinLan(address, 5f, true);
+
+        /// <summary>Host: hamı ilə birlikdə otağa (menyuya) qayıt - bağlantı və kod qalır, xəritəni dəyişmək olar.</summary>
+        public void ReturnToRoom()
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsServer || IsSolo) return;
+            nm.SceneManager.LoadScene(MenuScene, LoadSceneMode.Single);
+        }
+
+        /// <summary>Otaq açıqdır (birlikdə oyun, matçdan sonra menyuya qayıdanda lobbi yenidən göstərilir).</summary>
+        public bool InRoom => !IsSolo && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && !_leaving;
 
         void Status(string s) { Debug.Log("[BQ-Net] " + s); OnStatus?.Invoke(s); }
 
@@ -101,6 +196,7 @@ namespace BakuQuarantine.Networking
             var nm = NetworkManager.Singleton;
             var t = nm.GetComponent<UnityTransport>();
             t.SetConnectionData("127.0.0.1", 7777, "127.0.0.1");
+            PrepareNet(true);
             bool ok = nm.StartHost();
             Status(ok ? "Solo host başladı" : "Solo host başlamadı");
             return ok;
@@ -178,6 +274,7 @@ namespace BakuQuarantine.Networking
             if (nm.IsListening) return false;
             IsSolo = false;
             nm.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", LanPort, "0.0.0.0");
+            PrepareNet(true);
             bool ok = nm.StartHost();
             JoinCode = ok ? LanCode(ip) : "";
             Status(ok ? Core.Loc.Get("lan_created") : Core.Loc.Get("lan_fail"));
@@ -185,19 +282,27 @@ namespace BakuQuarantine.Networking
         }
 
         /// <summary>Wi-Fi otağına qoşulur; 8 saniyəyə bağlanmasa false.</summary>
-        public async Task<bool> JoinLan(string address)
+        public async Task<bool> JoinLan(string address, float timeout = 8f, bool quiet = false)
         {
             var nm = NetworkManager.Singleton;
             if (nm == null || nm.IsListening) return false;
             IsSolo = false; _joining = true;
             nm.GetComponent<UnityTransport>().SetConnectionData(address, LanPort);
+            PrepareNet(false);
             bool ok = nm.StartClient();
-            float until = Time.realtimeSinceStartup + 8f;
-            while (ok && this != null && !nm.IsConnectedClient && nm.IsListening && Time.realtimeSinceStartup < until) await Task.Yield();
-            ok = ok && this != null && nm.IsConnectedClient;
-            _joining = false;
+            float until = Time.realtimeSinceStartup + timeout;
+            // oyun gedən otağa qoşulanda IsConnectedClient yalnız xəritə yüklənəndən sonra doğru olur - host qəbul edib nömrə veribsə kifayətdir
+            bool In() => nm.IsConnectedClient || (nm.IsListening && nm.LocalClientId != NetworkManager.ServerClientId);
+            while (ok && this != null && !In() && nm.IsListening && Time.realtimeSinceStartup < until) await Task.Yield();
+            ok = ok && this != null && In();
             if (ok) JoinCode = LanCode(address);
-            else { if (nm != null && nm.IsListening) nm.Shutdown(); Status(Core.Loc.Get("lan_not_found")); }
+            else
+            {
+                string why = nm != null ? nm.DisconnectReason : "";
+                await StopNet();
+                if (!quiet) Status(Core.Loc.Get(why == "net_full" || why == "net_version" ? why : "lan_not_found"));
+            }
+            _joining = false;
             return ok;
         }
         bool _joining;
@@ -210,6 +315,7 @@ namespace BakuQuarantine.Networking
             {
                 IsSolo = false;
                 await SignIn();
+                PrepareNet(true);
                 var opt = new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = true }.WithRelayNetwork();
                 _session = await MultiplayerService.Instance.CreateSessionAsync(opt);
                 JoinCode = _session.Code;
@@ -231,6 +337,7 @@ namespace BakuQuarantine.Networking
             {
                 IsSolo = false;
                 await SignIn();
+                PrepareNet(false);
                 _session = await MultiplayerService.Instance.JoinSessionByCodeAsync(code.Trim().ToUpperInvariant());
                 JoinCode = _session.Code;
                 Status(Core.Loc.Get("net_joined"));
@@ -266,6 +373,7 @@ namespace BakuQuarantine.Networking
 
         public async void ReturnToMenu()
         {
+            _leaving = true; HostMigration.Forget();
 #if BQ_ONLINE
             try { if (_session != null) await _session.LeaveAsync(); } catch { }
             _session = null;

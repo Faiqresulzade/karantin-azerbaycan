@@ -315,6 +315,7 @@ namespace BakuQuarantine.Player
         void Update()
         {
             if (!IsSpawned || !IsOwner || _ctrl == null || _ctrl.Cam == null) return;
+            TickAmmoReport();
             var gs = GameStateManager.Instance;
             bool blocked = _health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded) || HandsBusy;
             EnsureViewmodel();

@@ -188,7 +188,8 @@ namespace BakuQuarantine.UI
         }
 
         // ================================================================== mətn sahəsi (otaq kodu)
-        public static InputField Input(Transform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, string placeholder, int limit)
+        /// <param name="code">otaq kodu: yalnız hərf-rəqəm, böyük hərflə; əks halda sərbəst mətn (ləqəb)</param>
+        public static InputField Input(Transform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, string placeholder, int limit, bool code = true)
         {
             var rt = UiKit.At(parent, name, anchor, pos, size);
             UiKit.Image(rt, PanelBg, null, true);
@@ -200,6 +201,7 @@ namespace BakuQuarantine.UI
             var pr = UiKit.Stretch(rt, "Placeholder"); pr.offsetMin = new Vector2(24, 0); pr.offsetMax = new Vector2(-24, 0);
             var ph = UiKit.Text(pr, placeholder, 30, new Color(1, 1, 1, 0.35f), TextAnchor.MiddleLeft);
             f.textComponent = txt; f.placeholder = ph; f.characterLimit = limit;
+            if (!code) return f;
             f.contentType = InputField.ContentType.Alphanumeric;
             f.characterValidation = InputField.CharacterValidation.Alphanumeric;
             f.onValueChanged.AddListener(v => { var up = v.ToUpperInvariant(); if (up != v) f.SetTextWithoutNotify(up); });

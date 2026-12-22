@@ -38,9 +38,11 @@ namespace BakuQuarantine.Core
         /// <summary>Ardıcıl neçə gün oynanıb (rütbənin yanındakı cızıqlar, ən çox 5).</summary>
         public static int DayStreak => Mathf.Clamp(Get("streak"), 0, 5);
 
-        public static void SubmitMatch(int round, int kills, int headshots, int downs, int revives, int today)
+        /// <summary>Cari matçın növbəti hissəsi (MatchJournal): newMatch - matçın ilk yazısı, round - çatılan raund, qalanı fərqlər.</summary>
+        public static void AddProgress(bool newMatch, int round, int rounds, int kills, int headshots, int downs, int revives, int today)
         {
-            Set("matches", Matches + 1); Set("rounds", Rounds + Mathf.Max(0, round));
+            if (newMatch) Set("matches", Matches + 1);
+            Set("rounds", Rounds + rounds);
             Set("kills", Kills + kills); Set("heads", Headshots + headshots); Set("downs", Downs + downs); Set("revives", Revives + revives);
             if (round > BestRound) Set("best", round);
             int last = Get("day");

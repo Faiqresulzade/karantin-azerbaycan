@@ -32,7 +32,7 @@ namespace BakuQuarantine.Core
             _lookAccel = PlayerPrefs.GetInt("bq_look_accel", 1) == 1;
             _gore = (GoreLevel)PlayerPrefs.GetInt("bq_gore", (int)GoreLevel.Full);
             _invertY = PlayerPrefs.GetInt("bq_invert_y", 0) == 1;
-            _showFps = PlayerPrefs.GetInt("bq_fps", 1) == 1;
+            _showFps = PlayerPrefs.GetInt("bq_fps", 0) == 1;
             _specialEnemies = PlayerPrefs.GetInt("bq_special_enemies", 1) == 1;
             _adsToggle = PlayerPrefs.GetInt("bq_ads_toggle", 1) == 1;
             _crouchToggle = PlayerPrefs.GetInt("bq_crouch_toggle", 1) == 1;

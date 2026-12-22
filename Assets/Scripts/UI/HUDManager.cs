@@ -50,6 +50,8 @@ namespace BakuQuarantine.UI
             GameEvents.OnLocalPoints += OnPoints;
             GameEvents.OnRoundStarted += OnRound;
             GameEvents.OnSubtitle += OnSubtitle;
+            GameEvents.OnNotice += OnNotice;
+            if (GetComponent<TeamOverlay>() == null) gameObject.AddComponent<TeamOverlay>();
             if (GetComponent<BakuQuarantine.Audio.AudioDirector>() == null) gameObject.AddComponent<BakuQuarantine.Audio.AudioDirector>();
         }
 
@@ -60,6 +62,13 @@ namespace BakuQuarantine.UI
             GameEvents.OnLocalPoints -= OnPoints;
             GameEvents.OnRoundStarted -= OnRound;
             GameEvents.OnSubtitle -= OnSubtitle;
+            GameEvents.OnNotice -= OnNotice;
+        }
+
+        void OnNotice(string text)
+        {
+            if (_announce == null) return;
+            _announce.text = text; _announce.color = UiKit.Brass; _announceUntil = Time.time + 3f;
         }
 
         void OnSubtitle(string who, Color c, string text)
@@ -482,7 +491,7 @@ namespace BakuQuarantine.UI
                 var ch = ph != null ? ph.Character : null;
                 string col = ch != null ? ColorUtility.ToHtmlStringRGB(ch.Color) : "FFFFFF";
                 string state = ph != null && ph.IsDowned ? " ✚" : ph != null && ph.IsDead ? " ✖" : "";
-                _sb.Append("<color=#").Append(col).Append('>').Append(ch != null ? ch.Name : "P" + (s.OwnerClientId + 1)).Append("</color>  ")
+                _sb.Append("<color=#").Append(col).Append('>').Append(s.DisplayName).Append("</color>  ")
                    .Append(s.Points.Value).Append(state).Append('\n');
             }
             string t = _sb.ToString();

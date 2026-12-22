@@ -25,6 +25,22 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<int> Spent = new NetworkVariable<int>(0);
         public readonly NetworkVariable<int> GenMask = new NetworkVariable<int>(0);
         public readonly NetworkVariable<byte> Claimed = new NetworkVariable<byte>(0);
+        /// <summary>Oyunçunun ləqəbi (boş ola bilər - onda personajın adı göstərilir).</summary>
+        public readonly NetworkVariable<Unity.Collections.FixedString32Bytes> Nick = new NetworkVariable<Unity.Collections.FixedString32Bytes>("");
+        /// <summary>Server: oyunçunun gizli kodu (PlayerIdentity) - qayıdanda yerini tapmaq üçün.</summary>
+        public string Pid { get; set; } = "";
+        string _nick;
+        /// <summary>Ekranda görünən ad: ləqəb, yoxdursa personaj.</summary>
+        public string DisplayName
+        {
+            get
+            {
+                if (_nick == null) _nick = PlayerIdentity.Clean(Nick.Value.ToString());
+                if (_nick.Length > 0) return _nick;
+                var ph = GetComponent<PlayerHealth>();
+                return ph != null && ph.Character != null ? ph.Character.Name : "P" + (OwnerClientId + 1);
+            }
+        }
         /// <summary>Server: oyunçuya bildirilmiş tamamlanmış tapşırıqlar.</summary>
         public int NotifiedChallenges { get; set; }
 
@@ -37,6 +53,7 @@ namespace BakuQuarantine.Player
         public override void OnNetworkSpawn()
         {
             All.Add(this);
+            Nick.OnValueChanged += (o, n) => _nick = null;
             if (IsOwner)
             {
                 Local = this;
@@ -48,8 +65,12 @@ namespace BakuQuarantine.Player
         public override void OnNetworkDespawn()
         {
             All.Remove(this);
+            if (IsServer && !IsOwner) GameStateManager.Instance?.RememberLeaver(this);
+            if (IsOwner) { CommitJournal(); MatchJournal.Close(); }      // menyuya qayıtma və ya hostun itməsi
             if (Local == this) Local = null;
         }
+
+        void OnApplicationPause(bool paused) { if (paused && IsSpawned && IsOwner) CommitJournal(); }
 
         public static PlayerStats ForClient(ulong id) => All.FirstOrDefault(s => s.OwnerClientId == id);
         public static int TeamEarned => All.Sum(s => s.Earned.Value);

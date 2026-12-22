@@ -84,8 +84,8 @@ namespace BakuQuarantine.World
                     else
                     {
                         var att = Attachments.Pick(Weapons.Get(id), ws.AttachOf(id));
-                        if (att == Attachment.None) return false;           // möcüzə silah: başqa silahla gəlsin
-                        ws.FitAttachRpc(id, (byte)att);
+                        if (att != Attachment.None) ws.FitAttachRpc(id, (byte)att);
+                        else { ws.GrantWeaponRpc(id, true); st.AddPoints(1000, false); }     // güclü möcüzə silaha əlavə taxılmır: tam patron + 1000 xal
                     }
                     ph.VoiceRpc("pap");
                     break;

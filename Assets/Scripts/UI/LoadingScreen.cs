@@ -94,9 +94,13 @@ namespace BakuQuarantine.UI
         }
 
         // ================================================================ API
-        public static void Show(MapDef map)
+        public static void Show(MapDef map) => Show(map, null);
+
+        /// <param name="title">yükləmə əvəzinə başqa yazı (məs. host dəyişir)</param>
+        public static void Show(MapDef map, string title)
         {
             var l = Ensure();
+            l._eyebrow.text = MenuKit.Spaced(UiKit.Up(title ?? Loc.Get("loading")));
             l.Fill(map, Random.Range(0, 14));
             l._scene = map.Scene;
             l._visible = true; l._sceneLoaded = false; l._op = null;

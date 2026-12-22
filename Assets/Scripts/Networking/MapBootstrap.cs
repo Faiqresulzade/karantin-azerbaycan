@@ -18,11 +18,15 @@ namespace BakuQuarantine.Networking
             {
                 if (rm == null || !rm.StartSolo()) return;
             }
-            if (nm.IsServer && GameStateManager.Instance == null && GameStatePrefab != null)
-            {
-                var go = Instantiate(GameStatePrefab);
-                go.GetComponent<NetworkObject>().Spawn(true);
-            }
+            if (nm.IsServer) SpawnState();
+        }
+
+        /// <summary>Host: oyunun vəziyyət obyekti (oyunçuları o yaradır). Host dəyişəndə xəritə yenidən yüklənmədən çağırılır.</summary>
+        public void SpawnState()
+        {
+            if (GameStateManager.Instance != null || GameStatePrefab == null) return;
+            var go = Instantiate(GameStatePrefab);
+            go.GetComponent<NetworkObject>().Spawn(true);
         }
     }
 }

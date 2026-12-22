@@ -36,6 +36,9 @@ namespace BakuQuarantine.EditorGame
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             Application.runInBackground = true;
             Application.logMessageReceived += OnLog;
+            // iki proses eyni PlayerPrefs-i görür: kimlik ayrılır
+            PlayerIdentity.Override(_host ? "host0000000000000000000000000000" : "client00000000000000000000000000", _host ? "Faiq" : "Yoldaş");
+            _heard = ""; GameEvents.OnSubtitle += Hear; PlayerStats.OnPing += SeePing; _pings = 0;
             _t0 = EditorApplication.timeSinceStartup; _step = 0;
             EditorApplication.update += Tick;
             EditorApplication.isPlaying = true;
@@ -51,11 +54,23 @@ namespace BakuQuarantine.EditorGame
             Errors.Add($"[t={T:0}s, addım {_step}] {msg.Replace("\n", " ¦ ")} | {string.Join(" <- ", (stack ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(7))}");
         }
 
+        static string _heard = ""; static int _pings;
+        static void Hear(string who, Color c, string text) => _heard = who + ": " + text;
+        static void SeePing(PlayerStats by, PingKind k, Vector3 at) => _pings++;
+
+        /// <summary>Raundu bitir: qalan zombilər doğulmur, olanlar ölür.</summary>
+        static void ClearRound()
+        {
+            var sp = GameStateManager.Instance.Spawner;
+            foreach (var n in new[] { "ToSpawn", "<ToSpawn>k__BackingField", "_toSpawn" }) typeof(ZombieSpawner).GetField(n, Priv)?.SetValue(sp, 0);
+            Combat.ServerNuke();
+        }
+
         static void Check(bool ok, string what) { Debug.Log($"{Tag} {(ok ? "OK  " : "FAIL")} {what}"); if (!ok) Fails.Add(what); }
         static void Next(int s) { _step = s; _mark = T; _sub = 0; }
         static void Finish(string why)
         {
-            EditorApplication.update -= Tick; Application.logMessageReceived -= OnLog;
+            EditorApplication.update -= Tick; Application.logMessageReceived -= OnLog; GameEvents.OnSubtitle -= Hear; PlayerStats.OnPing -= SeePing;
             Debug.Log($"{Tag} Son: {why}. Uğursuz: {Fails.Count}, xəta/istisna: {Errors.Count}");
             foreach (var e in Errors.Distinct().Take(20)) Debug.Log($"{Tag} XƏTA {e}");
             EditorApplication.isPlaying = false;
@@ -66,7 +81,7 @@ namespace BakuQuarantine.EditorGame
         static void Tick()
         {
             if (!EditorApplication.isPlaying) { if (T > 60) Finish("Play rejimi dayandı"); return; }
-            if (T > 600) { Check(false, $"vaxt bitdi (addım {_step})"); Finish("vaxt"); return; }
+            if (T > 900) { Check(false, $"vaxt bitdi (addım {_step})"); Finish("vaxt"); return; }
             try { if (_host) HostTick(); else ClientTick(); }
             catch (Exception e) { Check(false, $"addım {_step}: {e.Message}"); Debug.LogException(e); Finish("istisna"); }
         }
@@ -105,6 +120,7 @@ namespace BakuQuarantine.EditorGame
                 case 2 when ls != null && ls.AllReady(): Check(true, "Hamı hazırdır"); LobbyUI.Instance.HostStart(); Next(3); break;
                 case 3 when gs != null && PlayerHealth.All.Count == 2 && gs.State.Value == GameState.RoundActive:
                     Check(me != null && cl != null, "İki oyunçu doğuldu");
+                    Check(cl.GetComponent<PlayerStats>().DisplayName == "Yoldaş" && me.GetComponent<PlayerStats>().DisplayName == "Faiq", $"Adlar: {me.GetComponent<PlayerStats>().DisplayName}, {cl.GetComponent<PlayerStats>().DisplayName}");
                     Check(me.CharacterId.Value != cl.CharacterId.Value, $"Fərqli personajlar ({me.CharacterId.Value}, {cl.CharacterId.Value})");
                     cl.GetComponent<PlayerStats>().Points.Value = 9000;
                     Next(4); break;
@@ -132,8 +148,25 @@ namespace BakuQuarantine.EditorGame
                 case 10 when PlayerHealth.All.Count == 1 && NetworkManager.Singleton.ConnectedClientsIds.Count == 1:
                     if (_sub == 0) { _sub = 1; _mark = T; break; }
                     if (dt < 4) break;
-                    Check(gs != null && gs.State.Value != GameState.MatchEnded, "Client çıxdı, host oynamağa davam edir"); Finish("tamam"); break;
+                    Check(gs != null && gs.State.Value != GameState.MatchEnded, "Client çıxdı, host oynamağa davam edir"); Next(11); break;
                 case 10 when dt > 60 && _sub == 0: Check(false, $"Client çıxmadı (oyunçu {PlayerHealth.All.Count})"); Finish("client çıxmadı"); break;
+                // client raundun ortasında qayıdır: növbəti raundu gözləyir, xalı və silahı yerindədir
+                case 11 when cl != null && cl.IsSpawned && _sub == 0:
+                    Check(cl.IsDead || gs.State.Value != GameState.RoundActive, $"Oyunun ortasında qoşulan növbəti raundu gözləyir ({cl.Life.Value}, {gs.State.Value})");
+                    Check(cl.GetComponent<PlayerStats>().DisplayName == "Yoldaş", "Qayıdan oyunçunun adı tanındı");
+                    _sub = 1; _mark = T; break;
+                case 11 when _sub == 0 && dt > 90: Check(false, "Client qayıtmadı"); Finish("client qayıtmadı"); break;
+                case 11 when _sub == 1 && dt > 5: ClearRound(); if (gs.State.Value == GameState.RoundBreak) { _sub = 2; _mark = T; } break;
+                case 11 when _sub == 1 && dt > 40: Check(false, "Raund bitmədi"); _sub = 2; _mark = T; break;
+                case 11 when _sub == 2 && cl != null && cl.IsAlive && gs.State.Value == GameState.RoundActive: Check(true, $"Client {gs.Round.Value}-ci raundda oyuna girdi"); Next(12); break;
+                case 11 when _sub == 2 && dt > 60: Check(false, "Client oyuna girmədi"); Next(12); break;
+                // client ifadə göndərir -> host çıxır, oyun client-də davam etməlidir
+                case 12 when _heard.StartsWith("Yoldaş") && dt > 2 && _sub == 0:
+                    Check(_pings > 0, $"Client-in işarəsi və ifadəsi gəldi ({_heard})");
+                    Check(gs.LastSnapshot != null && gs.LastSnapshot.Players.Count == 2, "Matç surəti hazırdır");
+                    Debug.Log($"{Tag} host çıxır: raund {gs.Round.Value}"); RelayManager.Instance.ReturnToMenu(); _sub = 1; _mark = T; break;
+                case 12 when _sub == 0 && dt > 90: Check(false, $"Client-in ifadəsi gəlmədi ({_heard})"); RelayManager.Instance.ReturnToMenu(); _sub = 1; _mark = T; break;
+                case 12 when _sub == 1 && dt > 5: Check(LobbyUI.Instance != null, "Host menyuya qayıtdı"); Finish("tamam"); break;
             }
         }
 
@@ -206,10 +239,35 @@ namespace BakuQuarantine.EditorGame
                 case 8 when _sub == 2 && ho != null && ho.IsAlive: Check(me.GetComponent<PlayerStats>().Revives.Value >= 0, "Host client-in ekranında dirildi"); Next(9); break;
                 case 8 when dt > 60: Check(false, $"Host dirilmədi (addım {_sub})"); Next(9); break;
                 case 9 when dt > 3: RelayManager.Instance.ReturnToMenu(); Next(10); break;
-                case 10 when dt > 5:
-                    Check(LobbyUI.Instance != null && !nm.IsListening, "Client menyuya qayıtdı"); Finish("tamam"); break;
+                case 10 when dt > 6:
+                    Check(LobbyUI.Instance != null && !nm.IsListening, "Client menyuya qayıtdı");
+                    _ = RelayManager.Ensure().JoinLan("127.0.0.1", 20f); Next(11); break;
+                // raundun ortasında yenidən qoşulma
+                case 11 when gs != null && me != null && me.IsSpawned && dt > 4:
+                    Check(me.IsDead || gs.State.Value != GameState.RoundActive, $"Qayıdanda növbəti raundu gözləyir ({me.Life.Value})");
+                    Check(me.GetComponent<PlayerStats>().Points.Value > GameConfig.StartPoints + 100, $"Xal bərpa olundu ({me.GetComponent<PlayerStats>().Points.Value})");
+                    Next(12); break;
+                case 11 when dt > 90: Check(false, "Oyunun ortasında qoşulmaq alınmadı"); Finish("qayıtmadı"); break;
+                case 12 when me != null && me.IsAlive && dt > 2: Check(me.GetComponent<WeaponSystem>().HasWeapon(Weapons.Qala14), "Silahı qayıtdı"); Next(13); break;
+                case 12 when dt > 120: Check(false, "Növbəti raundda dirilmədi"); Next(13); break;
+                case 13 when HostMigration.Ready && dt > 5:
+                    if (_sub == 0) { _sub = 1; _mark = T - 5; GameInput.PressPing(); break; }
+                    if (dt < 6.5) break;
+                    Check(true, "Matç surəti client-dədir");
+                    _pts = me.GetComponent<PlayerStats>().Points.Value; _round = gs.Round.Value; me.GetComponent<PlayerStats>().Say(0); Next(14); break;
+                case 13 when dt > 60: Check(false, "Matç surəti gəlmədi"); Finish("surət yoxdur"); break;
+                // host çıxdı: bu proses yeni host olur, matç eyni raunddan davam edir
+                case 14 when nm != null && nm.IsServer && gs != null && gs.IsSpawned && me != null && me.IsAlive && dt > 4:
+                    Check(gs.ResumedMatch.Value && gs.Round.Value >= _round - 1, $"Host çıxdı, oyun davam edir (raund {gs.Round.Value}, əvvəl {_round})");
+                    Check(Mathf.Abs(me.GetComponent<PlayerStats>().Points.Value - _pts) < 2500, $"Xal qaldı ({_pts} -> {me.GetComponent<PlayerStats>().Points.Value})");
+                    Next(15); break;
+                case 14 when dt > 60: Check(false, $"Host dəyişmədi (server {nm != null && nm.IsServer}, səhnə {UnityEngine.SceneManagement.SceneManager.GetActiveScene().name})"); Finish("davam yoxdur"); break;
+                case 15 when gs != null && gs.State.Value == GameState.RoundActive && ZombieAI.Active.Any(z => z != null && !z.IsDead):
+                    Check(me.GetComponent<WeaponSystem>().HasWeapon(Weapons.Qala14), "Yeni hostda silah yerindədir");
+                    Check(gs.Round.Value == _round, $"Raund eynidir ({gs.Round.Value})"); Finish("tamam"); break;
+                case 15 when dt > 60: Check(false, "Yeni hostda raund başlamadı"); Finish("raund yoxdur"); break;
             }
         }
-        static double _shot;
+        static double _shot; static int _round;
     }
 }

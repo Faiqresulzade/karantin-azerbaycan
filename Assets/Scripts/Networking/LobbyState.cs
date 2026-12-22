@@ -10,14 +10,16 @@ namespace BakuQuarantine.Networking
     {
         public ulong ClientId;
         public bool Ready;
+        public Unity.Collections.FixedString32Bytes Name;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
             s.SerializeValue(ref ClientId);
             s.SerializeValue(ref Ready);
+            s.SerializeValue(ref Name);
         }
 
-        public bool Equals(LobbyPlayer o) => ClientId == o.ClientId && Ready == o.Ready;
+        public bool Equals(LobbyPlayer o) => ClientId == o.ClientId && Ready == o.Ready && Name.Equals(o.Name);
     }
 
     public class LobbyState : NetworkBehaviour
@@ -61,7 +63,7 @@ namespace BakuQuarantine.Networking
         {
             for (int i = 0; i < Players.Count; i++) if (Players[i].ClientId == id) return;
             if (Players.Count >= RelayManager.MaxPlayers) { NetworkManager.DisconnectClient(id); return; }
-            Players.Add(new LobbyPlayer { ClientId = id, Ready = false });
+            Players.Add(new LobbyPlayer { ClientId = id, Ready = false, Name = RelayManager.PeerOf(id)?.Name ?? "" });
         }
 
         void OnDisconnected(ulong id)

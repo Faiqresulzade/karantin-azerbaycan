@@ -16,7 +16,8 @@ namespace BakuQuarantine.UI
         Canvas _c;
         CanvasGroup _cg;
         RectTransform _safe, _main, _settings, _controls;
-        Text _eyebrow;
+        Text _eyebrow, _code;
+        MenuEntry _room, _leave;
         bool _open;
         int _tw;
 
@@ -46,7 +47,9 @@ namespace BakuQuarantine.UI
             MenuKit.Primary(_main, "Resume", TL, new Vector2(110, -300), new Vector2(520, 100), Loc.Get("m_resume"), Close, 44);
             MenuKit.Item(_main, "Settings", TL, new Vector2(110, -432), size, Loc.Get("settings"), Loc.Get("m_settings_sub"), () => Show(_settings));
             MenuKit.Item(_main, "Controls", TL, new Vector2(110, -524), size, Loc.Get("m_controls"), Loc.Get("m_controls_sub"), () => Show(_controls));
-            MenuKit.Item(_main, "Leave", TL, new Vector2(110, -616), size, Loc.Get("m_to_menu"), null, AskLeave, 34);
+            _room = MenuKit.Item(_main, "Room", TL, new Vector2(110, -616), size, Loc.Get("m_to_room"), Loc.Get("m_to_room_sub"), AskRoom, 34);
+            _leave = MenuKit.Item(_main, "Leave", TL, new Vector2(110, -616), size, Loc.Get("m_to_menu"), null, AskLeave, 34);
+            _code = UiKit.Label(_main, "Code", TR, new Vector2(-90, -60), new Vector2(700, 60), "", 34, UiKit.Brass, TextAnchor.UpperRight, false, UiKit.Mono);
 
             // ---- ayarlar
             _settings = UiKit.Stretch(_safe, "Settings");
@@ -96,6 +99,12 @@ namespace BakuQuarantine.UI
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             var map = Maps.Current;
             _eyebrow.text = MenuKit.Spaced(UiKit.Up(map.Name + (gs != null && gs.Round.Value > 0 ? " · " + Loc.Get("round_lbl") + " " + gs.Round.Value : "")));
+            // birlikdə oyun: otaq kodu (dost oyun gedərkən də qoşula bilər), host hamını otağa qaytarıb xəritəni dəyişə bilər
+            var rm = RelayManager.Instance; var nm = Unity.Netcode.NetworkManager.Singleton;
+            bool coop = rm != null && !rm.IsSolo, host = coop && nm != null && nm.IsServer;
+            _code.text = coop && !string.IsNullOrEmpty(rm.JoinCode) ? Loc.Get("m_room_code") + "  " + rm.JoinCode : "";
+            _room.gameObject.SetActive(host);
+            ((RectTransform)_leave.transform).anchoredPosition = new Vector2(110, host ? -708 : -616);
             Show(_main);
             UiTween.Kill(_tw);
             _cg.alpha = 0f;
@@ -115,9 +124,31 @@ namespace BakuQuarantine.UI
 
         public void Toggle() { if (_open) Close(); else Open(); }
 
+        // zəng gələndə və ya başqa tətbiqə keçəndə tək oyun özü fasiləyə keçir (birlikdə oyunda fasilə yoxdur, BO2 kimi)
+        void OnApplicationPause(bool paused) { if (paused) AutoPause(); }
+        void OnApplicationFocus(bool focus) { if (!focus) AutoPause(); }
+
+        void AutoPause()
+        {
+            if (!Application.isMobilePlatform || _open || RelayManager.Instance == null || !RelayManager.Instance.IsSolo) return;
+            var gs = GameStateManager.Instance;
+            if (gs == null || !gs.IsSpawned || PlayerStats.Local == null) return;
+            Open();
+        }
+
+        void AskRoom()
+        {
+            MenuKit.Confirm(_safe, Loc.Get("m_to_room"), Loc.Get("m_to_room_q"), Loc.Get("m_to_room"), () => { Close(); RelayManager.Instance?.ReturnToRoom(); });
+        }
+
         void AskLeave()
         {
-            MenuKit.Confirm(_safe, Loc.Get("m_to_menu"), Loc.Get("m_leave_q"), Loc.Get("m_to_menu"), () =>
+            bool solo = RelayManager.Instance == null || RelayManager.Instance.IsSolo;
+            var gsv = GameStateManager.Instance;
+            if (solo && gsv != null) gsv.Checkpoint(true);                // tək oyun: sonra davam etmək üçün saxla
+            var save = solo ? SaveSlot.Peek() : null;
+            string q = save != null ? Loc.Format("m_leave_save_q", save.Round) : Loc.Get("m_leave_q");
+            MenuKit.Confirm(_safe, Loc.Get("m_to_menu"), q, Loc.Get("m_to_menu"), () =>
             {
                 _open = false;
                 GamePause.ForceResume();

@@ -361,6 +361,12 @@ namespace BakuQuarantine.UI
             _join = Stagger(MenuKit.Item(Root, "Join", TL, new Vector2(X + 480, -522), new Vector2(300, 84), Loc.Get("m_join_btn"), null,
                 () => LobbyUI.Instance?.JoinRoom(_code.text), 34));
             _note = Stagger(UiKit.Label(Root, "Note", TL, new Vector2(X, -636), new Vector2(900, 40), "", 26, UiKit.Mute, TextAnchor.UpperLeft));
+            // ləqəb: yoldaşlar səni bu adla görür (boşdursa personajın adı)
+            var card = Stagger(MenuKit.Card(Root, "NameCard", TR, new Vector2(-90, -330), new Vector2(540, 190)));
+            MenuKit.Eyebrow(card, "E", TL, new Vector2(34, -30), 480, Loc.Get("m_nick"));
+            var nick = MenuKit.Input(card, "Nick", TL, new Vector2(34, -76), new Vector2(472, 84), Loc.Get("m_nick_hint"), PlayerIdentity.MaxName, false);
+            nick.text = PlayerIdentity.Name;
+            nick.onEndEdit.AddListener(v => { PlayerIdentity.Name = v; if (nick.text != PlayerIdentity.Name) nick.text = PlayerIdentity.Name; });
             if (!RelayManager.OnlineAvailable)
             {
                 _create.SetEnabled(false);
@@ -473,7 +479,8 @@ namespace BakuQuarantine.UI
                 var p = ls.Players[i];
                 var ch = Characters.ForSlot(mdef, i);
                 bool me = nm != null && p.ClientId == nm.LocalClientId;
-                s.name.text = $"P{i + 1} · {ch.Name}" + (me ? $"  ({Loc.Get("m_you")})" : "");
+                string nick = PlayerIdentity.Clean(p.Name.ToString());
+                s.name.text = (nick.Length > 0 ? nick : $"P{i + 1}") + " · " + ch.Name + (me ? $"  ({Loc.Get("m_you")})" : "");
                 s.name.color = UiKit.Paper;
                 s.role.text = ch.Role + (p.ClientId == 0 ? "  ·  " + Loc.Get("m_host") : "");
                 s.state.text = MenuKit.Spaced(p.Ready ? Loc.Get("m_is_ready") : Loc.Get("m_waiting"));

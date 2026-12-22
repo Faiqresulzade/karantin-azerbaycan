@@ -36,6 +36,13 @@ ICONS = {
     "run": f'<circle cx="14.5" cy="4.2" r="2.2" {F}/><path d="M8 9.5l4-2 3 2.6 3 .8M12 7.5l-1.8 5.6 3.6 2.4-1 5.5M10.2 13.1L6.5 15l-2 0" {OS}/>',
     "lock": f'<rect x="5.5" y="10.5" width="13" height="10" rx="2" {F}/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" {OS}/>',
     "swap": f'<path d="M4 8h14M14.5 4.5L18 8l-3.5 3.5" {OS}/><path d="M20 16H6M9.5 12.5L6 16l3.5 3.5" {OS}/>',
+    # birlikdə oyun: "bura bax" işarəsi və hazır ifadələr
+    "ping": f'<path d="M12 21.5c-3.6-4.4-6-7.6-6-11a6 6 0 0 1 12 0c0 3.4-2.4 6.6-6 11z" {OS}/><circle cx="12" cy="10.4" r="2.3" {F}/>',
+    "say": f'<path d="M4.5 5h15v10.5h-8L7 19.5v-4H4.5z" {OS}/><circle cx="8.6" cy="10.2" r="1.1" {F}/><circle cx="12" cy="10.2" r="1.1" {F}/><circle cx="15.4" cy="10.2" r="1.1" {F}/>',
+    # Təbərzin (tapşırıqla açılan silah), Zaman Bombası, od tələsi
+    "axe": f'<path d="M6 21L15.5 6.5" {OS} stroke-width="2.4"/><path d="M12.2 7.2c.4-3 2.4-4.9 5.6-5 2.6 2.4 3.4 6 1.8 9.4-2-1.8-4.2-3.2-7.4-4.4z" {F}/>',
+    "clock": f'<circle cx="12" cy="13" r="7.8" {OS}/><path d="M12 8.6V13l3 2.2M9.5 2.6h5M12 2.6v2.6" {OS}/>',
+    "flame": f'<path d="M12.4 2.5c.6 3.4-4.9 6-4.9 11.2A4.6 4.6 0 0 0 12 18.6a4.6 4.6 0 0 0 4.6-4.9c0-2-.9-3.4-1.9-4.7-.3 1.4-.9 2.2-1.8 2.6.6-3.4.5-6.5-.5-9.1z" {F}/><path d="M6 21.4h12" {OS}/>',
     # sirena (BO2 "Monkey Bomb" əvəzi): qırmızı işıqlı qutu + səs dalğaları
     "siren": f'<path d="M7 18v-6a5 5 0 0 1 10 0v6z" {F}/><rect x="5" y="18" width="14" height="3" rx="1" {F}/><path d="M3.5 7.5L2 6M20.5 7.5L22 6M12 4V2" {OS} stroke-width="1.8"/><path d="M10 13.5a2 2 0 0 1 2-2" stroke="#000" stroke-opacity=".4" stroke-width="1.4" fill="none"/>',
     "shield": f'<path d="M12 2.6l7.6 2.6v6.2c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.2z" {F}/><path d="M8 8.2h8v3H8z" fill="#000" opacity=".5"/>',

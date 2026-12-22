@@ -37,6 +37,8 @@ namespace BakuQuarantine.UI
                 new Spec { id = "gadget", side = 1, x = 80, y = 246, size = 44 },
                 new Spec { id = "interact", side = 1, x = 338, y = 164, size = 62 },
                 new Spec { id = "fire2", side = 0, x = 54, y = 266, size = 68 },
+                new Spec { id = "ping", side = 0, x = 122, y = 282, size = 42 },
+                new Spec { id = "say", side = 0, x = 172, y = 282, size = 42 },
             }
         };
 
@@ -309,6 +311,8 @@ namespace BakuQuarantine.UI
             Add("mine", "frag", tap: GameInput.PressMine, badge: true);
             Add("gadget", "shield", tap: GameInput.PressGadget, badge: true);
             Add("interact", "hand", hold: v => GameInput.TouchInteract = v);
+            Add("ping", "ping", tap: GameInput.PressPing);
+            Add("say", "say", tap: () => ShowPhrases(_phrases == null || !_phrases.gameObject.activeSelf));
 
             // fasilə (yuxarı sol, BQ #tb-pause: kvadrat)
             var pause = UiKit.Rect(_root, "Pause", new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(_sl + 6, -6), new Vector2(30, 30));
@@ -317,6 +321,29 @@ namespace BakuQuarantine.UI
             UiKit.Image(UiKit.Rect(pause, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18, 18)), Color.white, UiKit.Icon("pause"));
             var pb = pause.gameObject.AddComponent<Button>();
             pb.onClick.AddListener(() => { GameInput.ResetTouch(); FindFirstObjectByType<HUDManager>()?.TogglePause(); });
+        }
+
+        // ---- hazır ifadələr (birlikdə oyun): 2 sütun, toxununca göndərir və bağlanır
+        RectTransform _phrases; float _phrasesUntil;
+
+        void ShowPhrases(bool on)
+        {
+            if (_phrases == null)
+            {
+                if (!on) return;
+                _phrases = UiKit.Rect(_root, "Phrases", new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(_sl + 30, 150), new Vector2(330, 116));
+                UiKit.Image(_phrases, new Color(0.04f, 0.05f, 0.04f, 0.7f), null, true);
+                for (int i = 0; i < PlayerStats.Phrases; i++)
+                {
+                    int k = i;
+                    var rt = UiKit.Rect(_phrases, "P" + i, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(4 + i % 2 * 163, -4 - i / 2 * 27), new Vector2(159, 25));
+                    UiKit.Image(rt, new Color(1, 1, 1, 0.08f), null, true);
+                    UiKit.Text(UiKit.Stretch(rt, "T"), Loc.Get("say" + i), 14, UiKit.Paper, TextAnchor.MiddleCenter, true);
+                    rt.gameObject.AddComponent<Button>().onClick.AddListener(() => { PlayerStats.Local?.Say(k); ShowPhrases(false); });
+                }
+            }
+            _phrases.gameObject.SetActive(on);
+            _phrasesUntil = Time.unscaledTime + 6f;
         }
 
         void BuildSlots()
@@ -442,6 +469,9 @@ namespace BakuQuarantine.UI
             var ctrl = _bCtrl; var ws = _bWs; var motor = _bMotor;
 
             SetVisible("interact", Editing || (ctrl != null && !string.IsNullOrEmpty(ctrl.Prompt)));
+            bool coop = PlayerStats.All.Count > 1;
+            SetVisible("ping", Editing || coop); SetVisible("say", Editing || coop);
+            if (_phrases != null && _phrases.gameObject.activeSelf && (!coop || Time.unscaledTime > _phrasesUntil)) ShowPhrases(false);
             if (ws != null)
             {
                 SetCount("grenade", ws.Lethal.Value);

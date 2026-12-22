@@ -99,8 +99,37 @@ namespace BakuQuarantine.Player
             return true;
         }
 
+        int _journalRound = -1; float _journalAt;
+
+        /// <summary>Yerli oyunçu: matçın indiyə qədərki nəticəsini telefona yaz (bax MatchJournal).</summary>
+        void CommitJournal()
+        {
+            if (_journalRound < 0) return;
+            var gs = GameStateManager.Instance;                          // çıxışda oyun vəziyyəti artıq silinmiş ola bilər
+            MatchJournal.Commit(gs != null && gs.IsSpawned ? gs.Round.Value : _journalRound, Points.Value, Kills.Value, Headshots.Value, Downs.Value, Revives.Value);
+        }
+
+        /// <summary>Hər yeni raundda və oyun bitəndə yazır; birinci çağırışda jurnalı açır (qaydalar şəbəkədən gələndən sonra).</summary>
+        void JournalTick()
+        {
+            var gs = GameStateManager.Instance;
+            if (gs == null || !gs.IsSpawned || gs.Round.Value == _journalRound) return;
+            if (_journalRound < 0)
+            {
+                if (_journalAt <= 0f) _journalAt = Time.time + 2f;             // şəbəkədən gələn başlanğıc dəyərlər yerinə otursun
+                if (Time.time < _journalAt) return;
+                bool resumed = gs.ResumedMatch.Value;
+                // oyunun ortasında qoşulan: öldürmələri sayılır, amma çatılmış raund onun rekordu deyil
+                MatchJournal.Begin(Maps.Current.Key, gs.Rules.IsDefault, !resumed && gs.Round.Value > gs.Rules.StartRound ? gs.Round.Value : 0);
+                if (resumed) MatchJournal.Resume(gs.Round.Value + (gs.State.Value == GameState.RoundActive ? 0 : 1), Kills.Value, Headshots.Value, Downs.Value, Revives.Value);
+            }
+            _journalRound = gs.Round.Value;
+            CommitJournal();
+        }
+
         void Update()
         {
+            if (IsSpawned && IsOwner) { JournalTick(); CommsTick(); }
             if (!IsSpawned || !IsServer || Time.time < _permaTick) return;
             _permaTick = Time.time + 0.25f;
             var gs = GameStateManager.Instance;

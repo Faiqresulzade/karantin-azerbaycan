@@ -15,7 +15,7 @@ using UnityEngine.AI;
 namespace BakuQuarantine.Networking
 {
     [RequireComponent(typeof(ZombieSpawner))]
-    public class GameStateManager : NetworkBehaviour
+    public partial class GameStateManager : NetworkBehaviour
     {
         public static GameStateManager Instance { get; private set; }
 
@@ -78,18 +78,24 @@ namespace BakuQuarantine.Networking
             if (IsServer)
             {
                 GamePause.Resumed += OnPauseResumed;
-                var rules = MatchRules.FromSettings();
+                NetworkManager.OnClientConnectedCallback += OnClientJoined;
+                NetworkManager.OnClientDisconnectCallback += OnClientGone;
+                var resume = PendingResume != null && PendingResume.Map == Map.Key ? PendingResume : null;
+                PendingResume = null;
+                var rules = resume != null ? MatchRules.Unpack(resume.Rules) : MatchRules.FromSettings();
                 RulesPacked.Value = rules.Pack();
-                SpawnPlayers();
-                SetState(GameState.WaitingForPlayers, 1.0);
                 _bossRound = rules.StartRound + Random.Range(4, 7);
                 _specialRound = rules.StartRound + Random.Range(5, 8);
+                if (resume != null) BeginResume(resume); else ExpectedPlayers = 1;
+                SpawnPlayers();
+                SetState(GameState.WaitingForPlayers, 1.0);
             }
         }
 
         public override void OnNetworkDespawn()
         {
             GamePause.Resumed -= OnPauseResumed;
+            if (NetworkManager != null) { NetworkManager.OnClientConnectedCallback -= OnClientJoined; NetworkManager.OnClientDisconnectCallback -= OnClientGone; }
             if (Instance == this) Instance = null;
         }
 
@@ -101,25 +107,7 @@ namespace BakuQuarantine.Networking
             FireSaleUntil.Value = GamePause.Shift(FireSaleUntil.Value, at, secs);
         }
 
-        // ================================================================ oyunçular
-        void SpawnPlayers()
-        {
-            var spawns = MapMarkers.Find("PlayerSpawn_");
-            int i = 0;
-            foreach (var id in NetworkManager.ConnectedClientsIds)
-            {
-                var pos = spawns.Count > 0 ? spawns[i % spawns.Count].position : Vector3.zero;
-                var rot = Quaternion.LookRotation(Flat(MapMarkers.RoutePoint(0.06f) - pos));
-                var go = Instantiate(PlayerPrefab, pos + Vector3.up * 0.1f, rot);
-                go.GetComponent<NetworkObject>().SpawnAsPlayerObject(id, true);
-                var ph = go.GetComponent<PlayerHealth>();
-                if (ph != null) ph.CharacterId.Value = Characters.ForSlot(Map, i).Id;
-                var ps = go.GetComponent<PlayerStats>();
-                if (ps != null) ps.Points.Value = Rules.StartPoints;
-                i++;
-            }
-        }
-
+        // ================================================================ oyunçular (yaranma: GameStateManager.Players.cs)
         static Vector3 Flat(Vector3 v) { v.y = 0; return v.sqrMagnitude < 1e-4f ? Vector3.forward : v.normalized; }
 
         Vector3 RespawnPoint(int index)
@@ -149,7 +137,8 @@ namespace BakuQuarantine.Networking
         void Update()
         {
             if (!IsSpawned || !IsServer) return;
-            if (State.Value == GameState.MatchEnded) return;
+            if (State.Value == GameState.MatchEnded || TickResume()) return;
+            TickCheckpoint();
 
             var players = PlayerHealth.All;
             if (players.Count > 0 && State.Value != GameState.WaitingForPlayers &&
@@ -163,7 +152,7 @@ namespace BakuQuarantine.Networking
             switch (State.Value)
             {
                 case GameState.WaitingForPlayers:
-                    if (timeUp && players.Count >= NetworkManager.ConnectedClientsIds.Count)
+                    if (timeUp && players.Count >= NetworkManager.ConnectedClientsIds.Count && (players.Count >= ExpectedPlayers || Time.time > _waitUntil))
                     {
                         SetState(GameState.RoundBreak, GameConfig.FirstRoundDelay);
                         AnnounceRpc("prep", 0);
@@ -204,6 +193,7 @@ namespace BakuQuarantine.Networking
             QueueGuests(r, special);
             if (r >= _bossRound && _boss == null) { _bossQueued = true; _bossRound = r + Random.Range(4, 7); }
             SetState(GameState.RoundActive, 0);
+            _checkAt = Time.time + 1.5f;                 // raundun əvvəli: yoxlama nöqtəsi
             RoundStartedRpc(r);
             if (special) AnnounceRpc("special", 0);
         }
@@ -250,7 +240,11 @@ namespace BakuQuarantine.Networking
         {
             int i = 0;
             foreach (var p in PlayerHealth.All)
-                if (p.IsDead) p.ServerRespawn(RespawnPoint(i++), Map.StartWeapon);
+                if (p.IsDead)
+                {
+                    p.ServerRespawn(RespawnPoint(i++), Map.StartWeapon);
+                    if (_onRespawn.TryGetValue(p, out var part)) { RestoreBody(p, part); _onRespawn.Remove(p); }     // çıxıb qayıdan oyunçu
+                }
         }
 
         void EndMatch(MatchResult r)
@@ -258,6 +252,7 @@ namespace BakuQuarantine.Networking
             Result.Value = r;
             _spawner.StopAll(r == MatchResult.Victory);
             SetState(GameState.MatchEnded, 0);
+            if (SoloRun) SaveSlot.Clear();
             MatchEndedRpc(r);
         }
 
@@ -435,7 +430,7 @@ namespace BakuQuarantine.Networking
         void RoundEndedRpc(int r) => GameEvents.RoundEnded(r);
 
         [Rpc(SendTo.ClientsAndHost)]
-        void MatchEndedRpc(MatchResult r) => GameEvents.MatchEnded(r);
+        void MatchEndedRpc(MatchResult r) { HostMigration.Forget(); GameEvents.MatchEnded(r); }
 
         [Rpc(SendTo.ClientsAndHost)]
         void PowerUpGrabbedRpc(PowerUpKind kind, ulong grabber, Vector3 pos)

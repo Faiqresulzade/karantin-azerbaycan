@@ -43,6 +43,8 @@ namespace BakuQuarantine.Networking
             _rm = RelayManager.Ensure();
             if (_rm != null) _rm.OnStatus += OnStatus;
             _router = BuildMenu(null);
+            // matçdan otağa qayıdanda bağlantı açıqdır: lobbi yenidən göstərilir (host başqa xəritə seçə bilər)
+            if (_rm != null && _rm.InRoom) { _router.Push(Online); OpenRoom(); }
             LoadingScreen.HideImmediate();                 // matçdan qayıdanda qalmasın
             var menuMusic = ArtLibrary.RandomSound("Music/Menu");   // menyu səhnəsi bağlananda özü silinir
             if (menuMusic != null)

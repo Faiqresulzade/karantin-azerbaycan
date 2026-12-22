@@ -12,7 +12,7 @@ namespace BakuQuarantine.Player
         public static Vector2 TouchMove;
         public static bool TouchFire, TouchAds, TouchInteract, TouchCrouch, TouchGrenade, TouchSprint;
         static Vector2 _touchLook;
-        static bool _reload, _swap, _jump, _knife, _tactical, _prone, _mine, _gadget;
+        static bool _reload, _swap, _jump, _knife, _tactical, _prone, _mine, _gadget, _ping;
         /// <summary>Joystiki yuxarı itələyib kilidə buraxanda: avtomatik qaçış (Böyük Qayıdış / PUBG).</summary>
         public static bool AutoRun;
 
@@ -25,6 +25,8 @@ namespace BakuQuarantine.Player
         public static void PressMine() => _mine = true;
         public static void PressProne() => _prone = true;
         public static void PressGadget() => _gadget = true;
+        /// <summary>Birlikdə oyun: baxılan yeri yoldaşlara göstər.</summary>
+        public static void PressPing() => _ping = true;
 
         public static bool UsingTouch => Input.touchSupported && Application.isMobilePlatform;
         public static bool AutoFire => GameSettings.AutoFire;
@@ -37,7 +39,7 @@ namespace BakuQuarantine.Player
         {
             TouchMove = Vector2.zero; _touchLook = Vector2.zero;
             TouchFire = TouchAds = TouchInteract = TouchCrouch = TouchGrenade = TouchSprint = false;
-            _reload = _swap = _jump = _knife = _tactical = _prone = _mine = _gadget = false; AutoRun = false;
+            _reload = _swap = _jump = _knife = _tactical = _prone = _mine = _gadget = _ping = false; AutoRun = false;
         }
 
         public static Vector2 Move
@@ -120,6 +122,8 @@ namespace BakuQuarantine.Player
         public static bool ConsumeMine() { bool r = _mine || Input.GetKeyDown(KeyCode.Alpha4); _mine = false; return r; }
 
         public static bool ConsumeGadget() { bool r = _gadget || Input.GetKeyDown(KeyCode.X); _gadget = false; return r; }
+
+        public static bool ConsumePing() { bool r = _ping || Input.GetKeyDown(KeyCode.T); _ping = false; return r; }
 
         public static bool ConsumeSwap()
         {

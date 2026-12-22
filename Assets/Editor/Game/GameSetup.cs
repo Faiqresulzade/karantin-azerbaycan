@@ -503,19 +503,24 @@ namespace BakuQuarantine.EditorGame
 
         static bool FreeSpot(float f, float minDist, out Vector3 pos, out Quaternion rot)
         {
-            // 1-ci keçid: önü boş və marşrutdan yeriməklə çatılan yer; tapılmasa 2-ci keçid yalnız məsafəyə baxır
-            for (int pass = 0; pass < 2; pass++)
-            for (int k = 0; k < 24; k++)
+            // 1-ci keçid: yaxında önü boş və marşrutdan yeriməklə çatılan yer; 2-ci: eyni zonanın istənilən yerində (bir az sıx);
+            // 3-cü: yalnız məsafəyə baxır
+            float bas = Mathf.Floor(f / 10f) * 10f;                        // 10+: dairəvi yol (MapMarkers.PathPoint)
+            int zone = MapMarkers.ZoneOf(MapMarkers.PathPoint(f));
+            for (int pass = 0; pass < 3; pass++)
+            for (int k = 0; k < (pass == 1 ? 200 : 24); k++)
             {
-                float bas = Mathf.Floor(f / 10f) * 10f;                    // 10+: dairəvi yol (MapMarkers.PathPoint)
-                float ff = bas + Mathf.Clamp(f - bas + (k % 2 == 0 ? 1 : -1) * (k / 2) * 0.012f, 0f, 1f);
+                float ff = bas + Mathf.Clamp(f - bas + (k % 2 == 0 ? 1 : -1) * (k / 2) * (pass == 1 ? 0.01f : 0.012f), 0f, 1f);
+                if (pass == 1 && MapMarkers.ZoneOf(MapMarkers.PathPoint(ff)) != zone) continue;
                 for (int side = 0; side < 2; side++)
                 {
                     var (p, r, ok) = WallSpot(ff, _envMask, side);
                     if (!ok) continue;
-                    if (Placed.Any(q => Vector3.Distance(q, p) < minDist)) continue;
-                    if (pass == 0 && !Usable(p, r, ff)) continue;
-                    if (pass == 1) Log($"QEYD: marşrut {ff:0.000} - önü tam açıq yer tapılmadı");
+                    float md = pass == 1 ? minDist * 0.75f : minDist;
+                    if (Placed.Any(q => Vector3.Distance(q, p) < md)) continue;
+                    if (pass < 2 && !Usable(p, r, ff)) continue;
+                    if (pass == 1) Log($"marşrut {f:0.000} -> {ff:0.000}: yaxında açıq yer yox idi, zonanın boş divarına qoyuldu");
+                    if (pass == 2) Log($"QEYD: marşrut {ff:0.000} - önü tam açıq yer tapılmadı");
                     pos = p; rot = r; Placed.Add(p);
                     return true;
                 }

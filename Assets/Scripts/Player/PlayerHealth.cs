@@ -265,6 +265,23 @@ namespace BakuQuarantine.Player
             GetComponent<WeaponSystem>()?.ResetLoadoutRpc(startWeapon, true);
         }
 
+        /// <summary>Raund gedərkən qoşuldu: növbəti raunda qədər tamaşaçıdır (RespawnDead oyuna salır).</summary>
+        public void ServerWaitForRound()
+        {
+            if (!IsServer) return;
+            Life.Value = LifeState.Dead; Hp.Value = 0f;
+        }
+
+        /// <summary>Yaddaşdan / başqa hostdan davam: içkilər və əlavə yerlər (server).</summary>
+        public void ServerRestorePerks(int perks, int extra)
+        {
+            if (!IsServer) return;
+            if (!IsAlive) Life.Value = LifeState.Alive;
+            WhosWhoActive.Value = false; SuspendedPerks.Value = 0; ReviveProgress.Value = 0; SelfReviving.Value = false; _selfReviveAt = -1; _reviver = null;
+            PerkMask.Value = perks; ExtraPerks.Value = (byte)Mathf.Clamp(extra, 0, 9);
+            MaxHp.Value = MaxHpFor(perks); Hp.Value = MaxHp.Value;
+        }
+
         /// <summary>Məzar Daşından bərpa (server).</summary>
         public void ServerRestoreFromTombstone(int perks, int s0, int s1, int s2, int upg, int attach)
         {
