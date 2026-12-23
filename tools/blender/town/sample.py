@@ -153,18 +153,18 @@ def right_1():
     # çayxananın içi
     I = "M_TownPlasterIn"; X0, X1, Y0, Y1 = x + 0.5, x + 5.2, -1.2, 8.0
     b.poly([(X0, Y0, 0.12), (X1, Y0, 0.12), (X1, Y1, 0.12), (X0, Y1, 0.12)], "M_TownWood", (0, 0.5, 1, 0)); b.poly([(X0, Y1, 3.3), (X1, Y1, 3.3), (X1, Y0, 3.3), (X0, Y0, 3.3)], I, (1, 0.5, 1, 0))
-    wall(b, Frame((X1, Y0), (X1, Y1)), 3.2, mat=I, back=None, plaster=0.9, seed=33, t=0.05); wall(b, Frame((X0, Y0), (X1, Y0)) if False else Frame((X1, Y1), (X0, Y1)), 3.2, mat=I, back=None, plaster=.9, seed=34, t=0.05); wall(b, Frame((X0, Y0), (X1, Y0)), 3.2, mat=I, back=None, plaster=.9, seed=35, t=.05)
-    b.poly([(x - .3, 8.7, H), (x - .3, -8, H), (x + 9, -8, H + .1), (x + 9, 8.7, H + .1)][::-1], "M_TownTar", (0, .4, 1, 0)); b.build(); sign(f, 7.65, 2.98)
+    wall(b, Frame((X1, Y1), (X1, Y0)), 3.2, mat=I, back=None, plaster=0.9, seed=33, t=0.05); wall(b, Frame((X0, Y1), (X1, Y1)), 3.2, mat=I, back=None, plaster=.9, seed=34, t=0.05); wall(b, Frame((X1, Y0), (X0, Y0)), 3.2, mat=I, back=None, plaster=.9, seed=35, t=.05)
+    b.poly([(x - .3, 8.7, H), (x - .3, -8, H), (x + 9, -8, H + .1), (x + 9, 8.7, H + .1)][::-1], "M_TownTar", (0, .4, 1, 0)); b.build(); sign(f, 7.95, 2.98)
     for (px, py, a) in ((x + 1.7, 6.0, 0.3), (x + 2.1, 1.0, 1.2)): prop("WoodenTable_01", (px, py, 0.13), a, 0.85); prop("tea_set_01", (px, py, 0.62), a, 1.0, tris=2500)
     for (px, py, a) in ((x + 1.6, 7.0, 3.3), (x + 2.6, 5.4, 1.2), (x + 1.4, 2.0, 0.2)): prop("plastic_monobloc_chair_01", (px, py, 0.13), a, tris=900)
-    prop("wooden_bookshelf_worn", (X1 - 0.35, 3.4, 0.13), -math.pi / 2, tris=1500); prop("television_02", (X1 - 0.35, 5.2, 0.9), -math.pi / 2); lamp((x + 2.6, 3.4, 2.75), 260); lamp((x + 0.9, 5.9, 2.5), 60)
+    prop("wooden_bookshelf_worn", (X1 - 0.35, 3.4, 0.13), -math.pi / 2, tris=1500); prop("television_02", (X1 - 0.35, 5.2, 0.9), -math.pi / 2); lamp((x + 2.6, 3.4, 2.75), 260); lamp((x + 0.9, 5.9, 2.5), 60); lamp((x - 0.45, 0.5, 3.75), 70)
     prop("exterior_aircon_unit", (x - 0.24, -4.9, 6.7), -math.pi / 2, keep="rusted", tris=1800); prop("utility_box_01", (x - 0.35, -1.7), -math.pi / 2, tris=1500)
 
 
 def sign(f, u, v):
     """ÇAYXANA lövhəsi: dəmir çərçivə, işıqlı hərflər."""
-    b = Buf("Sign"); beam(b, f.at(u - 1.55, v + 0.3, 0.1), f.at(u + 1.55, v + 0.3, 0.1), 0.06, 0.62, "M_TownIron", (0, 0.5, 1, 0), R); b.build()
-    c = bpy.data.curves.new("SignText", 'FONT'); c.body = "ÇAYXANA"; c.size = 0.52; c.extrude = 0.02; c.align_x = 'CENTER'; c.align_y = 'CENTER'; o = bpy.data.objects.new("SignText", c); bpy.context.scene.collection.objects.link(o)
+    b = Buf("Sign"); beam(b, f.at(u - 1.3, v + 0.3, 0.1), f.at(u + 1.3, v + 0.3, 0.1), 0.06, 0.56, "M_TownIron", (0, 0.5, 1, 0), R); b.build()
+    c = bpy.data.curves.new("SignText", 'FONT'); c.body = "ÇAYXANA"; c.size = 0.43; c.extrude = 0.02; c.align_x = 'CENTER'; c.align_y = 'CENTER'; o = bpy.data.objects.new("SignText", c); bpy.context.scene.collection.objects.link(o)
     p = f.at(u, v + 0.3, 0.15); o.location = p; o.rotation_euler = (math.pi / 2, 0, f.rot + math.pi * 0); o.data.materials.append(bpy.data.materials.get("M_TownSign") or bpy.data.materials.new("M_TownSign"))
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.convert(target='MESH')
 

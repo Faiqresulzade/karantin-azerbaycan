@@ -92,7 +92,7 @@ def block(b, c, size, rot=0.0, mat="M_TownTrim", ch=0.02, jit=0.012, rnd=random,
                     k3 = [0, 0, 0]; k3[ax] = t; k3[o[0]] = p; k3[o[1]] = r; return P(*k3, a)
                 q = [K(-1, o[0]), K(1, o[0]), K(1, o[1]), K(-1, o[1])]
                 if (p * r > 0) == (ax != 1): q.reverse()
-                q.reverse(); b.poly(q, mat, edge, shift=sh)
+                b.poly(q, mat, edge, shift=sh)
     for sx in (-1, 1):
         for sy in (-1, 1):
             for sz in (-1, 1):
@@ -110,8 +110,8 @@ def beam(b, p, q, w=0.1, h=0.12, mat="M_TownWood", col=(0, 0.3, 1, 0), rnd=rando
     per = [0, w, w + h, 2 * w + h, 2 * w + 2 * h]
     for i in range(4):
         j = (i + 1) % 4
-        b.poly([R[i], R[j], Q[j], Q[i]], mat, col, uv=[(per[i] + sh, sh), (per[i + 1] + sh, sh), (per[i + 1] + sh, sh + L), (per[i] + sh, sh + L)])
-    b.poly([R[3], R[2], R[1], R[0]], mat, col); b.poly(Q, mat, col)
+        b.poly([R[i], Q[i], Q[j], R[j]], mat, col, uv=[(per[i] + sh, sh), (per[i] + sh, sh + L), (per[i + 1] + sh, sh + L), (per[i + 1] + sh, sh)])
+    b.poly(R, mat, col); b.poly(Q[::-1], mat, col)
 
 
 def tube(b, pts, r=0.02, mat="M_TownIron", n=5, col=(0, 0.2, 1, 0)):
@@ -120,7 +120,7 @@ def tube(b, pts, r=0.02, mat="M_TownIron", n=5, col=(0, 0.2, 1, 0)):
         d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); s = d.cross(V((0, 0, 1))); s = s.normalized() if s.length > 0.05 else V((1, 0, 0)); u = s.cross(d)
         rings.append([p + (s * math.cos(a) + u * math.sin(a)) * r for a in (2 * math.pi * k / n for k in range(n))])
     for i in range(len(rings) - 1):
-        for k in range(n): b.poly([rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % n], rings[i][(k + 1) % n]][::-1], mat, col)
+        for k in range(n): b.poly([rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % n], rings[i][(k + 1) % n]], mat, col)
 
 
 # ================================================================ divar
@@ -188,7 +188,7 @@ def wall(b, fr, H, ops=(), t=0.5, mat="M_TownWall", back="M_TownPlasterIn", top=
                 if (a < 0 or a >= nu) and not ruined and t < 0.05: continue
                 p, q = k[e[0]], k[e[1]]; g = lost(a, c) or (c >= nv and ruined)
                 m = core if g else mat; o0, o1 = (0, sh[1]), (0, sh[1])
-                b.poly([F[p], F[q], B[q], B[p]][::-1] if True else 0, m, [(0.15 if g else C[p][0], C[p][1], 1, C[p][3]), (0.15 if g else C[p][0], C[p][1], 1, C[p][3]), (0.15 if g else C[q][0], C[q][1], 1, C[q][3]), (0.15 if g else C[q][0], C[q][1], 1, C[q][3])])
+                b.poly([F[p], F[q], B[q], B[p]], m, [(0.15 if g else C[z][0], C[z][1], 1, C[z][3]) for z in (p, q, q, p)])
     for o in ops:
         if o.get('arch'): arch_fill(b, fr, o, t, mat, back, sh, plaster, dirt)
     # dağılmış kənardakı tək-tək daşlar
@@ -264,7 +264,7 @@ def sweep(b, fr, v, prof, u0=0.0, u1=None, mat="M_TownTrim", step=1.1, rnd=rando
         A = [fr.at(a + g, v + z + jz, o + (jo if o > 0 else 0)) for o, z in prof]; C = [fr.at(c - g, v + z + jz, o + (jo if o > 0 else 0)) for o, z in prof]; s = 0
         for k in range(len(prof) - 1):
             l = math.hypot(prof[k + 1][0] - prof[k][0], prof[k + 1][1] - prof[k][1]); b.poly([A[k], C[k], C[k + 1], A[k + 1]], mat, col, uv=[(a + sh, s), (c + sh, s), (c + sh, s + l), (a + sh, s + l)]); s += l
-        b.poly(A[::-1], mat, col); b.poly(C, mat, col)
+        b.poly(A, mat, col); b.poly(C[::-1], mat, col)
 
 
 CORNICE = [(0, 0), (0.06, 0.0), (0.08, 0.06), (0.16, 0.1), (0.18, 0.16), (0.3, 0.2), (0.31, 0.3), (0, 0.36)]
@@ -326,7 +326,7 @@ def sushebend(b, fr, u, v, w, h, depth, rnd, mat="M_TownPaint", broken=0.35, lit
     for i in range(n + 1):                                                # çıxan tirlər və çəpəki dayaqlar
         x = u + w * i / n; beam(b, fr.at(x, v - 0.1, -0.1), fr.at(x, v - 0.1, D + 0.06), 0.12, 0.16, "M_TownWood", col, rnd)
         if i % 2 == 0: beam(b, fr.at(x, v - 0.95, 0.02), fr.at(x, v - 0.16, D * 0.82), 0.09, 0.1, "M_TownWood", col, rnd)
-    b.poly([fr.at(u, v - 0.02, 0), fr.at(u, v - 0.02, D), fr.at(u + w, v - 0.02, D), fr.at(u + w, v - 0.02, 0)], "M_TownWood", col); b.poly([fr.at(u, v, 0), fr.at(u + w, v, 0), fr.at(u + w, v, D), fr.at(u, v, D)], "M_TownWood", col)
+    b.poly([fr.at(u, v - 0.02, 0), fr.at(u, v - 0.02, D), fr.at(u + w, v - 0.02, D), fr.at(u + w, v - 0.02, 0)][::-1], "M_TownWood", col); b.poly([fr.at(u, v, 0), fr.at(u + w, v, 0), fr.at(u + w, v, D), fr.at(u, v, D)][::-1], "M_TownWood", col)
     sides = [(lambda a, z, o=0.0: fr.at(u + a, v + z, D + o), w, n), (lambda a, z, o=0.0: fr.at(u - o, v + z, a), D, max(1, round(D / 0.7))), (lambda a, z, o=0.0: fr.at(u + w + o, v + z, D - a), D, max(1, round(D / 0.7)))]
     pan = 0.85; head = h - 0.32
     for P, L, k in sides:

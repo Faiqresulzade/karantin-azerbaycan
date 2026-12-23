@@ -71,7 +71,7 @@ namespace BakuQuarantine.EditorTools
                     m.SetFloat("_Cull", 0); m.SetFloat("_Surface", 1); m.SetFloat("_ZWrite", 0); m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = 3000; m.SetOverrideTag("RenderType", "Transparent");
                     m.SetColor("_BaseColor", new Color(0.16f, 0.2f, 0.22f, 0.38f)); m.SetFloat("_Smoothness", 0.8f);
                 }
-                if (x.name == "M_TownSign") { m.SetColor("_BaseColor", new Color(0.25f, 0.05f, 0.03f)); m.SetColor("_EmissionColor", new Color(1f, 0.13f, 0.045f) * 3.2f); }
+                if (x.name == "M_TownSign") { m.SetColor("_BaseColor", new Color(0.25f, 0.05f, 0.03f)); m.SetColor("_EmissionColor", new Color(1f, 0.05f, 0.016f) * 5f); }
                 if (x.name == "M_TownFire") { m.SetColor("_BaseColor", new Color(0.03f, 0.025f, 0.02f)); m.SetTexture("_EmissionMap", Tex("T_Ember")); m.SetColor("_EmissionColor", new Color(1f, 0.62f, 0.4f) * 4f); }
             }
             foreach (var x in Json<PropFile>("props").props)
@@ -123,7 +123,7 @@ namespace BakuQuarantine.EditorTools
             var rp = new GameObject("Reflection").AddComponent<ReflectionProbe>(); rp.transform.position = new Vector3(0.5f, 2.2f, 10f); rp.size = new Vector3(60, 30, 90); rp.resolution = 128; rp.mode = ReflectionProbeMode.Baked;
 
             var prof = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(prof, Mats + "/PP_Town.asset");
-            var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(1.1f); bl.scatter.Override(0.7f);
+            var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(0.7f); bl.scatter.Override(0.7f);
             var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(1.05f); ca.contrast.Override(4f); ca.saturation.Override(-4f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.3f);
             var sm = prof.Add<ShadowsMidtonesHighlights>(true); sm.shadows.Override(new Vector4(0.93f, 0.98f, 1.08f, 0)); sm.highlights.Override(new Vector4(1.06f, 1f, 0.92f, 0));
             foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof); EditorUtility.SetDirty(prof);
@@ -198,6 +198,7 @@ namespace BakuQuarantine.EditorTools
             EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.Simulate(4f, true, true);
             var cam = new GameObject("Cam").AddComponent<Camera>(); cam.nearClipPlane = 0.05f; cam.farClipPlane = 300; cam.allowHDR = true; var cd = cam.GetUniversalAdditionalCameraData(); cd.renderPostProcessing = true; cd.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cd.requiresDepthTexture = true;
+            foreach (var g in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" })) { var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(g)); if (a.supportsHDR) a.colorGradingMode = ColorGradingMode.HighDynamicRange; }   // LDR rejimi 1-dən parlaq hər şeyi kəsirdi
             var bloom = UnityEngine.Object.FindFirstObjectByType<Volume>().sharedProfile.components.OfType<Bloom>().First();
             foreach (var (q, tag, w, h) in new[] { (2, "High", 1920, 1080), (0, "Low", 1200, 540) })
             {
