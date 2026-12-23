@@ -150,7 +150,7 @@ namespace BakuQuarantine.EditorGame
 
             var camGo = new GameObject("AuditCam");
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 72f; cam.aspect = 20f / 9f; cam.nearClipPlane = 0.03f;
+            cam.fieldOfView = BakuQuarantine.Core.GameConfig.VFov(65f); cam.aspect = 20f / 9f; cam.nearClipPlane = 0.03f;
             float half = Mathf.Tan(Mathf.Deg2Rad * cam.fieldOfView * 0.5f);
             var planes = new Plane[6];
 

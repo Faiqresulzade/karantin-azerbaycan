@@ -20,12 +20,12 @@ namespace BakuQuarantine.Core
         public const float BetweenRoundTime = 10f;      // BO2: raundlar arası
 
         // ================================================================ oyunçu
-        public const float PlayerBaseHp = 100f;         // zombi zərbəsi 50: 2-ci zərbədə yıxılır
+        public const float PlayerBaseHp = 100f;         // zombi zərbəsi 60: 2-ci zərbədə yıxılır
         public const float PlayerJuggHp = 250f;         // Zireh İçkisi: 5-ci zərbədə yıxılır
         public const float RegenDelay = 2.4f, RegenDelayLow = 5f, LowHealthFrac = 0.2f;
         public const float RegenPerSec = 200f;          // BO2: tam bərpa ~0.5 san
-        public const float WalkSpeed = 4.6f, SprintSpeed = 6.8f;
-        public const float CrouchSpeedMul = 0.6f, ProneSpeedMul = 0.25f, AdsSpeedMul = 0.65f, BackwardSpeedMul = 0.85f;
+        public const float WalkSpeed = 4.83f, SprintSpeed = 7.24f;   // BO2: 190 düym/san, qaçış x1.5
+        public const float CrouchSpeedMul = 0.6f, ProneSpeedMul = 0.25f, AdsSpeedMul = 0.65f, BackwardSpeedMul = 0.7f, StrafeSpeedMul = 0.8f;
         public const float CrawlSpeed = 1.0f;           // yıxılmış halda
         public const float StaminUpSpeedMul = 1.07f;
         public const float SprintDuration = 4f, SprintDurationStaminUp = 8f;
@@ -81,7 +81,7 @@ namespace BakuQuarantine.Core
         public const int MaxActiveZombies = 24;
         public const int MaxActiveZombiesLow = 18;       // zəif cihazda host üçün
         public const int PoolSize = 26;
-        public const float ZombieHitDamage = 50f;
+        public const float ZombieHitDamage = 60f;        // BO2: 100 canla 2-ci, Zireh ilə (250) 5-ci zərbədə yıxılır
         public const float ZombieAttackRange = 1.45f, ZombieAttackCooldown = 1.0f;
         public const float WalkerSpeed = 1.1f, RunnerSpeed = 4.0f, SprinterSpeed = 5.2f, CrawlerSpeed = 0.45f;   // klip sürətlərinə yaxın (ayaq sürüşməsin)   // m/san
         public const float ZombieRelocateDistance = 48f, ZombieRelocateTime = 14f;
@@ -207,20 +207,27 @@ namespace BakuQuarantine.Core
 
         // ================================================================ silah/avadanlıq
         public const int StartGrenades = 2, GrenadesPerRound = 2, MaxGrenades = 4, MaxTactical = 3;
-        public const float GrenadeFuse = 3f, GrenadeRadius = 6f, GrenadeMaxDamage = 300f, GrenadeMinDamage = 75f;
-        public const float DecoyLifetime = 8f, DecoyRadius = 18f, DecoyBlastRadius = 4.5f, DecoyBlastDamage = 1500f;
-        public const float KnifeDamage = 150f, BowieDamage = 1000f, KnifeRange = 1.8f, KnifeLungeRange = 3.2f, KnifeCooldown = 0.55f;
+        public const float GrenadeFuse = 3.5f, GrenadeRadius = 6.5f, GrenadeMaxDamage = 300f, GrenadeMinDamage = 75f, SemtexMinDamage = 55f;
+        public const float DecoyLifetime = 8f, DecoyRadius = 18f, DecoyBlastRadius = 4.5f, DecoyBlastDamage = 5000f, DecoyBlastMin = 450f;
+        public const float KnifeDamage = 150f, BowieDamage = 1000f, KnifeRange = 1.8f, KnifeLungeRange = 3.2f, KnifeCooldown = 0.5f;
         public const int BowieCost = 3000;
-        public const int GalvaCost = 6000; public const float GalvaDamage = 3000f;      // elektrik kasteti (BO2 Galvaknuckles)
+        public const int GalvaCost = 6000; public const float GalvaDamage = 1500f;      // elektrik kasteti (BO2 Galvaknuckles)
         // BO2 avadanlığı: Semtex (yapışan, divardan), EMP (sandıqdan, zombiləri dondurur), Claymore (divardan mina, raundda +2)
         public const int SemtexCost = 250, ClaymoreCost = 1000, MaxMines = 2;
-        public const float SemtexFuse = 2.4f, EmpFuse = 1.4f, EmpRadius = 9f, EmpStun = 5f;
+        public const float SemtexFuse = 2f, EmpFuse = 1.4f, EmpRadius = 9f, EmpStun = 5f;
         // BO2: EMP radiusdakı içki maşınlarını söndürür (sahib olanlarda effekt də dayanır; tək oyunda Dirilmə İçkisi istisna),
         // sandığı/gücləndiricini dayandırır, yerdəki bonusları və sirenaları silir, partlayışa düşən oyunçunun HUD-u itir
         public const float EmpPerkRadius = 11f, EmpPerkOffTime = 45f, EmpHudTime = 4f;
         // Kərkəs Şərbəti (BO2 Vulture Aid): divar arxasından görmə məsafəsi, ölən zombidən yaşıl qaz (içində zombilər görmür)
         public const float VultureSightRange = 28f, VultureGasChance = 0.12f, VultureGasRadius = 2.4f, VultureGasLife = 12f, VultureGasLinger = 2.5f;
-        public const float ClaymoreArm = 1f, ClaymoreTrigger = 2.6f, ClaymoreRadius = 4.5f, ClaymoreDamage = 1600f;
+        public const float ClaymoreArm = 1f, ClaymoreTrigger = 2.6f, ClaymoreRadius = 5.1f, ClaymoreDamage = 200f, ClaymoreMin = 50f;
+        // BO2: qumbara hər zombiyə əlavə 100-200 + raund, mina 100-200 x raund, mərmi 0-100 x raund zərər verir
+        public static float GrenadeBonus(int round) => Random.Range(100f, 200f) + round;
+        public static float MineBonus(int round) => Random.Range(100f, 200f) * Mathf.Max(1, round);
+        public static float RocketBonus(int round) => Random.Range(0f, 100f) * Mathf.Max(1, round);
+
+        /// <summary>CoD baxış bucağı (4:3 ekranda üfüqi) -> Unity-nin şaquli bucağı. BO2 konsolda 65 = şaquli 51 dərəcə.</summary>
+        public static float VFov(float cod) => 2f * Mathf.Atan(Mathf.Tan(cod * 0.5f * Mathf.Deg2Rad) * 0.75f) * Mathf.Rad2Deg;
         public const float PenetrationFalloff = 0.75f;
         public const float FlopperBlastRadius = 5f, FlopperBlastDamage = 1500f;
         public const float CherryRadius = 4f, CherryMaxDamage = 1000f, CherryCooldown = 3f;
@@ -247,7 +254,7 @@ namespace BakuQuarantine.Core
         public const int HeadMeals = 6;
         public const float HeadRadius = 5.5f, AxeSpeed = 24f, AxeCooldown = 4f, AxeChargeA = 0.6f, AxeChargeB = 1.5f;
         /// <summary>Doldurma səviyyəsinə görə (0 - dərhal atılan): zərər, uçuş məsafəsi, kəsilən zombi sayı.</summary>
-        public static readonly float[] AxeDamage = { 1500f, 3500f, 8000f }, AxeDist = { 14f, 22f, 32f };
+        public static readonly float[] AxeDamage = { 1000f, 1500f, 2000f }, AxeDist = { 14f, 22f, 32f };
         public static readonly int[] AxeHits = { 3, 6, 12 };
 
         // ================================================================ yanğın tələsi: cərəyan istəmir (qaz), zombi alışıb bir az sonra ölür

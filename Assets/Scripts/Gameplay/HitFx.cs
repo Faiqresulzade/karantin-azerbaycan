@@ -13,7 +13,7 @@ namespace BakuQuarantine.Gameplay
         static HitFx _i;
         static HitFx I { get { if (_i == null) { var go = new GameObject("HitFx"); if (Application.isPlaying) DontDestroyOnLoad(go); _i = go.AddComponent<HitFx>(); _i.Build(); } return _i; } }
 
-        ParticleSystem _puff, _splat, _chip, _spark, _fire;
+        ParticleSystem _puff, _splat, _chip, _spark, _fire, _ember;
         Light _flash; float _flashT, _flashLife, _flashPower;
 
         static readonly Color BloodDark = new Color(0.30f, 0.018f, 0.016f), BloodLit = new Color(0.44f, 0.035f, 0.03f);
@@ -24,11 +24,12 @@ namespace BakuQuarantine.Gameplay
         {
             var alpha = Resources.Load<Material>("FX/M_Smoke"); var add = Resources.Load<Material>("FX/M_FireAdd");
             var puff = Tex("HitPuff", 128, Puff(128)); var splat = Tex("HitSplat", 128, Splat(128));
-            _puff = Make("Puff", alpha, puff, 220, false, -0.02f, 2.2f, 0.45f, 1f, 0.9f, 1.1f);
-            _splat = Make("Splat", alpha, splat, 70, false, 0.25f, 1.5f, 0.55f, 1f, 0.95f, 0f);
-            _chip = Make("Chip", alpha, null, 180, true, 1.7f, 0.2f, 1f, 0.7f, 1f, 0f);
-            _spark = Make("Spark", add, null, 160, true, 0.7f, 1f, 1f, 0.2f, 1f, 0f);
+            _puff = Make("Puff", alpha, puff, 420, false, -0.02f, 2.2f, 0.45f, 1f, 0.9f, 1.1f);
+            _splat = Make("Splat", alpha, splat, 140, false, 0.25f, 1.5f, 0.55f, 1f, 0.95f, 0f);
+            _chip = Make("Chip", alpha, null, 420, true, 1.7f, 0.2f, 1f, 0.7f, 1f, 0f);
+            _spark = Make("Spark", add, null, 360, true, 0.7f, 1f, 1f, 0.2f, 1f, 0f);
             _fire = Make("Fire", add, puff, 90, false, -0.12f, 3f, 0.5f, 1.15f, 0.85f, 1.6f);
+            _ember = Make("Ember", add, null, 120, false, -0.10f, 0.5f, 1f, 0.5f, 0.9f, 0f);
             var l = new GameObject("Flash"); l.transform.SetParent(transform, false);
             _flash = l.AddComponent<Light>(); _flash.type = LightType.Point; _flash.shadows = LightShadows.None; _flash.enabled = false;
             enabled = false;
@@ -90,18 +91,90 @@ namespace BakuQuarantine.Gameplay
         }
 
         static int _frame, _count;
-        /// <summary>Güllə effekti: kadrda ən çox üç (qırma bir atəşdə 8 saçma vurur).</summary>
-        static bool Shot() { if (Time.frameCount != _frame) { _frame = Time.frameCount; _count = 0; } return _count++ < 3; }
+        /// <summary>Güllə effekti: kadrda ən çox üç-altı (qırma bir atəşdə 8 saçma vurur).</summary>
+        static bool Shot() { if (Time.frameCount != _frame) { _frame = Time.frameCount; _count = 0; } return _count++ < (PerfTiers.Level == 0 ? 3 : 6); }
 
         // ================================================================ hadisələr
         /// <summary>Güllə zombiyə dəydi: qan atıcıya tərəf sıçrayır.</summary>
-        public static void BulletFlesh(Vector3 p, Vector3 toShooter, bool head) { if (Shot()) Blood(p, toShooter, head ? 1.4f : 1f); }
+        public static void BulletFlesh(Vector3 p, Vector3 toShooter, bool head) {
+            if (!Shot()) return;
+            Blood(p, toShooter, head ? 1.6f : 1.1f);
+            if (GameSettings.GoreEnabled) { Exit(p, -toShooter, head ? 1.5f : 1f); BloodOn(p, -toShooter, head); }
+        }
+
+        /// <summary>Güllənin çıxdığı tərəf: qan dumanı və güllə istiqamətində uçan damcılar (BO2 kimi hər zərbədə görünür).</summary>
+        static void Exit(Vector3 p, Vector3 dir, float k)
+        {
+            var f = I; Color lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f); p += dir * 0.12f;
+            for (int i = N(5 * k); i > 0; i--) One(f._puff, p + R * 0.04f, dir * F(1.2f, 3.2f) + R * 0.5f, F(0.16f, 0.36f), F(0.35f, 0.75f), A(Color.Lerp(dark, lit, Random.value), 0.42f));
+            for (int i = N(9 * k); i > 0; i--) One(f._chip, p, dir * F(2.2f, 5.5f) + R * 1.1f + Vector3.up * F(0.2f, 1.4f), F(0.012f, 0.032f), F(0.35f, 0.8f), A(dark, 1f));
+        }
+
+        // ---- qan ləkələri: arxadakı divarda / yerdə (sabit hovuz, köhnələr yenisi ilə əvəzlənir)
+        const int StainPool = 44;
+        static Transform[] _stains; static int _stainNext; static Material _stainMat; static float _stainAt;
+        static void BloodOn(Vector3 p, Vector3 dir, bool head)
+        {
+            if (Time.time < _stainAt) return;
+            bool wall = Physics.Raycast(p, dir, out var h, 3.6f, Layers.EnvMask, QueryTriggerInteraction.Ignore);
+            if (!wall && (Random.value > (head ? 0.9f : 0.45f) || !Physics.Raycast(p + dir * F(0.3f, 0.9f), Vector3.down, out h, 2.6f, Layers.EnvMask, QueryTriggerInteraction.Ignore))) return;
+            _stainAt = Time.time + 0.05f;
+            Stain(h.point, h.normal, (wall ? F(0.35f, 0.75f) * Mathf.Lerp(1f, 0.7f, h.distance / 3.6f) : F(0.3f, 0.6f)) * (head ? 1.3f : 1f));
+        }
+
+        public static void Stain(Vector3 p, Vector3 n, float size)
+        {
+            if (_stains == null || _stains[0] == null)
+            {
+                var root = new GameObject("BloodStains").transform; _stains = new Transform[StainPool]; _stainNext = 0;
+                if (_stainMat == null) _stainMat = Mat("BloodStain", "FX/M_Smoke", Tex("StainSplat", 128, Splat(128)), new Color(0.16f, 0.012f, 0.010f, 0.92f));
+                var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                for (int i = 0; i < StainPool; i++)
+                {
+                    var g = new GameObject("Stain", typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(root, false); g.GetComponent<MeshFilter>().sharedMesh = quad;
+                    var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = _stainMat; r.shadowCastingMode = ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                    g.SetActive(false); _stains[i] = g.transform;
+                }
+            }
+            int count = PerfTiers.Level == 0 ? 20 : StainPool; _stainNext = (_stainNext + 1) % count; var t = _stains[_stainNext]; if (t == null) return;
+            t.SetPositionAndRotation(p + n * F(0.008f, 0.016f), Quaternion.LookRotation(-n) * Quaternion.Euler(0f, 0f, F(0f, 360f))); t.localScale = new Vector3(size, size * F(0.7f, 1.1f), 1f);
+            t.gameObject.SetActive(true);
+        }
+
+        /// <summary>Baş və ya əza partlayır: yuxarı fışqıran qan, iri duman, ətrafa ləkələr.</summary>
+        public static void Burst(Vector3 p, Vector3 dir, float k)
+        {
+            Blood(p, Vector3.up, 2f * k); if (!GameSettings.GoreEnabled) return;
+            var f = I; Color lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f);
+            for (int i = N(12 * k); i > 0; i--) One(f._puff, p + R * 0.08f, R * 1.6f + dir * 0.8f + Vector3.up * F(0.2f, 1.4f), F(0.25f, 0.6f), F(0.5f, 1.1f), A(Color.Lerp(dark, lit, Random.value), 0.5f));
+            for (int i = N(28 * k); i > 0; i--) One(f._chip, p, R * 2.6f + dir * 1.2f + Vector3.up * F(1f, 3.6f), F(0.016f, 0.05f), F(0.5f, 1.1f), A(dark, 1f));
+            for (int i = 0; i < 3; i++) if (Physics.Raycast(p, (R + Vector3.down * 0.8f + dir * 0.5f).normalized, out var h, 3f, Layers.EnvMask, QueryTriggerInteraction.Ignore)) Stain(h.point, h.normal, F(0.35f, 0.8f));
+        }
+
+        /// <summary>Lülədən hər atəşdə: qığılcım və tüstü. heavy - qırma, snayper.</summary>
+        public static void Muzzle(Vector3 p, Vector3 dir, bool heavy, bool wonder)
+        {
+            var f = I; if (wonder) return;
+            for (int i = N(heavy ? 9 : 4); i > 0; i--) One(f._spark, p, dir * F(5f, 13f) + R * F(0.8f, 2.2f), F(0.006f, 0.014f), F(0.04f, 0.13f), new Color(1f, F(0.62f, 0.86f), 0.4f, 0.9f));
+            var c = Lit(new Color(0.52f, 0.50f, 0.47f), p, 0.35f);
+            for (int i = N(heavy ? 5 : 1.6f); i > 0; i--) One(f._puff, p + dir * F(0.04f, 0.2f), dir * F(0.7f, 2.2f) + R * 0.25f + Vector3.up * 0.15f, F(0.07f, 0.16f) * (heavy ? 1.7f : 1f), F(0.35f, 0.8f), A(c, heavy ? 0.26f : 0.15f));
+        }
+        /// <summary>Qızmış lülədən qalxan nazik tüstü (uzun atəşdən sonra).</summary>
+        public static void BarrelWisp(Vector3 p) => One(I._puff, p + R * 0.004f, Vector3.up * F(0.18f, 0.35f) + R * 0.05f, F(0.03f, 0.06f), F(0.7f, 1.2f), A(Lit(new Color(0.55f, 0.53f, 0.5f), p, 0.4f), 0.16f));
+        /// <summary>Oddan qalxan qığılcım.</summary>
+        public static void Ember(Vector3 p) => One(I._ember, p + new Vector3(F(-0.3f, 0.3f), 0f, F(-0.3f, 0.3f)), new Vector3(F(-0.3f, 0.5f), F(0.9f, 2.4f), F(-0.3f, 0.3f)), F(0.012f, 0.03f), F(0.9f, 2.2f), new Color(1f, F(0.38f, 0.66f), 0.14f, 1f));
+        /// <summary>Taxta sınır: qıymıqlar və toz.</summary>
+        public static void Splinters(Vector3 p, Vector3 n)
+        {
+            Dust(p, n, 0.45f); var f = I; var c = Lit(new Color(0.42f, 0.29f, 0.17f), p, 0.45f);
+            for (int i = N(14); i > 0; i--) One(f._chip, p + R * 0.25f, (n * 1.2f + R * 1.3f + Vector3.up * 0.8f) * F(0.9f, 2.4f), F(0.02f, 0.05f), F(0.5f, 1f), A(c * F(0.7f, 1.2f), 1f));
+        }
 
         /// <summary>Güllə divara / yerə dəydi: toz, qəlpə, qığılcım.</summary>
         public static void BulletWorld(Vector3 p, Vector3 n)
         {
             if (!Shot()) return;
-            if (n.y > 0.7f) Dust(p, n, 0.3f); else Impact(p, n);
+            if (n.y > 0.7f) { Dust(p, n, 0.42f); Sparks(p, n, 2); } else Impact(p, n);
         }
 
         /// <summary>Qan. k = 1 adi zərbə, 1.5-2 baş / qopan əza.</summary>
@@ -110,8 +183,8 @@ namespace BakuQuarantine.Gameplay
             if (!GameSettings.GoreEnabled) { Dust(p, dir, 0.14f); return; }
             var f = I; float s = Mathf.Sqrt(Mathf.Max(0.2f, k)); Color lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f);
             for (int i = 0; i < 2; i++) One(f._splat, p + dir * 0.03f + R * 0.03f, dir * F(0.3f, 0.8f), F(0.17f, 0.3f) * s, F(0.12f, 0.22f), A(lit, 0.95f));
-            for (int i = N(4 * k); i > 0; i--) One(f._puff, p + R * 0.03f, (dir + R * 0.6f) * F(0.5f, 1.5f), F(0.14f, 0.28f) * s, F(0.28f, 0.5f), A(dark, 0.5f));
-            for (int i = N(6 * k); i > 0; i--) One(f._chip, p, (dir * 1.1f + Vector3.up * 0.7f + R) * F(1.1f, 2.6f) * s, F(0.016f, 0.034f), F(0.35f, 0.65f), A(dark, 1f));
+            for (int i = N(6 * k); i > 0; i--) One(f._puff, p + R * 0.03f, (dir + R * 0.6f) * F(0.5f, 1.7f), F(0.16f, 0.34f) * s, F(0.3f, 0.6f), A(dark, 0.5f));
+            for (int i = N(10 * k); i > 0; i--) One(f._chip, p, (dir * 1.1f + Vector3.up * 0.7f + R) * F(1.1f, 2.6f) * s, F(0.016f, 0.034f), F(0.35f, 0.65f), A(dark, 1f));
         }
 
         /// <summary>Toz: n - səthin istiqaməti, size - buludun təxmini ölçüsü (m).</summary>
@@ -142,8 +215,15 @@ namespace BakuQuarantine.Gameplay
         /// <summary>Sərt səthə zərbə: toz, qəlpə, qığılcım.</summary>
         public static void Impact(Vector3 p, Vector3 n)
         {
-            var f = I; Dust(p, n, 0.24f);
-            for (int i = N(4); i > 0; i--) One(f._spark, p + n * 0.02f, (n + R * 0.8f) * F(2.5f, 6f), F(0.01f, 0.018f), F(0.07f, 0.2f), new Color(1f, 0.78f, 0.42f, 0.9f));
+            Dust(p, n, 0.36f); Sparks(p, n, 8);
+            // divardan bir az sonra yayılan toz buludu
+            var c = Lit(DustCol, p + n * 0.2f, 0.4f);
+            for (int i = N(2); i > 0; i--) One(I._puff, p + n * 0.05f, n * F(0.25f, 0.6f) + R * 0.12f, F(0.3f, 0.5f), F(1f, 1.7f), A(c, 0.2f));
+        }
+
+        static void Sparks(Vector3 p, Vector3 n, int k)
+        {
+            var f = I; for (int i = N(k); i > 0; i--) One(f._spark, p + n * 0.02f, (n + R * 0.8f) * F(2.5f, 7f), F(0.008f, 0.018f), F(0.07f, 0.28f), new Color(1f, 0.78f, 0.42f, 0.95f));
         }
 
         /// <summary>Partlayış. tint: möcüzə silahın rəngi (yoxdursa adi od).</summary>
@@ -168,8 +248,9 @@ namespace BakuQuarantine.Gameplay
                 float a = (i + Random.value * 0.6f) / ring * Mathf.PI * 2f; var d = new Vector3(Mathf.Cos(a), 0.12f, Mathf.Sin(a));
                 One(f._puff, p + d * r * 0.12f, d * r * F(1.5f, 2.1f), r * F(0.2f, 0.32f), F(0.6f, 1.1f), A(ringCol, 0.3f));
             }
-            for (int i = N(20); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) + 0.2f; One(f._spark, p, d * r * F(1.6f, 4f), F(0.02f, 0.045f), F(0.25f, 0.7f), A(core, 1f)); }
-            for (int i = N(12); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) + 0.4f; One(f._chip, p, d * r * F(0.9f, 1.9f), F(0.03f, 0.075f), F(0.7f, 1.3f), A(Soot, 1f)); }
+            for (int i = N(16); i > 0; i--) Ember(p + R * r * 0.25f);
+            for (int i = N(34); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) + 0.2f; One(f._spark, p, d * r * F(1.6f, 4f), F(0.02f, 0.045f), F(0.25f, 0.7f), A(core, 1f)); }
+            for (int i = N(24); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) + 0.4f; One(f._chip, p, d * r * F(0.9f, 1.9f), F(0.03f, 0.075f), F(0.7f, 1.3f), A(Soot, 1f)); }
             f.Flash(p + Vector3.up * 0.5f, r * 2.6f, hot, 7f, 0.22f);
         }
 
@@ -186,7 +267,7 @@ namespace BakuQuarantine.Gameplay
         public static void Warm(Vector3 p)
         {
             var f = I;
-            foreach (var ps in new[] { f._puff, f._splat, f._chip, f._spark, f._fire }) One(ps, p, Vector3.up * 0.01f, 0.03f, 0.6f, new Color(1f, 1f, 1f, 0.02f));
+            foreach (var ps in new[] { f._puff, f._splat, f._chip, f._spark, f._fire, f._ember }) One(ps, p, Vector3.up * 0.01f, 0.03f, 0.6f, new Color(1f, 1f, 1f, 0.02f));
         }
 
         void Flash(Vector3 p, float range, Color c, float power, float life)
@@ -223,7 +304,23 @@ namespace BakuQuarantine.Gameplay
             }
         }
 
-        static Texture2D _flashTex, _holeTex;
+        static Texture2D _flashTex, _holeTex, _puffTex, _glowTex;
+        public static Texture2D PuffTex => _puffTex != null ? _puffTex : _puffTex = Tex("AirPuff", 128, Puff(128));
+        /// <summary>Yumşaq dairəvi parıltı (zombi gözləri).</summary>
+        public static Texture2D GlowTex
+        {
+            get
+            {
+                if (_glowTex != null) return _glowTex;
+                const int s = 64; var px = new Color32[s * s];
+                for (int y = 0; y < s; y++) for (int x = 0; x < s; x++)
+                {
+                    float u = (x + 0.5f) / s * 2f - 1f, v = (y + 0.5f) / s * 2f - 1f, r = Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v)); r = r * r * (3f - 2f * r);
+                    px[y * s + x] = new Color32(255, 255, 255, (byte)(Mathf.Pow(r, 1.6f) * 255f));
+                }
+                return _glowTex = Tex("Glow", s, px);
+            }
+        }
         static Material Mat(string n, string src, Texture tex, Color c)
         {
             var b = Resources.Load<Material>(src); if (b == null) return null;

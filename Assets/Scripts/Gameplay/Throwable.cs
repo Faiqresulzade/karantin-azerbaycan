@@ -197,7 +197,7 @@ namespace BakuQuarantine.Gameplay
             switch (Kind.Value)
             {
                 case ThrowableKind.Decoy:
-                    Combat.ServerExplosion(pos, GameConfig.DecoyBlastRadius, GameConfig.DecoyBlastDamage, _owner, DamageKind.Explosive, false);
+                    Combat.ServerExplosion(pos, GameConfig.DecoyBlastRadius, GameConfig.DecoyBlastDamage, _owner, DamageKind.Explosive, false, GameConfig.DecoyBlastMin);
                     break;
                 case ThrowableKind.Emp:
                     foreach (var z in BakuQuarantine.Zombies.ZombieAI.Active.ToArray())
@@ -207,10 +207,11 @@ namespace BakuQuarantine.Gameplay
                     break;
                 case ThrowableKind.Claymore:
                     // istiqamətli: partlayış mərkəzi minanın 1.4 m qarşısında
-                    Combat.ServerExplosion(pos + transform.forward * 1.4f + Vector3.up * 0.5f, GameConfig.ClaymoreRadius, GameConfig.ClaymoreDamage, _owner, DamageKind.Explosive, false);
+                    Combat.ServerExplosion(pos + transform.forward * 1.4f + Vector3.up * 0.5f, GameConfig.ClaymoreRadius, GameConfig.ClaymoreDamage, _owner, DamageKind.Explosive, false, GameConfig.ClaymoreMin, GameConfig.MineBonus);
                     break;
                 default:   // qumbara, Semtex
-                    Combat.ServerExplosion(pos, GameConfig.GrenadeRadius, GameConfig.GrenadeMaxDamage, _owner, DamageKind.Explosive, true);
+                    Combat.ServerExplosion(pos, GameConfig.GrenadeRadius, GameConfig.GrenadeMaxDamage, _owner, DamageKind.Explosive, true,
+                        Kind.Value == ThrowableKind.Semtex ? GameConfig.SemtexMinDamage : GameConfig.GrenadeMinDamage, GameConfig.GrenadeBonus);
                     break;
             }
             NetworkObject.Despawn(true);

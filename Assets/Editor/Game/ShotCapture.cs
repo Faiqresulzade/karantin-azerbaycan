@@ -101,7 +101,7 @@ namespace BakuQuarantine.EditorGame
                 Debug.Log($"[BQ-SHOT] KeyArt {path}.jpg ({vw.pos.x:0},{vw.pos.z:0} -> {vw.look.x:0},{vw.look.y:0},{vw.look.z:0})");
             }
             cam.ResetAspect();
-            cam.fieldOfView = 72f;
+            cam.fieldOfView = BakuQuarantine.Core.GameConfig.VFov(65f);
             QualitySettings.SetQualityLevel(prevQ, true);
             AssetDatabase.Refresh();
         }
@@ -212,40 +212,48 @@ namespace BakuQuarantine.EditorGame
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
             var cam = new GameObject("FpCam").AddComponent<Camera>();
             cam.fieldOfView = 70f; cam.nearClipPlane = 0.02f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.32f, 0.34f, 0.38f);
-            foreach (var key in new[] { "ko9", "xezer", "simsek", "abseron12", "neft", "bayil", "plazma", "pantoqraf" })
+            // hər silah: belə tutma (65-lik BO2 bucağı) + nişan; doldurma kadrları ayrıca vərəqdə
+            var reloadKeys = new[] { "ko9", "xezer", "abseron12", "beshatan", "olimp", "gemiqaya", "sumqayit", "bayil" };
+            var tex = new Texture2D(640, 360, TextureFormat.RGB24, false); var rtS = new RenderTexture(640, 360, 24) { antiAliasing = 2 };
+            Color32[] Grab(float vfov) { cam.fieldOfView = vfov; cam.targetTexture = rtS; cam.Render(); RenderTexture.active = rtS; tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); RenderTexture.active = null; cam.targetTexture = null; return tex.GetPixels32(); }
+            void Sheet(List<Color32[]> cells, int cols, string path)
             {
-                var wpf = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Resources/Weapons/{key}/View.prefab");
+                int rows = (cells.Count + cols - 1) / cols; var t = new Texture2D(640 * cols, 360 * rows, TextureFormat.RGB24, false);
+                for (int i = 0; i < cells.Count; i++) t.SetPixels32((i % cols) * 640, (rows - 1 - i / cols) * 360, 640, 360, cells[i]);
+                File.WriteAllBytes(path, t.EncodeToJPG(86)); Object.DestroyImmediate(t); Debug.Log("[BQ-SHOT] " + path);
+            }
+            var hipC = new List<Color32[]>(); var adsC = new List<Color32[]>(); var relC = new List<Color32[]>();
+            foreach (var d in BakuQuarantine.Core.Weapons.All)
+            {
+                var key = d.Key; var wpf = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Resources/Weapons/{key}/View.prefab");
                 if (wpf == null) { Debug.Log("[BQ-SHOT] FP: silah yoxdur " + key); continue; }
                 var pivot = new GameObject("ViewPivot").transform; pivot.SetParent(cam.transform, false);
-                var view = new GameObject("View").transform; view.SetParent(pivot, false); view.localPosition = new Vector3(0.2f, -0.2f, 0.42f);
+                var view = new GameObject("View").transform; view.SetParent(pivot, false);
+                var hip = BakuQuarantine.Player.WeaponRig.Hip(d); view.localPosition = hip;
                 Object.Instantiate(wpf, view, false);
-                var d = BakuQuarantine.Core.Weapons.ByKey(key);
-                bool pistol = d != null && (d.Class == BakuQuarantine.Core.WeaponClass.Pistol || key.StartsWith("plazma"));
+                bool pistol = d.Class == BakuQuarantine.Core.WeaponClass.Pistol || key.StartsWith("plazma");
                 BakuQuarantine.Player.FpArms.MakeGrips(view, pistol, out var gr, out var gl);
                 var arms = armsPf != null ? BakuQuarantine.Player.FpArms.Rig(armsPf, pivot) : null;
-                if (arms != null)
-                {
-                    arms.GripR = gr; arms.GripL = gl; arms.SetPose(pistol, false);
-                    for (int i = 0; i < 6; i++) arms.Anim.Update(0.1f);
-                    arms.Solve();                         // redaktorda LateUpdate işləmir
-                    if (key == "ko9")
-                        foreach (var r in arms.GetComponentsInChildren<Renderer>())
-                            foreach (var m in r.sharedMaterials)
-                                if (m != null) Debug.Log($"[BQ-SHOT] FP material {r.name}/{m.name}: {m.shader.name}, baza={(m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap")?.name : "-")}, rəng={(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor").ToString() : "-")}, emissiya={(m.IsKeywordEnabled("_EMISSION") ? m.GetColor("_EmissionColor").ToString() : "yox")}");
-                }
-                RenderTo(cam, 1280, 720, $"Shots/fp_{key}.jpg", 88);
-                Debug.Log($"[BQ-SHOT] Shots/fp_{key}.jpg (qollar: {(arms != null ? "var" : "yox")})");
-                if (key == "xezer" || key == "ko9")
-                {
-                    // qaçış pozası (WeaponSystem.View ilə eyni: tam qaçış, sb = 1)
-                    view.localPosition = new Vector3(0.2f, -0.2f, 0.42f) + new Vector3(-0.03f, -0.05f, -0.04f);
-                    view.localRotation = Quaternion.Euler(22f, -12f, 16f);
-                    if (arms != null) { arms.Anim.Update(0.1f); arms.Solve(); }
-                    RenderTo(cam, 1280, 720, $"Shots/fp_{key}_sprint.jpg", 88);
-                    Debug.Log($"[BQ-SHOT] Shots/fp_{key}_sprint.jpg");
-                }
+                var shell = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/FX/Shell12G.FBX"); var smf = shell != null ? shell.GetComponentInChildren<MeshFilter>() : null;
+                var rig = new BakuQuarantine.Player.WeaponRig(view, d, false, gl, smf != null ? smf.sharedMesh : null, Resources.Load<Material>("FX/M_Base"));
+                if (arms != null) { arms.GripR = gr; arms.GripL = gl; arms.SetPose(pistol, false); for (int i = 0; i < 6; i++) arms.Anim.Update(0.1f); }
+                void Pose() { if (arms != null) { arms.Anim.Update(0.02f); arms.GripL = rig.HandBusy ? rig.Hand : gl; arms.Solve(); } }
+                rig.Tick(0f, -1f, 0.6f, false, 5); Pose();
+                hipC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(65f)));
+                BakuQuarantine.Player.WeaponRig.Ads(d, out var ap, out var ar); view.localPosition = ap; view.localRotation = ar; Pose();
+                adsC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(d.AdsFov)));
+                if (System.Array.IndexOf(reloadKeys, key) >= 0)
+                    foreach (var p in new[] { 0.10f, 0.22f, 0.40f, 0.56f, 0.72f, 0.84f })
+                    {
+                        bool seg = BakuQuarantine.Core.Weapons.Segmented(d, false); float add = seg ? 0.6f : BakuQuarantine.Core.Weapons.ReloadAddTime(d, false) / BakuQuarantine.Core.Weapons.ReloadTime(d, false, true);
+                        rig.Tick(1f, p, add, true, p > add ? 5 : 0, seg && p > 0.15f && p < 0.8f ? Mathf.Repeat(p * 4f, 1f) : -1f);
+                        view.localPosition = hip + rig.PosOffset; view.localRotation = rig.RotOffset; Pose();
+                        relC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(65f)));
+                    }
                 Object.DestroyImmediate(pivot.gameObject);
             }
+            Sheet(hipC, 5, "Shots/fp_hip.jpg"); Sheet(adsC, 5, "Shots/fp_ads.jpg"); if (relC.Count > 0) Sheet(relC, 6, "Shots/fp_reload.jpg");
+            rtS.Release();
             // qumbara + bıçaq (Resources/Weapons/Equip) - oyundakı yerləşdirmə ilə təxminən eyni
             {
                 var root = new GameObject("Equip").transform; root.SetParent(cam.transform, false);
@@ -362,6 +370,7 @@ namespace BakuQuarantine.EditorGame
                     QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); int n = 0;
                     foreach (var s in shots) { if (q == "Low" && n++ % 4 != 0) continue; go.transform.position = s.pos; go.transform.rotation = Quaternion.LookRotation(s.look - s.pos); Save(cam, $"Shots/{s.name}_{q}.jpg"); }
                 }
+                CaptureViewmodels();
                 EditorApplication.Exit(0);
             }
             catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
@@ -379,7 +388,7 @@ namespace BakuQuarantine.EditorGame
 
             var camGo = new GameObject("ShotCamera");
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 72f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 450f;
+            cam.fieldOfView = BakuQuarantine.Core.GameConfig.VFov(65f); cam.nearClipPlane = 0.05f; cam.farClipPlane = 450f;
             var acd = cam.GetUniversalAdditionalCameraData();
             acd.renderPostProcessing = true;
             acd.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;

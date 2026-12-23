@@ -1,0 +1,98 @@
+// Karantin Azərbaycan - havanın özü (BO2 "Town" əhvalı): uçan qor, yağan kül, yer boyu sürünən duman, odlardan qalxan qığılcım.
+// Kameranı izləyən üç hissəcik sistemi, teksturalar koddan (HitFx.Puff). Zəif telefonda say azalır, duman seyrəlir.
+// Damaltında və metroda qor və duman söndürülür (RainFx.Dry), kül qalır. MapRuntime xəritə açılanda əlavə edir.
+using System.Collections.Generic;
+using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace BakuQuarantine.World
+{
+    public class AirFx : MonoBehaviour
+    {
+        static readonly float[] EmberRate = { 9f, 16f, 26f, 32f }, AshRate = { 12f, 22f, 36f, 44f };
+        static readonly int[] MistCount = { 7, 12, 18, 22 };
+        ParticleSystem _ember, _ash, _mist;
+        Transform _cam; RainFx _rain; int _tier = -1; float _mistAt, _fireAt;
+        readonly List<Vector3> _fires = new List<Vector3>();
+
+        void Start()
+        {
+            var add = Resources.Load<Material>("FX/M_FireAdd"); var alpha = Resources.Load<Material>("FX/M_Smoke");
+            if (add == null || alpha == null) { enabled = false; return; }
+            _ember = Make("Embers", add, null, 160, new Vector3(26f, 7f, 26f), new Vector2(2.6f, 5.5f), new Vector2(0.010f, 0.026f), new Color(1f, 0.50f, 0.14f), 2.6f);
+            var v = _ember.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
+            v.x = new ParticleSystem.MinMaxCurve(0.2f, 0.9f); v.y = new ParticleSystem.MinMaxCurve(0.25f, 1.1f); v.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+            var n = _ember.noise; n.enabled = true; n.strength = 0.7f; n.frequency = 0.45f; n.scrollSpeed = 0.3f; n.quality = ParticleSystemNoiseQuality.Low;
+            _ash = Make("Ash", alpha, null, 260, new Vector3(18f, 8f, 18f), new Vector2(4f, 7f), new Vector2(0.010f, 0.030f), new Color(0.62f, 0.58f, 0.54f, 0.75f), 1f);
+            v = _ash.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
+            v.x = new ParticleSystem.MinMaxCurve(0.1f, 0.5f); v.y = new ParticleSystem.MinMaxCurve(-0.55f, -0.2f); v.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
+            n = _ash.noise; n.enabled = true; n.strength = 0.35f; n.frequency = 0.5f; n.quality = ParticleSystemNoiseQuality.Low;
+            _mist = Make("Mist", alpha, HitFx.PuffTex, 40, Vector3.zero, Vector2.one, Vector2.one, Color.white, 1f);
+            var em = _mist.emission; em.enabled = false;
+            var sz = _mist.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.75f, 1f, 1.25f));
+            _mist.GetComponent<ParticleSystemRenderer>().maxParticleSize = 1.6f;
+
+            _rain = FindFirstObjectByType<RainFx>();
+            foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+                if (ps.name == "Fire") _fires.Add(ps.transform.position);
+            Apply();
+        }
+
+        ParticleSystem Make(string name, Material src, Texture tex, int max, Vector3 box, Vector2 life, Vector2 size, Color c, float glow)
+        {
+            var go = new GameObject(name); go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main; m.loop = true; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = max; m.startSpeed = 0f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y); m.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y); m.startColor = c;
+            m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f); m.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var sh = ps.shape; sh.enabled = box != Vector3.zero; if (sh.enabled) { sh.shapeType = ParticleSystemShapeType.Box; sh.scale = box; }
+            var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(glow > 1f ? new Color(1f, 0.55f, 0.35f) : Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.18f), new GradientAlphaKey(glow > 1f ? 0.55f : 0.9f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Billboard; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            var mat = new Material(src) { name = "AirFx_" + name }; mat.SetColor("_BaseColor", new Color(glow, glow, glow, 1f)); if (tex != null) mat.SetTexture("_BaseMap", tex);
+            r.sharedMaterial = mat; ps.Play();
+            return ps;
+        }
+
+        void Apply()
+        {
+            _tier = PerfTiers.Level;
+            var e = _ember.emission; e.rateOverTime = EmberRate[_tier]; e = _ash.emission; e.rateOverTime = AshRate[_tier];
+        }
+
+        void LateUpdate()
+        {
+            if (_cam == null) { var c = Camera.main; if (c == null) return; _cam = c.transform; }
+            if (PerfTiers.Level != _tier) Apply();
+            var p = _cam.position; var f = _cam.forward; f.y = 0f; f.Normalize();
+            _ember.transform.position = p + f * 7f + Vector3.up * 0.5f; _ash.transform.position = p + f * 5f + Vector3.up * 2.5f;
+            bool dry = p.y < -0.8f;
+            if (!dry && _rain != null) for (int i = 0; i < _rain.Dry.Length && !dry; i++) dry = _rain.Dry[i].Contains(new Vector2(p.x, p.z));
+            var em = _ember.emission; if (em.enabled == dry) em.enabled = !dry;
+            float t = Time.time;
+            if (!dry && t >= _mistAt)
+            {
+                _mistAt = t + 9f / MistCount[_tier];
+                float a = Random.Range(0f, Mathf.PI * 2f), d = Random.Range(6f, 19f);
+                var q = p + f * 5f + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
+                if (Physics.Raycast(q + Vector3.up * 1.5f, Vector3.down, out var h, 6f, Layers.EnvMask, QueryTriggerInteraction.Ignore) && (h.point - p).sqrMagnitude > 16f)
+                {
+                    var c = RenderSettings.fogColor * 2.1f; c.a = _tier == 0 ? 0.13f : 0.10f;
+                    _mist.Emit(new ParticleSystem.EmitParams { position = h.point + Vector3.up * Random.Range(0.25f, 0.7f), velocity = new Vector3(Random.Range(0.15f, 0.4f), 0.02f, Random.Range(-0.15f, 0.15f)),
+                        startSize3D = new Vector3(Random.Range(4.5f, 7f), Random.Range(1.4f, 2.2f), 1f), startLifetime = Random.Range(8f, 11f), startColor = c, rotation = Random.Range(-6f, 6f) }, 1);
+                }
+            }
+            if (t >= _fireAt)
+            {
+                _fireAt = t + (_tier == 0 ? 0.16f : 0.07f);
+                for (int i = 0; i < _fires.Count; i++)
+                    if ((_fires[i] - p).sqrMagnitude < 26f * 26f && Random.value < 0.5f) HitFx.Ember(_fires[i] + Vector3.up * 0.4f);
+            }
+        }
+    }
+}

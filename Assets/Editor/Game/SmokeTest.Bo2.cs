@@ -41,6 +41,14 @@ namespace BakuQuarantine.EditorGame
             ph.transform.rotation = Quaternion.LookRotation(dir);
         }
 
+        /// <summary>Əldəki silahın patronunu qoyur (doldurma testi).</summary>
+        static void SetAmmo(WeaponSystem w, int clip, int reserve)
+        {
+            var a = typeof(WeaponSystem).GetMethod("Ammo", Priv).Invoke(w, new object[] { w.CurrentWeaponId });
+            const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            a.GetType().GetField("clip", F).SetValue(a, clip); a.GetType().GetField("reserve", F).SetValue(a, reserve);
+        }
+
         static ZombieAI AnyZombie() => ZombieAI.Active.FirstOrDefault(z => z != null && !z.IsDead && !z.IsBoss && z.Special.Value == 0);
 
         static void TickBo2(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm)
@@ -101,7 +109,44 @@ namespace BakuQuarantine.EditorGame
                         ws.ServerEndEmp();
                         Check(Perks.Has(ph.PerkMask.Value, Perks.Armor) && ph.MaxHp.Value > 200f, "EMP bitdi: Zireh qayıtdı");
                     }
-                    Next(65);
+                    Next(63);
+                    break;
+                }
+
+                // ================================================= BO2 rəqəmləri və doldurma
+                case 63:
+                {
+                    if (_sub == 0)
+                    {
+                        int[] rounds = { 1, 5, 9, 10, 20, 30 }; float[] hp = { 150f, 550f, 950f, 1045f, 2710f, 7030f };
+                        for (int i = 0; i < rounds.Length; i++) Check(Mathf.Abs(GameConfig.ZombieHealth(rounds[i]) - hp[i]) < hp[i] * 0.003f, $"Zombi canı raund {rounds[i]}: {GameConfig.ZombieHealth(rounds[i]):0} (BO2 {hp[i]:0})");
+                        foreach (var (id, up, zone, want) in new[] { (Weapons.Ko9, false, HitZone.Head, 70f), (Weapons.Ko9, false, HitZone.Torso, 25f), (Weapons.Qala14, false, HitZone.Head, 315f), (Weapons.Simsek, false, HitZone.Head, 400f),
+                            (Weapons.Simsek, true, HitZone.Head, 700f), (Weapons.Baki74, false, HitZone.Torso, 120f), (Weapons.Xezer, false, HitZone.Head, 600f), (Weapons.Bayil, true, HitZone.Head, 720f), (Weapons.Susa, false, HitZone.Head, 6000f), (Weapons.Neft, true, HitZone.Head, 8100f) })
+                        {
+                            var wd = Weapons.Get(id); float got = Weapons.DamageFor(wd, up) * Weapons.ZoneMult(wd, zone, up);
+                            Check(Mathf.Abs(got - want) < 0.6f, $"{wd.Key}{(up ? "+" : "")} {zone}: {got:0} (BO2 {want:0})");
+                        }
+                        weap.GrantWeaponRpc(Weapons.Xezer, false); _sub = 1; _mark = T; break;
+                    }
+                    if (_sub == 1 && dt > 0.8) { SetAmmo(weap, 0, 100); _sub = 2; _mark = T; break; }
+                    var d = weap.CurrentDef; int mag = Weapons.MagFor(d, false);
+                    if (_sub == 2 && dt > 0.3 && dt < 1.0) { Check(weap.IsReloading, "Boş daraq özü dolmağa başlayır"); _sub = 3; break; }
+                    if (_sub == 3 && dt > d.ReloadEmpty + 0.9)
+                    {
+                        Check(d.Id == Weapons.Xezer && weap.Clip == mag && weap.Reserve == 100 - mag && !weap.IsReloading, $"Boş daraq doldu və doldurma bitdi ({d.Key}: {weap.Clip}/{weap.Reserve}, doldurur={weap.IsReloading})");
+                        weap.GrantWeaponRpc(Weapons.Abseron, false); _sub = 4; _mark = T; break;
+                    }
+                    if (_sub == 4 && dt > 0.8) { SetAmmo(weap, 0, 20); _sub = 5; _mark = T; break; }
+                    if (_sub == 5 && dt > 2.6 && dt < 3.4) { Check(weap.Clip > 0 && weap.Clip < mag && weap.IsReloading, $"Qırma patron-patron dolur ({weap.Clip}/{mag})"); _sub = 6; break; }
+                    if (_sub == 6 && dt > d.SegStart + d.SegStep * mag + d.SegEnd + 0.9)
+                    {
+                        Check(d.Id == Weapons.Abseron && weap.Clip == mag && weap.Reserve == 20 - mag && !weap.IsReloading, $"Qırma tam doldu ({d.Key}: {weap.Clip}/{weap.Reserve})");
+                        int eyes = 0, all = 0; foreach (var q in ZombieAI.Active) if (q != null && !q.IsDead && !q.IsBoss) { all++; if (q.Visual != null && q.Visual.TryEyes(out var l, out var r, out _) && (l - r).magnitude > 0.03f && (l - r).magnitude < 0.12f && Mathf.Abs(l.y - q.HeadPoint.y) < 0.4f) eyes++; }
+                        Check(all == 0 || eyes == all, $"Yanan gözlər: {eyes}/{all} zombi");
+                        Check(Object.FindFirstObjectByType<ZombieEyes>() != null && Object.FindFirstObjectByType<AirFx>() != null, "Göz və hava effektləri qurulub");
+                        Next(65);
+                    }
+                    if (dt > 20) { Check(false, "Doldurma testi ilişdi, alt addım " + _sub); Next(65); }
                     break;
                 }
 

@@ -111,7 +111,7 @@ namespace BakuQuarantine.World
             var rb = go.AddComponent<Rigidbody>(); rb.mass = 2f;
             rb.linearVelocity = -transform.forward * Random.Range(2f, 3.5f) + Vector3.up * Random.Range(1f, 2.5f) + transform.right * Random.Range(-1.5f, 1.5f);
             rb.angularVelocity = Random.insideUnitSphere * 9f;
-            BakuQuarantine.Gameplay.HitFx.Dust(b.position, -transform.forward, 0.45f);
+            BakuQuarantine.Gameplay.HitFx.Splinters(b.position, -transform.forward);
             _debrisUntil.Enqueue(Time.time + 2.2f);
             Destroy(go, 2.2f);
         }

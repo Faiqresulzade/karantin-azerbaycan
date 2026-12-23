@@ -25,6 +25,7 @@ namespace BakuQuarantine.Player
         WeaponSystem _weapons;
         float _yaw, _pitch, _fov = 72f;
         // kamera hissi: baş yırğalanması, yerə enmə əyilməsi, yan addımda meyl
+        Vector2 _kickTo, _kickNow; float _kickRoll;
         float _bobPhase, _bobAmt, _landDip, _landVel, _strafeRoll;
         // nişan yardımı (toxunma)
         bool _wasAds; float _snapUntil; BakuQuarantine.Zombies.ZombieAI _assistTarget; float _assistScanAt;
@@ -45,7 +46,7 @@ namespace BakuQuarantine.Player
             Cam = camGo.AddComponent<Camera>();
             camGo.AddComponent<AudioListener>();
             camGo.tag = "MainCamera";
-            Cam.nearClipPlane = 0.03f; Cam.farClipPlane = 450f; Cam.fieldOfView = 72f; Cam.useOcclusionCulling = true;
+            Cam.nearClipPlane = 0.03f; Cam.farClipPlane = 450f; Cam.fieldOfView = GameConfig.VFov(GameSettings.FieldOfView); Cam.useOcclusionCulling = true;
             QualityAutoSelector.ApplyCamera(Cam);
             Cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             camGo.transform.SetParent(transform, false);
@@ -71,8 +72,11 @@ namespace BakuQuarantine.Player
 
         public void AddRecoil(float pitchDeg, float yawDeg)
         {
-            _pitch = Mathf.Clamp(_pitch - pitchDeg, -GameConfig.MaxLookPitch, GameConfig.MaxLookPitch);
-            _yaw += yawDeg;
+            // BO2 "view kick": nişan sıçrayır və özü geri qayıdır, yalnız kiçik hissəsi qalır
+            _pitch = Mathf.Clamp(_pitch - pitchDeg * 0.2f, -GameConfig.MaxLookPitch, GameConfig.MaxLookPitch);
+            _yaw += yawDeg * 0.4f;
+            _kickTo.x = Mathf.Min(_kickTo.x + pitchDeg * 1.25f, 7f); _kickTo.y = Mathf.Clamp(_kickTo.y + yawDeg * 1.2f, -2.5f, 2.5f);
+            _kickRoll = Mathf.Clamp(_kickRoll + Random.Range(-0.5f, 0.5f) * Mathf.Min(2f, pitchDeg + 0.3f), -1.6f, 1.6f);
         }
 
         public void SetFov(float fov) => _fov = fov;
@@ -113,7 +117,7 @@ namespace BakuQuarantine.Player
             var mv = ended ? Vector2.zero : GameInput.Move;
             _motor.Tick(mv, ended || IsInteractBusy && !downed);
             UpdateCameraFeel(mv, ads);
-            float targetFov = _fov + (_motor.IsSprinting ? 6f : 0f);
+            float targetFov = _fov + (_motor.IsSprinting ? 2f : 0f);
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, targetFov, Time.deltaTime * 12f);
 
             UpdateInteraction(downed || ended);
@@ -139,7 +143,8 @@ namespace BakuQuarantine.Player
             // yan addımda kamera meyli (strafe tilt)
             _strafeRoll = Mathf.Lerp(_strafeRoll, -mv.x * (ads ? 0.4f : 1.4f), dt * 6f);
             Cam.transform.localPosition = new Vector3(0, _motor.EyeHeight - bobY + _landDip, 0);
-            Cam.transform.localRotation = Quaternion.Euler(_pitch - _landDip * 12f, 0, bobRoll + _strafeRoll);
+            _kickNow = Vector2.Lerp(_kickNow, _kickTo, 1f - Mathf.Exp(-dt * 38f)); _kickTo *= Mathf.Exp(-dt * 8.5f); _kickRoll *= Mathf.Exp(-dt * 10f);
+            Cam.transform.localRotation = Quaternion.Euler(Mathf.Clamp(_pitch - _kickNow.x - _landDip * 12f, -89f, 89f), _kickNow.y, bobRoll + _strafeRoll + _kickRoll);
         }
 
         // ================================================================ nişan yardımı (toxunma)

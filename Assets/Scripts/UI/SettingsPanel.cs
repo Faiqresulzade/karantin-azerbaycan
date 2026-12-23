@@ -58,6 +58,7 @@ namespace BakuQuarantine.UI
                 QualityAutoSelector.Set(nxt);
             });
             g.Slider(Loc.Get("m_bright"), 0f, 1f, () => GameSettings.Brightness, v => GameSettings.Brightness = v, Pct);
+            g.Slider(Loc.Get("m_fov"), 65f, 90f, () => GameSettings.FieldOfView, v => GameSettings.FieldOfView = v, v => Mathf.RoundToInt(v).ToString());
             g.Toggle(Loc.Get("fps"), () => GameSettings.ShowFps, v => GameSettings.ShowFps = v);
             g.Note(Loc.Get("m_quality_note"));
 

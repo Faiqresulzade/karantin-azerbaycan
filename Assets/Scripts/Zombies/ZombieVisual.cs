@@ -83,7 +83,7 @@ namespace BakuQuarantine.Zombies
             _modelBaseScale = _model.transform.localScale; _specialScale = 1f;
             foreach (var c in _model.GetComponentsInChildren<Collider>()) if (c.GetComponent<HitBox>() == null) Destroy(c);
             _anim = _model.GetComponentInChildren<Animator>();
-            CacheBones(); _gibShown = 0; _specialShown = 255;
+            CacheBones(); AttachEyes(src.name, z.IsBoss); _gibShown = 0; _specialShown = 255;
             _hasAnimSpeed = false;
             if (_anim != null && _anim.runtimeAnimatorController != null)
             {
@@ -208,6 +208,38 @@ namespace BakuQuarantine.Zombies
             _bLegR = _anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
         }
 
+        // ---- gözlər: baş sümüyünə nisbətən yerləri (m, modelin oxlarında; tools/blender ilə T-pozada ölçülüb). Model yenicə yaradılıb,
+        // Animator hələ işləməyib - sümüklər T-pozadadır, ona görə nöqtələr sümüyə düzgün bağlanır.
+        static readonly System.Collections.Generic.Dictionary<string, (Vector3 l, Vector3 r)> EyeAt = new System.Collections.Generic.Dictionary<string, (Vector3, Vector3)>
+        {
+            { "zombie_0", (new Vector3(-0.033f, 0.106f, 0.119f), new Vector3(0.031f, 0.108f, 0.125f)) }, { "zombie_1", (new Vector3(-0.034f, 0.033f, 0.091f), new Vector3(0.033f, 0.032f, 0.091f)) },
+            { "zombie_2", (new Vector3(-0.036f, 0.107f, 0.088f), new Vector3(0.037f, 0.109f, 0.086f)) }, { "zombie_3", (new Vector3(-0.038f, 0.072f, 0.095f), new Vector3(0.040f, 0.071f, 0.095f)) },
+            { "zombie_4", (new Vector3(-0.045f, 0.054f, 0.105f), new Vector3(0.029f, 0.053f, 0.105f)) }, { "zombie_5", (new Vector3(-0.036f, 0.038f, 0.149f), new Vector3(0.038f, 0.038f, 0.150f)) },
+        };
+        Transform _eyeL, _eyeR;
+        void AttachEyes(string key, bool boss)
+        {
+            _eyeL = _eyeR = null;
+            if (boss || _bHead == null || !EyeAt.TryGetValue(key, out var e)) return;
+            var root = _anim.transform; float s = Mathf.Abs(root.lossyScale.y);
+            Transform Eye(string n, Vector3 o)
+            {
+                var t = new GameObject(n).transform;
+                t.SetPositionAndRotation(_bHead.position + root.rotation * (o * s), root.rotation); t.SetParent(_bHead, true);
+                return t;
+            }
+            _eyeL = Eye("EyeL", e.l); _eyeR = Eye("EyeR", e.r);
+        }
+
+        /// <summary>Gözlərin dünya nöqtələri və üzün istiqaməti (baş qopubsa yoxdur).</summary>
+        public bool TryEyes(out Vector3 l, out Vector3 r, out Vector3 fwd)
+        {
+            l = r = fwd = Vector3.zero;
+            if (_eyeL == null || _eyeR == null || (_gibShown & ZombieAI.LostHead) != 0) return false;
+            l = _eyeL.position; r = _eyeR.position; fwd = _eyeL.forward;
+            return true;
+        }
+
         /// <summary>Başın dünya nöqtəsi (humanoid sümük və ya primitiv baş).</summary>
         public bool TryHeadPoint(out Vector3 p)
         {
@@ -248,7 +280,7 @@ namespace BakuQuarantine.Zombies
 
         void Gib(Vector3 pos, bool head)
         {
-            BakuQuarantine.Gameplay.HitFx.Blood(pos, Vector3.up, head ? 2f : 1.3f);
+            BakuQuarantine.Gameplay.HitFx.Burst(pos, _flinchDir, head ? 1f : 0.55f);
             var snd = ArtLibrary.RandomSound("Zombies/Gore") ?? ArtLibrary.RandomSound("Zombies/Flesh");
             if (snd != null) ProcAudio.PlayAt(snd, pos, head ? 1f : 0.8f, 28f);
             int n = head ? 3 : 1;

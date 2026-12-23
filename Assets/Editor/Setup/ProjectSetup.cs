@@ -1493,7 +1493,9 @@ namespace BakuQuarantine.EditorTools
             var rain = new GameObject("Rain");
             rain.transform.SetParent(root, false);
             var rt = Type.GetType("BakuQuarantine.World.RainFx, Assembly-CSharp");     // runtime skripti (bu assembly-dən birbaşa görünmür)
-            if (rt != null) { var rf = rain.AddComponent(rt); rt.GetField("Material")?.SetValue(rf, rainMat); }
+            // şəhər yanır: yağış əvəzinə qor, kül və yer dumanı (AirFx). Material verilməyəndə RainFx çəkilmir, "Dry" sahələri isə AirFx-ə lazımdır.
+            bool rainOn = false;
+            if (rt != null) { var rf = rain.AddComponent(rt); if (rainOn) rt.GetField("Material")?.SetValue(rf, rainMat); }
             else Debug.LogWarning("[BQ] RainFx tapılmadı");
             Debug.Log($"[BQ] Atmosfer: lampa halosu/konusu {lamps} ({cells} birləşdirilmiş xana), duman layı {mists}, yağış");
         }

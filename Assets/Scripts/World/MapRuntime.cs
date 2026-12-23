@@ -30,6 +30,8 @@ namespace BakuQuarantine.World
             SceneManager.MoveGameObjectToScene(go, s);
             go.AddComponent<LightBudget>();
             go.AddComponent<TierVisuals>();
+            go.AddComponent<AirFx>();
+            go.AddComponent<BakuQuarantine.Zombies.ZombieEyes>();
             go.AddComponent<ShaderWarmup>();
             Debug.Log("[BQ] MapRuntime: " + s.name);
         }

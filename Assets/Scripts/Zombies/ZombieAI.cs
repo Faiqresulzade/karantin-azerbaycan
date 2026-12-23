@@ -101,6 +101,7 @@ namespace BakuQuarantine.Zombies
 
         NavMeshAgent _agent;
         ZombieVisual _vis;
+        public ZombieVisual Visual => _vis;
         Collider[] _colliders;
         // server
         float _hp, _maxHp, _repathAt, _attackAt, _deadAt, _stunUntil, _phaseUntil, _phaseStart, _farFor, _tearAt, _speedMul = 1f;
@@ -243,7 +244,7 @@ namespace BakuQuarantine.Zombies
             Dead.Value = true;
             Phase.Value = ZombiePhase.Dead;
             if (IsGuest) GuestDied(attacker);
-            if (!IsGuest && zone == HitZone.Head && (kind == DamageKind.Bullet || kind == DamageKind.Melee) && Random.value < 0.5f) Lost.Value |= LostHead;
+            if (!IsGuest && zone == HitZone.Head && (kind == DamageKind.Bullet || kind == DamageKind.Melee) && Random.value < 0.75f) Lost.Value |= LostHead;
             _deadAt = Time.time;
             if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
             GameStateManager.Instance?.OnZombieKilled(this, attacker, zone, kind);

@@ -38,6 +38,10 @@ namespace BakuQuarantine.Player
         public bool IsAds { get; private set; }
         public bool IsFiring { get; private set; }
         public bool IsReloading => _reloadEnd > 0f && _reloadEnd > Time.time;
+        /// <summary>Snayper dürbünlə baxır: silah gizlənir, HUD dürbün dairəsini göstərir.</summary>
+        public bool ScopeView => _adsBlend > 0.92f && !IsReloading && WeaponRig.SightOf(CurrentDef).Scope;
+        /// <summary>Nişangahı olmayan (kollimatorlu) silah: nişanda mərkəzdə nöqtə.</summary>
+        public bool SightDot => WeaponRig.SightOf(CurrentDef).Dot;
         public float ReloadProgress => IsReloading ? 1f - (_reloadEnd - Time.time) / Mathf.Max(0.01f, _reloadDur) : 1f;
         public bool IsSwitching => Time.time < _switchUntil;
         public bool IsKnifing => Time.time < _knifeUntil;
@@ -94,8 +98,10 @@ namespace BakuQuarantine.Player
             _stats = GetComponent<PlayerStats>();
             _gadget = GetComponent<PlayerGadget>();
             _shotMask = Layers.ShotMask;
-            if (IsOwner) Refill(Weapons.StartPistol, false);
+            if (IsOwner) { Refill(Weapons.StartPistol, false); Ammo(Weapons.StartPistol).reserve = StartReserve; }
         }
+
+        const int StartReserve = 32;              // BO2: oyun 8/32 ilə başlayır
 
         // ================================================================ sursat
         AmmoState Ammo(int id)
@@ -129,7 +135,7 @@ namespace BakuQuarantine.Player
                 if (w < 0) continue;
                 var d = Weapons.Get(w);
                 if (d.Class != WeaponClass.Pistol && !(d.Class == WeaponClass.Wonder && d.Id == Weapons.Plazma)) continue;
-                float score = d.Damage * (IsUpgraded(w) ? 2f : 1f);
+                float score = Weapons.DamageFor(d, IsUpgraded(w)) * Weapons.PelletsFor(d, IsUpgraded(w));
                 if (score > bestDmg) { bestDmg = score; best = w; }
             }
             return best >= 0 ? best : Weapons.StartPistol;
@@ -343,22 +349,18 @@ namespace BakuQuarantine.Player
             bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked || _motor.IsMantling;
 
             // ---- nişan (ADS)
-            IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving;
+            IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving && !IsReloading;      // BO2: doldurarkən nişan açılır
             var att = CurrentAttach;
-            _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime * 6f * Attachments.AdsRate(att));
-            _ctrl.SetFov(Mathf.Lerp(72f, d.AdsFov * Attachments.AdsFov(att), _adsBlend));
+            _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime / Mathf.Max(0.05f, d.AdsTime) * Attachments.AdsRate(att));
+            float hipFov = GameConfig.VFov(GameSettings.FieldOfView);
+            // nişan bucağı 65-lik baxışa görədir; oyunçu geniş bucaq seçibsə, eyni nisbətdə genişlənir
+            float adsFov = Mathf.Min(hipFov, GameConfig.VFov(d.AdsFov) * Attachments.AdsFov(att) * hipFov / GameConfig.VFov(65f));
+            _ctrl.SetFov(Mathf.Lerp(hipFov, adsFov, _adsBlend));
             UpdateBreath(d);
 
-            // ---- doldurma
+            // ---- doldurma (WeaponSystem.Reload.cs)
             int mag = Weapons.MagFor(d, upg);
-            if (!IsReloading && !busy && a.reserve > 0 && a.clip < mag && (GameInput.ConsumeReload() || a.clip == 0))
-                StartReload(d, a, mag, perks);
-            else GameInput.ConsumeReload();
-            if (_reloadEnd > 0 && Time.time >= _reloadEnd)
-            {
-                int take = Mathf.Min(mag - a.clip, a.reserve);
-                a.clip += take; a.reserve -= take; _reloadEnd = 0;
-            }
+            UpdateReload(d, a, mag, upg, perks, busy);
 
             // ---- avtomatik atəş / nişan köməyi: nişangah zombinin üzərindədirsə
             var cam = _ctrl.Cam.transform;
@@ -368,7 +370,9 @@ namespace BakuQuarantine.Player
             bool auto = GameInput.AutoFire && GameInput.UsingTouch && AimOnTarget;
             bool want = (held || auto) && !busy && !IsReloading && a.clip > 0 && !_motor.IsSprinting;
             float rate = d.FireRate * Perks.FireRateMul(perks) * (_viewL != null ? 1.6f : 1f);     // qoşa tapança: iki lülə növbə ilə
-            switch (d.Mode)
+            var mode = Weapons.ModeFor(d, upg);
+            if (auto && !held && mode == FireMode.Semi) rate = Mathf.Min(rate, 6f);                // avtomatik atəş insan barmağından sürətli olmasın
+            switch (mode)
             {
                 case FireMode.Auto:
                     IsFiring = want;
@@ -384,7 +388,7 @@ namespace BakuQuarantine.Player
                     if (_burstLeft > 0 && Time.time >= _nextFire && a.clip > 0 && !busy)
                     {
                         a.clip--; _burstLeft--; Shoot(d, upg, perks);
-                        _nextFire = Time.time + (_burstLeft > 0 ? 1f / rate : 1f / rate * 2.5f);
+                        _nextFire = Time.time + (_burstLeft > 0 ? 1f / rate : d.BurstGap / Perks.FireRateMul(perks));
                     }
                     if (a.clip == 0 || busy) _burstLeft = 0;
                     break;
@@ -392,19 +396,6 @@ namespace BakuQuarantine.Player
             _fireWasHeld = held;
 
             UpdateViewmodel();
-        }
-
-        void StartReload(WeaponDef d, AmmoState a, int mag, int perks)
-        {
-            float t = a.clip == 0 ? d.ReloadEmpty : d.Reload;
-            _reloadDur = t * Perks.ReloadMul(perks) * Attachments.Reload(CurrentAttach);
-            _reloadEnd = Time.time + _reloadDur;
-            { var rc = ArtLibrary.WeaponSound(d, "Reload"); ProcAudio.PlayUi(rc != null ? rc : ProcAudio.Reload(), 0.7f); }
-            if (Perks.Has(perks, Perks.Cherry) && Time.time >= _cherryReady)
-            {
-                _cherryReady = Time.time + GameConfig.CherryCooldown;
-                CherryRpc(1f - a.clip / (float)Mathf.Max(1, mag));
-            }
         }
 
         // ================================================================ atış (sahib)
@@ -423,7 +414,7 @@ namespace BakuQuarantine.Player
             var hits = new Dictionary<ZombieAI, HitAcc>();
             Vector3 lastEnd = cam.position + cam.forward * d.Range;
             Vector3 impact = lastEnd; bool hadImpact = false;
-            for (int p = 0; p < d.Pellets; p++)
+            for (int p = 0, pellets = Weapons.PelletsFor(d, upg); p < pellets; p++)
             {
                 var dir = Quaternion.Euler(Random.Range(-spread, spread) * 0.5f, Random.Range(-spread, spread) * 0.5f, 0) * Vector3.forward;
                 dir = cam.TransformDirection(dir);
@@ -446,7 +437,7 @@ namespace BakuQuarantine.Player
                         bool first = acc.head + acc.neck + acc.torso + acc.limb == 0;
                         if (first || ZoneRank(zone) > ZoneRank(acc.best)) acc.best = zone;
                         if (zone == HitZone.Head) acc.head++; else if (zone == HitZone.Neck) acc.neck++; else if (zone == HitZone.Torso) acc.torso++; else acc.limb++;
-                        acc.factor += Weapons.ZoneMult(d, zone) * Weapons.Falloff(d, h.distance) * pen;
+                        acc.factor += Weapons.ZoneMult(d, zone, upg) * Weapons.Falloff(d, h.distance, upg) * pen;
                         acc.dist = h.distance;
                         hits[z] = acc;
                         pierced++; pen *= GameConfig.PenetrationFalloff;
@@ -494,6 +485,8 @@ namespace BakuQuarantine.Player
             _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
             var mzl = leftShot && _muzzleL != null ? _muzzleL : _muzzle;
             var src = mzl ? mzl.position : cam.position;
+            if (!d.Ballistic) BakuQuarantine.Gameplay.HitFx.Muzzle(src, cam.forward, d.Class == WeaponClass.Shotgun || d.Class == WeaponClass.Sniper || d.SoundAs == WeaponClass.Shotgun, d.IsWonder);
+            _heat = Mathf.Min(1.4f, _heat + (d.IsWonder || d.Ballistic ? 0f : d.Class == WeaponClass.Shotgun ? 0.35f : 0.09f));
             if (d.Ballistic) BladeFx(src, lastEnd); else Tracer(src, lastEnd, d.IsWonder, d.Tint);
             if (d.Ballistic && upg) TryReviveShot(cam);
             FireFxRpc(cam.position, lastEnd, d.Id);
@@ -568,11 +561,9 @@ namespace BakuQuarantine.Player
             if (z == null || z.IsDead) return;
             var d = Weapons.Get(weaponId);
             if (Vector3.Distance(z.transform.position, transform.position) > d.Range + 6f) return;
-            float maxFactor = d.Pellets * Mathf.Max(d.HeadMult, 1f) + 0.01f;
-            factor = Mathf.Clamp(factor, 0f, maxFactor);
-            float dmg = d.Damage * factor * Weapons.DamageMul(ServerUpgraded(weaponId)) * Perks.DamageMul(_health.PerkMask.Value);
-            // BO2: Qartal Gözü başa düşən zərbələri gücləndirir
-            if (Perks.Has(_health.PerkMask.Value, Perks.Deadshot) && head > 0) dmg *= 1.25f;
+            bool up = ServerUpgraded(weaponId);
+            factor = Mathf.Clamp(factor, 0f, Weapons.PelletsFor(d, up) * Weapons.MaxZoneMult(d, up) + 0.01f);
+            float dmg = Weapons.DamageFor(d, up) * factor * Perks.DamageMul(_health.PerkMask.Value);
             var kind = d.Kind == DamageKind.Bullet ? DamageKind.Bullet : d.Kind;
             if (d.Splash > 0f) kind = DamageKind.Bullet;     // birbaşa zərbə güllə sayılır; partlayış ayrıca
             if (Combat.DamageZombie(z, dmg, OwnerClientId, best, kind)) PermaWeaponKill(d, best, kind);
@@ -616,7 +607,7 @@ namespace BakuQuarantine.Player
             if (Vector3.Distance(point, transform.position) > d.Range + 6f) return;
             BakuQuarantine.World.WorldState.Instance?.ServerTorchHit(point, weaponId, _health);
             var kind = d.IsWonder ? (d.Kind == DamageKind.Fire ? DamageKind.Fire : DamageKind.Wonder) : DamageKind.Explosive;
-            Combat.ServerExplosion(point, r, dmg, OwnerClientId, kind, true);
+            Combat.ServerExplosion(point, r, dmg, OwnerClientId, kind, true, Weapons.SplashMin(d, upg), d.RoundBonus ? GameConfig.RocketBonus : (System.Func<int, float>)null);
         }
 
         /// <summary>İldırım Albalısı: doldurma anında ətrafdakı zombilərə elektrik (daraq nə qədər boşdursa, o qədər güclü).</summary>

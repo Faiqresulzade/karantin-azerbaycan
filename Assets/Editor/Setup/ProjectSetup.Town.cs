@@ -207,7 +207,7 @@ namespace BakuQuarantine.EditorTools
             }
             sky ??= new Material(Shader.Find("Skybox/Procedural")); sky.name = "SKY_" + spec.Key; AssetDatabase.DeleteAsset(SettingsDir + $"/SKY_{spec.Key}.mat"); AssetDatabase.CreateAsset(sky, SettingsDir + $"/SKY_{spec.Key}.mat"); RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.40f, 0.51f, 0.70f); RenderSettings.ambientEquatorColor = new Color(0.41f, 0.39f, 0.42f); RenderSettings.ambientGroundColor = new Color(0.26f, 0.21f, 0.185f);
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.155f, 0.135f, 0.14f); RenderSettings.fogDensity = 0.014f;
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.205f, 0.155f, 0.125f); RenderSettings.fogDensity = 0.021f;      // BO2 "Town": hava dumanlı və narıncı-boz
 
             var ls = new LightingSettings { name = "LS_" + spec.Key, bakedGI = true, realtimeGI = false, mixedBakeMode = MixedLightingMode.Shadowmask, lightmapper = LightingSettings.Lightmapper.ProgressiveCPU, lightmapResolution = TownTexels, lightmapPadding = 2, lightmapMaxSize = 2048,
                 directSampleCount = 32, indirectSampleCount = 112, environmentSampleCount = 80, maxBounces = 3, directionalityMode = LightmapsMode.CombinedDirectional, lightmapCompression = LightmapCompression.NormalQuality, ao = true, aoMaxDistance = 0.8f, aoExponentIndirect = 1.2f, filteringMode = LightingSettings.FilterMode.Advanced };
@@ -215,8 +215,8 @@ namespace BakuQuarantine.EditorTools
             AssetDatabase.DeleteAsset(SettingsDir + $"/LS_{spec.Key}.lighting"); AssetDatabase.CreateAsset(ls, SettingsDir + $"/LS_{spec.Key}.lighting"); Lightmapping.lightingSettings = ls;
 
             string pp = SettingsDir + $"/PP_{spec.Key}.asset"; AssetDatabase.DeleteAsset(pp); var prof = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(prof, pp);
-            var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(0.7f); bl.scatter.Override(0.7f);
-            var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(1.3f); ca.contrast.Override(4f); ca.saturation.Override(-4f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.28f); vg.smoothness.Override(0.45f);
+            var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(0.85f); bl.scatter.Override(0.72f);
+            var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(1.3f); ca.contrast.Override(10f); ca.saturation.Override(-9f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.34f); vg.smoothness.Override(0.45f);
             var fg = prof.Add<FilmGrain>(true); fg.type.Override(FilmGrainLookup.Thin1); fg.intensity.Override(0.12f);
             var sm = prof.Add<ShadowsMidtonesHighlights>(true); sm.shadows.Override(new Vector4(0.93f, 0.98f, 1.08f, 0)); sm.highlights.Override(new Vector4(1.06f, 1f, 0.92f, 0));
             foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof);

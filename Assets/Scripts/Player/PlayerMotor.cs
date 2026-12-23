@@ -122,6 +122,7 @@ namespace BakuQuarantine.Player
                 if (ads) speed *= Attachments.AdsMove(_weapons.CurrentAttach);
                 if (_weapons != null) speed *= _weapons.CurrentDef.MoveMul;
                 if (move.y < -0.1f) speed *= GameConfig.BackwardSpeedMul;
+                else if (Mathf.Abs(move.x) > Mathf.Abs(move.y) * 2f) speed *= GameConfig.StrafeSpeedMul;
             }
             if (Time.time < _diveRecoverUntil) speed *= 0.2f;
             var mv = blocked ? Vector2.zero : move;

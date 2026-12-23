@@ -1,4 +1,4 @@
-build=1
+build=0
 backend=il2cpp
 bake=1
 shots=1
@@ -7,10 +7,10 @@ compile=0
 coop=0
 may28=1
 smoke=1
-town=0
-store=0
+town=1
+store=1
 aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-23 (z): damaltı yağış düzəlişi
+# 2026-12-23 (aa): BO2 hissi, sınaq

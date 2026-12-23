@@ -41,17 +41,19 @@ namespace BakuQuarantine.Gameplay
         }
 
         /// <summary>Partlayış: radiusda zombilərə azalan zərər; partlayış ayaqları qopara bilər (sürünən zombi).
+        /// bonus: raunda görə əlavə zərər (BO2 - GameConfig.GrenadeBonus / MineBonus / RocketBonus).
         /// hurtAttacker: atanın özünə zərər (BO2; Zərbə Dalğası içkisi qoruyur). Komanda yoldaşlarına zərər yoxdur.</summary>
-        public static int ServerExplosion(Vector3 pos, float radius, float maxDamage, ulong attacker, DamageKind kind, bool hurtAttacker)
+        public static int ServerExplosion(Vector3 pos, float radius, float maxDamage, ulong attacker, DamageKind kind, bool hurtAttacker, float minDamage = -1f, System.Func<int, float> bonus = null)
         {
             if (!IsServer) return 0;
-            int kills = 0;
+            int kills = 0; int round = GameStateManager.Instance != null ? GameStateManager.Instance.Round.Value : 1;
+            if (minDamage < 0f) minDamage = maxDamage * 0.35f;
             foreach (var z in ZombieAI.Active.ToArray())
             {
                 if (z == null || z.IsDead) continue;
                 float d = Vector3.Distance(z.AimPoint, pos);
                 if (d > radius) continue;
-                float dmg = maxDamage * Mathf.Lerp(1f, 0.35f, d / radius);
+                float dmg = Mathf.Lerp(maxDamage, minDamage, d / radius) + (bonus != null ? bonus(round) : 0f);
                 if (DamageZombie(z, dmg, attacker, HitZone.Torso, kind))
                 {
                     kills++;

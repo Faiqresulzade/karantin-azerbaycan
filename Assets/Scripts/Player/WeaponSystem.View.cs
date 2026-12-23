@@ -16,6 +16,7 @@ namespace BakuQuarantine.Player
         float _kickL, _flashUntilL; bool _fireLeft, _viewGalva;
         Animator _viewAnim;
         FpArms _arms; bool _armsPistol;
+        WeaponRig _rig; Transform _gripLRest;
         Light _flash;
         float _flashUntil, _bobPhase, _sprintBlend;
         Vector2 _sway;
@@ -35,7 +36,7 @@ namespace BakuQuarantine.Player
             if (_viewPivot != null) Destroy(_viewPivot.gameObject);
             _viewWeapon = id; _viewUpg = upg; _viewGalva = HasGalva.Value;
             _viewL = null; _muzzleL = null; _flashMeshL = null; _flashL = null; _kickL = 0f;
-            _arms = null;
+            _arms = null; _rig = null; _gripLRest = null;
             var d = Weapons.Get(id);
 
             _viewPivot = new GameObject("ViewPivot").transform;
@@ -104,6 +105,12 @@ namespace BakuQuarantine.Player
                 Part(PrimitiveType.Cylinder, new Vector3(0, 0.01f, len + 0.06f), new Vector3(0.025f, 0.08f, 0.025f), tint * 0.5f, Quaternion.Euler(90, 0, 0));
                 if (d.IsWonder)
                     Part(PrimitiveType.Sphere, new Vector3(0, 0.05f, len * 0.4f), Vector3.one * 0.07f, d.Tint, Quaternion.identity, true);
+            }
+            {
+                // hərəkət edən hissələr + doldurma hərəkəti (qoşa tapançada sol əl silahdadır - sadə enmə)
+                _gripLRest = _arms != null ? _arms.GripL : null;
+                var (sk, _) = ShellFor(d, true);
+                _rig = _viewL != null ? null : new WeaponRig(_view, d, upg, _gripLRest, sk != null ? ShellMesh(sk) : null, AmmoMat, d.Class == WeaponClass.Launcher ? 0.10f : d.Key == "beshatan" ? 0.040f : 0.065f);
             }
             if (_muzzle == null || !_muzzle.IsChildOf(_view))
             {
@@ -205,13 +212,24 @@ namespace BakuQuarantine.Player
             _bobPhase += dt * Mathf.Lerp(8f, 12f, sb) * Mathf.Max(0.15f, move);
 
             bool dual = _viewL != null;      // qoşa tapança: nişanda da mərkəzə gəlmir, iki silah yan-yana
-            var hip = dual ? new Vector3(0.17f, -0.19f, 0.4f) : new Vector3(0.2f, -0.2f, 0.42f);
-            var ads = dual ? new Vector3(0.12f, -0.15f, 0.36f) : new Vector3(0f, -0.11f, 0.3f);
-            var pos = Vector3.Lerp(hip, ads, _adsBlend) + new Vector3(0, 0, -_kick * 0.06f);
+            var cd = Weapons.Get(_viewWeapon < 0 ? 0 : _viewWeapon);
+            var hip = dual ? new Vector3(0.14f, -0.128f, 0.44f) : WeaponRig.Hip(cd);
+            Vector3 ads; Quaternion adsRot;
+            if (dual) { ads = new Vector3(0.10f, -0.105f, 0.40f); adsRot = Quaternion.identity; } else WeaponRig.Ads(cd, out ads, out adsRot);
+            float ab = Mathf.SmoothStep(0f, 1f, _adsBlend);
+            var pos = Vector3.Lerp(hip, ads, ab) + new Vector3(0, 0, -_kick * Mathf.Lerp(0.055f, 0.03f, ab));
             float bobAmp = (1f - _adsBlend * 0.85f) * move;
             pos += new Vector3(Mathf.Sin(_bobPhase) * 0.012f, Mathf.Abs(Mathf.Cos(_bobPhase)) * 0.01f, 0) * bobAmp;
-            var rot = Quaternion.Euler(-_kick * 6f, 0, 0);
-            if (IsReloading) pos += new Vector3(0, -0.12f * Mathf.Sin(ReloadProgress * Mathf.PI), 0);
+            var rot = Quaternion.Slerp(Quaternion.identity, adsRot, ab) * Quaternion.Euler(-_kick * Mathf.Lerp(5f, 1.2f, ab), 0, _kickRoll * _kick);
+            if (_rig != null)
+            {
+                bool rlNow = IsReloading;
+                _rig.Tick(dt, rlNow ? ReloadProgress : -1f, ReloadAddFrac, _reloadEmpty, Clip, SegPhase);
+                pos += _rig.PosOffset; rot *= _rig.RotOffset;
+                if (rlNow) sb *= 0.35f;                            // qaçarkən doldurma: silah görünən yerdə qalır
+                if (_arms != null) _arms.GripL = _rig.HandBusy ? _rig.Hand : _gripLRest;
+            }
+            else if (IsReloading) { float s = Mathf.Sin(ReloadProgress * Mathf.PI); pos += new Vector3(0, -0.2f * s, -0.03f * s); rot *= Quaternion.Euler(25f * s, 0f, 0f); }
             if (sb > 0f)
             {
                 // BO2 qaçışı: silah aşağı və bir az içəri əyilir, lülə yerə baxır; addımla yüngül səkkiz hərəkəti.
@@ -276,6 +294,7 @@ namespace BakuQuarantine.Player
             rot *= Quaternion.Euler(_sway.y, _sway.x, _sway.x * 0.5f);
             pos += new Vector3(_sway.x * 0.0025f, _sway.y * 0.002f, 0f);
             if (_ctrl != null) pos.y += _ctrl.LandDip * 0.35f;
+            if (ScopeView) pos.y -= 3f;                              // dürbün görünüşü: silah çərçivədən çıxır
             _view.localPosition = pos;
             _view.localRotation = rot;
             if (_viewL != null)
@@ -287,6 +306,12 @@ namespace BakuQuarantine.Player
                 _viewL.localRotation = rotL;
             }
 
+            // qızmış lülə: uzun atəş bitəndə bir-iki saniyə tüstülənir
+            if (_heat > 0f)
+            {
+                bool hot = _heat > 0.55f && !IsFiring; _heat = Mathf.Max(0f, _heat - dt * (hot ? 0.45f : 0.25f));
+                if (hot && _muzzle != null && Time.time >= _wispAt) { _wispAt = Time.time + 0.055f; BakuQuarantine.Gameplay.HitFx.BarrelWisp(_muzzle.position); }
+            }
             bool flashOn = Time.time < _flashUntil;
             if (_flash && _flash.enabled != flashOn) _flash.enabled = flashOn;
             ShowFlash(_flashMesh, flashOn);
@@ -393,7 +418,15 @@ namespace BakuQuarantine.Player
         }
 
         void AnimTrigger(int id) { if (_viewAnim) _viewAnim.SetTrigger(id); }
-        void OnFiredAnim() { AnimTrigger(P_Fire); if (CurrentDef != null) EjectShell(CurrentDef); }
+        float _kickRoll, _heat, _wispAt;
+        void OnFiredAnim()
+        {
+            AnimTrigger(P_Fire); _rig?.Fired(); _kickRoll = Random.Range(-2.5f, 2.5f);
+            var d = CurrentDef; if (d == null) return;
+            if (d.Key == "abseron12") Invoke(nameof(EjectLate), 0.26f);          // sürgü çəkiləndə
+            else EjectShell(d);
+        }
+        void EjectLate() { if (CurrentDef != null && CurrentDef.Key == "abseron12") EjectShell(CurrentDef); }
         void OnKnifeAnim() => AnimTrigger(P_Knife);
         void OnThrowAnim() => AnimTrigger(P_Throw);
 
@@ -403,15 +436,35 @@ namespace BakuQuarantine.Player
         static readonly System.Collections.Generic.Dictionary<string, Mesh> _shellMesh = new System.Collections.Generic.Dictionary<string, Mesh>();
         static Material _shellMat;
 
-        static (string key, float len) ShellFor(WeaponDef d) => d.Class switch
+        /// <param name="prop">doldurmada əldə görünən patron (revolver və qoşalülə də daxil)</param>
+        static (string key, float len) ShellFor(WeaponDef d, bool prop = false) => d.Class switch
         {
-            WeaponClass.Shotgun => ("Shell12G", 0.07f),
-            WeaponClass.Pistol => (d.Key == "beshatan" ? null : "Shell9mm", 0.029f),     // revolver giliz atmır
+            WeaponClass.Launcher => (prop ? "Shell12G" : null, 0.1f),
+            WeaponClass.Shotgun => (d.Key == "olimp" && !prop ? null : "Shell12G", 0.07f),
+            WeaponClass.Pistol => d.Key == "hakim" ? (prop ? "Shell12G" : null, 0.065f) : (d.Key == "beshatan" && !prop ? null : "Shell9mm", 0.029f),     // revolver giliz atmır
             WeaponClass.Smg => ("Shell9mm", 0.029f),
             WeaponClass.Sniper => ("Shell308", 0.071f),
             WeaponClass.Rifle or WeaponClass.Lmg => (d.Key == "xezer" || d.Key == "baki74" || d.Key == "bayil" ? "Shell762" : "Shell556", 0.056f),
             _ => (null, 0f),
         };
+
+        static Material AmmoMat
+        {
+            get
+            {
+                if (_shellMat != null) return _shellMat;
+                var baseMat = BaseMat;
+                _shellMat = baseMat != null ? new Material(baseMat) { name = "M_Ammo" } : null;
+                if (_shellMat != null)
+                {
+                    _shellMat.SetColor("_BaseColor", Color.white);
+                    var al = ArtLibrary.Load<Texture2D>("FX/T_Ammo_Albedo"); if (al) _shellMat.SetTexture("_BaseMap", al);
+                    var nm = ArtLibrary.Load<Texture2D>("FX/T_Ammo_Normal"); if (nm) { _shellMat.SetTexture("_BumpMap", nm); _shellMat.EnableKeyword("_NORMALMAP"); }
+                    var ms = ArtLibrary.Load<Texture2D>("FX/T_Ammo_MS"); if (ms) { _shellMat.SetTexture("_MetallicGlossMap", ms); _shellMat.EnableKeyword("_METALLICSPECGLOSSMAP"); _shellMat.SetFloat("_Smoothness", 1f); }
+                }
+                return _shellMat;
+            }
+        }
 
         static Mesh ShellMesh(string key)
         {
@@ -434,20 +487,11 @@ namespace BakuQuarantine.Player
             {
                 _shells = new Transform[ShellPool]; _shellVel = new Vector3[ShellPool]; _shellSpin = new Vector3[ShellPool]; _shellUntil = new float[ShellPool];
                 var root = new GameObject("Shells"); DontDestroyOnLoad(root); root.AddComponent<ShellTicker>();
-                var baseMat = BaseMat;
-                _shellMat = baseMat != null ? new Material(baseMat) { name = "M_Ammo" } : null;
-                if (_shellMat != null)
-                {
-                    _shellMat.SetColor("_BaseColor", Color.white);
-                    var al = ArtLibrary.Load<Texture2D>("FX/T_Ammo_Albedo"); if (al) _shellMat.SetTexture("_BaseMap", al);
-                    var nm = ArtLibrary.Load<Texture2D>("FX/T_Ammo_Normal"); if (nm) { _shellMat.SetTexture("_BumpMap", nm); _shellMat.EnableKeyword("_NORMALMAP"); }
-                    var ms = ArtLibrary.Load<Texture2D>("FX/T_Ammo_MS"); if (ms) { _shellMat.SetTexture("_MetallicGlossMap", ms); _shellMat.EnableKeyword("_METALLICSPECGLOSSMAP"); _shellMat.SetFloat("_Smoothness", 1f); }
-                }
                 for (int i = 0; i < ShellPool; i++)
                 {
                     var g = new GameObject("Shell", typeof(MeshFilter), typeof(MeshRenderer));
                     g.transform.SetParent(root.transform, false);
-                    var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = _shellMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = AmmoMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     g.SetActive(false); _shells[i] = g.transform;
                 }
             }

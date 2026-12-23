@@ -25,7 +25,7 @@ namespace BakuQuarantine.UI
         RectTransform _promptPanel, _reloadPanel, _subPanel;
         Text _mag, _pointsLbl;
         bool _touch;
-        readonly Image[] _tally = new Image[5];
+        readonly RawImage[] _tally = new RawImage[5]; readonly RawImage[] _digit = new RawImage[3]; ScopeOverlay _scope;
         RectTransform[] _cross = new RectTransform[4];
         readonly List<Image> _perkIcons = new List<Image>();
         readonly List<Text> _perkLetters = new List<Text>();
@@ -106,10 +106,12 @@ namespace BakuQuarantine.UI
             _round = UiKit.Label(r, "Round", new Vector2(0, 1), new Vector2(130 + lx, -95), new Vector2(260, 150), "", 130, Red, TextAnchor.MiddleLeft, false, UiKit.Display);
             for (int i = 0; i < 5; i++)
             {
-                var t = UiKit.At(r, "Tally" + i, new Vector2(0, 1), i < 4 ? new Vector2(60 + lx + i * 30, -95) : new Vector2(105 + lx, -95), i < 4 ? new Vector2(12, 110) : new Vector2(150, 12));
-                if (i == 4) t.localRotation = Quaternion.Euler(0, 0, 25f);
-                _tally[i] = UiKit.Image(t, Red);
+                // qanla çəkilmiş işarələr (tools/ui/round_marks.py)
+                var t = UiKit.At(r, "Tally" + i, new Vector2(0, 1), i < 4 ? new Vector2(58 + lx + i * 34, -98) : new Vector2(109 + lx, -98), i < 4 ? new Vector2(38, 134) : new Vector2(176, 140));
+                _tally[i] = Mark(t, "t" + i);
             }
+            for (int i = 0; i < 3; i++) _digit[i] = Mark(UiKit.At(r, "Digit" + i, new Vector2(0, 1), new Vector2(82 + lx + i * 84, -98), new Vector2(100, 146)), "d0");
+            _scope = gameObject.AddComponent<ScopeOverlay>(); _scope.Init((RectTransform)r);
             // yuxarı orta: taymer, generatorlar, power-up-lar
             _timer = UiKit.Label(r, "Timer", new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(800, 50), "", 36, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleCenter, true);
             for (int i = 0; i < PowerUps.Count; i++)
@@ -398,7 +400,8 @@ namespace BakuQuarantine.UI
                 var col = ws.AimOnTarget ? new Color(1f, 0.25f, 0.2f, 0.9f) : new Color(1, 1, 1, 0.85f);
                 bool showCross = h.Life.Value != LifeState.Dead && ws.AdsBlend < 0.6f;
                 // kollimator / optik: nişanda mərkəzdə qırmızı nöqtə (optikdə əlavə halqa)
-                bool dot = ws.AdsBlend > 0.85f && (att == Attachment.Reflex || att == Attachment.Optic);
+                bool dot = ws.AdsBlend > 0.85f && !ws.ScopeView && (att == Attachment.Reflex || att == Attachment.Optic || ws.SightDot);
+                _scope.Tick(ws);
                 if (dot != _reticleOn) { _reticleOn = dot; _reticle.gameObject.SetActive(dot); }
                 if (dot && _reticleRing.enabled != (att == Attachment.Optic)) _reticleRing.enabled = att == Attachment.Optic;
                 if (_attachUntil > 0f && Time.time > _attachUntil) { _attachUntil = 0f; _attachLbl.gameObject.SetActive(false); }
@@ -555,6 +558,13 @@ namespace BakuQuarantine.UI
             return sb.ToString();
         }
 
+        static RawImage Mark(RectTransform rt, string key)
+        {
+            var img = rt.gameObject.AddComponent<RawImage>(); img.texture = Resources.Load<Texture2D>("UI/Round/" + key); img.color = Red; img.raycastTarget = false;
+            rt.gameObject.SetActive(false);
+            return img;
+        }
+
         void UpdateRound(GameStateManager gs)
         {
             int r = gs.Round.Value;
@@ -562,7 +572,13 @@ namespace BakuQuarantine.UI
             if (r != _roundShown)
             {
                 _roundShown = r;
-                _round.text = tally || r <= 0 ? "" : r.ToString();
+                string num = tally || r <= 0 ? "" : r.ToString();
+                bool art = _digit[0].texture != null; _round.text = art ? "" : num;
+                for (int i = 0; i < 3; i++)
+                {
+                    bool on = art && i < num.Length; _digit[i].gameObject.SetActive(on);
+                    if (on) _digit[i].texture = Resources.Load<Texture2D>("UI/Round/d" + num[i]);
+                }
                 for (int i = 0; i < 5; i++) _tally[i].gameObject.SetActive(tally && i < r);
             }
             // BO2: raund dəyişəndə rəqəm ağdan qırmızıya keçərək yanıb-sönür
@@ -570,6 +586,7 @@ namespace BakuQuarantine.UI
             var c = _roundPulse > 0f ? Color.Lerp(Red, Color.white, Mathf.PingPong(Time.time * 2f, 1f)) : Red;
             _round.color = c;
             foreach (var t in _tally) t.color = c;
+            foreach (var t in _digit) t.color = c;
         }
 
         void UpdatePerks(int mask, int suspended)
