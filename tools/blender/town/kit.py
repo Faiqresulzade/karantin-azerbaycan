@@ -290,7 +290,7 @@ def window(b, fr, o, t=0.5, rnd=random, kind="frame", mat="M_TownPaint", inset=0
                         for _ in range(3):
                             e = rnd.choice("lrbt"); q = rnd.uniform(0.15, 0.8); s = rnd.uniform(0.15, 0.4)
                             P = {'l': ((0, q - s / 2), (s * .6, q), (0, q + s / 2)), 'r': ((1, q + s / 2), (1 - s * .6, q), (1, q - s / 2)), 'b': ((q + s / 2, 0), (q, s * .7), (q - s / 2, 0)), 't': ((q - s / 2, 1), (q, 1 - s * .7), (q + s / 2, 1))}[e]
-                            b.poly([fr.at(pu + pw * clamp(x), pv + ph * clamp(z), y) for x, z in P][::-1], m, k)
+                            b.poly([fr.at(pu + pw * clamp(x), pv + ph * clamp(z), y) for x, z in P], m, k)
                     else: b.poly([fr.at(pu, pv, y), fr.at(pu + pw, pv, y), fr.at(pu + pw, pv + ph, y), fr.at(pu, pv + ph, y)], m, k, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
     if kind == "boards":
         n = max(3, int(h / 0.32))

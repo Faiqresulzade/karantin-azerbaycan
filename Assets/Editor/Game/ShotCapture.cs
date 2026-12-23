@@ -328,6 +328,37 @@ namespace BakuQuarantine.EditorGame
             Object.DestroyImmediate(camGo);
         }
 
+        [System.Serializable] class TownView { public string name; public float px, py, pz, lx, ly, lz; }
+        [System.Serializable] class TownViews { public TownView[] views; }
+
+        /// <summary>Yeni üslublu xəritənin seçilmiş baxışları (Blender: icheri.py VIEWS), High və Low.</summary>
+        static void AddTownViews(List<(string name, Vector3 pos, Vector3 look)> shots)
+        {
+            const string f = "Assets/Models/Town/Icheri.json"; if (!File.Exists(f)) return;
+            foreach (var v in JsonUtility.FromJson<TownViews>(File.ReadAllText(f)).views) shots.Add((v.name, new Vector3(v.px, v.py, v.pz), new Vector3(v.lx, v.ly, v.lz)));
+        }
+
+        /// <summary>CI town=1: yalnız İçərişəhərin seçilmiş baxışları.</summary>
+        public static void TownBatch()
+        {
+            try
+            {
+                Directory.CreateDirectory("Shots"); foreach (var f in Directory.GetFiles("Shots")) File.Delete(f);
+                EditorSceneManager.OpenScene("Assets/Scenes/02_Map_Icherisheher.unity", OpenSceneMode.Single);
+                foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) ps.Simulate(6f, true, true);
+                var preview = GameObject.Find("PreviewCamera"); if (preview) preview.SetActive(false);
+                var go = new GameObject("ShotCamera"); var cam = go.AddComponent<Camera>(); cam.fieldOfView = 68f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 300f; var acd = cam.GetUniversalAdditionalCameraData(); acd.renderPostProcessing = true; acd.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; acd.requiresDepthTexture = true; Shader.SetGlobalFloat("_BQSoftParticles", 1f);
+                var shots = new List<(string name, Vector3 pos, Vector3 look)>(); AddTownViews(shots);
+                foreach (var q in new[] { "High", "Low" })
+                {
+                    QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); int n = 0;
+                    foreach (var s in shots) { if (q == "Low" && n++ % 4 != 0) continue; go.transform.position = s.pos; go.transform.rotation = Quaternion.LookRotation(s.look - s.pos); Save(cam, $"Shots/{s.name}_{q}.jpg"); }
+                }
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
         static void CaptureScene(string scenePath, string prefix)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -466,6 +497,7 @@ namespace BakuQuarantine.EditorGame
             AssetShot("18_lamp", "A_lamp_", 3.0f, -0.6f);
             AssetShot("19_military", "A_military_", 8f, 1.0f);
             AssetShot("20_tree", "A_tree_", 9f, -1.5f);
+            if (prefix == "") AddTownViews(shots);
             var mid = MapMarkers.RoutePoint(0.5f);
             shots.Add(("09_aerial", mid + new Vector3(-90, 110, -90), mid));
 

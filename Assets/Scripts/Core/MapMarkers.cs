@@ -13,12 +13,13 @@ namespace BakuQuarantine.Core
         static float[] _splits;
         static int _sceneHandle = -1;
         static List<(List<Vector3> pts, List<int> zone)> _loops;
+        static List<(int zone, Vector2 min, Vector2 max)> _boxes;
 
         static void EnsureFresh()
         {
             var h = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             if (h == _sceneHandle) return;
-            _sceneHandle = h; _byPrefix.Clear(); _route = null; _splits = null; _loops = null;
+            _sceneHandle = h; _byPrefix.Clear(); _route = null; _splits = null; _loops = null; _boxes = null;
         }
 
         public static List<Transform> Find(string prefix)
@@ -93,6 +94,29 @@ namespace BakuQuarantine.Core
         /// <summary>1, 2, 3 və ya 4 (arxa küçə) - nöqtə hansı zonadadır: ən yaxın yol parçasına görə.</summary>
         public static int ZoneOf(Vector3 p)
         {
+            // yeni xəritələr (Blender: tools/blender/town): zonalar düz qutularla verilir - ZoneBox_<sıra>_<zona>_A / _B (iki künc)
+            EnsureFresh();
+            if (_boxes == null)
+            {
+                _boxes = new List<(int, Vector2, Vector2)>(); var l = Find("ZoneBox_");
+                for (int i = 0; i + 1 < l.Count; i += 2)
+                {
+                    var n = l[i].name.Split('_'); if (n.Length < 4 || !int.TryParse(n[2], out int z)) continue;      // ZoneBox_<sıra>_<zona>_A
+                    Vector3 a = l[i].position, b = l[i + 1].position;
+                    _boxes.Add((z, new Vector2(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z)), new Vector2(Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z))));
+                }
+            }
+            if (_boxes.Count > 0)
+            {
+                float best2 = float.MaxValue; int near = 1;
+                for (int i = 0; i < _boxes.Count; i++)
+                {
+                    var (z, mn, mx) = _boxes[i]; float dx = Mathf.Max(0f, Mathf.Max(mn.x - p.x, p.x - mx.x)), dz = Mathf.Max(0f, Mathf.Max(mn.y - p.z, p.z - mx.y)), d2 = dx * dx + dz * dz;
+                    if (d2 <= 0f) return z;
+                    if (d2 < best2) { best2 = d2; near = z; }
+                }
+                return near;
+            }
             var loops = Loops;
             if (loops.Count > 0)
             {

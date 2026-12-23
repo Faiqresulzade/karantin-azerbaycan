@@ -136,6 +136,17 @@ namespace BakuQuarantine.EditorGame
             finally { EditorUtility.ClearProgressBar(); }
         }
 
+        /// <summary>CI town=1: yalnız İçərişəhər səhnəsinin oyun obyektləri (sürətli yoxlama).</summary>
+        public static void TownBatch()
+        {
+            try
+            {
+                Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
+                BuildMaterials(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
+            }
+            catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
         public static void RunBatch()
         {
             try { Run(); EditorApplication.Exit(0); }
@@ -558,9 +569,23 @@ namespace BakuQuarantine.EditorGame
             return !Physics.CheckCapsule(front + Vector3.up * 0.55f, front + Vector3.up * 1.4f, 0.36f, ~0, QueryTriggerInteraction.Ignore);
         }
 
+        /// <summary>Blender-də əl ilə seçilmiş yer: Place_<ad> markeri (ad tam və ya "ad_" başlanğıcı). Varsa avtomatik axtarış işləmir.</summary>
+        static bool Exact(string name, out Vector3 pos, out Quaternion rot)
+        {
+            foreach (var m in MapMarkers.Find("Place_"))
+            {
+                string n = m.name.Substring(6);
+                if (!name.Equals(n, StringComparison.OrdinalIgnoreCase) && !name.StartsWith(n + "_", StringComparison.OrdinalIgnoreCase)) continue;
+                pos = m.position; rot = m.rotation; Placed.Add(pos); return true;
+            }
+            pos = default; rot = Quaternion.identity;
+            if (MapMarkers.Find("Place_").Count > 0) Log($"QEYD: {name} üçün Place_ markeri yoxdur - avtomatik yer axtarılır");
+            return false;
+        }
+
         static Transform Spot(Transform parent, string name, float f, float minDist = 3f)
         {
-            FreeSpot(f, minDist, out var pos, out var rot);
+            if (!Exact(name, out var pos, out var rot)) FreeSpot(f, minDist, out pos, out rot);
             var t = new GameObject(name).transform;
             t.SetParent(parent, false); t.SetPositionAndRotation(pos, rot);
             return t;
@@ -639,7 +664,9 @@ namespace BakuQuarantine.EditorGame
 
             // ---- pəncərə barrikadaları (zombilər binaların içindən gəlir)
             int win = 0;
-            foreach (var f in lay.Windows)
+            int exactWin = MapMarkers.Find("Place_I_Win_").Count;
+            if (exactWin > 0) for (; win < exactWin; win++) Window(inter, win, 0f);
+            else foreach (var f in lay.Windows)
                 if (Window(inter, win, f)) win++;
 
             // ---- elektrik tələləri (BO2): ən sonda - zona bütün maşın/silah/pəncərə/qapılardan aralı seçilir
@@ -850,6 +877,13 @@ namespace BakuQuarantine.EditorGame
                     pp = cand; pr = Quaternion.LookRotation(wn); panelOk = true; break;
                 }
                 if (panelOk) break;
+            }
+            // əl ilə seçilmiş tələ: Place_Trap_<n> (mərkəz, istiqamət; yarımen adın sonunda dm ilə) və Place_TrapPanel_<n>
+            var tm = MapMarkers.Find("Place_Trap_").FirstOrDefault(m => m.name.StartsWith($"Place_Trap_{index}_"));
+            if (tm != null && Exact($"TrapPanel_{index}", out var ep, out var er))
+            {
+                mid = tm.position; dir = tm.forward; side = tm.right; pp = ep; pr = er; panelOk = true; bestScore = 9f;
+                if (int.TryParse(tm.name.Split('_')[3], out int dm)) half = dm * 0.1f;
             }
             Placed.Add(pp); Placed.Add(mid);
 
@@ -1126,8 +1160,8 @@ namespace BakuQuarantine.EditorGame
 
         static void PartAt(Transform parent, Gadget g, int part, float f1, float f2)
         {
-            FreeSpot(f1, 1.6f, out var p1, out var r1);
-            FreeSpot(f2, 1.6f, out var p2, out var r2);
+            if (!Exact($"I_Part_{(int)g}_{part}_A", out var p1, out var r1)) FreeSpot(f1, 1.6f, out p1, out r1);
+            if (!Exact($"I_Part_{(int)g}_{part}_B", out var p2, out var r2)) FreeSpot(f2, 1.6f, out p2, out r2);
             var t = new GameObject($"I_Part_{(int)g}_{part}").transform;
             t.SetParent(parent, false); t.SetPositionAndRotation(p1 + r1 * new Vector3(0, 0, 0.35f), r1);
             var gp = t.gameObject.AddComponent<GadgetPart>();
@@ -1241,12 +1275,16 @@ namespace BakuQuarantine.EditorGame
         /// <summary>Fasad üzərində taxtalı pəncərə: Outside binanın içindədir (zombi doğulur), Inside küçədədir (NavMesh).</summary>
         static bool Window(Transform parent, int index, float f)
         {
-            if (!FreeSpot(f, 3.2f, out var pos, out var rot)) return false;
+            bool exact = Exact($"I_Win_{index:00}", out var pos, out var rot);
+            if (!exact && !FreeSpot(f, 3.2f, out pos, out rot)) return false;
             var t = new GameObject($"I_Win_{index:00}").transform; t.SetParent(parent, false); t.SetPositionAndRotation(pos, rot);
             var n = rot * Vector3.forward;                     // küçəyə baxır
-            Part(t, "Hole", PrimitiveType.Cube, new Vector3(0, 1.1f, 0.01f), new Vector3(1.3f, 1.6f, 0.04f), M["WindowHole"]);
-            Part(t, "FrameTop", PrimitiveType.Cube, new Vector3(0, 1.95f, 0.04f), new Vector3(1.5f, 0.12f, 0.1f), M["Crate"]);
-            Part(t, "FrameBot", PrimitiveType.Cube, new Vector3(0, 0.25f, 0.04f), new Vector3(1.5f, 0.12f, 0.1f), M["Crate"]);
+            if (!exact)                                        // yeni xəritədə pəncərənin öz daş haşiyəsi və arxasında otaq var
+            {
+                Part(t, "Hole", PrimitiveType.Cube, new Vector3(0, 1.1f, 0.01f), new Vector3(1.3f, 1.6f, 0.04f), M["WindowHole"]);
+                Part(t, "FrameTop", PrimitiveType.Cube, new Vector3(0, 1.95f, 0.04f), new Vector3(1.5f, 0.12f, 0.1f), M["Crate"]);
+                Part(t, "FrameBot", PrimitiveType.Cube, new Vector3(0, 0.25f, 0.04f), new Vector3(1.5f, 0.12f, 0.1f), M["Crate"]);
+            }
             var boards = new List<Transform>();
             for (int i = 0; i < GameConfig.BoardsPerWindow; i++)
             {
@@ -1260,7 +1298,7 @@ namespace BakuQuarantine.EditorGame
             var ip = inside.position;
             if (NavMesh.SamplePosition(ip, out var hit, 2.5f, NavMesh.AllAreas)) inside.position = hit.position;
             var w = t.gameObject.AddComponent<BarricadeWindow>();
-            w.Index = index; w.Zone = MapMarkers.ZoneOf(pos); w.Outside = outside; w.Inside = inside; w.Boards = boards.ToArray();
+            w.Index = index; w.Zone = MapMarkers.ZoneOf(pos + n * 0.9f); w.Outside = outside; w.Inside = inside; w.Boards = boards.ToArray();
             return true;
         }
 

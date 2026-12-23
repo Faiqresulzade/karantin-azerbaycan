@@ -25,7 +25,7 @@ using UnityEngine.Rendering.Universal;
 namespace BakuQuarantine.EditorTools
 {
     [InitializeOnLoad]
-    public static class ProjectSetup
+    public static partial class ProjectSetup
     {
         const string DoneFlag = "Assets/Settings/BakuSetup.done";
         const string SettingsDir = "Assets/Settings";
@@ -41,13 +41,14 @@ namespace BakuQuarantine.EditorTools
             public string Key, Fbx, Scene, Name;
             public Color Moon, Fog, AmbientSky, AmbientEq, AmbientGround, Lamp;
             public float FogDensity = 0.016f, MoonIntensity = 1.45f;
+            public string Town;                 // yeni üslub (tools/blender/town): Assets/Models/Town/<Town>.fbx + .json; ProjectSetup.Town.cs qurur
         }
 
         static readonly MapSpec[] MapSpecs =
         {
             new MapSpec
             {
-                Key = "icherisheher", Fbx = "Assets/Models/Maps/Icherisheher_MVP.fbx", Scene = "Assets/Scenes/02_Map_Icherisheher.unity", Name = "Map_Icherisheher",
+                Key = "icherisheher", Fbx = "Assets/Models/Town/Icheri.fbx", Town = "Icheri", Scene = "Assets/Scenes/02_Map_Icherisheher.unity", Name = "Map_Icherisheher",
                 Moon = new Color(0.72f, 0.80f, 1.0f), Fog = new Color(0.24f, 0.27f, 0.34f), AmbientSky = new Color(0.40f, 0.46f, 0.62f),
                 AmbientEq = new Color(0.33f, 0.33f, 0.37f), AmbientGround = new Color(0.22f, 0.20f, 0.18f), Lamp = new Color(1f, 0.68f, 0.38f),
             },
@@ -301,6 +302,7 @@ namespace BakuQuarantine.EditorTools
                 a.supportsCameraOpaqueTexture = false;
                 var so = new SerializedObject(a);
                 Set(so, "m_SupportsHDR", t.Hdr);
+                Set(so, "m_ColorGradingMode", t.Hdr ? 1 : 0);              // HDR tonlama: LDR 1-dən parlaq hər şeyi (alov, lampa) kəsirdi
                 Set(so, "m_MainLightShadowsSupported", t.Shadows);
                 Set(so, "m_MainLightShadowmapResolution", t.ShadowRes);
                 Set(so, "m_SoftShadowsSupported", t.Soft);
@@ -848,6 +850,7 @@ namespace BakuQuarantine.EditorTools
 
         static void BuildMapScene(MapSpec spec)
         {
+            if (!string.IsNullOrEmpty(spec.Town)) { BuildTownScene(spec); return; }
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(spec.Fbx);
             if (prefab == null) throw new Exception("Xəritə FBX tapılmadı: " + spec.Fbx);
 
@@ -1527,6 +1530,7 @@ namespace BakuQuarantine.EditorTools
                         EditorUtility.SetDirty(ls);
                     }
                     // küçə lampaları tam baked: uzaqdakı lampaların da işığı divarda və yerdə görünür, telefona yük yoxdur
+                    if (!string.IsNullOrEmpty(m.Town)) { BakeTown(m); continue; }
                     int baked = 0;
                     foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                         if (l.name.StartsWith("LampLight_")) { l.lightmapBakeType = LightmapBakeType.Baked; EditorUtility.SetDirty(l); baked++; }
