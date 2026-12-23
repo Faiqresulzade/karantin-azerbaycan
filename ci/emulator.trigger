@@ -9,5 +9,5 @@ w=1612
 h=720
 play=120
 tier=0
-map=icherisheher
-n=16
+map=may28
+n=17
