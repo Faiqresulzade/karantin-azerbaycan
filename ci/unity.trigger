@@ -8,9 +8,9 @@ coop=1
 may28=1
 smoke=1
 town=0
-store=0
+store=1
 aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-23 (x): son tam yığım
+# 2026-12-23 (y): APK və mağaza şəkilləri

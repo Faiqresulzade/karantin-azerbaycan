@@ -19,7 +19,7 @@ namespace BakuQuarantine.EditorGame
         /// <summary>Marşrutda düz yerə qoyur və yol boyu baxdırır; istiqaməti qaytarır.</summary>
         static Vector3 StandOnRoute(PlayerHealth ph, float f)
         {
-            var p = MapMarkers.RoutePoint(f); var dir = MapMarkers.RoutePoint(f + 0.03f) - p; dir.y = 0f; dir.Normalize();
+            var p = MapMarkers.PathPoint(f); var dir = MapMarkers.PathPoint(f + 0.03f) - p; dir.y = 0f; dir.Normalize();
             if (UnityEngine.AI.NavMesh.SamplePosition(p, out var h, 4f, UnityEngine.AI.NavMesh.AllAreas)) p = h.position;
             TeleportLocal(ph, p + Vector3.up * 0.1f); FaceDir(ph, dir); Physics.SyncTransforms();
             return dir;

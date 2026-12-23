@@ -87,7 +87,7 @@ namespace BakuQuarantine.Core
             { "m_quit", new[] { "ÇIXIŞ", "QUIT" } },
             { "m_quit_q", new[] { "Oyundan çıxılsın?", "Quit the game?" } },
             { "m_privacy", new[] { "Məxfilik siyasəti", "Privacy policy" } },
-            { "m_foot", new[] { "Küçələr və binalar real Bakı xəritəsinə əsaslanır", "Streets and buildings follow the real map of Baku" } },
+            { "m_foot", new[] { "İçərişəhər və 28 May: Bakının tanınan yerləri", "The Old City and 28 May: well-known places in Baku" } },
             { "m_back", new[] { "← GERİ", "← BACK" } },
             { "m_custom", new[] { "Tək oyunçu · fərdi oyun", "Solo · custom game" } },
             { "m_map", new[] { "Xəritə", "Map" } },
@@ -506,8 +506,8 @@ namespace BakuQuarantine.Core
             { "round_lbl", new[] { "RAUND", "ROUND" } },
             { "credits", new[] { "KREDİTLƏR", "CREDITS" } },
             { "credits_text", new[] {
-                "Xəritə datası: © OpenStreetMap iştirakçıları (ODbL)\nBina konturları: Microsoft Global ML Building Footprints (ODbL)\nFoto-skan teksturalar və modellər: Poly Haven (CC0)\nKod, xəritələr, prosedural modellər və səslər: Baku Quarantine komandası\n\n3D modellər (CC BY 4.0, creativecommons.org/licenses/by/4.0):",
-                "Map data: © OpenStreetMap contributors (ODbL)\nBuilding footprints: Microsoft Global ML Building Footprints (ODbL)\nPhoto-scanned textures and models: Poly Haven (CC0)\nCode, maps, procedural models and sounds: Baku Quarantine team\n\n3D models (CC BY 4.0, creativecommons.org/licenses/by/4.0):" } },
+                "Foto-skan teksturalar və modellər: Poly Haven (CC0)\nKod, xəritələr, prosedural modellər və səslər: Baku Quarantine komandası\n\n3D modellər (CC BY 4.0, creativecommons.org/licenses/by/4.0):",
+                "Photo-scanned textures and models: Poly Haven (CC0)\nCode, maps, procedural models and sounds: Baku Quarantine team\n\n3D models (CC BY 4.0, creativecommons.org/licenses/by/4.0):" } },
 
             // ---- 28 May: Easter egg "Son Qatar" (akkumulyatorlar + dispetçer pultu), evakuasiya qatarla
             { "seal_awaken@may28", new[] { "Akkumulyatoru qoş (saxla)", "Connect the battery (hold)" } },

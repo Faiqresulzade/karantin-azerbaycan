@@ -207,6 +207,8 @@ namespace BakuQuarantine.EditorGame
             var weap = ph != null ? ph.GetComponent<WeaponSystem>() : null;
 
             if (_store) { TickStore(ph, st, weap, gs, ws); return; }
+            // yığcam xəritədə zombi 10 saniyəyə çatır: yıxılma testlərinə (30, 10-15) qədər oyunçu ölməsin
+            if (ph != null && ph.IsServer && ph.IsAlive && (_step <= 9 || _step >= 20 && _step <= 25 || _step >= 40 && _step <= 50)) ph.Hp.Value = ph.MaxHp.Value;
             if (_step >= 60 && _step < 99 || _step >= 200) { TickBo2(ph, st, weap, gs, ws, nm); return; }
             switch (_step)
             {

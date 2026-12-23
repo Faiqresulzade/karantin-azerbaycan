@@ -149,7 +149,7 @@ def plaza():
     # meydanın ortası: köşk, saat, skamyalar, maşınlar
     kiosk(d, 4.6, -17.2, .25, r); clock_post(d, -2.2, -13.6, r); asset("car", 3, 8.4, -23.4, 2.75); asset("car_burnt", 1, -7.2, -22.2, .55); sandbags(d, [(-4.2, -20.2), (-1.8, -20.9)], .85, r); sandbags(d, [(8.6, -12.6), (10.6, -11.8)], .85, r)
     prop("painted_wooden_bench", (9.9, -16.6), -math.pi / 2); prop("painted_wooden_bench", (-3.8, -8.3), 0) if False else None; prop("fire_hydrant", (11.9, -21.4), .4, tris=1500); prop("metal_trash_can", (12.2, -9.0), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (12.3, -9.9), 1.2); prop("trashbag", (-11.4, -21.6), .3); prop("concrete_road_barrier", (1.8, -10.2), .25, tris=1400); prop("vintage_suitcase", (-6.0, -14.8), .6, tris=1400, col=False); prop("vintage_suitcase", (-5.4, -15.4), 2.0, tris=1400, col=False); prop("barrel_03", (-11.3, -9.1), .3); prop("water_manhole_cover", (1.2, -21.0, .03), .3, tris=700, col=False); prop("planter_box_02", (9.2, -19.4), .2, 1.3, tris=1500)
-    scatter(d, [(r.uniform(-11, 12), r.uniform(-26, -8)) for _ in range(90)], r, gz, .03, .13); rubble(d, 11.0, -8.6, 1.7, 1.5, .9, r, gz, 34, 51, peak=(.3, .3))
+    scatter(d, [(r.uniform(-11, 12), r.uniform(-26, -8)) for _ in range(90)], r, gz, .03, .13)
     for a, c in (((-12, -13, 7.0), (13, -11.5, 8.2)), ((-12, -21, 6.8), (13, -22.5, 8.8)), ((-3.5, -7, 6.4), (13, -15, 8.4))): cable(d, a, c, 1.3, .013)
     d.build(); lampw(e, 6.0 - .55, 3.0); lampw(nl, 5.2, 2.9); lampw(e, 12.4, 3.0, True); lampw(s, 6.4, 2.9); barrel_fire(-9.2, -24.8); barrel_fire(6.4, -9.4); hang_lamp((-12, -16.5, 7.3), (13, -17.5, 7.6), .36, 1.1, 140); hang_lamp((-12, -23.4, 7.3), (13, -24.0, 8.0), .62, 1.0, 130)
 
@@ -165,8 +165,8 @@ def kiosk(b, x, y, rot, r):
             if i == 0: b.poly(q, "M_TownDark"); b.poly([f.at(u0, 1.75, .02), f.at(u1, 1.75, .02), f.at(u1, 2.2, .02), f.at(u0, 2.2, .02)], "M_TownShutter", (0, .4, 1, 0))
             else: b.poly(q, "M_TownGlass" if (i + k) % 3 else "M_TownGlassLit", uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
             beam(b, f.at(u1 + .04, .95), f.at(u1 + .04, 2.25), .05, .06, "M_TownPaint")
-        beam(b, f.at(-.15, 2.42, .12), f.at(f.L + .15, 2.42, .12), .1, .4, "M_TownBoard"); text("MƏTBUAT", f.at(f.L / 2, 2.42, .185), f.rot, .26, "M_TownText", 0, 1) if i in (0, 2) else None; cbox(f, 0, f.L, -.2, 2.6, 0, .3, COLP)
-    z = 2.65; e = [V((*P(a * 1.14, q * 1.18), z)) for a, q in ((-W, -D), (W, -D), (W, D), (-W, D))]; b.poly(e, "M_TownTin", (0, .5, 1, 0)); b.poly([p - V((0, 0, .2)) for p in e][::-1], "M_TownBlack"); [b.poly([e[i] - V((0, 0, .2)), e[(i + 1) % 4] - V((0, 0, .2)), e[(i + 1) % 4], e[i]], "M_TownPaint", (0, .4, 1, 0)) for i in range(4)]
+        beam(b, f.at(-.15, 2.4, .12), f.at(f.L + .15, 2.4, .12), .1, .4, "M_TownBoard"); text("MƏTBUAT", f.at(f.L / 2, 2.32, .185), f.rot, .19, "M_TownText", 0, 1) if i in (0, 2) else None; cbox(f, 0, f.L, -.2, 2.6, 0, .3, COLP)
+    z = 2.68; e = [V((*P(a * 1.16, q * 1.2), z)) for a, q in ((-W, -D), (W, -D), (W, D), (-W, D))]; b.poly(e, "M_TownTin", (0, .5, 1, 0)); b.poly([p - V((0, 0, .13)) for p in e][::-1], "M_TownBlack"); [b.poly([e[i] - V((0, 0, .13)), e[(i + 1) % 4] - V((0, 0, .13)), e[(i + 1) % 4], e[i]], "M_TownPaint", (0, .4, 1, 0)) for i in range(4)]
     f = Frame(C[0], C[1])
     for i in range(14): block(b, f.at(.25 + .19 * i, 1.06, .1), (.15, .2, .02), rot + r.uniform(-.2, .2), r.choice(("M_TownWhite", "M_TownNar", "M_TownPlate")), .003, 0, r)
     lamp(f.at(1.5, 2.15, -.6), 60)

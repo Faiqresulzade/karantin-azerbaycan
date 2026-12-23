@@ -28,10 +28,10 @@ namespace BakuQuarantine.EditorGame
 
         static readonly StoreView[] StoreIcheri =
         {
-            new StoreView { Name = "i1_street", Route = 0.34f, Weapon = Weapons.Xezer, Zombies = 9, Act = "fire" },
+            new StoreView { Name = "i1_street", Route = 0.21f, Weapon = Weapons.Xezer, Zombies = 9, Act = "fire" },
             new StoreView { Name = "i2_tower", Route = 0.80f, Weapon = Weapons.Bayil, Zombies = 9, Act = "fire", Pitch = -6f },
             new StoreView { Name = "i3_wonder", Route = 0.50f, Weapon = Weapons.Atesgah, Zombies = 8, Act = "fire", Near = 5f },
-            new StoreView { Name = "i4_boss", Route = 0.64f, Weapon = Weapons.Abseron, Upgraded = true, Zombies = 4, Act = "boss", Near = 6f },
+            new StoreView { Name = "i4_boss", Route = 0.86f, Weapon = Weapons.Abseron, Upgraded = true, Zombies = 4, Act = "boss", Near = 6f },
             new StoreView { Name = "i5_box", Weapon = Weapons.Ko9, Upgraded = true, Zombies = 0, Act = "box" },
             new StoreView { Name = "i6_hud", Route = 0.22f, Weapon = Weapons.Simsek, Zombies = 7, Act = "hud" },
             new StoreView { Name = "i7_gate", Route = 0.10f, Weapon = Weapons.Ko9, Upgraded = true, Zombies = 8, Act = "fire", Near = 4.5f },
@@ -40,10 +40,12 @@ namespace BakuQuarantine.EditorGame
 
         static readonly StoreView[] StoreMay28 =
         {
-            new StoreView { Name = "m1_square", Route = 0.42f, Weapon = Weapons.Xezer, Zombies = 10, Act = "fire" },
-            new StoreView { Name = "m2_chain", Route = 0.52f, Weapon = Weapons.Pantoqraf, Zombies = 9, Act = "fire", Near = 4.5f },
-            new StoreView { Name = "m3_boss", Route = 0.62f, Weapon = Weapons.Bayil, Zombies = 4, Act = "boss", Near = 6f },
-            new StoreView { Name = "m4_hud", Route = 0.30f, Weapon = Weapons.Baki74, Zombies = 7, Act = "hud" },
+            new StoreView { Name = "m1_square", Route = 0.45f, Weapon = Weapons.Xezer, Zombies = 10, Act = "fire" },
+            new StoreView { Name = "m2_chain", Route = 0.19f, Weapon = Weapons.Pantoqraf, Zombies = 9, Act = "fire", Near = 4.5f },
+            new StoreView { Name = "m3_boss", Route = 0.53f, Weapon = Weapons.Bayil, Zombies = 4, Act = "boss", Near = 6f },
+            new StoreView { Name = "m4_hud", Route = 0.12f, Weapon = Weapons.Baki74, Zombies = 7, Act = "hud" },
+            new StoreView { Name = "m5_metro", Route = 10.34f, Weapon = Weapons.Xezer, Upgraded = true, Zombies = 8, Act = "fire" },
+            new StoreView { Name = "m6_platform", Route = 0.83f, Weapon = Weapons.Bayil, Zombies = 8, Act = "fire" },
         };
 
         const int StoreW = 2880, StoreH = 1620;
