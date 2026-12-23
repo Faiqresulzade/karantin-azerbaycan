@@ -204,9 +204,9 @@ namespace BakuQuarantine.EditorGame
             Mat("BoardDark", new Color(0.08f, 0.08f, 0.09f), 0.1f);
             Mat("Chalk", new Color(1f, 0.95f, 0.8f), 0.1f, 0f, new Color(1f, 0.9f, 0.6f) * 1.6f);
             Mat("Crate", new Color(0.35f, 0.22f, 0.12f), 0.2f);
-            Mat("BoxGlow", new Color(0.4f, 0.7f, 1f), 0.6f, 0f, new Color(0.3f, 0.6f, 1f) * 4f);
+            Mat("BoxGlow", new Color(0.4f, 0.7f, 1f), 0.6f, 0f, new Color(0.22f, 0.5f, 1f) * 1.9f);
             Mat("UpgradeBody", new Color(0.18f, 0.15f, 0.22f), 0.5f, 0.7f);
-            Mat("UpgradeGlow", new Color(0.7f, 0.3f, 1f), 0.6f, 0f, new Color(0.6f, 0.2f, 1f) * 5f);
+            Mat("UpgradeGlow", new Color(0.7f, 0.3f, 1f), 0.6f, 0f, new Color(0.6f, 0.2f, 1f) * 2.6f);
             Mat("FlareRed", new Color(1f, 0.2f, 0.1f), 0.5f, 0f, new Color(1f, 0.15f, 0.05f) * 8f);
             Mat("HeliBody", new Color(0.2f, 0.24f, 0.18f), 0.45f, 0.4f);
             Mat("HeliGlass", new Color(0.05f, 0.08f, 0.1f), 0.9f, 0.2f);
@@ -997,7 +997,10 @@ namespace BakuQuarantine.EditorGame
             Part(jaw, "JawMesh", PrimitiveType.Cube, new Vector3(0, -0.035f, 0.13f), new Vector3(0.18f, 0.06f, 0.2f), M["LionStone"]);
             for (int s = -1; s <= 1; s += 2) Part(jaw, "FangLow" + s, PrimitiveType.Cube, new Vector3(0.05f * s, 0.015f, 0.21f), new Vector3(0.02f, 0.045f, 0.02f), M["Bone"]);
             if (TownModel(t, "TI_LionRim", Vector3.zero, null, "Rim", "Plate") && TownModel(head, "TI_LionHead", new Vector3(0, 0, 0.12f), null, "Mane", "Skull", "Brow", "Snout", "Nose", "Mouth", "Ear", "Fang"))
+            {
                 foreach (var mr in jaw.GetComponentsInChildren<MeshRenderer>()) mr.enabled = false;
+                int ei = 0; foreach (Transform e in eyes) { e.localPosition = new Vector3(ei++ == 0 ? -0.082f : 0.082f, 0.136f, 0.235f); e.localScale = Vector3.one * 0.036f; }
+            }
             eyes.gameObject.SetActive(false);
             var c = t.gameObject.AddComponent<LionHead>();
             c.Index = index; c.Head = head; c.Jaw = jaw; c.Eyes = eyes.gameObject;
@@ -1284,6 +1287,7 @@ namespace BakuQuarantine.EditorGame
             beam.transform.SetParent(circle, false); beam.transform.localRotation = Quaternion.Euler(10, 0, 0);
             beam.type = LightType.Spot; beam.range = 14f; beam.spotAngle = 50f; beam.intensity = 6f; beam.color = new Color(1f, 0.45f, 0.1f);
             beam.shadows = LightShadows.None; beam.lightmapBakeType = LightmapBakeType.Realtime;
+            TownModel(t, "TI_Altar", Vector3.zero, null, "Altar");
             var it = t.gameObject.AddComponent<EggRitual>();
             it.Circle = circle;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 2f, 0.4f), new Color(0.35f, 0.6f, 1f), 7f, 1f);

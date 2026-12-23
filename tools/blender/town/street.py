@@ -30,7 +30,7 @@ def left_gap():
     b = Buf("Arch_L"); r = random.Random(2); f = Frame((-3.35, 6.6), (-3.35, 10.2)); o = dict(u=0.55, w=2.5, v=0.0, h=3.3, arch=1.25)
     wall(b, f, 5.0, [o], t=0.8, plaster=0.1, seed=11, top=lambda u: 4.9 - 0.5 * math.sin(u * 2)); surround(b, f, o, rnd=r, w=0.28, sill=False)
     k = Frame((-9.9, 10.2), (-3.6, 10.2)); wall(b, k, 5.6, [dict(u=2.6, w=1, v=1.2, h=1.4)], plaster=0.0, seed=12)
-    b.build(); fcol(f, 5, [(.55, 2.5, 2.9)], .8); fcol(k, 5.6); pool(4, k, .6, 2.1); pool(4, k, 4.2, 5.7); prop("large_iron_gate", (-4.95, 7.2, 0.0), .12, 0.98, tris=3000, drop=("bolt",)); prop("trashbag", (-4.9, 7.6), 0.4); prop("trashbag", (-5.3, 8.1), 2.1, 0.9); prop("metal_trash_can", (-5.2, 9.5), 0.6, keep="metal_trash_can", tris=1600)
+    b.build(); fcol(f, 5, [(.55, 2.5, 2.9)], .8); fcol(k, 5.6); pool(4, k, .6, 2.1); prop("large_iron_gate", (-4.95, 7.2, 0.0), .12, 0.98, tris=3000, drop=("bolt",)); prop("trashbag", (-10.9, 9.7), 0.4); prop("trashbag", (-10.4, 9.75), 2.1, 0.9); prop("metal_trash_can", (-9.2, 9.75), 0.6, keep="metal_trash_can", tris=1600)
     fire((-9.2, 7.4, 0.1), .9)
 
 
@@ -77,7 +77,7 @@ def right_1():
     # çayxananın içi
     I = "M_TownPlasterIn"; X0, X1, Y0, Y1 = x + 0.5, x + 5.2, -1.2, 8.0
     b.poly([(X0, Y0, 0.12), (X1, Y0, 0.12), (X1, Y1, 0.12), (X0, Y1, 0.12)], "M_TownWood", (0, 0.5, 1, 0)); b.poly([(X0, Y1, 3.3), (X1, Y1, 3.3), (X1, Y0, 3.3), (X0, Y0, 3.3)], I, (1, 0.5, 1, 0))
-    wall(b, Frame((X1, Y1), (X1, Y0)), 3.2, mat=I, back=None, plaster=0.9, seed=33, t=0.05); wall(b, Frame((X0, Y1), (X1, Y1)), 3.2, mat=I, back=None, plaster=.9, seed=34, t=0.05); wall(b, Frame((X1, Y0), (X0, Y0)), 3.2, mat=I, back=None, plaster=.9, seed=35, t=.05)
+    wall(b, Frame((X1, Y1), (X1, Y0)), 3.36, mat=I, back=None, plaster=0.9, seed=33, t=0.05); wall(b, Frame((X0, Y1), (X1, Y1)), 3.36, mat=I, back=None, plaster=.9, seed=34, t=0.05); wall(b, Frame((X1, Y0), (X0, Y0)), 3.36, mat=I, back=None, plaster=.9, seed=35, t=.05)
     b.poly([(x - .3, 8.7, H), (x - .3, -8, H), (x + 9, -8, H + .1), (x + 9, 8.7, H + .1)][::-1], "M_TownTar", (0, .4, 1, 0)); b.build(); sign(f, 7.95, 2.98); teahouse_play(f, X0, X1, Y0, Y1)
     for (px, py, a) in ((x + 1.7, 6.0, 0.3), (x + 2.1, 1.0, 1.2)): prop("WoodenTable_01", (px, py, 0.13), a, 0.85); prop("tea_set_01", (px, py, 0.62), a, 1.0, tris=2500)
     for (px, py, a) in ((x + 1.6, 7.0, 3.3), (x + 2.6, 5.4, 1.2), (x + 1.4, 2.0, 0.2)): prop("plastic_monobloc_chair_01", (px, py, 0.13), a, tris=900)

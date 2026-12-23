@@ -213,7 +213,12 @@ def lion():
     for r0, y0, r1, y1 in ((.58, .0, .58, .07), (.58, .07, .5, .1), (.5, .1, .46, .05), (.46, .05, 0.001, .05)):
         for i in range(n): a, c = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; P = lambda t, r, y: (r * math.cos(t), y, 1.75 + r * math.sin(t)); b.poly([P(c, r0, y0), P(a, r0, y0), P(a, r1, y1), P(c, r1, y1)], STONE, (0, .4, 1, 0))
     for i in range(12): a = 2 * math.pi * i / 12; bx(b, .54 * math.cos(a), .095, 1.75 + .54 * math.sin(a), .05, .03, .05, COP, .01, .2, (0, a))
-    join(b, "TI_LionRim"); o = play.prop("lion_head", (0, 0, 0), 0, 1, tris=3500, col=False); e = list(o["ext"]); s = .86 / max(e[0], e[2]); o.name = "TI_LionHead"; return e, s
+    join(b, "TI_LionRim"); o = play.prop("lion_head", (0, 0, 0), 0, 1, tris=3500, col=False); e = list(o["ext"]); import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < .073], context='VERTS'); bm.to_mesh(o.data); bm.free(); z = [v.co.z for v in o.data.vertices]; c = (min(z) + max(z)) / 2      # altlığı kəsirik
+    for v in o.data.vertices: v.co.z -= c
+    s = .9 / (max(z) - min(z)); o.name = "TI_LionHead"; e[2] = 0; from mathutils.bvhtree import BVHTree; t = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
+    for x in (-.033, .033): h = t.ray_cast(V((x, -1, .31 - c)), V((0, 1, 0))); print("göz", [round(q * s, 3) for q in (h[0] if h[0] else (0, 0, 0))])
+    return e, s
 
 
 def generator():
@@ -230,7 +235,13 @@ def generator():
     tube(b, [(.9, .3, .7), (1.05, .35, .3), (1.1, .5, .03), (1.3, .7, .03)], .025, "M_TownDark", 6); ring(b, (-.1, 0, 1.04), .05, .012, (1, 0, 0), IRON, 10); join(b, "TI_Generator", text("DİZEL 60 kW", (-.12, .358, .84), math.pi, .1, "M_TownText", .003, 1))
 
 
-def build(): perk(); box(); pap(); bench(); locker(); bank(); chests(); seal(); small(); r = lion(); generator(); return r
+def altar():
+    b = Buf("TI_Altar"); lathe(b, 0, 0, 0, [(.62, 0), (.62, .1), (.5, .14), (.42, .2), (.4, .7), (.52, .8), (.56, .84), (.56, .92), (.4, .92), (.38, .86), (.001, .86)], STONE, 8, (0, .45, 1, 0)); block(b, (0, 0, .875), (.36, .36, .03), 0, "M_SealGlow", .004, 0, R); block(b, (0, 0, .876), (.36, .36, .03), math.pi / 4, "M_SealGlow", .004, 0, R)
+    for i in range(8): a = math.pi * (i + .5) / 4; bx(b, .385 * math.cos(a), .385 * math.sin(a), .45, .16, .03, .34, STONE, .01, .6, rot=a + math.pi / 2)
+    join(b, "TI_Altar")
+
+
+def build(): altar(); perk(); box(); pap(); bench(); locker(); bank(); chests(); seal(); small(); r = lion(); generator(); return r
 
 
 if __name__ == "__main__":
@@ -240,13 +251,13 @@ if __name__ == "__main__":
     if "--export" in a:
         for m in list(bpy.data.materials):
             if m.users and not m.name.startswith(("M_", "TP_")): m.name = "TP_" + m.name.replace(".", "_")
-        h = bpy.data.objects["TI_LionHead"]; h.scale = (s, s, s); h.rotation_euler = (0, 0, math.pi); h.location = (0, 0, -e[2] * s / 2); bpy.ops.object.select_all(action='DESELECT'); h.select_set(True); bpy.context.view_layer.objects.active = h; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        h = bpy.data.objects["TI_LionHead"]; h.scale = (s, s, s); h.rotation_euler = (0, 0, math.pi); h.location = (0, 0, 0); bpy.ops.object.select_all(action='DESELECT'); h.select_set(True); bpy.context.view_layer.objects.active = h; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.fbx(filepath=a[a.index("--export") + 1], use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', axis_forward='-Z', axis_up='Y', bake_space_transform=True, object_types={'MESH'}, mesh_smooth_type='OFF', colors_type='LINEAR', path_mode='STRIP', embed_textures=False, add_leaf_bones=False, use_tspace=False)
         print("materiallar:", sorted({m.name for o in bpy.data.objects for m in o.data.materials}))
     if "--sheet" in a:                                                      # vərəq: hamısı yan-yana
         X = {"TI_Perk": (0, 0), "TI_Box": (1.9, 0), "TI_BoxLid": (1.9, 0, 0, .1, .82), "TI_Pap": (4.0, 0), "TI_Bench": (6.1, 0), "TI_Locker": (7.9, 0), "TI_LockerDoor": (7.4, 0, .0, .58, 1.05), "TI_Bank": (9.7, 0), "TI_Chest": (0, 3), "TI_Reward": (1.6, 3), "TI_RewardLid": (1.6, 3, 0, .1, .82), "TI_RewardBoard": (1.6, 3), "TI_Seal": (3.2, 3), "TI_Torch": (4.3, 3), "TI_TorchPlaque": (4.3, 3), "TI_Hearth": (5.5, 3), "TI_AxeStand": (7.2, 3), "TI_Fizz": (8.6, 3), "TI_TrapPanel": (9.6, 3), "TI_TrapPost": (10.3, 3), "TI_LionRim": (3.0, 6), "TI_LionHead": (3.0, 6), "TI_Generator": (5.6, 6)}
         for k, v in X.items(): o = bpy.data.objects[k]; o.location = (-v[0], -v[1] * 1.0 + (v[3] if len(v) > 3 else 0), v[4] if len(v) > 4 else 0)
-        h = bpy.data.objects["TI_LionHead"]; h.scale = (s, s, s); h.location = (-3.0, -6 + .1, 1.75 - e[2] * s / 2); h.rotation_euler = (0, 0, math.pi)
+        h = bpy.data.objects["TI_LionHead"]; h.scale = (s, s, s); h.location = (-3.0, -6 + .1, 1.75); h.rotation_euler = (0, 0, math.pi)
         g = Buf("Floor"); g.poly([(4, 6, 0), (-14, 6, 0), (-14, -9, 0), (4, -9, 0)][::-1], "M_TownGround", (0, .4, 1, 0)); g.build(); [bpy.data.materials.get(q) or bpy.data.materials.new(q) for q in ("M_PerkGlow",)]
         for n, c, em in (("M_PerkBody", (.35, .03, .03), 0), ("M_PerkGlow", (1, .35, .2), 2.2), ("M_BoxGlow", (.3, .6, 1), 3), ("M_UpgradeGlow", (.55, .2, 1), 4), ("M_SealGlow", (.25, .55, 1), 3), ("M_LockerPaint", (.12, .17, .14), 0), ("M_GenPaint", (.42, .26, .05), 0)):
             m = bpy.data.materials.get(n) or bpy.data.materials.new(n); m.use_nodes = True; p = m.node_tree.nodes["Principled BSDF"]; p.inputs["Base Color"].default_value = (*c, 1); p.inputs["Emission Color"].default_value = (*c, 1); p.inputs["Emission Strength"].default_value = em; p.inputs["Roughness"].default_value = .45

@@ -18,7 +18,7 @@ M = {
     "M_TownIron":      ("rusty_metal_04", 1.0, (0.35, 0.32, 0.3)),
     "M_TownCloth":     ("rough_plaster_broken", 3.0, (0.55, 0.14, 0.1)),
     "M_TownTar":       ("bitumen", 3.0, (0.7, 0.7, 0.7)),
-    "M_TownSack":      ("rough_plaster_broken", 1.2, (0.9, 0.78, 0.58)),
+    "M_TownSack":      ("grey_plaster_02", 0.7, (1.25, 1.02, 0.68)),
     "M_TownCarpet":    ("carpet", 1.0, (0.92, 0.88, 0.84)),
     "M_TownTile":      ("hamam_tile", 1.1, (0.85, 0.85, 0.85)),
 }
