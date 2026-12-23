@@ -78,3 +78,32 @@ Modellər:
 - Wooden Ladder (`wooden_ladder`), müəlliflər: Miroslav Turura
 
 Divardakı təbaşir silah cizgiləri (T_Chalk_*) oyundakı silah modellərinin siluetindən çıxarılıb (müəlliflər: docs/ASSETS.md, tools/assets/weapons.json).
+
+## Yeni 28 May (tools/blender/town/may28.py)
+
+Binalar, vağzal, metro, qatarlar (elektrovoz, sərnişin və metro vaqonu), perron çardağı, ablaq daş naxışı, dispetçer pultu və akkumulyator - layihənin öz Blender kodu ilə çəkilib. Avtomobil, BTR, avtobus və zeytun ağacı əvvəlki CC-BY modellərdir (docs/ASSETS.md). Əlavə Poly Haven işləri (CC0):
+
+- Concrete Wall 006 (`concrete_wall_006`), müəlliflər: Dario Barresi, Charlotte Baglioni
+- Damaged Concrete Floor (`damaged_concrete_floor`), müəlliflər: Rob Tuytel
+- Floor Tiles 06 (`floor_tiles_06`), müəlliflər: Rob Tuytel
+- Granite Tile 03 (`granite_tile_03`), müəlliflər: Charlotte Baglioni
+- Gravel Stones (`gravel_stones`), müəlliflər: Amal Kumar
+- Green Metal Rust (`green_metal_rust`), müəlliflər: Rob Tuytel
+- Long White Tiles (`long_white_tiles`), müəlliflər: Jenelle van Heerden, Sergej Majboroda
+- Marble 01 (`marble_01`), müəlliflər: Rob Tuytel
+- Painted Metal Shutter (`painted_metal_shutter`), müəlliflər: Dario Barresi, Rico Cilliers, Charlotte Baglioni
+- Pavement 03 (`pavement_03`), müəlliflər: Dario Barresi, Charlotte Baglioni
+- Stone Tile Wall (`stone_tile_wall`), müəlliflər: Charlotte Baglioni
+- Wet Floor Sign 01 (`WetFloorSign_01`), müəlliflər: Fran Calvente
+- Ceiling Fan (`ceiling_fan`), müəlliflər: Ulan Cabanilla
+- Fire Hydrant (`fire_hydrant`), müəlliflər: Gonçalo Felício
+- Flood Lights (`flood_lights`), müəlliflər: James Ray Cock
+- Hand Truck (`hand_truck`), müəlliflər: Mutanzom3D
+- Korean Fire Extinguisher 01 (`korean_fire_extinguisher_01`), müəlliflər: UM JOORIN
+- Medical Box (`medical_box`), müəlliflər: Ulan Cabanilla
+- Metal Detector (`metal_detector`), müəlliflər: Kuutti Siitonen
+- Mounted Fluorescent Lights (`mounted_fluorescent_lights`), müəlliflər: Ulan Cabanilla
+- Planter Box 02 (`planter_box_02`), müəlliflər: James Ray Cock
+- Security Camera 01 (`security_camera_01`), müəlliflər: Alexander Otterbeck, Yann Kervran
+- Steel Frame Shelves 01 (`steel_frame_shelves_01`), müəlliflər: James Ray Cock
+- Wheelchair 01 (`wheelchair_01`), müəlliflər: Garreth Dean

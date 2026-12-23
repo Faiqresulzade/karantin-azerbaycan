@@ -74,7 +74,7 @@ def upper(nm, fr, z0, H, cols, seed, mat="M_TownAshlar", kinds=("frame", "frame"
     b.poly([f.at(-.1, H, .1), f.at(fr.L + .1, H, .1), f.at(fr.L + .1, H, -8), f.at(-.1, H, -8)], "M_TownTar", (0, .4, 1, 0)) if not top else None; b.build(); d.build() if d.f else None; return f
 
 
-def corridor(nm, x0, x1, ys, h, steps=None, wmat="M_TownMarble", fmat="M_TownGranite", seed=0, cz=None):
+def corridor(nm, x0, x1, ys, h, steps=None, face=None, wmat="M_TownMarble", fmat="M_TownGranite", seed=0, cz=None):
     """x boyu enən dəhliz (x0 yuxarı, x1 aşağı uc): yan divarlar, tavan, döşəmə / pillələr, kolliziya. cz(x): tavan hündürlüyü."""
     r = random.Random(seed); b = Buf(nm); ya, yb = ys; n = max(1, round(abs(x1 - x0) / 1.15)); X = sorted({round(x0 + (x1 - x0) * i / n, 3) for i in range(n + 1)} | {q for q in (RUN0, UR0, UR1) if x1 < q < x0}, reverse=True); ym = (ya + yb) / 2; cz = cz or (lambda x: gz(x, ym) + h)
     for i, (a, c) in enumerate(zip(X, X[1:])):
@@ -87,7 +87,9 @@ def corridor(nm, x0, x1, ys, h, steps=None, wmat="M_TownMarble", fmat="M_TownGra
         b.poly(f, "M_TownConc" if steps and zc < za else fmat, (0, .5, 1, 0)) if not (steps and abs(zc - za) > .01) else None; COL.poly(f, "M_Col")
         for y, s in ((ya, -1), (yb, 1)): q = [(a, y, za - 1), (c, y, zc - 1), (c, y, tc + 1), (a, y, ta + 1)]; COL.poly(q[::-1] if s < 0 else q, "M_Col")
         COL.poly([(a, ya, ta), (a, yb, ta), (c, yb, tc), (c, ya, tc)][::-1], "M_Col")
+        b.poly([(a, ya - .3, ta + .4), (c, ya - .3, tc + .4), (c, yb + .3, tc + .4), (a, yb + .3, ta + .4)][::-1], "M_TownTar")          # üst örtük: ay işığı sızmasın
         if i % 3 == 1: beam(b, (a, ya + .02, ta - .12), (a, yb - .02, ta - .12), .28, .26, "M_TownTrim", (0, .4, 1, 0), r)
+    if face is not None: q = [(x0, ya, 0), (face, ya, 0), (face, yb, 0), (x0, yb, 0)]; b.poly(q, fmat, (0, .5, 1, 0)); COL.poly(q, "M_Col")              # divarın qalınlığı içində kandar
     if steps:
         s0, s1 = steps; m = round(abs(s1 - s0) / .32); dx = (s1 - s0) / m
         for i in range(m):
@@ -145,7 +147,7 @@ def plaza():
     for i, (x, a) in enumerate(((-10.6, .1), (-8.3, -.12), (-5.9, .05), (-3.4, .14), (-1.0, -.06), (1.1, .1))): prop("concrete_road_barrier", (x, -27.25), a, tris=1200, col=False)
     text("KARANTİN ZONASI", (-5, -27.62, .62), math.pi, .3) if False else None
     # meydanın ortası: köşk, saat, skamyalar, maşınlar
-    kiosk(d, 4.6, -17.2, .25, r); clock_post(d, -2.2, -13.6, r); asset("car", 1, 8.4, -23.4, 2.75); asset("car_burnt", 1, -7.2, -22.2, .55); sandbags(d, [(-4.2, -20.2), (-1.8, -20.9)], .85, r); sandbags(d, [(8.6, -12.6), (10.6, -11.8)], .85, r)
+    kiosk(d, 4.6, -17.2, .25, r); clock_post(d, -2.2, -13.6, r); asset("car", 3, 8.4, -23.4, 2.75); asset("car_burnt", 1, -7.2, -22.2, .55); sandbags(d, [(-4.2, -20.2), (-1.8, -20.9)], .85, r); sandbags(d, [(8.6, -12.6), (10.6, -11.8)], .85, r)
     prop("painted_wooden_bench", (9.9, -16.6), -math.pi / 2); prop("painted_wooden_bench", (-3.8, -8.3), 0) if False else None; prop("fire_hydrant", (11.9, -21.4), .4, tris=1500); prop("metal_trash_can", (12.2, -9.0), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (12.3, -9.9), 1.2); prop("trashbag", (-11.4, -21.6), .3); prop("concrete_road_barrier", (1.8, -10.2), .25, tris=1400); prop("vintage_suitcase", (-6.0, -14.8), .6, tris=1400, col=False); prop("vintage_suitcase", (-5.4, -15.4), 2.0, tris=1400, col=False); prop("barrel_03", (-11.3, -9.1), .3); prop("water_manhole_cover", (1.2, -21.0, .03), .3, tris=700, col=False); prop("planter_box_02", (9.2, -19.4), .2, 1.3, tris=1500)
     scatter(d, [(r.uniform(-11, 12), r.uniform(-26, -8)) for _ in range(90)], r, gz, .03, .13); rubble(d, 11.0, -8.6, 1.7, 1.5, .9, r, gz, 34, 51, peak=(.3, .3))
     for a, c in (((-12, -13, 7.0), (13, -11.5, 8.2)), ((-12, -21, 6.8), (13, -22.5, 8.8)), ((-3.5, -7, 6.4), (13, -15, 8.4))): cable(d, a, c, 1.3, .013)
@@ -185,11 +187,11 @@ def street():
     upper("Up_EE", e, 4.4, 10.6, 7, 632, bal=((1, 1, 2.3), (3, 0, 2.4), (5, 0, 2.3)), top=lambda u: 10.6 - 5.6 * sstep(8.5, 11, u) * sstep(18.4, 15.5, u), soot=((13, 1.0, 2.2),), burn=((3, 0),)); neon(e, "DÖNƏR", 12.4, 3.35, .55, "M_TownNeon", .2, True, r, d); cbox(e, 10.8, 14.0, -.3, .3)
     doner(r)
     # yeraltı keçid: ağız, düz hissə, pandus
-    corridor("Underpass", -4.45, HX1 - .05, UY, 2.65, wmat="M_TownWTile", fmat="M_TownGranite", seed=7); b = Buf("Under_Dress"); fa = Frame((-4.5, UY[0]), (HX1, UY[0])); [handrail(b, [(x, y, gz(x, 4.7)) for x in (-6.6, -12.8, -18.6)], h=.9) for y in (UY[0] + .1, UY[1] - .1)]
+    corridor("Underpass", -4.45, HX1 - .05, UY, 2.65, face=-3.98, wmat="M_TownWTile", fmat="M_TownGranite", seed=7); b = Buf("Under_Dress"); fa = Frame((-4.5, UY[0]), (HX1, UY[0])); [handrail(b, [(x, y, gz(x, 4.7)) for x in (-6.6, -12.8, -18.6)], h=.9) for y in (UY[0] + .1, UY[1] - .1)]
     for x in (-9.5, -15.0, -22.0): prop("mounted_fluorescent_lights", (x, 4.75, gz(x, 4.75) + 2.5), 0, 1, tris=600, col=False); clamp_((x, 4.75, gz(x, 4.75) + 2.2), 96) if x != -15 else FLICK.append((V((x, 4.75, gz(x, 4.75) + 2.2)), 96))
     scatter(b, [(r.uniform(-26, -6), r.uniform(3.2, 6.3)) for _ in range(34)], r, gz, .02, .09); b.build()
     # küçə əşyaları
-    asset("car_burnt", 2, 1.6, 6.2, 1.2); asset("car", 3, -1.3, -2.6, 1.72); fire((2.2, 7.2, .5), 1.1); prop("concrete_road_barrier", (2.7, 12.4), .35, tris=1400); prop("metal_trash_can", (-3.5, 8.9), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (4.4, 1.0), .4); prop("trashbag", (4.3, .2), 1.9, .9); prop("old_tyre", (3.3, -2.6, gz(3.3, -2.6) + .08), 0, tilt=(math.pi / 2, 0)); prop("exterior_aircon_unit", tuple(w.at(5.9, 4.9, .3)), w.rot, keep="rusted", tris=1800, col=False); prop("exterior_aircon_unit", tuple(e.at(6.6, 4.9, .3)), e.rot, keep="rusted", tris=1800, col=False)
+    asset("car_burnt", 2, 1.6, 6.2, 1.2); asset("car", 1, -1.3, -2.6, 1.72); fire((2.2, 7.2, .5), 1.1); prop("concrete_road_barrier", (2.7, 12.4), .35, tris=1400); prop("metal_trash_can", (-3.5, 8.9), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (4.4, 1.0), .4); prop("trashbag", (4.3, .2), 1.9, .9); prop("old_tyre", (3.3, -2.6, gz(3.3, -2.6) + .08), 0, tilt=(math.pi / 2, 0)); prop("exterior_aircon_unit", tuple(w.at(5.9, 4.9, .3)), w.rot, keep="rusted", tris=1800, col=False); prop("exterior_aircon_unit", tuple(e.at(6.6, 4.9, .3)), e.rot, keep="rusted", tris=1800, col=False)
     curb_line(d, -1.95 + .0, r); curb_line(d, 2.95, r)
     scatter(d, [(r.uniform(-3.6, 4.6), r.uniform(-6.6, 16.6)) for _ in range(90)], r, gz, .03, .14); rubble(d, 4.0, 4.3, 1.5, 1.9, .55, r, gz, 26, 52, peak=(.5, 0), burn=.4)
     for i, y in enumerate((-5.6, -1.2, 4.0, 9.0, 13.8)): cable(d, (-4, y, 6.4 + .3 * (i % 2)), (5, y + (.8 if i % 2 else -.7), 6.7), .5, .012)
@@ -239,7 +241,7 @@ def square():
     e = facade("Depot_E", Frame((17, 37), (17, 17)), 5.0, [('p', 1.5, 'I_Chest_3'), ('zw', 3.6), ('shop', 6.6, shop_flowers), ('d', 9.4), ('zw', 11.6), ('p', 13.7, 'I_Box_2'), ('w', 16.0, 'boards'), ('zw', 18.2)], 3, "M_TownAshlar", .35, .5, seed=654, up=[], belts=(4.4,), cor=False); upper("Up_DE", e, 5.0, 8.6, 6, 663, bal=((3, 0, 2.4),)); shop_sign(d, e, "GÜL", 6.6, 3.05, 2.2, .42, rnd=r)
     station(r)
     # yükləmə, karantin məntəqəsi
-    asset("military", 0, 8.8, 25.4, 2.5); asset("car", 2, -9.4, 31.4, .35); asset("car_burnt", 4, 12.6, 32.4, 1.9); sandbags(d, [(3.6, 28.6), (5.8, 29.8), (8.0, 29.4)], .9, r); sandbags(d, [(-5.2, 21.0), (-7.4, 22.0)], .9, r)
+    asset("military", 0, 8.8, 25.4, 2.5); asset("car", 3, -9.4, 31.4, .35); asset("car_burnt", 4, 12.6, 32.4, 1.9); sandbags(d, [(3.6, 28.6), (5.8, 29.8), (8.0, 29.4)], .9, r); sandbags(d, [(-5.2, 21.0), (-7.4, 22.0)], .9, r)
     tent(d, 13.2, 21.4, .06, r); [prop("concrete_road_barrier", (x, y), a, tris=1400) for x, y, a in ((-3.8, 26.4, .2), (-1.6, 32.6, -.3), (5.6, 33.4, .15))]; prop("flood_lights", (3.4, 22.6), 2.4, 1, tris=2600); lamp((3.0, 23.2, 2.2), 130); prop("vintage_suitcase", (-2.4, 34.6), .7, tris=1400, col=False); prop("vintage_suitcase", (-3.0, 35.2), 1.9, 1.1, tris=1400, col=False); prop("wheelchair_01", (4.4, 35.0), 2.2, 1, tris=2600, col=False); prop("hand_truck", (15.6, 30.2), .4, 1, tris=1500, col=False); prop("old_military_crate", (11.2, 23.6), .3, tris=1400); prop("old_military_crate", (12.3, 24.4), 1.1, tris=1400); prop("medical_box", (12.4, 20.4, .82), .5, 1, tris=700, col=False)
     lathe(d, -6.6, 27.2, 0, [(2.0, -.1), (2.0, .45), (2.08, .48), (2.08, .6), (1.75, .6), (1.75, .42), (.01, .5)], "M_TownTrim", 14, (0, .5, 1, 0)); cpost(-6.6, 27.2, 2.08, .62, n=14, buf=COLP); asset("tree_broad", 0, -6.6, 27.2, .4, .3)
     scatter(d, [(r.uniform(-13, 16), r.uniform(18, 36)) for _ in range(110)], r, gz, .03, .14); rubble(d, 15.2, 35.2, 1.9, 1.8, 1.0, r, gz, 36, 53, peak=(.3, .3)); cable(d, (-14, 24, 6.2), (17, 27, 7.2), 1.6, .013); cable(d, (-4, 17, 7.4), (17, 33, 7.4), 1.4, .013); d.build()
@@ -309,7 +311,8 @@ def hall(r):
         for y in (41.4, 46.6): column(b, x, y, 0, H, .5, "M_TownMarble", 8); cpost(x, y, .62, 4)
     for x, y, a in ((-6.4, 44.0, math.pi / 2), (9.4, 42.2, math.pi / 2), (1.5, 45.6, 0)): waiting_bench(b, x, y, a, r)
     scatter(b, [(r.uniform(-8, 11), r.uniform(39, 49)) for _ in range(60)], r, lambda a, c: 0, .02, .09); rubble(b, 9.6, 47.4, 1.9, 1.7, .9, r, lambda a, c: 0, 34, 54, peak=(.3, .2), burn=.4); b.build(); fire((9.9, 47.9, .7), 1.0)
-    for x, y in ((CX, 44.0), (-5.6, 44.0), (8.8, 43.6)): chandelier(x, y, H, r); lamp((x, y, 5.2), 130)
+    for x, y in ((CX, 44.0), (-5.6, 44.0), (8.8, 43.6)): chandelier(x, y, H, r); lamp((x, y, 5.0), 176)
+    for f, u, on in ((s, 2.6, 1), (s, 18.4, 1), (n, 2.6, 1), (n, 18.4, 0)): p = f.at(u, 3.1, .3); prop("industrial_caged_sconce", tuple(f.at(u, 3.0, .02)), f.rot, 1.4, tris=900, col=False); (LAMPS if on else FLICK).append((V(p) + f.n * .3, 90 if on else 96))
     prop("vintage_suitcase", (-7.2, 41.6), .5, 1.1, tris=1400, col=False); prop("vintage_suitcase", (2.8, 46.6), 1.4, 1, tris=1400, col=False); prop("metal_detector", (CX - 2.6, 39.2), 0, 1, tris=1500, col=False) if False else None; prop("WetFloorSign_01", (4.2, 41.2), .5, 1, tris=700, col=False); prop("potted_plant_01", (-8.3, 49.2), 0, 1.5, tris=1500); prop("security_camera_01", tuple(s.at(1.0, 4.6, .1)), s.rot, 1, tris=700, col=False)
 
 
@@ -354,7 +357,7 @@ def platform(r):
     c = V((CX, 55, 3.5)); tube(d, [c + V((0, 0, 1.0)), c + V((0, 0, .5))], .02); block(d, c, (1.0, .26, 1.0), 0, "M_TownBlack", .06, 0, r); [clock(d, Frame((CX - .5 * s, 55), (CX + .5 * s, 55)), .5, 3.5, .38, .13) for s in (1, -1)]
     luggage_cart(d, -11.2, 56.0, .2, r); sandbags(d, [(15.4, 55.4), (17.8, 56.6)], .85, r); scatter(d, [(r.uniform(-19, 22), r.uniform(51.5, 58.3)) for _ in range(80)], r, lambda a, c: 0, .02, .1); rubble(d, 20.6, 53.0, 2.0, 1.8, 1.0, r, lambda a, c: 0, 34, 55, peak=(.3, -.2)); d.build()
     prop("vintage_suitcase", (-3.2, 53.0), .3, 1, tris=1400, col=False); prop("vintage_suitcase", (4.2, 57.2), 1.2, 1.1, tris=1400, col=False); prop("metal_trash_can", (-17.2, 51.9), .3, keep="metal_trash_can", tris=1600); prop("fire_hydrant", (18.8, 51.8), .4, tris=1500); prop("korean_fire_extinguisher_01", (6.4 - .4, 51.5), .2, 1, tris=700, col=False) if False else None
-    for x in (-15, -5, CX, 7, 16): lamp((x, 54.6, 3.9), 96); prop("caged_hanging_light", (x, 54.6, 4.15), 0, 1.3, tris=1000, col=False)
+    for i, x in enumerate((-15, -5, CX, 7, 16)): (clamp_ if i in (0, 3) else lamp)((x, 54.6, 3.75), 170); prop("caged_hanging_light", (x, 54.6, 4.15), 0, 1.3, tris=1000, col=False)
     FLICK.append((V((21, 54.6, 3.9)), 96)); prop("caged_hanging_light", (21, 54.6, 4.15), 0, 1.3, tris=1000, col=False)
     # yollar, dayanmış qatarlar, kontakt şəbəkəsi, arxa plan
     b = Buf("Tracks"); T1, T2 = 60.9, 65.4; [track(b, Frame((-52, y), (62, y)), 114, RZ, rnd=r) for y in (T1, T2)]; b.poly([(-52, 58.6, RZ - .42), (62, 58.6, RZ - .42), (62, 72, RZ - .42), (-52, 72, RZ - .42)], "M_TownBallast", (0, .6, 1, .1)); b.build()
@@ -379,7 +382,7 @@ def metro():
     # cənub və şimal pilləkənləri (vestibül + eniş)
     for nm, ys, seed, x0 in (("Stairs_S", SY, 11, -12.45), ("Stairs_N", NY, 12, -14.45)):
         ym = (ys[0] + ys[1]) / 2; cz = lambda x: 3.5 if x > RUN0 - .5 else max(3.5 + (gz(x, ym)) * .97, UG + 3.55); cz = (lambda x, ym=ym: (3.5 if x0 < -13 else 3.6) if x > RUN0 - .3 else gz(x + 1.0, ym) + 3.55)
-        corridor(nm, x0, HX1 - .05, ys, 3.5, (RUN0, RUN1 + 1.45), seed=seed, cz=cz) if False else corridor(nm, x0, HX1 - .05, ys, 3.5, (RUN0, HX1 - .05), seed=seed, cz=cz)
+        corridor(nm, x0, HX1 - .05, ys, 3.5, (RUN0, HX1 - .05), x0 + .47, seed=seed, cz=cz)
         d = Buf(nm + "_Rail"); esc(d, ys[0] + .12, r); esc(d, ys[1] - .12, r); mid = ym
         for k in range(5):                                                  # eskalator lampaları
             x = RUN0 - 1.4 - 2.1 * k
@@ -428,7 +431,7 @@ def metro():
     d.build(); prop("vintage_suitcase", (-33.0, 1.2), .4, 1, tris=1400, col=False); prop("vintage_suitcase", (-28.0, -9.6), 1.4, 1.1, tris=1400, col=False); prop("trashbag", (-35.2, -17.8), .4); prop("trashbag", (-34.6, -17.9), 1.6, .9); prop("metal_trash_can", (-27.1, 1.4), .3, keep="metal_trash_can", tris=1600); prop("wooden_crate_01", (-35.3, 25.2), .2, 1.1, tris=1200); prop("barrel_03", (-27.2, 13.1), .3); prop("steel_frame_shelves_01", (-35.0, 25.3), 0, 1, tris=1200) if False else None
     mark("Generator_2", -32.0, 6.9, UG, 1, 0)
     # üst örtük: ay işığı yeraltına sızmasın
-    b = Buf("Lid"); b.poly([(-42, -35, -.25), (-16.2, -35, -.25), (-16.2, 43, -.25), (-42, 43, -.25)], "M_TownTar"); [b.poly([(-30, y0, 4.3), (x, y0, 4.3), (x, y1, 4.3), (-30, y1, 4.3)], "M_TownTar") for y0, y1, x in ((-19, -13, -12.6), (20.5, 26.5, -14.6), (2, 7.5, -4.6))]; b.build()
+    b = Buf("Lid"); b.poly([(-42, -35, -.25), (HX1 + .4, -35, -.25), (HX1 + .4, 43, -.25), (-42, 43, -.25)], "M_TownTar"); [b.poly([(-30, y0, 4.3), (x, y0, 4.3), (x, y1, 4.3), (-30, y1, 4.3)], "M_TownTar") for y0, y1, x in ((-19, -13, -12.6), (20.5, 26.5, -14.6), (2, 7.5, -4.6))]; b.build()
 
 
 def esc(b, y, r):
@@ -535,7 +538,7 @@ def indoor():
             q = o.matrix_world @ p.center + p.normal * .1
             if any(x0 < q.x < x1 and y0 < q.y < y1 and z0 < q.z < z1 for x0, y0, x1, y1, z0, z1 in B):
                 ch = True
-                for l in p.loop_indices: c[l * 4 + 2] = .35
+                for l in p.loop_indices: c[l * 4 + 2] = .6
         if ch: a.data.foreach_set("color", c)
 
 

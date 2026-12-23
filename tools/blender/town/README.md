@@ -9,6 +9,8 @@ Xəritə kodla qurulur, əl ilə Blender faylı saxlanmır.
 | `play.py` | kolliziya, avtomat/pəncərə yerləri (`put`, `zwin`), props, işıqlar |
 | `street.py` | əsas küçə (2-ci zona) |
 | `icheri.py` | bütün İçərişəhər xəritəsi; `VIEWS` - yoxlama kadrları |
+| `may28.py` | bütün 28 May xəritəsi: meydan, küçə, metro (z = -5.4), vağzal, perron |
+| `rail.py` | vaqon, elektrovoz, metro vaqonu, rels, perron dirəyi, kontakt şəbəkəsi, saat |
 | `interact.py` | oyun əşyaları: qazlı su avtomatı, cehiz sandığı, ustaxana, dəzgah... |
 | `chalk.py` | divardakı təbaşir silah cizgiləri |
 | `gen_tex.py` | xalça, kaşı, köhnə boya teksturaları |
@@ -20,7 +22,8 @@ Xəritə kodla qurulur, əl ilə Blender faylı saxlanmır.
 python3 fetch.py && python3 gen_tex.py tex
 python3 icheri.py m.blend --render out --fast     # şəkillər
 python3 export.py m.blend <Assets> Icheri
+python3 may28.py y.blend && python3 export.py y.blend <Assets> May28
 python3 interact.py i.blend --export <Assets>/Models/Town/Interact.fbx
 ```
 Unity tərəfi: `Assets/Editor/Setup/ProjectSetup.Town.cs`, `TownKit.cs`; avtomatlar `Place_<ad>` markerindən yerini götürür (`GameSetup.Exact`).
-Sürətli yoxlama (yalnız bu xəritə): `ci/unity.trigger` -> `town=1`.
+Sürətli yoxlama (yalnız bu xəritə): `ci/unity.trigger` -> `town=1`, `townmap=icherisheher` və ya `may28`.

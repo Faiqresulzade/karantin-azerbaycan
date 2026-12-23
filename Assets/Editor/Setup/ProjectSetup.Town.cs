@@ -122,7 +122,10 @@ namespace BakuQuarantine.EditorTools
 
             // ---- hazır modellər (avtomobil, BTR, avtobus): Asset_<növ>_<n> markeri, LOD və kolliziya ilə
             var cars = all.Where(g => g.name.StartsWith("Asset_")).ToList(); foreach (var c in cars) c.transform.rotation *= Quaternion.Euler(0, 90, 0);
-            if (cars.Count > 0) { int n = PlaceExternalAssets(cars, map.transform); var eg = map.transform.Find("ExternalAssets"); if (eg) { var nm = eg.gameObject.AddComponent<NavMeshModifier>(); nm.overrideArea = true; nm.area = 1; } Debug.Log($"[BQ] Hazır model: {n}/{cars.Count}"); }
+            if (cars.Count > 0) { int n = PlaceExternalAssets(cars, map.transform); var eg = map.transform.Find("ExternalAssets"); if (eg) { var nm = eg.gameObject.AddComponent<NavMeshModifier>(); nm.overrideArea = true; nm.area = 1;
+                    // zond avtomobilin içində qaranlıqdır: işıq damın bir az üstündən götürülür
+                    foreach (Transform t in eg) { var rr = t.GetComponentsInChildren<MeshRenderer>(true); if (rr.Length == 0 || rr.Any(x => x.name.Contains("OliveOld"))) continue; var pa = new GameObject("PA").transform; pa.SetParent(t, true); pa.position = new Vector3(rr[0].bounds.center.x, rr[0].bounds.max.y + 0.5f, rr[0].bounds.center.z); foreach (var x in rr) x.probeAnchor = pa; }
+                } Debug.Log($"[BQ] Hazır model: {n}/{cars.Count}"); }
 
             // ---- işıqlar: ay (mixed + shadowmask), alov və lampalar tam baked; yanıb-sönən fənəri GameSetup realtime qurur
             var moon = new GameObject("Moon").AddComponent<Light>(); moon.type = LightType.Directional; moon.color = new Color(0.62f, 0.77f, 1f); moon.intensity = 1.25f; moon.shadows = LightShadows.Soft; moon.lightmapBakeType = LightmapBakeType.Mixed;

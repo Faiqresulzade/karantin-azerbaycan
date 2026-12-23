@@ -73,9 +73,10 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Platforma: əvvəl Android, iOS sonra.
 
 ## Xəritələr
-- İndi: İçərişəhər (Qoşa Qala → Qız Qalası). Boss: Qala Keşikçisi. Möcüzə silah: Atəşgah. Easter egg: "Üç Möhür" → Qız Qalasında ritual → helikopterlə evakuasiya.
-- İkinci: 28 May (Tesla abidəsi → 28 May metrosu → Vağzal meydanı → perronlar). Boss: Maşinist. Easter egg: 3 akkumulyator → dispetçer pultu → "Son Qatar" ilə evakuasiya. Tam tüstü testi var (`RunBatchMay28`). Dairəvi yollar hələ yoxdur: Faig əvvəl İçərişəhərdəkiləri oynayıb qərar verəcək.
-- Daha çox xəritə zamanla əlavə olunacaq.
+İki xəritə də BO2-nin "Town" xəritəsi ölçüsündə və əhvalındadır: gecə, yanğın, dağıntı, sıx divarlar, çoxlu dairə. Modellər `tools/blender/town`-dadır.
+- İçərişəhər: Qoşa Qala meydanı → çayxana küçəsi → Qız Qalası meydanı; arxada hamam həyəti və dalan (4-cü zona). Boss: Qala Keşikçisi. Möcüzə silah: Atəşgah. Easter egg: "Üç Möhür" → ritual → helikopterlə evakuasiya.
+- 28 May: metro qabağı meydan → Vağzal küçəsi (dönərxana) → vağzal meydanı, kassa zalı, perron; 4-cü zona yeraltı metro stansiyasıdır (iki pilləkən və küçədən yeraltı keçid). Boss: Maşinist. Easter egg: 3 akkumulyator → dispetçer pultu → "Son Qatar" ilə evakuasiya.
+- Hər xəritədə 5 pullu keçid var. Köhnə OSM əsaslı böyük xəritələr (aşağıdakı bölmə) artıq işlənmir, qurucu skriptlər yalnız arxiv üçün qalır.
 
 ### Realizm: binalar real həyatdakı kimi (1:1)
 - Uydurma "kub" binalar yoxdur. Hər bina real konturla qurulur: OSM konturu, OSM-də olmayanlar üçün Microsoft Global ML Building Footprints (ODbL, `tools/osm/ms_buildings.py` → `data/<ad>_ms.geojson`, `tools/blender/msgaps.py`).

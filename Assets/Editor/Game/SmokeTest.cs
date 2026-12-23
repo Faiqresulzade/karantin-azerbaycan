@@ -295,8 +295,8 @@ namespace BakuQuarantine.EditorGame
                         Check(wdef.ChainRange > 0f, $"{wdef.Name}: zəncir {wdef.Chain}, məsafə {wdef.ChainRange} m");
                         if (alive.Count >= 2)
                         {
-                            var basePos = ph.transform.position + ph.transform.forward * 5f;
-                            for (int i = 0; i < alive.Count; i++) alive[i].ServerRelocate(basePos + ph.transform.right * (i - 1.5f) * 1.4f, null);
+                            var basePos = MapMarkers.RoutePoint(0.05f);                       // başlanğıc meydanın ortası: açıq yer (dükan divarının arxasına düşməsin)
+                            for (int i = 0; i < alive.Count; i++) alive[i].ServerRelocate(basePos + Vector3.right * (i - 1.5f) * 1.3f, null);
                             int dead0 = alive.Count(z => z.IsDead);
                             Combat.ServerChain(alive[0], wdef.Chain, wdef.ChainRange, 1e9f, ph.OwnerClientId);
                             int chained = alive.Count(z => z.IsDead) - dead0;

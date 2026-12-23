@@ -14,4 +14,4 @@ aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-23 (u): yeni 28 May xəritəsinin ilk yoxlaması
+# 2026-12-23 (v): 28 May ikinci yoxlama
