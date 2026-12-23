@@ -9,5 +9,5 @@ w=1612
 h=720
 play=200
 tier=0
-resume=1
-n=14
+map=may28
+n=15
