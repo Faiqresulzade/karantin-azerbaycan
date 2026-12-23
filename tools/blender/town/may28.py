@@ -524,6 +524,8 @@ def backdrop():
 VIEWS = {"v01_spawn": ((1.2, -25.4, 1.7), (-3.2, -10, 3.2)), "v02_metro": ((3.6, -12.4, 1.7), (-12, -16.4, 2.8)), "v03_plaza_e": ((-8.6, -14.4, 1.7), (13, -17, 3.6)), "v04_south": ((-.4, -9.6, 1.7), (-3.4, -28, 2.4)), "v05_street": ((.2, -5.8, 1.7), (.9, 16, 3.4)), "v06_doner": ((-2.2, 1.2, 1.7), (7.4, 7.4, 1.9)), "v07_doner_in": ((11.4, 2.6, 1.7), (5.2, 9.0, 1.4)), "v08_street_back": ((2.0, 15.2, 1.7), (-1.6, -4, 3.0)), "v09_square": ((-1.0, 18.6, 1.7), (2.4, 37, 6.2)), "v10_square_w": ((9.4, 33.9, 1.7), (-14, 23, 2.6)), "v11_station": ((-9.8, 20.4, 1.7), (3.4, 37, 5.0)), "v12_hall": ((9.0, 39.4, 1.7), (-9, 45.0, 2.6)), "v13_hall_n": ((-7.6, 39.6, 1.7), (6, 50, 4.0)), "v14_platform": ((13.6, 53.4, 1.7), (-20, 57.6, 2.2)), "v15_platform_e": ((-15.4, 52.8, 1.7), (20, 60, 2.0)), "v16_stairs": ((-13.2, -16.0, 1.7), (-28, -16, -3.6)), "v17_metro_hall": ((-28.2, -16.2, UG + 1.7), (-33.6, 6, UG + 1.7)), "v18_metro_mid": ((-28.0, 14.6, UG + 1.7), (-36.6, -5, UG + 1.4)), "v19_metro_n": ((-33.4, 8.2, UG + 1.7), (-27.4, 26, UG + 1.9)), "v20_under": ((-25.6, 4.7, UG + 1.7), (-8, 4.8, -1.2)), "v21_top": ((-52, -46, 58), (-4, 18, 0))}
 
 
+# damaltı yerlər (x0, y0, x1, y1): burada yağış yoxdur
+DRY = [(-41, -19, -26, 27), (-27, -18.6, -12.4, -13.4), (-27, 2.8, -4.4, 6.7), (-27, 21, -14.4, 26), (5.5, 1.6, 12.4, 10.2), (-9, 37.4, 12, 50.6), (-20, 51, 23, 58.6)]
 # əks zondları: mərkəz (x, y, z), ölçü (x, y, z)
 PROBES = [(1, -16, 2.4, 27, 21, 14), (.4, 5, 2.4, 10, 25, 13), (8.8, 5.9, 1.8, 7.2, 9, 3.8), (2, 26, 2.6, 32, 21, 15), (1.5, 43, 3.0, 21.5, 12.6, 8.6), (1.5, 54.8, 2.2, 44, 8.4, 7), (-20, -16, -1.0, 16, 5, 10), (-31.6, -6, UG + 2.0, 11, 25, 5.2), (-31.6, 15.5, UG + 2.0, 11, 21, 5.2), (-15.5, 4.75, -1.4, 23, 4, 9), (-20, 23.5, -1.0, 13, 5, 10)]
 
@@ -576,7 +578,7 @@ if __name__ == "__main__":
     print("üçbucaq", n, "obyekt", len(T), "|", ", ".join(f"{x}:{k}" for k, x in sorted(T, reverse=True)[:18])); AS = cars_preview()
     import sample; sample.FIRES[:] = FIRES; sample.LAMPS[:] = LAMPS + FLICK; sample.flames(); [setattr(bpy.data.lights[f'Lamp{i}'], 'color', (.72, .95, .88)) for i in play.COOL]; sample.sky(); preview.setup()
     for q in ("COL_World", "COL_Props"): c = bpy.data.objects[q]; c.hide_render = True; c.hide_viewport = True
-    json.dump(dict(marks=MARK + [(nm, x, y, z, math.cos(rot), math.sin(rot)) for nm, x, y, z, rot in AS], places=PLACES, zones=ZONES, bars=play.BARS, probes=PROBES, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e) for i, (p, e) in enumerate(LAMPS) if i not in COOL], cool=[(*p, e) for i, (p, e) in enumerate(LAMPS) if i in COOL], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
+    json.dump(dict(marks=MARK + [(nm, x, y, z, math.cos(rot), math.sin(rot)) for nm, x, y, z, rot in AS], places=PLACES, zones=ZONES, bars=play.BARS, probes=PROBES, dry=DRY, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e) for i, (p, e) in enumerate(LAMPS) if i not in COOL], cool=[(*p, e) for i, (p, e) in enumerate(LAMPS) if i in COOL], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a[0]))
     if "--render" in a:
         out = a[a.index("--render") + 1]; os.makedirs(out, exist_ok=True); fast = "--fast" in a

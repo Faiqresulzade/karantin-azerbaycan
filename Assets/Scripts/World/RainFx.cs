@@ -9,10 +9,13 @@ namespace BakuQuarantine.World
     {
         public Material Material;
         public float Rate = 900f;
+        /// <summary>Damaltı yerlər (dünya X, Z): kamera içəridə olanda yağış çəkilmir. Səhnə qurulanda verilir (xəritə JSON-u, "dry").</summary>
+        public Rect[] Dry = new Rect[0];
 
         ParticleSystem _ps;
         Transform _cam;
         int _quality = -1;
+        ParticleSystemRenderer _rend;
 
         void Start()
         {
@@ -35,7 +38,7 @@ namespace BakuQuarantine.World
             vel.x = new ParticleSystem.MinMaxCurve(-0.8f, -0.4f); vel.y = new ParticleSystem.MinMaxCurve(-1f, -1f); vel.z = new ParticleSystem.MinMaxCurve(0.2f, 0.4f);
             var col = _ps.collision; col.enabled = false;
             var r = go.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = Material;
+            _rend = r; r.sharedMaterial = Material;
             r.renderMode = ParticleSystemRenderMode.Stretch;
             r.velocityScale = 0.035f; r.lengthScale = 1f;
             r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
@@ -59,6 +62,9 @@ namespace BakuQuarantine.World
             if (QualitySettings.GetQualityLevel() != _quality) ApplyQuality();
             if (_cam == null) { var c = Camera.main; if (c == null) return; _cam = c.transform; }
             // kameranın bir az qabağında və yuxarısında (baxdığı yerə daha çox yağsın)
+            var p = _cam.position; bool dry = p.y < -0.8f;                     // yeraltı
+            for (int i = 0; i < Dry.Length && !dry; i++) dry = Dry[i].Contains(new Vector2(p.x, p.z));
+            if (_rend.enabled == dry) _rend.enabled = !dry;
             var f = _cam.forward; f.y = 0;
             _ps.transform.position = _cam.position + f.normalized * 6f + Vector3.up * 9f;
         }

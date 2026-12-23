@@ -22,7 +22,7 @@ namespace BakuQuarantine.EditorTools
         [Serializable] class TZone { public int zone; public float x0, z0, x1, z1; }
         [Serializable] class TBar { public string tag; public float x, z, w, h, fx, fz; }
         [Serializable] class TProbe { public float x, y, z, sx, sy, sz; }
-        [Serializable] class TFile { public TProbe[] probes; public TLight[] lights; public TMark[] marks, places; public TZone[] zones; public TBar[] bars; }
+        [Serializable] class TFile { public TProbe[] probes; public TZone[] dry; public TLight[] lights; public TMark[] marks, places; public TZone[] zones; public TBar[] bars; }
 
         const float TownTexels = 14f;
         const StaticEditorFlags TownStatic = StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic;
@@ -146,6 +146,9 @@ namespace BakuQuarantine.EditorTools
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.transform.SetParent(fx, true);
 
             TownEnv(spec); SetupAtmosphere(all, spec);
+            // damaltı yerlərdə (metro, zal, perron, çayxana) yağış görünməsin
+            foreach (var mb in GameObject.Find("Atmosphere").GetComponentsInChildren<MonoBehaviour>(true))
+                if (mb && mb.GetType().Name == "RainFx") { mb.GetType().GetField("Dry")?.SetValue(mb, (data.dry ?? new TZone[0]).Select(z => Rect.MinMaxRect(z.x0, z.z0, z.x1, z.z1)).ToArray()); EditorUtility.SetDirty(mb); }
             foreach (var ps in GameObject.Find("Atmosphere").transform.Find("Mist").GetComponentsInChildren<ParticleSystem>()) { var mn = ps.main; mn.maxParticles = 6; mn.startSize = new ParticleSystem.MinMaxCurve(5f, 9f); var sh = ps.shape; sh.scale = new Vector3(10f, 0.5f, 14f); }
 
             // ---- önizləmə kamerası

@@ -371,6 +371,8 @@ def backdrop():
     for i, (x, y, w, d, h) in enumerate(((-30, -22, 15, 11, 10), (15.5, -24, 12, 14, 11), (13, -7, 12, 14, 12.5), (16, 10, 12, 13, 11), (9.5, 24, 12, 10, 12), (20, 26, 10, 12, 14), (-40, 25, 22, 14, 10.5), (-31, 44, 15, 12, 12), (-29, 58, 13, 14, 10), (24, 44, 10, 22, 11), (-24, -7, 10.5, 9, 9.5), (-42, -4, 14, 16, 12))): bg_house(x, y, w, d, h, 500 + i)
 
 
+# damaltı yerlər (x0, y0, x1, y1): çayxana, hamam, karvansara eyvanı - burada yağış yoxdur
+DRY = [(3.4, -1.6, 8.6, 7.8), (-34.5, 9, -26.4, 18), (18.2, 42.1, 21.4, 70.5)]
 VIEWS = {"v01_spawn": ((-.4, -23.4, 1.7), (1.5, -8, 3.0)), "v02_plaza_w": ((8.6, -11.4, 1.7), (-9, -19, 2.4)), "v03_qosha": ((-1.0, -9.8, 1.7), (.6, -25, 3.8)), "v04_carpets": ((-4.6, -15.2, 1.7), (-9.2, -8, 2.9)), "v05_street": ((-.6, -5.6, 1.7), (.6, 12, 2.6)), "v06_teahouse": ((-1.6, 1, 1.65), (3.2, 5.2, 2.2)), "v07_tea_in": ((4.2, -.6, 1.75), (6.8, 8, 1.4)), "v08_ruin": ((.2, 10.4, 1.7), (-7.4, 15.4, 2.2)), "v09_bend": ((-.3, 14.2, 1.75), (3.6, 26, 3.0)), "v10_gate": ((4.0, 28.6, 1.8), (4.4, 42, 4.6)), "v11_tower": ((4.4, 44.6, 1.7), (1.2, 74, 11.0)), "v12_square_e": ((-9.6, 60.6, 1.7), (18, 54, 3.0)), "v13_square_w": ((13.6, 58.6, 1.7), (-14, 52, 3.0)), "v14_court": ((-11.2, 16.4, 1.7), (-26, 13.2, 3.4)), "v15_hamam": ((-28.0, 12.0, 1.7), (-33.4, 14.6, 1.7)), "v16_court_n": ((-22.6, 5.6, 1.7), (-17, 24, 3.2)), "v17_lane": ((-12.8, 23.0, 1.7), (-11.4, 40, 2.6)), "v18_back": ((2.6, 63.0, 1.7), (3.6, 42, 3.6)), "v19_top": ((-34, 4, 46), (-1, 24, 0))}
 
 
@@ -387,7 +389,7 @@ if __name__ == "__main__":
     from sample import flames as _f, sky
     import sample; sample.FIRES[:] = FIRES; sample.LAMPS[:] = LAMPS + FLICK; sample.flames(); sky(); preview.setup(); 
     for q in ("COL_World", "COL_Props"): c = bpy.data.objects[q]; c.hide_render = True; c.hide_viewport = True
-    json.dump(dict(marks=MARK, places=PLACES, zones=ZONES, bars=play.BARS, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e) for p, e in LAMPS], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
+    json.dump(dict(marks=MARK, places=PLACES, zones=ZONES, bars=play.BARS, dry=DRY, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e) for p, e in LAMPS], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a[0]))
     if "--render" in a:
         out = a[a.index("--render") + 1]; os.makedirs(out, exist_ok=True); fast = "--fast" in a

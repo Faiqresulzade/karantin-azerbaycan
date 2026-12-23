@@ -4,13 +4,13 @@ bake=1
 shots=1
 video=0
 compile=0
-coop=1
+coop=0
 may28=1
 smoke=1
 town=0
-store=1
+store=0
 aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-23 (y): APK və mağaza şəkilləri
+# 2026-12-23 (z): damaltı yağış düzəlişi
