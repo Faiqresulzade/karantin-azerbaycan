@@ -6,7 +6,7 @@ from kit import *
 R = random.Random(7)
 MOD = os.environ.get("TOWN_MOD", "/home/claude/town/mod")
 FIRES, LAMPS, FLICK, PLACES, POOL, MARK, ZONES, RUBS, PROPS = [], [], [], {}, {1: [], 2: [], 3: [], 4: []}, [], [], [], {}
-COL = Buf("COL_World"); W = [0]                                             # W: zombi pəncərəsinin nömrəsi
+COLP = Buf("COL_Props"); COL = Buf("COL_World"); W = [0]                                             # W: zombi pəncərəsinin nömrəsi
 
 
 def cx(y): return 4.2 * sstep(13, 25, y)                                    # əsas küçənin oxu
@@ -18,10 +18,10 @@ def lamp(p, power=60): LAMPS.append((V(p), power))
 
 
 # ---------------------------------------------------------------- kolliziya
-def cbox(fr, u0, u1, v0, v1, out=.0, t=.5):
+def cbox(fr, u0, u1, v0, v1, out=.0, t=.5, buf=None):
     """fr boyu düz qutu (yalnız kolliziya)."""
     A = [fr.at(u, v, n) for n in (out, -t) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
-    for q in ((0, 1, 2, 3), (5, 4, 7, 6), (4, 0, 3, 7), (1, 5, 6, 2), (3, 2, 6, 7), (4, 5, 1, 0)): COL.poly([A[i] for i in q], "M_Col")
+    for q in ((0, 1, 2, 3), (5, 4, 7, 6), (4, 0, 3, 7), (1, 5, 6, 2), (3, 2, 6, 7), (4, 5, 1, 0)): (buf or COL).poly([A[i] for i in q], "M_Col")
 
 
 def fcol(fr, H, passes=(), t=.5, u0=0, u1=None):
@@ -34,7 +34,8 @@ def fcol(fr, H, passes=(), t=.5, u0=0, u1=None):
     if a < u1: cbox(fr, a, u1, -.3, H, 0, t)
 
 
-def cpost(x, y, r, z1, z0=-.3, n=10):
+def cpost(x, y, r, z1, z0=-.3, n=10, buf=None):
+    COL = buf or globals()['COL']
     P = [(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
     for a, c in zip(P, P[1:] + P[:1]): COL.poly([V((*a, z0)), V((*c, z0)), V((*c, z1)), V((*a, z1))], "M_Col")
     COL.poly([V((*a, z1)) for a in P], "M_Col")
@@ -81,7 +82,7 @@ def prop(name, loc, rot=0.0, scale=1.0, keep=None, tris=1500, tilt=(0, 0), drop=
     if col:
         ca, sa = math.cos(rot), math.sin(rot)
         if abs(tilt[0]) > 1: e = [e[0], e[2], e[1]]
-        a, c = V((loc[0] - ca * e[0] / 2, loc[1] - sa * e[0] / 2)), V((loc[0] + ca * e[0] / 2, loc[1] + sa * e[0] / 2)); f = Frame(a, c); cbox(f, 0, f.L, z - .1, z + e[2], e[1] / 2, e[1] / 2)
+        a, c = V((loc[0] - ca * e[0] / 2, loc[1] - sa * e[0] / 2)), V((loc[0] + ca * e[0] / 2, loc[1] + sa * e[0] / 2)); f = Frame(a, c); cbox(f, 0, f.L, z - .1, z + e[2], e[1] / 2, e[1] / 2, COLP)
     return o
 
 
@@ -116,7 +117,7 @@ def hang_lamp(p, q, k=.5, drop=.55, power=110):
 
 def teahouse_play(f, X0, X1, Y0, Y1):
     """Çayxana: iki girişi var (qapı və sınıq vitrin), içəridə avtomat və möhür."""
-    fcol(f, 10.2, [(1.3, 2.3, 2.8), (4.4, 1.25, 2.9)]); cbox(f, 1.3, 3.6, -.3, .35); zwin(f, 12.0, 2); put('I_Wall_baki74', f, 10.15); pool(2, f, 12.85, 14.0)
+    fcol(f, 10.2, [(1.3, 2.3, 2.8), (4.15, 1.7, 2.9)]); cbox(f, 1.3, 3.6, -.3, .35); zwin(f, 12.0, 2); put('I_Wall_baki74', f, 10.15); pool(2, f, 12.85, 14.0)
     b = Frame((X1, Y1), (X1, Y0)); fcol(b, 3.3); n = Frame((X0, Y1), (X1, Y1)); fcol(n, 3.3); s = Frame((X1, Y0), (X0, Y0)); fcol(s, 3.3); cbox(Frame((X0, Y0), (X1, Y0)), 0, X1 - X0, -.3, .12, 0, Y1 - Y0)
     import baku; r = random.Random(21); d = Buf("Tea_Dress"); q = V((X0 + 1.2, 6.0, .12 + .66)); baku.samovar(d, X0 + 1.55, 6.25, .13 + .62, .85, .4); baku.copper_shelf(d, b, 5.6, 1.9, 1.5, r); baku.carpet(d, b, 1.2, 2.5, 1.25, 1.7, 0, .05, r); baku.carpet(d, s, 1.0, 2.5, 1.2, 1.6, 2, .05, r); baku.carpet_floor(d, X0 + 2.4, 3.2, .12, 1.7, 2.6, 1.6, 1); baku.copper_shelf(d, b, 5.6, 2.4, 1.5, r); d.build()
     put('I_Seal_1', b, 7.6, y=.12); put('I_AxeStand', n, 2.5, y=.12); put('Torch_1', s, 3.0, y=.12); lamp((X0 + 2.2, Y0 + 1.6, 2.8), 90)

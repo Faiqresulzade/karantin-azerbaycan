@@ -44,6 +44,12 @@ def carpet(seed, field, border, accents, S=512, G=64):
     return im * ab[..., None] + knot[..., None] - 6, 130 + knot * 5 + n * 14
 
 
+# köhnə boya: tozlu, cızıqlı, kənarda pas - rəng Unity-də material rəngi ilə verilir
+S = 512; q = lambda k: np.asarray(Image.fromarray(rng.normal(0, 1, (S // k + 1,) * 2).astype(np.float32)).resize((S, S), Image.BICUBIC)); b = 205 + 16 * q(64) + 10 * q(16) + 5 * q(3); chip = np.clip((q(24) * .6 + q(8) * .5 + q(3) * .25 - 1.05) * 3, 0, 1); im = np.dstack([b, b, b]) * (1 - chip[..., None]) + np.dstack([b * 0 + 74, b * 0 + 46, b * 0 + 30]) * chip[..., None]
+sc = Image.new("L", (S, S), 0); sd = ImageDraw.Draw(sc)
+for _ in range(90): x, y, a, l = rng.uniform(0, S), rng.uniform(0, S), rng.uniform(-.5, .5) + (1.57 if rng.random() < .5 else 0), rng.uniform(8, 70); sd.line([x, y, x + math.cos(a) * l, y + math.sin(a) * l], fill=int(rng.uniform(40, 130)), width=1)
+st = np.clip(q(40) - .3, 0, 1)[..., None] * 60; Image.fromarray(np.clip(im - np.asarray(sc, np.float32)[..., None] * .6 - st, 0, 255).astype(np.uint8)).save(f"{out}/T_PaintWorn.png")
+
 C = lambda s: [int(s[i:i + 2], 16) for i in (0, 2, 4)]
 T = [carpet(1, C("7a1a1c"), C("1c2747"), [C("d9c7a0"), C("20140f"), C("b8641f")]), carpet(2, C("1d2c4e"), C("7d1f1d"), [C("d8c8a6"), C("1a120e"), C("3f6a58")]),
      carpet(3, C("8c2a1c"), C("2f4a3b"), [C("e0cfa6"), C("1c130f"), C("c58a2b")]), carpet(4, C("a98a5c"), C("6d1a1b"), [C("e2d6b8"), C("22160f"), C("23375c")])]

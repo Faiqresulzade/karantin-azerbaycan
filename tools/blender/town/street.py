@@ -63,7 +63,7 @@ def left_ruin():
 def right_1():
     """Sağ, 1: üçmərtəbəli suvaqlı ev, çayxana (işıqlı), daş balkon."""
     b = Buf("House_R1"); r = random.Random(4); x = 3.0; H = 10.2; f = Frame((x, 8.4), (x, -8)); m = "M_TownWallB"
-    O = [dict(u=1.3, w=2.3, v=0.35, h=2.45, arch=0.75), dict(u=4.4, w=1.25, v=0.05, h=2.85, arch=0.62), dict(u=6.5, w=2.3, v=0.35, h=2.45, arch=0.75), dict(u=11.35, w=1.3, v=.3, h=1.6), dict(u=14.2, w=1.1, v=1.0, h=1.5),
+    O = [dict(u=1.3, w=2.3, v=0.35, h=2.45, arch=0.75), dict(u=4.15, w=1.7, v=0.05, h=2.85, arch=0.75), dict(u=6.5, w=2.3, v=0.35, h=2.45, arch=0.75), dict(u=11.35, w=1.3, v=.3, h=1.6), dict(u=14.2, w=1.1, v=1.0, h=1.5),
          dict(u=1.5, w=1.1, v=4.5, h=1.9, arch=0.55), dict(u=4.35, w=1.3, v=3.92, h=2.6, arch=0.6), dict(u=7.4, w=1.1, v=4.5, h=1.9, arch=0.55), dict(u=11.3, w=1.1, v=4.5, h=1.9, arch=0.55), dict(u=14.1, w=1.1, v=4.5, h=1.9, arch=0.55),
          dict(u=1.55, w=1.0, v=7.6, h=1.5), dict(u=4.5, w=1.0, v=7.6, h=1.5), dict(u=7.45, w=1.0, v=7.6, h=1.5), dict(u=11.35, w=1.0, v=7.6, h=1.5)]
     wall(b, f, H, O, mat=m, plaster=0.68, seed=31, soot=[(7.95, 9.0, 1.1)], holes=[(9.9, 8.9, 0.75, 0.6)]); g = Frame((x + 9, 8.4), (x, 8.4)); wall(b, g, H, [dict(u=5.6, w=1, v=4.5, h=1.7), dict(u=2.5, w=1, v=7.4, h=1.5)], mat=m, plaster=0.5, seed=32)

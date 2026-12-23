@@ -78,7 +78,7 @@ namespace BakuQuarantine.EditorTools
             foreach (var mf in map.GetComponentsInChildren<MeshFilter>(true))
             {
                 var go = mf.gameObject; string n = go.name; var r = go.GetComponent<MeshRenderer>(); go.layer = L_Environment;
-                if (n.StartsWith("COL_World")) { go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; UnityEngine.Object.DestroyImmediate(r); UnityEngine.Object.DestroyImmediate(mf); continue; }
+                if (n.StartsWith("COL_")) { go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; if (n.StartsWith("COL_Props")) { go.layer = L_Props; var nm = go.AddComponent<NavMeshModifier>(); nm.overrideArea = true; nm.area = 1; } UnityEngine.Object.DestroyImmediate(r); UnityEngine.Object.DestroyImmediate(mf); continue; }
                 r.sharedMaterials = r.sharedMaterials.Select(m => { string k = m ? m.name.Replace(" (Instance)", "") : "?"; if (mats.TryGetValue(k, out var q)) return q; miss.Add(k); return m; }).ToArray();
                 tris += (int)Enumerable.Range(0, mf.sharedMesh.subMeshCount).Sum(k => (long)mf.sharedMesh.GetIndexCount(k)) / 3; float scale = 1f; bool probe = false; r.shadowCastingMode = ShadowCastingMode.On;
                 if (n.StartsWith("Bar_"))
@@ -101,12 +101,18 @@ namespace BakuQuarantine.EditorTools
             }
 
             // ---- generatorlar
-            var genPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Props/SM_Generator.fbx");
+            var genPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Town/Interact.fbx")?.transform.Find("TI_Generator")?.gameObject;
+            Material Paint(string n, Color c)
+            {
+                string p = $"{TownKit.Mats}/{n}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, p); }
+                m.SetTexture("_BaseMap", TownKit.Tex("T_PaintWorn")); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0.45f); m.SetFloat("_Metallic", 0.25f); EditorUtility.SetDirty(m); return m;
+            }
+            mats["M_GenPaint"] = Paint("M_GenPaint", new Color(0.62f, 0.40f, 0.09f)); mats["M_LockerPaint"] = Paint("M_LockerPaint", new Color(0.20f, 0.29f, 0.24f));
             foreach (var g in all.Where(g => g.name.StartsWith("Generator_")).ToList())
             {
                 if (genPrefab == null) break;
-                var inst = (GameObject)PrefabUtility.InstantiatePrefab(genPrefab, scene); inst.name = "Dyn_" + g.name; inst.transform.SetPositionAndRotation(g.transform.position, g.transform.rotation * inst.transform.rotation); inst.tag = "Interactable";
-                var rs = inst.GetComponentsInChildren<Renderer>(); var bb = rs[0].bounds; foreach (var r in rs) { bb.Encapsulate(r.bounds); r.gameObject.layer = L_Interactable; }
+                var inst = new GameObject("Dyn_" + g.name) { tag = "Interactable" }; var mdl = UnityEngine.Object.Instantiate(genPrefab, inst.transform, false); mdl.transform.localRotation = Quaternion.Euler(0, 180, 0) * genPrefab.transform.localRotation; inst.transform.SetPositionAndRotation(g.transform.position, g.transform.rotation);
+                var rs = inst.GetComponentsInChildren<Renderer>(); foreach (MeshRenderer gr in rs) { gr.sharedMaterials = gr.sharedMaterials.Select(m => m && mats.TryGetValue(m.name, out var q) ? q : m).ToArray(); gr.receiveGI = ReceiveGI.LightProbes; } var bb = rs[0].bounds; foreach (var r in rs) { bb.Encapsulate(r.bounds); r.gameObject.layer = L_Interactable; }
                 var c = new GameObject("Collider") { layer = L_Props }; c.transform.position = bb.center; c.transform.SetParent(inst.transform, true); var bc = c.AddComponent<BoxCollider>(); c.transform.rotation = Quaternion.identity; bc.size = bb.size; inst.layer = L_Interactable;
                 c.transform.localScale = new Vector3(1f / Mathf.Max(1e-3f, inst.transform.lossyScale.x), 1f / Mathf.Max(1e-3f, inst.transform.lossyScale.y), 1f / Mathf.Max(1e-3f, inst.transform.lossyScale.z));
             }

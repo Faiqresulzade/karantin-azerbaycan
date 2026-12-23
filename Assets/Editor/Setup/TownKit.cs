@@ -24,7 +24,7 @@ namespace BakuQuarantine.EditorTools
 
         internal static T Json<T>(string f) => JsonUtility.FromJson<T>(File.ReadAllText($"{Dir}/{f}.json"));
         static Color C(float[] c) => new Color(c[0], c[1], c[2], 1f);
-        static Texture2D Tex(string n) => string.IsNullOrEmpty(n) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"{Art}/{n}.png");
+        internal static Texture2D Tex(string n) => string.IsNullOrEmpty(n) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"{Art}/{n}.png");
 
         // ================================================================ materiallar
         internal static Dictionary<string, Material> Materials()

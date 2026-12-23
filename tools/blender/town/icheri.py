@@ -123,7 +123,7 @@ def stall(b, x, y, rot, rnd, k=0, wares="nar"):
     else:
         for i in range(3): p = f.at(.5 + .7 * i, z + .97, 0); carpet_roll(b, p - f.n * .45, p + f.n * .4, .12, i + k)
         carpet(b, Frame(f.at(0, 0, .55)[:2], f.at(2.4, 0, .55)[:2]), .7, z + .82, .95, .8, k % 4, .0, rnd); carpet(b, Frame(f.at(0, 0, .55)[:2], f.at(2.4, 0, .55)[:2]), 1.75, z + .82, .95, .8, (k + 1) % 4, .0, rnd)
-    cbox(f, 0, 2.4, -.2, z + 1.0, .5, 1.0)
+    cbox(f, 0, 2.4, -.2, z + 1.0, .5, 1.0, COLP)
 
 
 def sandbags(b, pts, h, rnd):
@@ -133,7 +133,7 @@ def sandbags(b, pts, h, rnd):
         for k in range(m):
             for i in range(n):
                 t = (i + .5 + (.25 if k % 2 else -.05)) / n; c = p.lerp(q, min(t, .97)); block(b, (c.x, c.y, gz(c.x, c.y) + .09 + .165 * k), (.56, .3, .19), a + rnd.uniform(-.07, .07), "M_TownSack", .07, .015, rnd, (0, rnd.uniform(.2, .6), 1, 0))
-        f = Frame(p[:2], q[:2]); cbox(f, 0, L, -.2, h, .17, .34)
+        f = Frame(p[:2], q[:2]); cbox(f, 0, L, -.2, h, .17, .34, COLP)
 
 
 def barricade(tag, fr, w, H, rnd, mats=("M_TownWood",)):
@@ -143,7 +143,7 @@ def barricade(tag, fr, w, H, rnd, mats=("M_TownWood",)):
     for k in range(int(H / .36)): h = z + .25 + .36 * k; beam(b, fr.at(0, h + rnd.uniform(-.1, .1), .1), fr.at(w, h + rnd.uniform(-.12, .12), .12), .045, rnd.uniform(.16, .24), "M_TownWood", (0, .35, 1, 0), rnd)
     for s in (1, -1): beam(b, fr.at(.1 if s > 0 else w - .1, z + .2, .17), fr.at(w - .1 if s > 0 else .1, z + H * .85, .17), .045, .2, "M_TownWood", (0, .5, 1, 0), rnd)
     for i in range(max(2, int(w / 1.1))): x = w * (i + .5) / max(2, int(w / 1.1)); block(b, fr.at(x + rnd.uniform(-.1, .1), z + .3, -.42), (.85, .6, .62), fr.rot + rnd.uniform(-.2, .2), "M_TownWood", .02, .01, rnd, (0, .45, 1, 0))
-    tube(b, [fr.at(w * i / 46, z + H * .98 + .16 * math.sin(i * 1.05), .16 * math.cos(i * 1.05)) for i in range(47)], .008, n=3); b.build(); c = fr.at(w / 2, 0); mark("ZoneBarricade_" + tag, c.x, c.y, gz(c.x, c.y), fr.n.x, fr.n.y)
+    tube(b, [fr.at(w * i / 46, z + H * .98 + .16 * math.sin(i * 1.05), .16 * math.cos(i * 1.05)) for i in range(47)], .008, n=3); ob = b.build(); c = fr.at(w / 2, 0); ob.data.transform(__import__('mathutils').Matrix.Translation(-c)); ob.location = c; mark("ZoneBarricade_" + tag, c.x, c.y, gz(c.x, c.y), fr.n.x, fr.n.y)
     play.BARS.append((tag, c.x, c.y, w, H, fr.n.x, fr.n.y))
 
 
@@ -195,7 +195,7 @@ def plaza():
     nr = facade("House_NR", Frame((3, -8), (13, -8)), 10.2, [('p', 1.2, 'I_Wall_olimp'), ('w', 2.75, 'boards'), ('zw', 4.6), ('p', 6.3, 'I_Perk_02'), ('d', 7.9), ('w', 9.3, 'grille')], 1, "M_TownWallB", .68, seed=202, quo=(1, 0), belts=(3.5, 7.0), lev=4.5)
     sushebend(Bz := Buf("Sush_NR"), nr, 5.7, 3.7, 3.6, 2.5, 1.2, r); Bz.build(); plate(d, nr, "KİÇİK QALA KÜÇƏSİ", 1.1, 3.05)
     e = facade("House_E", Frame((13, -8), (13, -25)), 7.8, [('p', 1.35, 'I_Box_0'), ('zw', 3.4), ('p', 5.0, 'I_Perk_00'), ('d', 6.6), ('shop', 9.0, shop_bread), ('p', 11.6, 'I_Bench_1'), ('zw', 13.6), ('p', 15.4, 'I_Seal_0')], 1, "M_TownWallC", .5, seed=203, up=[(2, "shutters"), (5.4, "frame"), (12.6, "shutters"), (15.6, "boards")])
-    shop_sign(d, e, "ÇÖRƏK", 9.0, 3.0, 2.5, .42, rnd=r); tandir(d, 11.6, -14.6); cpost(11.6, -14.6, .62, 1.0); lamp((11.6, -14.6, 1.3), 40); FIRES.append((V((11.6, -14.6, .62)), .35, True)); awning(d, e, 7.3, 3.55, 3.5, 1.3, r) if False else None
+    shop_sign(d, e, "ÇÖRƏK", 9.0, 3.0, 2.5, .42, rnd=r); tandir(d, 11.6, -14.6); cpost(11.6, -14.6, .62, 1.0, buf=COLP); lamp((11.6, -14.6, 1.3), 40); FIRES.append((V((11.6, -14.6, .62)), .35, True)); awning(d, e, 7.3, 3.55, 3.5, 1.3, r) if False else None
     w = facade("House_W", Frame((-13, -25), (-13, -8)), 8.6, [('p', 1.2, 'I_Chest_0'), ('zw', 3.0), ('p', 4.75, 'I_Reward'), ('D', 7.0), ('p', 9.0, 'I_Fizz_0'), ('zw', 10.8), ('p', 12.55, 'LionHead_0'), ('p', 13.7, 'Torch_0'), ('w', 15.2, 'shebeke')], 1, "M_TownWallB", .55, seed=204, up=[(1.6, "boards"), (4.2, "shutters"), (9.8, "frame"), (12.6, "shebeke"), (15.4, "shutters")], soot=[(9.8, 6.1, 1.1)])
     balcony(Bb := Buf("Balc_W"), w, 5.4, 4.0, 3.2, 1.1, r); o = dict(u=6.4, w=1.2, v=4.0, h=2.3); window(Bb, w, dict(u=6.45, w=1.1, v=4.05, h=2.2), rnd=r, inset=-.05, broken=.2, lit=True); Bb.build()
     # Qoşa Qala: iki yanaşı sivri tağ, dişli divar, yarımdairə bürclər; darvazalar bağlıdır
@@ -214,7 +214,7 @@ def plaza():
     b.build(); lh = f.at(13.5, 5.9, .02); prop("lion_head", (lh.x, lh.y, 5.6), f.rot, 1.6, tris=2500, col=False)
     pool(1, f, .5, 3.4); pool(1, f, 12.0, 15.0); pool(1, f, 23.6, 26.6); text("KARANTİN ZONASI", f.at(10.05, 2.35, -.6), f.rot, .3, "M_TownText", 0, 1); text("GİRİŞ QADAĞANDIR", f.at(16.95, 2.35, -.6), f.rot, .3, "M_TownText", 0, 1)
     # quru fəvvarə (dairə vurmaq üçün mərkəz)
-    x, y = 3.9, -17.0; lathe(d, x, y, 0, [(2.25, -.1), (2.25, .5), (2.35, .54), (2.35, .66), (1.9, .66), (1.9, .2), (.5, .16), (.42, .9), (.95, 1.05), (1.0, 1.2), (.3, 1.12), (.2, 1.75), (.5, 1.85), (.5, 1.93), (.05, 1.95)], "M_TownTrim", 16, (0, .5, 1, 0)); cpost(x, y, 2.35, .66, n=16); cpost(x, y, 1.0, 1.9)
+    x, y = 3.9, -17.0; lathe(d, x, y, 0, [(2.25, -.1), (2.25, .5), (2.35, .54), (2.35, .66), (1.9, .66), (1.9, .2), (.5, .16), (.42, .9), (.95, 1.05), (1.0, 1.2), (.3, 1.12), (.2, 1.75), (.5, 1.85), (.5, 1.93), (.05, 1.95)], "M_TownTrim", 16, (0, .5, 1, 0)); cpost(x, y, 2.35, .66, n=16, buf=COLP); cpost(x, y, 1.0, 1.9, buf=COLP)
     scatter(d, [(x + r.uniform(-1.4, 1.4), y + r.uniform(-1.4, 1.4)) for _ in range(14)], r, lambda a, c: .2, .08, .24)
     sandbags(d, [(3.4, -22.0), (5.8, -23.0)], .85, r); sandbags(d, [(-3.4, -22.4), (-6.4, -21.4)], .85, r); stall(d, -7.2, -10.6, 0.0, r, 1, "carpet"); stall(d, 7.9, -20.9, math.pi * .93, r, 0, "nar")
     for (a, c, q) in ((9.6, -9.5, .3), (10.4, -9.6, -.2)): crate(d, a, c, q, r)
@@ -248,7 +248,7 @@ def court():
     for i, f in enumerate(F):
         wall(b, f, 5.2, mat=I, back=None, plaster=.8, seed=310 + i, t=.05); fcol(f, 5.2); b.poly([f.at(0, 0, .02), f.at(f.L, 0, .02), f.at(f.L, 1.5, .02), f.at(0, 1.5, .02)], "M_TownTile", (0, .3, 1, 0)); beam(b, f.at(0, 1.53, .04), f.at(f.L, 1.53, .04), .08, .08, "M_TownTrim", (0, .3, 1, 0), r)
     b.poly([V((X1 - .02, Y1, 0)), V((X1 - .02, Y0, 0)), V((X1 - .02, Y0, 1)), V((X1 - .02, Y1, 1))], "M_TownTile", (0, .3, 1, 0)) if False else None
-    put('I_Ritual_B', F[0], 4.5, y=.02); put('I_Perk_09', F[1], 2.0, y=.02); put('I_Wall_galva', F[2], 5.6, y=.02); lathe(b, -30.2, 13.5, .02, [(1.5, 0), (1.5, .45), (1.58, .5), (1.58, .58), (1.25, .58), (1.25, .15), (.01, .15)], "M_TownTrim", 8, (0, .3, 1, 0)); cpost(-30.2, 13.5, 1.58, .58, n=8)
+    put('I_Ritual_B', F[0], 4.5, y=.02); put('I_Perk_09', F[1], 2.0, y=.02); put('I_Wall_galva', F[2], 5.6, y=.02); lathe(b, -30.2, 13.5, .02, [(1.5, 0), (1.5, .45), (1.58, .5), (1.58, .58), (1.25, .58), (1.25, .15), (.01, .15)], "M_TownTrim", 8, (0, .3, 1, 0)); cpost(-30.2, 13.5, 1.58, .58, n=8, buf=COLP)
     for f, u in ((F[1], 5.0), (F[2], 2.0)): shebeke(b, f, dict(u=u, w=1.0, v=2.4, h=1.4), r, True, -.05)
     b.build(); lamp((-30.2, 13.5, 4.2), 150); lamp((-28.2, 16.8, 2.4), 50); prop("caged_hanging_light", (-30.2, 13.5, 4.35), 0, 1.4, tris=1200, col=False)
     pool(4, F[2], 1.0, 4.5)
@@ -266,7 +266,7 @@ def court():
     for i, k in ((1, 3), (2, 1), (3, 0)): p = V(rope[0]).lerp(V(rope[1]), i / 4); f = Frame((p.x - .6, p.y), (p.x + .6, p.y + .1)); carpet(d, f, .6, 5.12, 1.05, 1.55, k, 0, r)
     stall(d, -18.8, 21.6, math.pi, r, 0, "copper"); rubble(d, -11.6, 21.6, 1.6, 1.3, .6, r, gz, 26, 14, peak=(.4, .2)); rubble(d, -24.6, 4.6, 1.3, 1.2, .7, r, gz, 20, 15, peak=(-.4, -.3))
     # quyu
-    lathe(d, -17.0, 13.4, 0, [(1.0, -.1), (1.0, .75), (1.08, .8), (1.08, .92), (.78, .92), (.78, -.2)], "M_TownTrim", 12, (0, .5, 1, 0)); cpost(-17, 13.4, 1.08, 1.0, n=12)
+    lathe(d, -17.0, 13.4, 0, [(1.0, -.1), (1.0, .75), (1.08, .8), (1.08, .92), (.78, .92), (.78, -.2)], "M_TownTrim", 12, (0, .5, 1, 0)); cpost(-17, 13.4, 1.08, 1.0, n=12, buf=COLP)
     for s1 in (-1, 1): beam(d, (-17 + s1 * .95, 13.4, .3), (-17 + s1 * .95, 13.4, 2.4), .12, .12, "M_TownWood", (0, .4, 1, 0), r)
     beam(d, (-18.1, 13.4, 2.4), (-15.9, 13.4, 2.4), .14, .14, "M_TownWood", (0, .4, 1, 0), r); tube(d, [(-17, 13.4, 2.4), (-17, 13.4, .5)], .02)
     scatter(d, [(r.uniform(-25, -10.5), r.uniform(4, 23)) for _ in range(70)] + [(r.uniform(-14.5, -8.5), r.uniform(24, 40)) for _ in range(40)], r, gz, .03, .13); d.build()
@@ -310,7 +310,7 @@ def square():
     rubble(d, -11.8, 66.8, 2.0, 2.2, 1.1, r, gz, 44, 21, peak=(-.4, .2)); scatter(d, [(r.uniform(-13, 17), r.uniform(43, 65)) for _ in range(110)], r, gz, .03, .14)
     cable(d, (-14, 47, 7.4), (18, 50, 6.8), 1.5, .013); cable(d, (-14, 60, 7.2), (18, 58, 6.9), 1.6, .013)
     text("KARANTİN", (4.3, 44.0, .55), 0, .3, "M_TownText") if False else None; d.build()
-    prop("covered_car", (5.6, 60.4), 2.2, tris=5000) ; prop("concrete_road_barrier", (1.2, 46.8), .5, tris=1800); prop("concrete_road_barrier", (7.4, 47.4), -.5, tris=1800); prop("wooden_barrels_01", (-12.9, 55.6), .3, 1, keep="barrel01", tris=1800); prop("wooden_barrels_01", (17.1, 58.9), .3, 1, keep="barrel01", tris=1800); prop("old_military_crate", (9.4, 58.6), .9, tris=1500); prop("potted_plant_01", (-13.0, 48.0), 0, 1.4, tris=1500); prop("painted_wooden_bench", (-12.9, 61.0), math.pi / 2); prop("barrel_03", (17.0, 44.2), 0); prop("old_tyre", (-5.0, 45.6, gz(-5, 45.6) + .08), 0, tilt=(math.pi / 2, 0))
+    prop("covered_car", (5.6, 60.4), 2.2, tris=5000) ; prop("concrete_road_barrier", (1.2, 46.8), .5, tris=1800); prop("concrete_road_barrier", (7.4, 47.4), -.5, tris=1800); prop("wooden_barrels_01", (-12.9, 55.6), .3, 1, keep="barrel01", tris=1800); prop("wooden_barrels_01", (17.1, 58.9), .3, 1, keep="barrel01", tris=1800); prop("old_military_crate", (9.4, 58.6), .9, tris=1500); prop("potted_plant_01", (-13.0, 48.0), 0, 1.4, tris=1500); prop("painted_wooden_bench", (-12.9, 61.0), math.pi / 2); prop("barrel_03", (17.1, 46.6), 0); prop("old_tyre", (-5.0, 45.6, gz(-5, 45.6) + .08), 0, tilt=(math.pi / 2, 0))
     lampw(w, 8.0, 3.2); lampw(w, 17.2, 2.9) if False else None; lampw(e, 7.4, 3.0) if False else None; barrel_fire(-3.6, 55.2); barrel_fire(14.4, 53.4); hang_lamp((-14, 53, 6.6), (18, 52, 6.4), .3, .8, 150); hang_lamp((-14, 53.2, 6.62), (18, 52.2, 6.42), .68, .8, 150); fire((-11.6, 66.6, .6), 1.4); fire((13.4, 68.4, .1), 1.2); lamp((TX, TY - 10.2, 3.6), 90)
     for i in (1, 4, 6): lamp((19.8, 70.5 - 2.3 - 3.4 * i, 3.6), 80)
 
@@ -365,16 +365,17 @@ VIEWS = {"v01_spawn": ((-.4, -23.4, 1.7), (1.5, -8, 3.0)), "v02_plaza_w": ((8.6,
 
 def build():
     street.left_1(); street.left_gap(); street.left_ruin(); street.right_1(); street.right_yard(); street.right_corner(); street.right_2(); street.dressing(); plaza(); court(); square(); gameplay(); ground(); backdrop()
-    street.hang_lamp((-3, 8.9, 5.6), (3, 7.6, 5.9)); street.hang_lamp((1.6, 33.5, 5.4), (6.35, 34, 5.2), .5, .5); rub_col(); COL.build(merge=False)
+    street.hang_lamp((-3, 8.9, 5.6), (3, 7.6, 5.9)); street.hang_lamp((1.6, 33.5, 5.4), (6.35, 34, 5.2), .5, .5); rub_col(); COL.build(merge=False); COLP.build(merge=False)
 
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True); a = sys.argv[1:]; build(); n = 0; T = []
     for o in bpy.data.objects:
-        if o.type == 'MESH' and o.name != "COL_World": o.data.calc_loop_triangles(); k = len(o.data.loop_triangles); n += k; T.append((k, o.name))
+        if o.type == 'MESH' and not o.name.startswith("COL_"): o.data.calc_loop_triangles(); k = len(o.data.loop_triangles); n += k; T.append((k, o.name))
     print("üçbucaq", n, "obyekt", len(T), "|", ", ".join(f"{x}:{k}" for k, x in sorted(T, reverse=True)[:14]))
     from sample import flames as _f, sky
-    import sample; sample.FIRES[:] = FIRES; sample.LAMPS[:] = LAMPS + FLICK; sample.flames(); sky(); preview.setup(); c = bpy.data.objects["COL_World"]; c.hide_render = True; c.hide_viewport = True
+    import sample; sample.FIRES[:] = FIRES; sample.LAMPS[:] = LAMPS + FLICK; sample.flames(); sky(); preview.setup(); 
+    for q in ("COL_World", "COL_Props"): c = bpy.data.objects[q]; c.hide_render = True; c.hide_viewport = True
     json.dump(dict(marks=MARK, places=PLACES, zones=ZONES, bars=play.BARS, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e) for p, e in LAMPS], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a[0]))
     if "--render" in a:

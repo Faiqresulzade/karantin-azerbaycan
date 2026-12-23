@@ -92,6 +92,7 @@ namespace BakuQuarantine.EditorGame
                     var pm = Interactable.All.OfType<PerkMachine>().FirstOrDefault(p => p.Perk == Perks.Armor);
                     if (pm != null)
                     {
+                        if (ws.PerkEmped(Perks.Armor)) { Debug.Log("[BQ-TEST] Zireh avtomatı əvvəlki EMP-dən hələ sönülüdür (yığcam xəritə) - yandırılır"); ws.EmpPerks.Value = 0; foreach (var q in PlayerHealth.All) q.ServerSuspendPerk(Perks.Armor, false); }
                         Check(ph.MaxHp.Value > 200f, "Zireh İçkisi aktivdir");
                         ws.ServerEmp(pm.transform.position);
                         Check(ws.PerkEmped(Perks.Armor), "EMP içki maşınını söndürdü");
@@ -362,7 +363,7 @@ namespace BakuQuarantine.EditorGame
                     var benches = Object.FindObjectsByType<Workbench>(FindObjectsSortMode.None);
                     Check(parts.Length == 12 && benches.Length == 4, $"Avadanlıq hissələri və dəzgahlar ({parts.Length}, {benches.Length})");
                     int far = 0;
-                    foreach (var p in parts) if (!UnityEngine.AI.NavMesh.SamplePosition(p.transform.position, out _, 1.6f, UnityEngine.AI.NavMesh.AllAreas)) far++;
+                    foreach (var p in parts) if (!UnityEngine.AI.NavMesh.SamplePosition(p.transform.position, out _, 1.6f, UnityEngine.AI.NavMesh.AllAreas)) { far++; Debug.Log($"[BQ-TEST] çatılmaz hissə: {p.name} {p.transform.position}"); }
                     Check(far == 0, $"Hissələrin hamısına çatmaq olur (çatılmaz: {far})");
                     foreach (var p in parts) Use(ph, p);
                     Check(ws.PartMask.Value == (1 << 12) - 1, $"12 hissə toplandı ({ws.PartMask.Value:X})");

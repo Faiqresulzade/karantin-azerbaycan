@@ -224,9 +224,13 @@ namespace BakuQuarantine.EditorGame
             for (int i = 0; i < Perks.Count; i++)
             {
                 var c = Perks.Colors[i];
-                Mat("Perk" + i, c * 0.6f, 0.6f, 0.2f);
-                Mat("PerkGlow" + i, c, 0.6f, 0f, c * 4f);
+                Mat("Perk" + i, c * 0.75f, 0.5f, 0.2f);
+                Mat("PerkGlow" + i, c, 0.6f, 0f, Color.Lerp(c, Color.white, 0.25f) * 1.9f);
             }
+            Mat("LockerPaint", new Color(0.20f, 0.29f, 0.24f), 0.45f, 0.25f); Mat("GenPaint", new Color(0.62f, 0.40f, 0.09f), 0.45f, 0.25f);
+            var worn = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Town/T_PaintWorn.png"); var planks = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Town/T_weathered_planks_AH.png");
+            if (worn != null) foreach (var n in new[] { "LockerPaint", "GenPaint" }.Concat(Enumerable.Range(0, Perks.Count).Select(i => "Perk" + i))) { M[n].SetTexture("_BaseMap", worn); EditorUtility.SetDirty(M[n]); }
+            if (planks != null) { M["WoodBoard"].SetTexture("_BaseMap", planks); M["WoodBoard"].SetTextureScale("_BaseMap", new Vector2(0.9f, 0.11f)); M["WoodBoard"].SetColor("_BaseColor", new Color(0.72f, 0.58f, 0.45f)); EditorUtility.SetDirty(M["WoodBoard"]); }
             AssetDatabase.SaveAssets();
         }
 
@@ -254,6 +258,35 @@ namespace BakuQuarantine.EditorGame
             foreach (Transform c in t)
                 if (c != go.transform && c.GetComponent<MeshRenderer>() != null && c.GetComponent<TextMesh>() == null)
                     c.GetComponent<MeshRenderer>().enabled = false;
+            return true;
+        }
+
+        /// <summary>Yeni üslublu əşya (Assets/Models/Town/Interact.fbx, tools/blender/town/interact.py): ad üzrə götürülür, hide - gizlədilən primitivlər (kolliziya qalır).</summary>
+        static bool TownModel(Transform t, string obj, Vector3 local, Func<string, Material> map = null, params string[] hide)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Town/Interact.fbx"); var part = src != null ? src.transform.Find(obj) : null;
+            if (part == null) { if (src != null) Log($"QEYD: Interact.fbx-də {obj} yoxdur"); return false; }
+            var holder = new GameObject("Model").transform; holder.SetParent(t, false); holder.localPosition = local; holder.localRotation = Quaternion.Euler(0, 180, 0);
+            var go = UnityEngine.Object.Instantiate(part.gameObject, holder, false); go.name = obj; go.transform.localPosition = part.localPosition; go.transform.localRotation = part.localRotation; go.transform.localScale = part.localScale;
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m != null ? m.name.Replace(" (Instance)", "") : ""; return map?.Invoke(n) ?? (n.StartsWith("M_") && M.TryGetValue(n.Substring(2), out var g) ? g : null) ?? AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Town/Materials/{n}.mat") ?? m; }).ToArray();
+                r.shadowCastingMode = ShadowCastingMode.On;
+            }
+            foreach (var h in hide)
+                foreach (Transform c in t) if (c.name.StartsWith(h) && c.TryGetComponent<MeshRenderer>(out var mr)) mr.enabled = false;
+            return true;
+        }
+
+        /// <summary>BO2 təbaşir cizgisi: divarda silahın konturu (tools/blender/town/chalk.py).</summary>
+        static bool ChalkDecal(Transform t, string key)
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Town/T_Chalk_{key}.png"); if (tex == null) return false;
+            if (AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) is TextureImporter ti && (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp)) { ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport(); }
+            string p = $"{MatDir}/M_Chalk_{key}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(m, p); }
+            m.shader = Shader.Find("Universal Render Pipeline/Unlit"); m.SetTexture("_BaseMap", tex); m.SetColor("_BaseColor", new Color(1.5f, 1.42f, 1.22f, 1f)); m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetFloat("_ZWrite", 0); m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = 3000; EditorUtility.SetDirty(m);
+            var q = Part(t, "Chalk", PrimitiveType.Quad, new Vector3(0, 1.45f, 0.05f), new Vector3(1.5f, 0.75f, 1f), m, Quaternion.Euler(0, 180, 0)); var r = q.GetComponent<MeshRenderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             return true;
         }
 
@@ -778,6 +811,12 @@ namespace BakuQuarantine.EditorGame
         {
             bool bowie = weaponId == -1, claymore = weaponId == -2, semtex = weaponId == -3, galva = weaponId == -4;
             var t = Spot(parent, bowie ? "I_Wall_Bowie" : claymore ? "I_Wall_Claymore" : semtex ? "I_Wall_Semtex" : galva ? "I_Wall_Galva" : $"I_Wall_{Weapons.Get(weaponId).Key}", f);
+            if (ChalkDecal(t, bowie ? "bowie" : claymore ? "claymore" : semtex ? "semtex" : galva ? "galva" : Weapons.Get(weaponId).Key))
+            {
+                var wb = t.gameObject.AddComponent<WallBuy>(); wb.WeaponId = weaponId >= 0 ? weaponId : -1; wb.Bowie = bowie; wb.Equip = claymore ? 1 : semtex ? 2 : galva ? 3 : 0;
+                wb.Cost = bowie ? GameConfig.BowieCost : claymore ? GameConfig.ClaymoreCost : semtex ? GameConfig.SemtexCost : galva ? GameConfig.GalvaCost : Weapons.Get(weaponId).WallCost;
+                return;
+            }
             Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.02f), new Vector3(1.5f, 0.75f, 0.04f), M["BoardDark"]);
             if (galva)
             {
@@ -898,6 +937,7 @@ namespace BakuQuarantine.EditorGame
             }
             else Part(t, "Lever", PrimitiveType.Cube, new Vector3(0.1f, 1.35f, 0.1f), new Vector3(0.05f, 0.25f, 0.05f), M["BoardDark"], Quaternion.Euler(-25f, 0, 0));
             Part(t, "Warn", PrimitiveType.Cube, new Vector3(0, 1.67f, 0.045f), new Vector3(0.4f, 0.06f, 0.01f), M["Chalk"]);
+            if (!fire && TownModel(t, "TI_TrapPanel", Vector3.zero, null, "Panel", "Lever", "Warn")) TownModel(t, "TI_TrapLever", new Vector3(0.1f, 1.3f, 0.13f));
             var lamp = PointLight(t, "Indicator", new Vector3(-0.12f, 1.52f, 0.25f), new Color(1f, 0.15f, 0.1f), 1.6f, 1.2f);
             var root = new GameObject($"TrapZone_{index}").transform; root.SetParent(parent, false);
             root.SetPositionAndRotation(mid, Quaternion.LookRotation(dir));
@@ -907,6 +947,7 @@ namespace BakuQuarantine.EditorGame
                 if (fire) { Part(pt, "Valve", PrimitiveType.Cylinder, new Vector3(0, 0.12f, 0), new Vector3(0.14f, 0.12f, 0.14f), M["ValveRed"]); return pt; }
                 Part(pt, "Pole", PrimitiveType.Cylinder, new Vector3(0, 1.1f, 0), new Vector3(0.12f, 1.1f, 0.12f), M["BossArmor"]);
                 Part(pt, "Coil", PrimitiveType.Cylinder, new Vector3(0, 2.25f, 0), new Vector3(0.22f, 0.06f, 0.22f), M["BoxGlow"]);
+                TownModel(pt, "TI_TrapPost", Vector3.zero, null, "Pole", "Coil");
                 return pt;
             }
             var postA = PostAt("PostA", mid + side * half); var postB = PostAt("PostB", mid - side * half);
@@ -955,6 +996,8 @@ namespace BakuQuarantine.EditorGame
             var jaw = Pivot(head, "Jaw", new Vector3(0, -0.15f, 0.14f));
             Part(jaw, "JawMesh", PrimitiveType.Cube, new Vector3(0, -0.035f, 0.13f), new Vector3(0.18f, 0.06f, 0.2f), M["LionStone"]);
             for (int s = -1; s <= 1; s += 2) Part(jaw, "FangLow" + s, PrimitiveType.Cube, new Vector3(0.05f * s, 0.015f, 0.21f), new Vector3(0.02f, 0.045f, 0.02f), M["Bone"]);
+            if (TownModel(t, "TI_LionRim", Vector3.zero, null, "Rim", "Plate") && TownModel(head, "TI_LionHead", new Vector3(0, 0, 0.12f), null, "Mane", "Skull", "Brow", "Snout", "Nose", "Mouth", "Ear", "Fang"))
+                foreach (var mr in jaw.GetComponentsInChildren<MeshRenderer>()) mr.enabled = false;
             eyes.gameObject.SetActive(false);
             var c = t.gameObject.AddComponent<LionHead>();
             c.Index = index; c.Head = head; c.Jaw = jaw; c.Eyes = eyes.gameObject;
@@ -973,6 +1016,7 @@ namespace BakuQuarantine.EditorGame
             for (int s = -1; s <= 1; s += 2)
                 for (int k = -1; k <= 1; k++)
                     Part(t, $"ChalkBlade{s}{k}", PrimitiveType.Cube, new Vector3((0.21f - 0.03f * Mathf.Abs(k)) * s, 1.66f + 0.12f * k, 0.09f), new Vector3(0.035f, 0.14f, 0.01f), M["Chalk"], Quaternion.Euler(0, 0, -24f * k * s));
+            TownModel(t, "TI_AxeStand", Vector3.zero, null, "Back", "Ledge");
             var a = t.gameObject.AddComponent<AxeStand>();
             a.Slot = Pivot(t, "Slot", new Vector3(0, 1.42f, 0.34f));
             a.Glow = PointLight(t, "Glow", new Vector3(0, 1.6f, 0.9f), new Color(0.45f, 0.7f, 1f), 4.5f, 2.4f); a.Glow.enabled = false;
@@ -1001,6 +1045,8 @@ namespace BakuQuarantine.EditorGame
             Part(t, "Plaque", PrimitiveType.Cube, new Vector3(0, 1.62f, 0.03f), new Vector3(0.56f, 0.2f, 0.05f), M["BoardDark"]);
             var dots = new GameObject[4];
             for (int k = 0; k < 4; k++) dots[k] = Part(t, "Dot" + k, PrimitiveType.Sphere, new Vector3(-0.18f + 0.12f * k, 1.62f, 0.06f), new Vector3(0.065f, 0.065f, 0.03f), M["Chalk"]);
+            if (!electric) TownModel(t, "TI_Torch", Vector3.zero, null, "Arm", "Stick", "Bowl");
+            TownModel(t, "TI_TorchPlaque", Vector3.zero, null, "Plaque");
             ember.SetActive(false);
             var q = t.gameObject.AddComponent<QuestTorch>();
             q.Index = index; q.Electric = electric; q.Flame = flame; q.Ember = ember; q.Dots = dots;
@@ -1028,6 +1074,7 @@ namespace BakuQuarantine.EditorGame
                 Part(t, "Rim", PrimitiveType.Cylinder, new Vector3(0, 0.58f, 0.75f), new Vector3(1.2f, 0.04f, 1.2f), M["LionStone"]);
                 Part(t, "Coals", PrimitiveType.Cylinder, new Vector3(0, 0.62f, 0.75f), new Vector3(0.95f, 0.02f, 0.95f), M["BoardDark"]);
                 circle = Pivot(t, "Circle", new Vector3(0, 0.66f, 0.75f));
+                TownModel(t, "TI_Hearth", Vector3.zero, null, "Base", "Rim", "Coals");
                 Part(circle, "Embers", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.9f, 0.015f, 0.9f), M["TorchGlow"]);
             }
             var r = t.gameObject.AddComponent<EggRitual>();
@@ -1054,7 +1101,7 @@ namespace BakuQuarantine.EditorGame
             var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
             Part(vis, "Panel", PrimitiveType.Cube, new Vector3(0, 1.35f, 0.86f), new Vector3(0.7f, 0.9f, 0.02f), M["PerkGlow" + perk]);
             Part(vis, "Top", PrimitiveType.Cube, new Vector3(0, 2.05f, 0.45f), new Vector3(1.0f, 0.12f, 0.85f), M["BossArmor"]);
-            AttachModel(vis, "SM_PerkMachine", new Vector3(0, 0, 0.45f), n => n == "M_PerkBody" ? M["Perk" + perk] : n == "M_PerkGlow" ? M["PerkGlow" + perk] : n == "M_Rubber" ? M["BoardDark"] : null);
+            if (!TownModel(vis, "TI_Perk", Vector3.zero, n => n == "M_PerkBody" ? M["Perk" + perk] : n == "M_PerkGlow" ? M["PerkGlow" + perk] : null, "Body", "Panel", "Top")) AttachModel(vis, "SM_PerkMachine", new Vector3(0, 0, 0.45f), n => n == "M_PerkBody" ? M["Perk" + perk] : n == "M_PerkGlow" ? M["PerkGlow" + perk] : n == "M_Rubber" ? M["BoardDark"] : null);
             var l = PointLight(vis, "Glow", new Vector3(0, 1.4f, 1.3f), Perks.Colors[perk], 4f, 1.6f);
             var it = t.gameObject.AddComponent<PerkMachine>();
             it.Perk = perk; it.Cost = Perks.Cost[perk]; it.IndicatorLight = l; it.RequiredGenerator = gen; it.Visual = vis.gameObject;
@@ -1069,7 +1116,7 @@ namespace BakuQuarantine.EditorGame
             var lid = Pivot(boxRoot, "Lid", new Vector3(0, 0.82f, 0.1f));
             Part(lid, "LidMesh", PrimitiveType.Cube, new Vector3(0, 0.02f, 0.4f), new Vector3(1.75f, 0.08f, 0.85f), M["Crate"]);
             Part(boxRoot, "Glow", PrimitiveType.Cube, new Vector3(0, 0.85f, 0.5f), new Vector3(1.4f, 0.04f, 0.5f), M["BoxGlow"]);
-            AttachModel(boxRoot, "SM_MysteryBox", new Vector3(0, 0, 0.5f), n => n == "M_BoxGlow" ? M["BoxGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
+            if (TownModel(boxRoot, "TI_Box", Vector3.zero, null, "Crate", "Glow")) TownModel(lid, "TI_BoxLid", new Vector3(0, 0, 0.02f), null, "LidMesh"); else AttachModel(boxRoot, "SM_MysteryBox", new Vector3(0, 0, 0.5f), n => n == "M_BoxGlow" ? M["BoxGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
             var l = PointLight(boxRoot, "Light", new Vector3(0, 2f, 0.6f), new Color(0.4f, 0.7f, 1f), 7f, 3f);
             var empty = Pivot(t, "EmptyVisual", Vector3.zero);
             Part(empty, "Rubble", PrimitiveType.Cube, new Vector3(0, 0.08f, 0.5f), new Vector3(1.2f, 0.16f, 0.6f), M["BoardDark"]);
@@ -1091,6 +1138,7 @@ namespace BakuQuarantine.EditorGame
                 Part(t, "Claw" + k, PrimitiveType.Cube, new Vector3(0, 1.95f, 0.45f) + q * new Vector3(0, 0, 0.42f), new Vector3(0.06f, 0.95f, 0.06f), M["BossArmor"], q);
             }
             Part(t, "Rod", PrimitiveType.Cylinder, new Vector3(0, 2.75f, 0.45f), new Vector3(0.06f, 0.4f, 0.06f), M["BossArmor"]);
+            TownModel(t, "TI_Fizz", Vector3.zero, null, "Body", "Ring", "Claw", "Rod");
             var it = t.gameObject.AddComponent<FizzMachine>();
             it.Location = location; it.RequiredGenerator = gen; it.Cost = GameConfig.FizzCost; it.Orb = orb.GetComponent<Renderer>();
             it.Glow = PointLight(t, "Glow", new Vector3(0, 2.0f, 1.2f), new Color(0.45f, 0.75f, 1f), 5f, 2.4f); it.Glow.enabled = false;
@@ -1108,6 +1156,7 @@ namespace BakuQuarantine.EditorGame
             for (int k = 0; k < 4; k++)
                 Part(t, "Badge" + k, PrimitiveType.Cylinder, new Vector3(-0.42f + k * 0.28f, 1.55f, 0.06f), new Vector3(0.2f, 0.015f, 0.2f), M["Chalk"], Quaternion.Euler(90f, 0, 0));
             Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.55f, 0.03f), new Vector3(1.3f, 0.4f, 0.04f), M["BoardDark"]);
+            if (TownModel(t, "TI_Reward", Vector3.zero, null, "Chest", "Trim", "Board")) { TownModel(lid, "TI_RewardLid", Vector3.zero, null, "LidMesh"); TownModel(t, "TI_RewardBoard", new Vector3(0, 0, -0.015f)); }
             var it = t.gameObject.AddComponent<RewardBox>();
             it.Lid = lid; it.Glow = PointLight(t, "Glow", new Vector3(0, 1.2f, 0.9f), new Color(1f, 0.8f, 0.35f), 4.5f, 3f); it.Glow.enabled = false;
         }
@@ -1128,6 +1177,7 @@ namespace BakuQuarantine.EditorGame
                 var p = Pivot(t, k == 0 ? "I_Bank_0_In" : "I_Bank_1_Out", new Vector3(x * 1.25f, 0f, 0.8f));
                 var it = p.gameObject.AddComponent<BankTerminal>(); it.Withdraw = k == 1;
             }
+            TownModel(t, "TI_Bank", Vector3.zero, null, "Body", "Top", "Screen", "Slot", "Keys");
             PointLight(t, "Glow", new Vector3(0, 1.5f, 1.3f), new Color(0.45f, 0.7f, 1f), 3.5f, 1.4f);
         }
 
@@ -1140,6 +1190,7 @@ namespace BakuQuarantine.EditorGame
             var door = Pivot(t, "Door", new Vector3(-0.5f, 1.05f, 0.64f));
             Part(door, "DoorMesh", PrimitiveType.Cube, new Vector3(0.5f, 0, 0), new Vector3(0.98f, 1.94f, 0.04f), M["GenBody"]);
             Part(door, "Handle", PrimitiveType.Cube, new Vector3(0.86f, 0, 0.05f), new Vector3(0.05f, 0.3f, 0.05f), M["Chalk"]);
+            if (TownModel(t, "TI_Locker", Vector3.zero, null, "Body", "Inside")) { door.localPosition = new Vector3(-0.5f, 1.07f, 0.56f); TownModel(door, "TI_LockerDoor", Vector3.zero, null, "DoorMesh", "Handle"); }
             var it = t.gameObject.AddComponent<WeaponLocker>();
             it.Door = door; it.Glow = PointLight(t, "Glow", new Vector3(0, 1.5f, 1.0f), new Color(1f, 0.85f, 0.5f), 3.5f, 1.8f); it.Glow.enabled = false;
         }
@@ -1153,6 +1204,7 @@ namespace BakuQuarantine.EditorGame
             Part(t, "Panel", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.06f), new Vector3(1.6f, 0.9f, 0.05f), M["WoodBoard"]);
             Part(t, "Vice", PrimitiveType.Cube, new Vector3(0.68f, 0.98f, 0.66f), new Vector3(0.16f, 0.16f, 0.2f), M["BossArmor"]);
             for (int k = 0; k < 4; k++) Part(t, "Tool" + k, PrimitiveType.Cube, new Vector3(-0.55f + k * 0.34f, 1.5f, 0.1f), new Vector3(0.05f, 0.36f, 0.03f), M["BossArmor"], Quaternion.Euler(0, 0, k * 9f - 12f));
+            TownModel(t, "TI_Bench", Vector3.zero, null, "Top", "Body", "Panel", "Vice", "Tool");
             var w = t.gameObject.AddComponent<Workbench>();
             w.Kind = g; w.Top = Pivot(t, "Slot", new Vector3(0, 0.9f, 0.42f));
             w.Glow = PointLight(t, "Glow", new Vector3(0, 1.9f, 0.9f), new Color(1f, 0.85f, 0.55f), 4f, 1.2f); w.Glow.enabled = false;
@@ -1176,6 +1228,7 @@ namespace BakuQuarantine.EditorGame
             var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
             for (int k = 0; k < 2; k++)
                 Part(vis, "Band" + k, PrimitiveType.Cube, new Vector3(-0.35f + k * 0.7f, 0.3f, 0.5f), new Vector3(0.1f, 0.64f, 0.74f), M["BossArmor"]);
+            TownModel(vis, "TI_Chest", Vector3.zero, null, "Box", "Band");
             var fill = Pivot(vis, "Fill", new Vector3(0, 0.6f, 0.5f));
             fill.localScale = new Vector3(1f, 0.02f, 1f);
             Part(fill, "Glow", PrimitiveType.Cube, new Vector3(0, 0.5f, 0), new Vector3(0.8f, 1f, 0.45f), M["SealGlow"]);
@@ -1191,6 +1244,7 @@ namespace BakuQuarantine.EditorGame
             Part(vis, "Slab", PrimitiveType.Cube, new Vector3(0, 0.55f, 0.45f), new Vector3(0.9f, 1.1f, 0.22f), M["SealStone"], null, true);
             Part(vis, "Base", PrimitiveType.Cube, new Vector3(0, 0.06f, 0.45f), new Vector3(1.1f, 0.12f, 0.45f), M["SealStone"]);
             Part(vis, "Rune", PrimitiveType.Cylinder, new Vector3(0, 0.7f, 0.33f), new Vector3(0.45f, 0.02f, 0.45f), M["SealGlow"], Quaternion.Euler(90, 0, 0));
+            TownModel(vis, "TI_Seal", Vector3.zero, null, "Slab", "Base", "Rune");
             var it = t.gameObject.AddComponent<EggSeal>();
             it.Index = index; it.Visual = vis;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 1.2f, 0.9f), new Color(0.35f, 0.6f, 1f), 5f, 1f);
@@ -1265,11 +1319,11 @@ namespace BakuQuarantine.EditorGame
             var body = Part(t, "Body", PrimitiveType.Cube, new Vector3(0, 0.7f, 0.55f), new Vector3(1.4f, 1.4f, 1.0f), M["UpgradeBody"], null, true);
             var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
             Part(t, "Core", PrimitiveType.Cylinder, new Vector3(0, 1.45f, 0.55f), new Vector3(0.5f, 0.1f, 0.5f), M["UpgradeGlow"]);
-            AttachModel(t, "SM_UpgradeStation", new Vector3(0, 0, 0.55f), n => n == "M_UpgradeBody" ? M["UpgradeBody"] : n == "M_UpgradeGlow" ? M["UpgradeGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
+            bool town = TownModel(t, "TI_Pap", Vector3.zero, null, "Body", "Core"); if (!town) AttachModel(t, "SM_UpgradeStation", new Vector3(0, 0, 0.55f), n => n == "M_UpgradeBody" ? M["UpgradeBody"] : n == "M_UpgradeGlow" ? M["UpgradeGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
             var it = t.gameObject.AddComponent<PackAPunch>();
             it.Cost = GameConfig.UpgradeCost;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 2.2f, 0.8f), new Color(0.6f, 0.25f, 1f), 6f, 3f);
-            it.ItemAnchor = Pivot(t, "ItemAnchor", new Vector3(0, 1.75f, 0.55f));
+            it.ItemAnchor = Pivot(t, "ItemAnchor", town ? new Vector3(0, 1.2f, 0.62f) : new Vector3(0, 1.75f, 0.55f));
         }
 
         /// <summary>Fasad üzərində taxtalı pəncərə: Outside binanın içindədir (zombi doğulur), Inside küçədədir (NavMesh).</summary>

@@ -505,6 +505,7 @@ namespace BakuQuarantine.EditorGame
                     if (_target != null && cam != null)
                     {
                         var f = cam.transform.forward; f.y = 0; f.Normalize();
+                        for (int a = 0; a < 12 && Physics.SphereCast(cam.transform.position, 0.5f, f, out _, 6f, Layers.EnvMask, QueryTriggerInteraction.Ignore); a++) f = Quaternion.Euler(0, 30f, 0) * f;      // divar və əşya arada qalmasın
                         var p = ph.transform.position + f * 5f;
                         _target.ServerRelocate(p, null);
                         _target.transform.rotation = Quaternion.LookRotation(-f);
