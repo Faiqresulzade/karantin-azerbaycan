@@ -89,7 +89,7 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Zona sərhədi: İçərişəhərdə iki zonanı tək başına ayıran ən qısa düz xətt (`zones.line_cut`). 28 May köhnə üsulla: marşrutu kəsən barrikada + əlavə barrikadalar (`_Z12`/`_Z23` teqi ilə eyni qapıya bağlanır). Yoxlama planı: `preview/<xəritə>_layout.png`.
 - Maşın, ağac, lampa, küçə əşyaları - xarici yüksək poliqonlu pulsuz modellər (Poly Haven CC0, Sketchfab CC-BY), `tools/assets/assets.json`.
 - Pəncərələrin arxasında saxta otaqlar (interior mapping), marşruta yaxın bir neçə binanın birinci mərtəbəsinə girmək olur (BO2 daxili zonaları kimi).
-- Atmosfer: gecə, ay işığı, natrium lampaların halosu və işıq konusu, yerə yayılan duman, narın yağış, islaq daş; işıq CI-da bake olunur.
+- Atmosfer: gecə, ay işığı, natrium lampaların halosu və işıq konusu, yerə yayılan duman, havada qor və kül (AirFx; yağış söndürülüb); işıq CI-da bake olunur.
 
 ### Yeni xəritə necə əlavə olunur
 1. OSM: `tools/osm/<ad>.overpassql` (bbox) → `Fetch OSM data` workflow-u `data/<ad>.osm` yazır.

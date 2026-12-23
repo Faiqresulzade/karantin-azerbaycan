@@ -170,8 +170,24 @@ namespace BakuQuarantine.EditorGame
             return false;
         }
 
+        /// <summary>Kadrda ağ döşəmə ləkəsi axtarışı: oyunçunun ətrafındakı işıqlar və döşəmə parçalarının lightmap / əks zondu.</summary>
+        static void FloorDiag(Camera cam)
+        {
+            var p = cam.transform.position; var f = cam.transform.forward; f.y = 0; f.Normalize(); var s = new Vector3(f.z, 0, -f.x);
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.enabled && l.gameObject.activeInHierarchy && (l.type == LightType.Directional || (l.transform.position - p).magnitude < l.range + 6f)))
+                Debug.Log($"[BQ-DIAG] işıq {l.name} {l.type} {l.transform.position} güc {l.intensity:0.0} məsafə {l.range:0.0} baked={l.bakingOutput.isBaked}/{l.bakingOutput.lightmapBakeType} kanal {l.bakingOutput.occlusionMaskChannel}");
+            foreach (var o in new[] { f * 2f, f * 4f, f * 6f, f * 2f - s * 1.2f, f * 4f + s * 1.5f, f * 6f + s * 1.5f })
+                if (Physics.Raycast(p + o, Vector3.down, out var h, 6f, Layers.EnvMask, QueryTriggerInteraction.Ignore))
+                    foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.bounds.Contains(h.point + Vector3.up * 0.01f) && r.bounds.size.y < 1.5f))
+                    {
+                        var rp = new List<UnityEngine.Rendering.ReflectionProbeBlendInfo>(); r.GetClosestReflectionProbes(rp);
+                        Debug.Log($"[BQ-DIAG] döşəmə {r.name} mat {r.sharedMaterial?.name} lm {r.lightmapIndex} {r.lightmapScaleOffset} zond {string.Join(",", rp.Select(x => x.probe.name + ":" + x.weight.ToString("0.0") + ":" + (x.probe.texture ? x.probe.texture.name : "YOX")))}");
+                    }
+        }
+
         static void StoreGrab(Camera cam, string path, bool hud)
         {
+            if (path.EndsWith("x_fx.jpg") || path.EndsWith("m1_square.jpg")) FloorDiag(cam);
             var rt = new RenderTexture(StoreW, StoreH, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
             var on = new List<Canvas>();
             float aspect = cam.aspect; cam.targetTexture = rt; cam.aspect = StoreW / (float)StoreH;

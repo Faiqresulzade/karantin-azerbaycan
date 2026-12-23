@@ -206,7 +206,7 @@ namespace BakuQuarantine.Player
             float inP = E(p, 0f, 0.10f), outP = 1f - E(p, empty ? seat + tail * 0.72f : seat + tail * 0.35f, 1f);
             float w = Mathf.Min(inP, outP);
             // silah: yaxına və yuxarı, daraq sola baxsın deyə əyilir
-            PosOffset = (pistol ? new Vector3(-0.045f, 0.045f, -0.03f) : new Vector3(-0.045f, 0.035f, -0.05f)) * w;
+            PosOffset = (pistol ? new Vector3(-0.045f, 0.062f, -0.02f) : new Vector3(-0.045f, 0.035f, -0.05f)) * w;
             var tilt = pistol ? new Vector3(-16f, -10f, -24f) : top ? new Vector3(-6f, -8f, 26f) : new Vector3(-13f, -9f, -27f);
             float jerk = Punch(p, reach + 0.02f, 0.10f), slap = Punch(p, seat - 0.015f, 0.12f);
             PosOffset += new Vector3(0f, -0.014f * jerk + 0.026f * slap, 0f);
@@ -230,7 +230,7 @@ namespace BakuQuarantine.Player
             slide = Mathf.Max(pull, held); bolt = pull;
             hand = Vector3.Lerp(hand, rack, back) - new Vector3(0f, 0f, 0.05f * pull);
             hand = Vector3.Lerp(hand, _gripL, E(p, b2, seat + tail * 0.95f));
-            RotOffset *= Quaternion.Euler(-2f * pull, 0f, 10f * E(p, seat + tail * 0.12f, b0) * (1f - E(p, b2, 0.97f)));
+            RotOffset *= Quaternion.Euler(-2f * pull, 0f, (pistol ? 10f : 24f) * E(p, seat + tail * 0.12f, b0) * (1f - E(p, b2, 0.97f)));
             PosOffset += new Vector3(0f, 0f, -0.02f * pull);
         }
 

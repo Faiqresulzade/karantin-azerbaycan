@@ -11,8 +11,8 @@ namespace BakuQuarantine.World
 {
     public class AirFx : MonoBehaviour
     {
-        static readonly float[] EmberRate = { 9f, 16f, 26f, 32f }, AshRate = { 12f, 22f, 36f, 44f };
-        static readonly int[] MistCount = { 7, 12, 18, 22 };
+        static readonly float[] EmberRate = { 14f, 26f, 42f, 52f }, AshRate = { 20f, 38f, 64f, 80f };
+        static readonly int[] MistCount = { 8, 14, 22, 28 };
         ParticleSystem _ember, _ash, _mist;
         Transform _cam; RainFx _rain; int _tier = -1; float _mistAt, _fireAt;
         readonly List<Vector3> _fires = new List<Vector3>();
@@ -21,15 +21,15 @@ namespace BakuQuarantine.World
         {
             var add = Resources.Load<Material>("FX/M_FireAdd"); var alpha = Resources.Load<Material>("FX/M_Smoke");
             if (add == null || alpha == null) { enabled = false; return; }
-            _ember = Make("Embers", add, null, 160, new Vector3(26f, 7f, 26f), new Vector2(2.6f, 5.5f), new Vector2(0.010f, 0.026f), new Color(1f, 0.50f, 0.14f), 2.6f);
+            _ember = Make("Embers", add, null, 300, new Vector3(26f, 7f, 26f), new Vector2(2.6f, 5.5f), new Vector2(0.014f, 0.040f), new Color(1f, 0.46f, 0.12f), 3f);
             var v = _ember.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
             v.x = new ParticleSystem.MinMaxCurve(0.2f, 0.9f); v.y = new ParticleSystem.MinMaxCurve(0.25f, 1.1f); v.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
             var n = _ember.noise; n.enabled = true; n.strength = 0.7f; n.frequency = 0.45f; n.scrollSpeed = 0.3f; n.quality = ParticleSystemNoiseQuality.Low;
-            _ash = Make("Ash", alpha, null, 260, new Vector3(18f, 8f, 18f), new Vector2(4f, 7f), new Vector2(0.010f, 0.030f), new Color(0.62f, 0.58f, 0.54f, 0.75f), 1f);
+            _ash = Make("Ash", alpha, null, 600, new Vector3(18f, 8f, 18f), new Vector2(4f, 7f), new Vector2(0.012f, 0.036f), new Color(0.62f, 0.58f, 0.54f, 0.8f), 1f);
             v = _ash.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
             v.x = new ParticleSystem.MinMaxCurve(0.1f, 0.5f); v.y = new ParticleSystem.MinMaxCurve(-0.55f, -0.2f); v.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
             n = _ash.noise; n.enabled = true; n.strength = 0.35f; n.frequency = 0.5f; n.quality = ParticleSystemNoiseQuality.Low;
-            _mist = Make("Mist", alpha, HitFx.PuffTex, 40, Vector3.zero, Vector2.one, Vector2.one, Color.white, 1f);
+            _mist = Make("Mist", alpha, HitFx.PuffTex, 48, Vector3.zero, Vector2.one, Vector2.one, Color.white, 1f);
             var em = _mist.emission; em.enabled = false;
             var sz = _mist.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.75f, 1f, 1.25f));
             _mist.GetComponent<ParticleSystemRenderer>().maxParticleSize = 1.6f;
@@ -82,7 +82,7 @@ namespace BakuQuarantine.World
                 var q = p + f * 5f + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
                 if (Physics.Raycast(q + Vector3.up * 1.5f, Vector3.down, out var h, 6f, Layers.EnvMask, QueryTriggerInteraction.Ignore) && (h.point - p).sqrMagnitude > 16f)
                 {
-                    var c = RenderSettings.fogColor * 2.1f; c.a = _tier == 0 ? 0.13f : 0.10f;
+                    var c = RenderSettings.fogColor * 2.1f; c.a = _tier == 0 ? 0.24f : 0.20f;
                     _mist.Emit(new ParticleSystem.EmitParams { position = h.point + Vector3.up * Random.Range(0.25f, 0.7f), velocity = new Vector3(Random.Range(0.15f, 0.4f), 0.02f, Random.Range(-0.15f, 0.15f)),
                         startSize3D = new Vector3(Random.Range(4.5f, 7f), Random.Range(1.4f, 2.2f), 1f), startLifetime = Random.Range(8f, 11f), startColor = c, rotation = Random.Range(-6f, 6f) }, 1);
                 }

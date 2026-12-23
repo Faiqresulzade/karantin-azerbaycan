@@ -214,8 +214,8 @@ namespace BakuQuarantine.EditorGame
             cam.fieldOfView = 70f; cam.nearClipPlane = 0.02f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.32f, 0.34f, 0.38f);
             // hər silah: belə tutma (65-lik BO2 bucağı) + nişan; doldurma kadrları ayrıca vərəqdə
             var reloadKeys = new[] { "ko9", "xezer", "abseron12", "beshatan", "olimp", "gemiqaya", "sumqayit", "bayil" };
-            var tex = new Texture2D(640, 360, TextureFormat.RGB24, false); var rtS = new RenderTexture(640, 360, 24) { antiAliasing = 2 };
-            Color32[] Grab(float vfov) { cam.fieldOfView = vfov; cam.targetTexture = rtS; cam.Render(); RenderTexture.active = rtS; tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); RenderTexture.active = null; cam.targetTexture = null; return tex.GetPixels32(); }
+            var tex = new Texture2D(640, 360, TextureFormat.RGB24, false); var rtS = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            Color32[] Grab(float vfov) { cam.fieldOfView = vfov; cam.targetTexture = rtS; cam.Render(); cam.Render(); RenderTexture.active = rtS; tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); tex.Apply(); RenderTexture.active = null; cam.targetTexture = null; return tex.GetPixels32(); }
             void Sheet(List<Color32[]> cells, int cols, string path)
             {
                 int rows = (cells.Count + cols - 1) / cols; var t = new Texture2D(640 * cols, 360 * rows, TextureFormat.RGB24, false);

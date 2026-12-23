@@ -128,6 +128,7 @@ namespace BakuQuarantine.EditorGame
                         }
                         weap.GrantWeaponRpc(Weapons.Xezer, false); _sub = 1; _mark = T; break;
                     }
+                    if (_sub == 1 && weap.IsDrinking) { _mark = T; break; }                 // əvvəlki addımın içkisi içilir
                     if (_sub == 1 && dt > 0.8) { SetAmmo(weap, 0, 100); _sub = 2; _mark = T; break; }
                     var d = weap.CurrentDef; int mag = Weapons.MagFor(d, false);
                     if (_sub == 2 && dt > 0.3 && dt < 1.0) { Check(weap.IsReloading, "Boş daraq özü dolmağa başlayır"); _sub = 3; break; }
