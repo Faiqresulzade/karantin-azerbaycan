@@ -70,7 +70,7 @@ namespace BakuQuarantine.EditorTools
             {
                 var m = New(x.name, lit); m.doubleSidedGI = true; m.SetTexture("_BaseMap", Tex(x.a)); float lum = x.name.StartsWith("TP_covered_car") ? 2.1f : x.name.StartsWith("TP_lion_head") ? 2.6f : 1f; m.SetColor("_BaseColor", new Color(lum, lum * 0.97f, lum * 0.9f, 1f));
                 if (x.n != "") { m.EnableKeyword("_NORMALMAP"); m.SetTexture("_BumpMap", Tex(x.n)); }
-                if (x.m != "") { m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetTexture("_MetallicGlossMap", Tex(x.m)); m.SetFloat("_Smoothness", 0.9f); } else m.SetFloat("_Smoothness", 0.25f);
+                if (x.m != "" && !x.name.StartsWith("TP_lion_head")) { m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetTexture("_MetallicGlossMap", Tex(x.m)); m.SetFloat("_Smoothness", 0.9f); } else m.SetFloat("_Smoothness", 0.25f);
                 if (x.cut) { m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.4f); m.SetFloat("_Cull", 0); m.renderQueue = 2450; }
             }
             AssetDatabase.SaveAssets(); Debug.Log($"[BQ-TOWN] material {d.Count}"); return d;

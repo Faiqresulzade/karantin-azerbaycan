@@ -204,7 +204,7 @@ namespace BakuQuarantine.EditorGame
             Mat("BoardDark", new Color(0.08f, 0.08f, 0.09f), 0.1f);
             Mat("Chalk", new Color(1f, 0.95f, 0.8f), 0.1f, 0f, new Color(1f, 0.9f, 0.6f) * 1.6f);
             Mat("Crate", new Color(0.35f, 0.22f, 0.12f), 0.2f);
-            Mat("BoxGlow", new Color(0.4f, 0.7f, 1f), 0.6f, 0f, new Color(0.22f, 0.5f, 1f) * 1.9f);
+            Mat("BoxGlow", new Color(0.08f, 0.2f, 0.4f), 0.6f, 0f, new Color(0.10f, 0.32f, 0.85f) * 1.5f);
             Mat("UpgradeBody", new Color(0.18f, 0.15f, 0.22f), 0.5f, 0.7f);
             Mat("UpgradeGlow", new Color(0.7f, 0.3f, 1f), 0.6f, 0f, new Color(0.6f, 0.2f, 1f) * 2.6f);
             Mat("FlareRed", new Color(1f, 0.2f, 0.1f), 0.5f, 0f, new Color(1f, 0.15f, 0.05f) * 8f);
@@ -1287,7 +1287,6 @@ namespace BakuQuarantine.EditorGame
             beam.transform.SetParent(circle, false); beam.transform.localRotation = Quaternion.Euler(10, 0, 0);
             beam.type = LightType.Spot; beam.range = 14f; beam.spotAngle = 50f; beam.intensity = 6f; beam.color = new Color(1f, 0.45f, 0.1f);
             beam.shadows = LightShadows.None; beam.lightmapBakeType = LightmapBakeType.Realtime;
-            TownModel(t, "TI_Altar", Vector3.zero, null, "Altar");
             var it = t.gameObject.AddComponent<EggRitual>();
             it.Circle = circle;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 2f, 0.4f), new Color(0.35f, 0.6f, 1f), 7f, 1f);
@@ -1310,6 +1309,7 @@ namespace BakuQuarantine.EditorGame
                 Part(circle, "Rune" + i, PrimitiveType.Cylinder, new Vector3(Mathf.Cos(a), 0.01f, Mathf.Sin(a)) * 1.3f, new Vector3(0.5f, 0.01f, 0.5f), M["SealGlow"]);
             }
             Part(t, "Altar", PrimitiveType.Cube, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.9f, 0.9f), M["SealStone"], null, true);
+            TownModel(t, "TI_Altar", Vector3.zero, null, "Altar");
             var it = t.gameObject.AddComponent<EggRitual>();
             it.Circle = circle;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 2f, 0), new Color(0.35f, 0.6f, 1f), 9f, 1f);

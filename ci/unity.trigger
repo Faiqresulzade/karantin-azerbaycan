@@ -1,9 +1,15 @@
-town=1
-townbake=1
-smoke=1
-build=0
-bake=0
-compile=0
+build=1
+backend=il2cpp
+bake=1
 shots=1
 video=0
-# 2026-12-23 (s): tam ölçülü işıq bake
+compile=0
+coop=1
+may28=1
+smoke=1
+store=0
+aab=0
+services_test=0
+online_check=0
+# x
+# 2026-12-23 (t): yeni İçərişəhər ilə tam yığım

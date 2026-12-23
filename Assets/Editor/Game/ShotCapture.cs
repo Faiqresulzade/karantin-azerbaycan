@@ -75,6 +75,9 @@ namespace BakuQuarantine.EditorGame
             var p0 = (sp != null ? sp.position : MapMarkers.RoutePoint(0f)) + Vector3.up * 1.45f;
             views.Add(("load", p0, MapMarkers.RoutePoint(0.1f) + Vector3.up * 2.4f, 62f));
 
+            // yeni İçərişəhər: əl ilə seçilmiş iki kadr (Qız Qalası meydanı, çayxana küçəsi)
+            bool picked = mapKey == "icherisheher" && File.Exists("Assets/Models/Town/Icheri.json");
+            if (picked) { views.Clear(); views.Add(("menu", new Vector3(9.6f, 1.9f, 46.6f), new Vector3(1.2f, 11.5f, 74f), 60f)); views.Add(("load", new Vector3(-0.7f, 1.7f, -6.4f), new Vector3(0.7f, 3.0f, 12f), 62f)); }
             foreach (var vw in views)
             {
                 cam.fieldOfView = vw.fov;
@@ -82,7 +85,7 @@ namespace BakuQuarantine.EditorGame
                 cam.aspect = KW / (float)KH;
                 string path = $"{KeyArtDir}/{mapKey}_{vw.kind}";
                 // kameranın dibindəki xırda əşya və taxtalı pəncərə mənzərəni bağlayır: yalnız bu kadr üçün gizlədilir
-                var near = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(r => r.enabled &&
+                var near = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(r => !picked && r.enabled &&
                     (r.gameObject.layer == Layers.Props || r.gameObject.layer == Layers.Barricade || r.gameObject.layer == Layers.Interactable || r.gameObject.layer == Layers.Decor) &&
                     r.bounds.size.magnitude < 8f && Vector3.Distance(r.bounds.ClosestPoint(vw.pos), vw.pos) < 11f).ToList();
                 foreach (var r in near) r.enabled = false;

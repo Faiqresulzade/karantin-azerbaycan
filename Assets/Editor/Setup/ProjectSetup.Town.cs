@@ -125,7 +125,7 @@ namespace BakuQuarantine.EditorTools
             {
                 var p = new Vector3(l.x, l.y, l.z);
                 if (l.kind == "flick") { Mark("LampFlicker_" + flick++, p, Quaternion.identity); continue; }
-                var L = new GameObject((l.kind == "fire" ? "FireBake_" : "LampBake_") + k0++).AddComponent<Light>(); L.transform.SetParent(lights, false); L.transform.position = p; L.type = LightType.Point; L.lightmapBakeType = LightmapBakeType.Baked; L.shadows = LightShadows.Soft;
+                var L = new GameObject((l.kind == "fire" ? "FireBake_" : l.e >= 95f ? "LampLight_B" : "LampBake_") + k0++).AddComponent<Light>(); L.transform.SetParent(lights, false); L.transform.position = p; L.type = LightType.Point; L.lightmapBakeType = LightmapBakeType.Baked; L.shadows = LightShadows.Soft;
                 if (l.kind == "fire")
                 {
                     L.color = new Color(1f, 0.42f, 0.13f); L.intensity = 7f * l.s * l.s; L.range = 6f + 9f * l.s; L.shadowRadius = 0.3f;
@@ -191,7 +191,7 @@ namespace BakuQuarantine.EditorTools
                 if (cube && cs) { sky = new Material(cs); sky.SetTexture("_Tex", cube); sky.SetColor("_Tint", new Color(0.5f, 0.5f, 0.55f)); sky.SetFloat("_Exposure", 0.42f); sky.SetFloat("_Rotation", 35f); }
             }
             sky ??= new Material(Shader.Find("Skybox/Procedural")); sky.name = "SKY_" + spec.Key; AssetDatabase.DeleteAsset(SettingsDir + $"/SKY_{spec.Key}.mat"); AssetDatabase.CreateAsset(sky, SettingsDir + $"/SKY_{spec.Key}.mat"); RenderSettings.skybox = sky;
-            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.36f, 0.46f, 0.64f); RenderSettings.ambientEquatorColor = new Color(0.36f, 0.34f, 0.37f); RenderSettings.ambientGroundColor = new Color(0.22f, 0.175f, 0.155f);
+            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.40f, 0.51f, 0.70f); RenderSettings.ambientEquatorColor = new Color(0.41f, 0.39f, 0.42f); RenderSettings.ambientGroundColor = new Color(0.26f, 0.21f, 0.185f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.155f, 0.135f, 0.14f); RenderSettings.fogDensity = 0.014f;
 
             var ls = new LightingSettings { name = "LS_" + spec.Key, bakedGI = true, realtimeGI = false, mixedBakeMode = MixedLightingMode.Shadowmask, lightmapper = LightingSettings.Lightmapper.ProgressiveCPU, lightmapResolution = TownTexels, lightmapPadding = 2, lightmapMaxSize = 2048,
@@ -201,7 +201,7 @@ namespace BakuQuarantine.EditorTools
 
             string pp = SettingsDir + $"/PP_{spec.Key}.asset"; AssetDatabase.DeleteAsset(pp); var prof = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(prof, pp);
             var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(0.7f); bl.scatter.Override(0.7f);
-            var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(1.05f); ca.contrast.Override(4f); ca.saturation.Override(-4f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.28f); vg.smoothness.Override(0.45f);
+            var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(1.3f); ca.contrast.Override(4f); ca.saturation.Override(-4f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.28f); vg.smoothness.Override(0.45f);
             var fg = prof.Add<FilmGrain>(true); fg.type.Override(FilmGrainLookup.Thin1); fg.intensity.Override(0.12f);
             var sm = prof.Add<ShadowsMidtonesHighlights>(true); sm.shadows.Override(new Vector4(0.93f, 0.98f, 1.08f, 0)); sm.highlights.Override(new Vector4(1.06f, 1f, 0.92f, 0));
             foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof);

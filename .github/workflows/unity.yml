@@ -330,7 +330,7 @@ jobs:
           [ $AUC -eq 0 ] || { echo "!!! audit uğursuz (kod $AUC)"; grep -E "Exception|error" /project/ci-logs/2f_audit.log | head -20; }
           if [ "$BQ_SHOTS" = "1" ]; then
             echo "===== 2d_shots (xvfb + OpenGL proqram renderi)"
-            xu 30m 2d_shots -executeMethod BakuQuarantine.EditorGame.ShotCapture.RunBatch -quit; SHC=$?
+            xu 50m 2d_shots -executeMethod BakuQuarantine.EditorGame.ShotCapture.RunBatch -quit; SHC=$?
             grep -E "\[BQ-SHOT\]|Exception|error" /project/ci-logs/2d_shots.log | grep -vE "Shots/[0-9]" | head -40
             echo "shots kod: $SHC"
           fi
