@@ -66,7 +66,13 @@ namespace BakuQuarantine.EditorTools
             {
                 var m = New(x.name, lit); m.SetColor("_BaseColor", C(x.c).gamma); m.SetFloat("_Smoothness", x.smooth); m.SetFloat("_Metallic", 0);
                 if (x.ei > 0) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", C(x.e) * x.ei * 1.4f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive; }
-                if (x.name == "M_TownGlass") m.SetFloat("_Cull", 0);
+                if (x.name == "M_TownGlass")
+                {   // qırıq şüşə: yarımşəffaf, yoxsa göyün əksi ağ kağız kimi görünür
+                    m.SetFloat("_Cull", 0); m.SetFloat("_Surface", 1); m.SetFloat("_ZWrite", 0); m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = 3000; m.SetOverrideTag("RenderType", "Transparent");
+                    m.SetColor("_BaseColor", new Color(0.16f, 0.2f, 0.22f, 0.38f)); m.SetFloat("_Smoothness", 0.8f);
+                }
+                if (x.name == "M_TownSign") { m.SetColor("_BaseColor", new Color(0.25f, 0.05f, 0.03f)); m.SetColor("_EmissionColor", new Color(1f, 0.13f, 0.045f) * 3.2f); }
+                if (x.name == "M_TownFire") { m.SetColor("_BaseColor", new Color(0.03f, 0.025f, 0.02f)); m.SetTexture("_EmissionMap", Tex("T_Ember")); m.SetColor("_EmissionColor", new Color(1f, 0.62f, 0.4f) * 4f); }
             }
             foreach (var x in Json<PropFile>("props").props)
             {
@@ -91,36 +97,36 @@ namespace BakuQuarantine.EditorTools
                 r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m ? m.name.Replace(" (Instance)", "") : "?"; if (mats.TryGetValue(n, out var q)) return q; miss.Add(n); return m; }).ToArray();
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh; tris += mesh.triangles.Length / 3; bool prop = r.name.StartsWith("Prop_");
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
-                r.receiveGI = prop ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = r.name.StartsWith("FortGate") ? 0.35f : r.name.StartsWith("Dressing") ? 0.7f : 1f;
+                prop &= r.bounds.size.magnitude < 1.7f; r.receiveGI = prop ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = r.name.StartsWith("FortGate") ? 0.35f : r.name.StartsWith("Dressing") || r.name.StartsWith("Prop_") ? 0.7f : 1f;
                 r.shadowCastingMode = ShadowCastingMode.On;
             }
             Debug.Log($"[BQ-TOWN] üçbucaq {tris}, tapılmayan material: {string.Join(", ", miss)}");
 
-            var moon = new GameObject("Moon").AddComponent<Light>(); moon.type = LightType.Directional; moon.color = new Color(0.58f, 0.71f, 1f); moon.intensity = 0.85f; moon.shadows = LightShadows.Soft; moon.lightmapBakeType = LightmapBakeType.Mixed;
+            var moon = new GameObject("Moon").AddComponent<Light>(); moon.type = LightType.Directional; moon.color = new Color(0.62f, 0.77f, 1f); moon.intensity = 1.25f; moon.shadows = LightShadows.Soft; moon.lightmapBakeType = LightmapBakeType.Mixed;
             moon.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.67f, 0.53f)); RenderSettings.sun = moon;
             var fire = FireMat(); var smoke = SmokeMat(); var lf = Json<LightFile>("lights"); int k = 0;
             foreach (var l in lf.lights)
             {
                 var p = new Vector3(l.x, l.y, l.z); var L = new GameObject((l.kind == "fire" ? "FireLight_" : "LampLight_") + k++).AddComponent<Light>(); L.transform.position = p; L.type = LightType.Point; L.lightmapBakeType = LightmapBakeType.Baked; L.shadows = LightShadows.Soft;
                 if (l.kind == "fire") { L.color = new Color(1f, 0.42f, 0.13f); L.intensity = 7f * l.s * l.s; L.range = 6f + 9f * l.s; L.shadowRadius = 0.3f; Flame(p - Vector3.up * 0.7f * l.s, l.s, fire, k); Smoke(p, l.s, smoke, k); }
-                else { L.color = new Color(1f, 0.68f, 0.36f); L.intensity = Mathf.Clamp(l.e / 26f, 2f, 7f); L.range = 11f; }
+                else { L.color = new Color(1f, 0.68f, 0.36f); L.intensity = Mathf.Clamp(l.e / 16f, 3.5f, 11f); L.range = 12f; }
             }
             var skyMat = new Material(Shader.Find("Skybox/Procedural")); const string hdr = "Assets/Art/Sky/HDRI_icherisheher.hdr"; var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(hdr);
-            if (cube) { skyMat = new Material(Shader.Find("Skybox/Cubemap")); skyMat.SetTexture("_Tex", cube); skyMat.SetColor("_Tint", new Color(0.62f, 0.5f, 0.5f)); skyMat.SetFloat("_Exposure", 0.42f); skyMat.SetFloat("_Rotation", 35f); }
+            if (cube) { skyMat = new Material(Shader.Find("Skybox/Cubemap")); skyMat.SetTexture("_Tex", cube); skyMat.SetColor("_Tint", new Color(0.5f, 0.5f, 0.55f)); skyMat.SetFloat("_Exposure", 0.42f); skyMat.SetFloat("_Rotation", 35f); }
             AssetDatabase.CreateAsset(skyMat, Mats + "/SKY_Town.mat"); RenderSettings.skybox = skyMat;
-            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.20f, 0.25f, 0.36f); RenderSettings.ambientEquatorColor = new Color(0.22f, 0.18f, 0.18f); RenderSettings.ambientGroundColor = new Color(0.12f, 0.09f, 0.075f);
+            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.27f, 0.35f, 0.50f); RenderSettings.ambientEquatorColor = new Color(0.27f, 0.25f, 0.27f); RenderSettings.ambientGroundColor = new Color(0.16f, 0.125f, 0.11f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.17f, 0.125f, 0.115f); RenderSettings.fogDensity = 0.017f;
 
             // zondlar: küçə boyu şəbəkə (props və zombilər alov işığını alsın)
-            var pts = new List<Vector3>(); for (float z = -6; z < 40; z += 2f) for (float x = -8; x < 9; x += 2f) foreach (var y in new[] { 0.6f, 2.2f, 5f }) pts.Add(new Vector3(x + 2f * Mathf.InverseLerp(13, 25, z), y, z));
-            new GameObject("Probes").AddComponent<LightProbeGroup>().probePositions = pts.ToArray();
+            var solid = Solid(root); var pts = new List<Vector3>(); for (float z = -6; z < 40; z += 2f) for (float x = -8; x < 9; x += 2f) foreach (var y in new[] { 0.6f, 2.2f, 5f }) { var q = new Vector3(x + 2f * Mathf.InverseLerp(13, 25, z), y, z); if (!Inside(q)) pts.Add(q); }
+            new GameObject("Probes").AddComponent<LightProbeGroup>().probePositions = pts.ToArray(); foreach (var c in solid) UnityEngine.Object.DestroyImmediate(c); Physics.queriesHitBackfaces = false; Debug.Log($"[BQ-TOWN] zond {pts.Count}");
             var rp = new GameObject("Reflection").AddComponent<ReflectionProbe>(); rp.transform.position = new Vector3(0.5f, 2.2f, 10f); rp.size = new Vector3(60, 30, 90); rp.resolution = 128; rp.mode = ReflectionProbeMode.Baked;
 
             var prof = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(prof, Mats + "/PP_Town.asset");
-            var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(1.05f); bl.intensity.Override(0.75f); bl.scatter.Override(0.68f);
-            var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(0.85f); ca.contrast.Override(8f); ca.saturation.Override(-4f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.3f);
+            var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES); var bl = prof.Add<Bloom>(true); bl.threshold.Override(0.95f); bl.intensity.Override(1.1f); bl.scatter.Override(0.7f);
+            var ca = prof.Add<ColorAdjustments>(true); ca.postExposure.Override(1.05f); ca.contrast.Override(4f); ca.saturation.Override(-4f); var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.3f);
             var sm = prof.Add<ShadowsMidtonesHighlights>(true); sm.shadows.Override(new Vector4(0.93f, 0.98f, 1.08f, 0)); sm.highlights.Override(new Vector4(1.06f, 1f, 0.92f, 0));
-            foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof);
+            foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof); EditorUtility.SetDirty(prof);
             var vol = new GameObject("PostProcess").AddComponent<Volume>(); vol.isGlobal = true; vol.sharedProfile = prof;
             Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), Scene); AssetDatabase.SaveAssets();
         }
@@ -133,6 +139,19 @@ namespace BakuQuarantine.EditorTools
             AssetDatabase.CreateAsset(m, Mats + "/M_TownFlame.mat"); return m;
         }
 
+        // zond divarın/maşının içinə düşməsin: içəridən çıxan şüa arxa üzə dəyir
+        static List<Collider> Solid(GameObject root)
+        {
+            var l = new List<Collider>(); foreach (var f in root.GetComponentsInChildren<MeshFilter>()) { var c = f.gameObject.AddComponent<MeshCollider>(); c.sharedMesh = f.sharedMesh; l.Add(c); }
+            Physics.queriesHitBackfaces = true; Physics.SyncTransforms(); return l;
+        }
+
+        static bool Inside(Vector3 p)
+        {
+            int n = 0; foreach (var d in new[] { Vector3.up, Vector3.left, Vector3.right, Vector3.forward, Vector3.back }) if (Physics.Raycast(p, d, out var h, 40f) && Vector3.Dot(h.normal, d) > 0) n++;
+            return n >= 3;
+        }
+
         static Material SmokeMat()
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "M_TownSmoke" }; m.SetTexture("_BaseMap", Tex("T_Smoke")); m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetFloat("_ZWrite", 0); m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
@@ -143,11 +162,11 @@ namespace BakuQuarantine.EditorTools
         static void Smoke(Vector3 p, float s, Material mat, int seed)
         {
             var go = new GameObject("Smoke_" + seed); go.transform.position = p + Vector3.up * 0.9f * s; go.transform.rotation = Quaternion.Euler(-90, 0, 0); var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); ps.useAutoRandomSeed = false; ps.randomSeed = (uint)(seed * 131 + 9);
-            var m = ps.main; m.duration = 8; m.loop = true; m.prewarm = true; m.startLifetime = new ParticleSystem.MinMaxCurve(4f, 6.5f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.9f * s, 1.5f * s); m.startSize = new ParticleSystem.MinMaxCurve(0.9f * s, 1.5f * s); m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f); m.maxParticles = 16; m.simulationSpace = ParticleSystemSimulationSpace.World;
-            var e = ps.emission; e.rateOverTime = 2.4f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 6; sh.radius = 0.3f * s; var ts = ps.textureSheetAnimation; ts.enabled = true; ts.numTilesX = ts.numTilesY = 2; ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.99f); ts.frameOverTime = 0f;
+            var m = ps.main; m.duration = 8; m.loop = true; m.prewarm = true; m.startLifetime = new ParticleSystem.MinMaxCurve(4f, 6.5f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.9f * s, 1.5f * s); m.startSize = new ParticleSystem.MinMaxCurve(0.9f * s, 1.5f * s); m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f); m.maxParticles = 40; m.simulationSpace = ParticleSystemSimulationSpace.World;
+            var e = ps.emission; e.rateOverTime = 6f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 6; sh.radius = 0.3f * s; var ts = ps.textureSheetAnimation; ts.enabled = true; ts.numTilesX = ts.numTilesY = 2; ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.99f); ts.frameOverTime = 0f;
             var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.6f), new Keyframe(1, 2.6f))); var ro = ps.rotationOverLifetime; ro.enabled = true; ro.z = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
             var ve = ps.velocityOverLifetime; ve.enabled = true; ve.space = ParticleSystemSimulationSpace.World; ve.x = new ParticleSystem.MinMaxCurve(0.35f); ve.y = new ParticleSystem.MinMaxCurve(0f); ve.z = new ParticleSystem.MinMaxCurve(0.15f);
-            var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(new Color(0.42f, 0.17f, 0.07f), 0), new GradientColorKey(new Color(0.09f, 0.065f, 0.06f), 0.3f), new GradientColorKey(new Color(0.07f, 0.065f, 0.075f), 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(0.55f, 0.18f), new GradientAlphaKey(0.35f, 0.6f), new GradientAlphaKey(0, 1) }); col.color = g;
+            var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(new Color(0.42f, 0.17f, 0.07f), 0), new GradientColorKey(new Color(0.09f, 0.065f, 0.06f), 0.3f), new GradientColorKey(new Color(0.07f, 0.065f, 0.075f), 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(0.6f, 0.15f), new GradientAlphaKey(0.45f, 0.55f), new GradientAlphaKey(0, 1) }); col.color = g;
             var r = go.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Billboard; r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.maxParticleSize = 3; r.sortMode = ParticleSystemSortMode.OldestInFront;
         }
 
@@ -176,8 +195,9 @@ namespace BakuQuarantine.EditorTools
         static void Capture()
         {
             Directory.CreateDirectory("Shots"); foreach (var f in Directory.GetFiles("Shots", "*.jpg")) File.Delete(f);
+            EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.Simulate(4f, true, true);
-            var cam = new GameObject("Cam").AddComponent<Camera>(); cam.nearClipPlane = 0.05f; cam.farClipPlane = 300; cam.allowHDR = true; var cd = cam.GetUniversalAdditionalCameraData(); cd.renderPostProcessing = true;
+            var cam = new GameObject("Cam").AddComponent<Camera>(); cam.nearClipPlane = 0.05f; cam.farClipPlane = 300; cam.allowHDR = true; var cd = cam.GetUniversalAdditionalCameraData(); cd.renderPostProcessing = true; cd.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cd.requiresDepthTexture = true;
             var bloom = UnityEngine.Object.FindFirstObjectByType<Volume>().sharedProfile.components.OfType<Bloom>().First();
             foreach (var (q, tag, w, h) in new[] { (2, "High", 1920, 1080), (0, "Low", 1200, 540) })
             {
@@ -188,7 +208,7 @@ namespace BakuQuarantine.EditorTools
                     var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 }; cam.targetTexture = rt; cam.Render(); cam.Render(); RenderTexture.active = rt; var t = new Texture2D(w, h, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply();
                     File.WriteAllBytes($"Shots/town_{v.name}_{tag}.jpg", t.EncodeToJPG(90)); RenderTexture.active = null; cam.targetTexture = null; UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(t);
                 }
-                Debug.Log($"[BQ-TOWN] {tag} kadrları hazırdır (draw {UnityStats.drawCalls}, batch {UnityStats.batches}, üçbucaq {UnityStats.triangles})");
+                var sb = VolumeManager.instance.stack.GetComponent<Bloom>(); Debug.Log($"[BQ-TOWN] {tag} kadrları hazırdır (bloom {sb.intensity.value}, hədd {sb.threshold.value}, HDR {((UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline).supportsHDR})");
             }
             bloom.active = true;
         }

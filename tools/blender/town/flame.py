@@ -40,5 +40,14 @@ def smoke(out, S=256):
     Image.fromarray((A * 255).astype(np.uint8), 'RGBA').save(out)
 
 
+def ember(out, S=512):
+    """Yanan çat: közərən yarıqlar arasında qaralmış qabıq (dikişsiz, torus koordinatı)"""
+    v, u = np.mgrid[0:S, 0:S].astype(np.float32) / S * 2 * np.pi; k = 1.1; a, b, c, e = np.cos(u) * k, np.sin(u) * k, np.cos(v) * k, np.sin(v) * k
+    f = lambda q, o: fbm((a + c * .7) * q + o, (b + e * .7) * q + o * 2, (c - b * .6) * q + o * 3)
+    n = f(2.4, 7) + .35 * f(6, 13); n = (n - n.min()) / (n.max() - n.min()); h = np.clip(1 - np.abs(n - .5) * 5.2, 0, 1) ** 1.5 + np.clip(n - .72, 0, 1) * 1.6; h = np.clip(h + .05, 0, 1)
+    A = np.stack([np.clip(h * 1.5, 0, 1), np.clip(h * .85 - .12, 0, 1) ** 1.4, np.clip(h - .72, 0, 1) ** 1.5], -1); Image.fromarray((A * 255).astype(np.uint8)).save(out)
+
+
 main(sys.argv[1])
+if len(sys.argv) > 3: ember(sys.argv[3])
 if len(sys.argv) > 2: smoke(sys.argv[2])
