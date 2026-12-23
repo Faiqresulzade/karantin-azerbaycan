@@ -76,8 +76,13 @@ namespace BakuQuarantine.EditorGame
             views.Add(("load", p0, MapMarkers.RoutePoint(0.1f) + Vector3.up * 2.4f, 62f));
 
             // yeni İçərişəhər: əl ilə seçilmiş iki kadr (Qız Qalası meydanı, çayxana küçəsi)
-            bool picked = mapKey == "icherisheher" && File.Exists("Assets/Models/Town/Icheri.json");
-            if (picked) { views.Clear(); views.Add(("menu", new Vector3(9.6f, 1.9f, 46.6f), new Vector3(1.2f, 11.5f, 74f), 60f)); views.Add(("load", new Vector3(-0.7f, 1.7f, -6.4f), new Vector3(0.7f, 3.0f, 12f), 62f)); }
+            bool may = mapKey == "may28", picked = File.Exists($"Assets/Models/Town/{(may ? "May28" : "Icheri")}.json");
+            if (picked)
+            {
+                views.Clear();
+                views.Add(("menu", may ? new Vector3(-3.4f, 1.9f, 19.4f) : new Vector3(9.6f, 1.9f, 46.6f), may ? new Vector3(2.4f, 6.4f, 37f) : new Vector3(1.2f, 11.5f, 74f), may ? 66f : 60f));
+                views.Add(("load", may ? new Vector3(1.2f, 1.7f, -25.4f) : new Vector3(-0.7f, 1.7f, -6.4f), may ? new Vector3(-3.2f, 3.2f, -10f) : new Vector3(0.7f, 3.0f, 12f), 64f));
+            }
             foreach (var vw in views)
             {
                 cam.fieldOfView = vw.fov;
@@ -335,9 +340,9 @@ namespace BakuQuarantine.EditorGame
         [System.Serializable] class TownViews { public TownView[] views; }
 
         /// <summary>Yeni üslublu xəritənin seçilmiş baxışları (Blender: icheri.py VIEWS), High və Low.</summary>
-        static void AddTownViews(List<(string name, Vector3 pos, Vector3 look)> shots)
+        static void AddTownViews(List<(string name, Vector3 pos, Vector3 look)> shots, bool may28 = false)
         {
-            const string f = "Assets/Models/Town/Icheri.json"; if (!File.Exists(f)) return;
+            string f = $"Assets/Models/Town/{(may28 ? "May28" : "Icheri")}.json"; if (!File.Exists(f)) return;
             foreach (var v in JsonUtility.FromJson<TownViews>(File.ReadAllText(f)).views) shots.Add((v.name, new Vector3(v.px, v.py, v.pz), new Vector3(v.lx, v.ly, v.lz)));
         }
 
@@ -347,11 +352,11 @@ namespace BakuQuarantine.EditorGame
             try
             {
                 Directory.CreateDirectory("Shots"); foreach (var f in Directory.GetFiles("Shots")) File.Delete(f);
-                EditorSceneManager.OpenScene("Assets/Scenes/02_Map_Icherisheher.unity", OpenSceneMode.Single);
+                bool may = System.Environment.GetEnvironmentVariable("BQ_TOWNMAP") == "may28"; EditorSceneManager.OpenScene(may ? "Assets/Scenes/03_Map_28May.unity" : "Assets/Scenes/02_Map_Icherisheher.unity", OpenSceneMode.Single);
                 foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) ps.Simulate(6f, true, true);
                 var preview = GameObject.Find("PreviewCamera"); if (preview) preview.SetActive(false);
                 var go = new GameObject("ShotCamera"); var cam = go.AddComponent<Camera>(); cam.fieldOfView = 68f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 300f; var acd = cam.GetUniversalAdditionalCameraData(); acd.renderPostProcessing = true; acd.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; acd.requiresDepthTexture = true; Shader.SetGlobalFloat("_BQSoftParticles", 1f);
-                var shots = new List<(string name, Vector3 pos, Vector3 look)>(); AddTownViews(shots);
+                var shots = new List<(string name, Vector3 pos, Vector3 look)>(); AddTownViews(shots, may);
                 foreach (var q in new[] { "High", "Low" })
                 {
                     QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); int n = 0;
@@ -500,7 +505,7 @@ namespace BakuQuarantine.EditorGame
             AssetShot("18_lamp", "A_lamp_", 3.0f, -0.6f);
             AssetShot("19_military", "A_military_", 8f, 1.0f);
             AssetShot("20_tree", "A_tree_", 9f, -1.5f);
-            if (prefix == "") AddTownViews(shots);
+            AddTownViews(shots, prefix != "");
             var mid = MapMarkers.RoutePoint(0.5f);
             shots.Add(("09_aerial", mid + new Vector3(-90, 110, -90), mid));
 

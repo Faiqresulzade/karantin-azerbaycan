@@ -1,7 +1,7 @@
 """Yuxarıdan plan: kolliziya (boz), avtomat/pəncərə yerləri, marşrut. python3 plan.py m.blend m_play.json out.png"""
 import sys, json, bpy
 from PIL import Image, ImageDraw, ImageFont
-bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); J = json.load(open(sys.argv[2])); S = 16; X0, Y0, X1, Y1 = -36, -28, 24, 78; W, H = (X1 - X0) * S, (Y1 - Y0) * S; im = Image.new("RGB", (W, H), (22, 24, 28)); d = ImageDraw.Draw(im, "RGBA"); P = lambda x, y: ((x - X0) * S, (Y1 - y) * S)
+bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); J = json.load(open(sys.argv[2])); S = 16; X0, Y0, X1, Y1 = -43, -30, 25, 78; W, H = (X1 - X0) * S, (Y1 - Y0) * S; im = Image.new("RGB", (W, H), (22, 24, 28)); d = ImageDraw.Draw(im, "RGBA"); P = lambda x, y: ((x - X0) * S, (Y1 - y) * S)
 F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 11)
 for z, a, b, c, e in J["zones"]: d.rectangle([*P(max(a, X0), min(e, Y1)), *P(min(c, X1), max(b, Y0))], fill=((60, 90, 60, 60), (60, 60, 110, 60), (110, 60, 60, 60), (100, 100, 40, 60))[z - 1])
 o = bpy.data.objects["COL_World"]; me = o.data

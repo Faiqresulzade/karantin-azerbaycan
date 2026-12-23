@@ -16,7 +16,7 @@ PLACE_W = {"I_Perk": 1.0, "I_Wall": 1.5, "I_Box": 1.75, "I_Pap": 1.4, "I_Bench":
 CLOSED = []
 
 
-def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed=0, up=None, lev=4.3, uph=1.7, belts=(3.4,), quo=(0, 0), top=None, holes=(), soot=(), cor=True, roof=0, lit=.12, door="M_TownPaint", plinth=True, arch2=.5):
+def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed=0, up=None, lev=4.3, uph=1.7, belts=(3.4,), quo=(0, 0), top=None, holes=(), soot=(), cor=True, roof=0, lit=.12, door="M_TownPaint", plinth=True, arch2=.5, extra=(), dbox=1.6):
     """Fasad: yerdə `items` (u mərkəzdən), yuxarıda pəncərələr. items: ('zw',u) zombi pəncərəsi, ('w'|'wa',u,növ), ('d',u) qapı, ('D',u) böyük darvaza,
        ('shop',u,qurucu) dükan, ('open',u,en,h,tağ) keçid, ('p',u,ad) avtomat yeri."""
     r = random.Random(seed * 7 + 1); b = Buf(nm); d = Buf("Det_" + nm); ops, occ, passes, todo = [], [], [], []
@@ -42,12 +42,13 @@ def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed
     U = up if up is not None else [(fr.L * (i + .5) / max(2, round(fr.L / 3.3)),) for i in range(max(2, round(fr.L / 3.3)))]; ups = []
     if H > lev + uph:
         for q in U: o = dict(u=q[0] - .52, w=1.05, v=lev, h=uph, arch=arch2); ops.append(o); ups.append((q, o))
+    ops += list(extra)                                                      # bəzəyi ayrıca çəkilən açıqlıqlar (may28.py: nalşəkilli pəncərə)
     wall(b, fr, H, ops, mat=mat, plaster=plaster, dirt=dirt, seed=seed, top=top, holes=holes, soot=soot)
     fcol(fr, max(H, 6.0), passes)
     for it, o in todo:
         k = it[0]
-        if k == 'zw': surround(b, fr, o, rnd=r); dark_box(b, fr, o); zwin(fr, it[1], zone)
-        elif k in ('w', 'wa'): surround(b, fr, o, rnd=r); dark_box(b, fr, o) if len(it) < 4 else None; kd = it[2] if len(it) > 2 else r.choice(("boards", "grille", "shutters")); shebeke(d, fr, o, r) if kd == "shebeke" else window(d, fr, o, rnd=r, kind=kd)
+        if k == 'zw': surround(b, fr, o, rnd=r); dark_box(b, fr, o, dbox); zwin(fr, it[1], zone)
+        elif k in ('w', 'wa'): surround(b, fr, o, rnd=r); dark_box(b, fr, o, dbox) if len(it) < 4 else None; kd = it[2] if len(it) > 2 else r.choice(("boards", "grille", "shutters")); shebeke(d, fr, o, r) if kd == "shebeke" else window(d, fr, o, rnd=r, kind=kd)
         elif k == 'd': surround(b, fr, o, rnd=r, sill=False); plank_door(d, fr, o, r, mat=door)
         elif k == 'D': surround(b, fr, o, rnd=r, sill=False, w=.3); p = fr.at(it[1], 0, -.3); prop("large_castle_door", (p.x, p.y, .02), fr.rot, .97, tris=3500, col=False); dark_box(b, fr, o, .6)
         elif k == 'shop': surround(b, fr, o, rnd=r, w=.24); dark_box(b, fr, o, 1.5, mat="M_TownPlasterIn"); it[2](b, d, fr, o, r)
@@ -221,7 +222,7 @@ def plaza():
     for y0, s in ((-12, 1), (-19.5, -1)):
         for sx in (-1, 1): scatter(d, [(sx * r.uniform(3, 12), y0 + r.uniform(-4, 4)) for _ in range(22)], r, gz, .03, .12)
     cable(d, (-13, -13, 7.2), (13, -11, 6.9), 1.2, .013); cable(d, (-13, -13.2, 7.3), (3, -8, 8.4), .8, .013); cable(d, (13, -19, 7), (-13, -21, 7.6), 1.4, .013); d.build()
-    prop("concrete_road_barrier", (-1.2, -10.7), .15, tris=1800); prop("covered_car", (-8.6, -21.9), 1.25, tris=5000); prop("Barrel_01", (11.9, -10.0), .5); prop("barrel_03", (11.7, -24.0), .2); prop("barrel_03", (10.9, -24.1), 1.7); prop("old_military_crate", (4.2, -23.6), .5, tris=1500); prop("old_tyre", (12.3, -16.4, gz(12.3, -16.4) + .3), 1.57, tilt=(-1.3, 0)); prop("wooden_crate_01", (12.2, -18.0), .2, 1.2, tris=1200); prop("potted_plant_01", (-11.9, -14.6), 0, 1.3, tris=1500); prop("small_lpg_tank", (12.4, -12.6), 0, 1, tris=1200)
+    prop("concrete_road_barrier", (-1.2, -10.7), .15, tris=1800); prop("covered_car", (-8.6, -21.9), 1.25, tris=5000); prop("Barrel_01", (11.9, -10.0), .5); prop("barrel_03", (11.9, -23.2), .2); prop("barrel_03", (12.2, -22.4), 1.7); prop("old_military_crate", (4.2, -23.6), .5, tris=1500); prop("old_tyre", (12.3, -16.4, gz(12.3, -16.4) + .3), 1.57, tilt=(-1.3, 0)); prop("wooden_crate_01", (12.2, -18.0), .2, 1.2, tris=1200); prop("potted_plant_01", (-11.9, -14.6), 0, 1.3, tris=1500); prop("small_lpg_tank", (12.4, -12.6), 0, 1, tris=1200)
     lampw(w, 8.2, 3.2); lampw(e, 10.4, 3.4); barrel_fire(-10.8, -11.4); barrel_fire(9.7, -23.2); hang_lamp((-13, -16, 6.6), (0, -25, 7.6), .45, .6, 120); hang_lamp((13, -15.5, 6.8), (0, -25, 7.7), .42, .6, 120)
     fire((-2.6, -24.2, .1), .9)
 

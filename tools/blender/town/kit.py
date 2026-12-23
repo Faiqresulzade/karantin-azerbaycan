@@ -144,6 +144,7 @@ def lines(a, b, must, step, rnd):
 def wall(b, fr, H, ops=(), t=0.5, mat="M_TownWall", back="M_TownPlasterIn", top=None, holes=(), plaster=0.4, dirt=0.35, soot=(), seed=0, step=0.7, core="M_TownCore", bulge=0.02, uvs=None):
     """ops: dict(u, w, v, h, arch=0). top(u) -> hündürlük (dağılmış). holes: (u, v, ru, rv). soot: (u, v, r) - üstündən his qalxan ocaq."""
     rnd = random.Random(seed); sh = uvs or (rnd.uniform(0, 9), rnd.uniform(0, 9)); ruined = top is not None or holes
+    if mat == "M_TownAblaq": sh = (sh[0], 0.0)                          # zolaqlar bütün binada eyni hündürlükdə
     st = 0.36 if ruined else step
     U = lines(0, fr.L, [x for o in ops for x in (o['u'], o['u'] + o['w'])], st, rnd); W = lines(0, H, [x for o in ops for x in (o['v'], o['v'] + o['h'])], st * 0.8 if ruined else st, rnd)
     nu, nv = len(U) - 1, len(W) - 1

@@ -27,7 +27,7 @@ json.dump({"materials": [dict(name=n, a=m[0], sa=m[1], ca=list(m[2]), b=m[3] if 
 # ---- props: gltf materialından əsas, normal, ARM
 props = []
 for m in list(bpy.data.materials):
-    if not m.use_nodes or m.name in preview.M or m.name in preview.PLAIN or m.name in ("Fog", "M_Col") or not m.users: continue
+    if not m.use_nodes or m.name in preview.M or m.name in preview.PLAIN or m.name in ("Fog", "M_Col") or m.name.startswith("M_A_") or not m.users: continue
     bs = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
     if not bs: continue
     def find(sock, depth=6):
@@ -45,7 +45,8 @@ for m in list(bpy.data.materials):
     if n: px(n).convert("RGB").resize((s, s), Image.LANCZOS).save(f"{TD}/{nm}_N.png"); e["n"] = f"{nm}_N"
     if r: q = np.asarray(px(r).convert("RGB").resize((s, s), Image.LANCZOS)); Image.fromarray(np.dstack([q[..., 2], q[..., 0], q[..., 2] * 0, 255 - q[..., 1]]), "RGBA").save(f"{TD}/{nm}_M.png"); e["m"] = f"{nm}_M"
     m.name = nm; e["name"] = m.name; props.append(e)
-json.dump({"props": props}, open(f"{MD}/props.json", "w"), indent=1)
+pj = f"{MD}/props.json"; new = {p["name"] for p in props}; props += [p for p in (json.load(open(pj))["props"] if os.path.exists(pj) else []) if p["name"] not in new]      # iki xəritə bir siyahıdan istifadə edir
+json.dump({"props": props}, open(pj, "w"), indent=1)
 
 # ---- işıqlar və oyun məlumatı (Unity oxu: x, z, y)
 NAME = sys.argv[3] if len(sys.argv) > 3 else "TownSample"
@@ -56,10 +57,10 @@ if NAME == "TownSample":
     import sample; views = sample.VIEWS; D = {"lights": L}
 else:                                                                       # xəritə: icheri.py-nin yazdığı <ad>_play.json
     J = json.load(open(os.path.splitext(src)[0] + "_play.json")); views = J["views"]
-    D = {"lights": [dict(kind="fire", x=x, y=z + .7 * s, z=y, e=190 * s * s, s=s) for x, y, z, s in J["fires"]] + [dict(kind=k, x=x, y=z, z=y, e=e, s=1) for k, l in (("lamp", J["lamps"]), ("flick", J["flick"])) for x, y, z, e in l],
+    D = {"lights": [dict(kind="fire", x=x, y=z + .7 * s, z=y, e=190 * s * s, s=s) for x, y, z, s in J["fires"]] + [dict(kind=k, x=x, y=z, z=y, e=e, s=1) for k, l in (("lamp", J["lamps"]), ("cool", J.get("cool", [])), ("flick", J["flick"])) for x, y, z, e in l],
          "marks": [dict(name=n, x=x, y=z, z=y, fx=fx, fz=fy) for n, x, y, z, fx, fy in J["marks"]],
          "places": [dict(name=n, x=p[0], y=p[2], z=p[1], fx=p[3], fz=p[4], ext=p[5] if len(p) > 5 else 0) for n, p in J["places"].items()],
-         "zones": [dict(zone=z, x0=a, z0=b, x1=c, z1=d) for z, a, b, c, d in J["zones"]], "bars": [dict(tag=t, x=x, z=y, w=w, h=h, fx=fx, fz=fy) for t, x, y, w, h, fx, fy in J["bars"]]}
+         "zones": [dict(zone=z, x0=a, z0=b, x1=c, z1=d) for z, a, b, c, d in J["zones"]], "probes": [dict(x=x, y=z, z=y, sx=sx, sy=sz, sz=sy) for x, y, z, sx, sy, sz in J.get("probes", [])], "bars": [dict(tag=t, x=x, z=y, w=w, h=h, fx=fx, fz=fy) for t, x, y, w, h, fx, fy in J["bars"]]}
 D["views"] = [dict(name=k, px=v[0][0], py=v[0][2], pz=v[0][1], lx=v[1][0], ly=v[1][2], lz=v[1][1]) for k, v in views.items()]
 json.dump(D, open(f"{MD}/{'lights' if NAME == 'TownSample' else NAME}.json", "w"), indent=1)
 

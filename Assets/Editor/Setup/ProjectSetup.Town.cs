@@ -21,7 +21,8 @@ namespace BakuQuarantine.EditorTools
         [Serializable] class TMark { public string name; public float x, y, z, fx, fz, ext; }
         [Serializable] class TZone { public int zone; public float x0, z0, x1, z1; }
         [Serializable] class TBar { public string tag; public float x, z, w, h, fx, fz; }
-        [Serializable] class TFile { public TLight[] lights; public TMark[] marks, places; public TZone[] zones; public TBar[] bars; }
+        [Serializable] class TProbe { public float x, y, z, sx, sy, sz; }
+        [Serializable] class TFile { public TProbe[] probes; public TLight[] lights; public TMark[] marks, places; public TZone[] zones; public TBar[] bars; }
 
         const float TownTexels = 14f;
         const StaticEditorFlags TownStatic = StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic;
@@ -31,7 +32,7 @@ namespace BakuQuarantine.EditorTools
         {
             try
             {
-                SetupLayersAndTags(); SetupRenderPipelines(); var m = MapSpecs.First(x => !string.IsNullOrEmpty(x.Town));
+                SetupLayersAndTags(); SetupRenderPipelines(); string key = Environment.GetEnvironmentVariable("BQ_TOWNMAP"); var m = MapSpecs.First(x => !string.IsNullOrEmpty(x.Town) && (string.IsNullOrEmpty(key) || x.Key == key));
                 BuildTownScene(m); EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
@@ -70,7 +71,7 @@ namespace BakuQuarantine.EditorTools
             int tris = 0, props = 0; var miss = new HashSet<string>(); var bars = new Dictionary<string, Transform>(); var propList = new List<MeshRenderer>();
             foreach (var b in data.bars)
             {
-                string nm = b.tag switch { "1to2" => "Barricade_Zone1to2", "2to3" => "Barricade_Zone2to3", "Z24A" => "Barricade_Zone2to4A", "Z24B" => "Barricade_Zone2to4B", _ => "Barricade_Zone4to3" };
+                string nm = b.tag switch { "1to2" => "Barricade_Zone1to2", "2to3" => "Barricade_Zone2to3", "Z24A" => "Barricade_Zone2to4A", "Z24B" => "Barricade_Zone2to4B", "Z14" => "Barricade_Zone1to4", "Z24" => "Barricade_Zone2to4", _ => "Barricade_Zone4to3" };
                 var g = new GameObject(nm) { layer = L_Barricade }; g.transform.SetPositionAndRotation(new Vector3(b.x, 0, b.z), Face(b.fx, b.fz));
                 var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, b.h * 0.5f, 0); bc.size = new Vector3(b.w, b.h + 0.6f, 0.6f);
                 var ob = g.AddComponent<NavMeshObstacle>(); ob.shape = NavMeshObstacleShape.Box; ob.center = bc.center; ob.size = bc.size; ob.carving = true; bars[b.tag] = g.transform;
@@ -86,9 +87,11 @@ namespace BakuQuarantine.EditorTools
                     go.transform.SetParent(bars[n.Substring(4).Split('.')[0]], true); go.layer = L_Barricade; r.receiveGI = ReceiveGI.LightProbes; continue;     // alınanda yox olur - statik deyil
                 }
                 if (n.StartsWith("Ground_")) { go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; r.shadowCastingMode = ShadowCastingMode.Off; scale = 0.8f; }
-                else if (n.StartsWith("Bg_")) scale = 0.12f;
+                else if (n.StartsWith("Bg_") || n.StartsWith("Catenary") || n.StartsWith("Lid")) scale = 0.12f;
+                else if (n.StartsWith("Tracks") || n.StartsWith("Wagon_") || n.StartsWith("Metro_Train") || n.StartsWith("Metro_Track")) scale = 0.35f;
+                else if (n.StartsWith("Up_")) scale = 0.5f;
                 else if (n.StartsWith("Det_")) { scale = 0.4f; go.layer = L_Decor; }
-                else if (n.StartsWith("MaidenTower") || n.StartsWith("FortGate") || n.StartsWith("QoshaQala")) scale = 0.45f;
+                else if (n.StartsWith("MaidenTower") || n.StartsWith("FortGate") || n.StartsWith("QoshaQala") || n.StartsWith("Station")) scale = 0.5f;
                 else if (n.StartsWith("Dress") || n.StartsWith("Sush_") || n.StartsWith("Balc_")) scale = 0.6f;
                 else if (n.StartsWith("SignText")) { scale = 0.3f; r.shadowCastingMode = ShadowCastingMode.Off; }
                 else if (n.StartsWith("Prop_"))
@@ -117,6 +120,10 @@ namespace BakuQuarantine.EditorTools
                 c.transform.localScale = new Vector3(1f / Mathf.Max(1e-3f, inst.transform.lossyScale.x), 1f / Mathf.Max(1e-3f, inst.transform.lossyScale.y), 1f / Mathf.Max(1e-3f, inst.transform.lossyScale.z));
             }
 
+            // ---- hazır modellər (avtomobil, BTR, avtobus): Asset_<növ>_<n> markeri, LOD və kolliziya ilə
+            var cars = all.Where(g => g.name.StartsWith("Asset_")).ToList(); foreach (var c in cars) c.transform.rotation *= Quaternion.Euler(0, 90, 0);
+            if (cars.Count > 0) { int n = PlaceExternalAssets(cars, map.transform); var eg = map.transform.Find("ExternalAssets"); if (eg) { var nm = eg.gameObject.AddComponent<NavMeshModifier>(); nm.overrideArea = true; nm.area = 1; } Debug.Log($"[BQ] Hazır model: {n}/{cars.Count}"); }
+
             // ---- işıqlar: ay (mixed + shadowmask), alov və lampalar tam baked; yanıb-sönən fənəri GameSetup realtime qurur
             var moon = new GameObject("Moon").AddComponent<Light>(); moon.type = LightType.Directional; moon.color = new Color(0.62f, 0.77f, 1f); moon.intensity = 1.25f; moon.shadows = LightShadows.Soft; moon.lightmapBakeType = LightmapBakeType.Mixed;
             moon.transform.rotation = Quaternion.LookRotation(new Vector3(0.52f, -0.67f, 0.53f)); RenderSettings.sun = moon;
@@ -131,7 +138,7 @@ namespace BakuQuarantine.EditorTools
                     L.color = new Color(1f, 0.42f, 0.13f); L.intensity = 7f * l.s * l.s; L.range = 6f + 9f * l.s; L.shadowRadius = 0.3f;
                     TownKit.Flame(p - Vector3.up * 0.7f * l.s, l.s, fire, k0); if (l.s > 0.5f) TownKit.Smoke(p, l.s, smoke, k0);
                 }
-                else { L.color = new Color(1f, 0.68f, 0.36f); L.intensity = Mathf.Clamp(l.e / 16f, 2.5f, 11f); L.range = 12f; if (l.e >= 95f) Mark("LampLight_" + lamps++, p + Vector3.up * 0.18f, Quaternion.identity); }
+                else { L.color = l.kind == "cool" ? new Color(0.72f, 0.95f, 0.88f) : new Color(1f, 0.68f, 0.36f); L.intensity = Mathf.Clamp(l.e / 16f, 2.5f, 11f); L.range = 12f; if (l.e >= 95f) Mark("LampLight_" + lamps++, p + Vector3.up * 0.18f, Quaternion.identity); }
             }
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.transform.SetParent(fx, true);
 
@@ -145,21 +152,22 @@ namespace BakuQuarantine.EditorTools
             // ---- NavMesh, sonra zondlar yalnız gəzilən yerdə
             var surf = new GameObject("NavMesh").AddComponent<NavMeshSurface>(); surf.collectObjects = CollectObjects.All; surf.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
             surf.layerMask = ~((1 << L_Barricade) | (1 << L_Zombie) | (1 << L_Player) | (1 << L_Decor));
-            Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(scene, spec.Scene); Physics.SyncTransforms(); BakeNavMesh(surf); int probes = TownProbes(map, propList);
+            Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(scene, spec.Scene); Physics.SyncTransforms(); BakeNavMesh(surf); int probes = TownProbes(map, propList, data);
 
             StaticOcclusionCulling.smallestOccluder = 2f; StaticOcclusionCulling.smallestHole = 0.25f; StaticOcclusionCulling.backfaceThreshold = 100f; StaticOcclusionCulling.Compute();
             EditorSceneManager.SaveScene(scene, spec.Scene); AssetDatabase.SaveAssets();
             Debug.Log($"[BQ] Xəritə səhnəsi quruldu: {spec.Scene} | üçbucaq {tris}, props {props}, zond {probes}, lampa {lamps}, yer {data.places.Length}, tapılmayan material: {string.Join(", ", miss)}");
         }
 
-        static int TownProbes(GameObject map, List<MeshRenderer> props)
+        static int TownProbes(GameObject map, List<MeshRenderer> props, TFile data)
         {
             var solid = TownKit.Solid(map); var pts = new List<Vector3>(); var free = new List<Vector3>();
-            for (float x = -36; x < 24; x += 2.5f) for (float z = -26; z < 72; z += 2.5f)
+            for (float x = -38; x < 25; x += 2.5f) for (float z = -28; z < 72; z += 2.5f) for (float y0 = 0.1f; y0 > -6f; y0 -= 0.9f)
             {
-                if (!NavMesh.SamplePosition(new Vector3(x, 0.1f, z), out var h, 0.9f, NavMesh.AllAreas) || h.position.y > 1.2f) continue;
-                var p = h.position; free.Add(p + Vector3.up * 1.1f);
-                foreach (var y in new[] { 0.8f, 2.4f, 5.2f }) { var q = p + Vector3.up * y; if (!TownKit.Inside(q) && !Physics.CheckSphere(q, 0.2f)) pts.Add(q); }
+                // yeraltı hissə də var (28 May metrosu): hər hündürlükdə ayrıca axtarılır, bir sütunda bir nöqtə
+                if (!NavMesh.SamplePosition(new Vector3(x, y0, z), out var h, 0.9f, NavMesh.AllAreas) || h.position.y > 1.2f) continue;
+                y0 = -9f; var p = h.position; free.Add(p + Vector3.up * 1.1f);
+                foreach (var y in p.y < -0.6f ? new[] { 0.8f, 2.4f } : new[] { 0.8f, 2.4f, 5.2f }) { var q = p + Vector3.up * y; if (!TownKit.Inside(q) && !Physics.CheckSphere(q, 0.2f)) pts.Add(q); }
             }
             new GameObject("LightProbes").AddComponent<LightProbeGroup>().probePositions = pts.ToArray();
             foreach (var c in solid) UnityEngine.Object.DestroyImmediate(c); Physics.queriesHitBackfaces = false;
@@ -168,12 +176,13 @@ namespace BakuQuarantine.EditorTools
             foreach (var r in props)
             {
                 if (r.receiveGI != ReceiveGI.LightProbes || free.Count == 0) continue;
-                var c = r.bounds.center; var n = free.OrderBy(f => new Vector2(f.x - c.x, f.z - c.z).sqrMagnitude).First(); var a = new GameObject("PA").transform; a.SetParent(anchors, false);
-                var d = new Vector2(n.x - c.x, n.z - c.z); var q = Vector3.MoveTowards(new Vector3(c.x, 0, c.z), new Vector3(n.x, 0, n.z), Mathf.Min(1.1f, d.magnitude)); q.y = Mathf.Clamp(c.y, 0.8f, 5f); a.position = q; r.probeAnchor = a;
+                var c = r.bounds.center; var n = free.OrderBy(f => (f - c).sqrMagnitude).First(); var a = new GameObject("PA").transform; a.SetParent(anchors, false);
+                var d = new Vector2(n.x - c.x, n.z - c.z); var q = Vector3.MoveTowards(new Vector3(c.x, 0, c.z), new Vector3(n.x, 0, n.z), Mathf.Min(1.1f, d.magnitude)); q.y = n.y < -0.3f ? Mathf.Clamp(c.y, n.y - 0.3f, n.y + 2f) : Mathf.Clamp(c.y, 0.8f, 5f); a.position = q; r.probeAnchor = a;
             }
             int k = 0;
-            foreach (var (p, s) in new[] { (new Vector3(-3, 2.4f, -16), new Vector3(28, 14, 19)), (new Vector3(0, 2.2f, 1), new Vector3(9, 12, 18)), (new Vector3(5.8f, 1.9f, 3.4f), new Vector3(5.6f, 4, 10)), (new Vector3(-6.4f, 2.2f, 14.6f), new Vector3(8, 9, 11)),
-                     (new Vector3(3.6f, 2.2f, 27), new Vector3(9, 12, 27)), (new Vector3(-17, 2.4f, 12), new Vector3(17, 12, 23)), (new Vector3(-30, 2.2f, 11.2f), new Vector3(9, 6, 10)), (new Vector3(-11.5f, 2.2f, 33), new Vector3(8, 12, 18)), (new Vector3(0, 3f, 55), new Vector3(33, 24, 30)) })
+            var boxes = data.probes != null && data.probes.Length > 0 ? data.probes.Select(b => (new Vector3(b.x, b.y, b.z), new Vector3(b.sx, b.sy, b.sz))).ToArray() : new[] { (new Vector3(-3, 2.4f, -16), new Vector3(28, 14, 19)), (new Vector3(0, 2.2f, 1), new Vector3(9, 12, 18)), (new Vector3(5.8f, 1.9f, 3.4f), new Vector3(5.6f, 4, 10)), (new Vector3(-6.4f, 2.2f, 14.6f), new Vector3(8, 9, 11)),
+                     (new Vector3(3.6f, 2.2f, 27), new Vector3(9, 12, 27)), (new Vector3(-17, 2.4f, 12), new Vector3(17, 12, 23)), (new Vector3(-30, 2.2f, 11.2f), new Vector3(9, 6, 10)), (new Vector3(-11.5f, 2.2f, 33), new Vector3(8, 12, 18)), (new Vector3(0, 3f, 55), new Vector3(33, 24, 30)) };
+            foreach (var (p, s) in boxes)
             {
                 var rp = new GameObject("ReflectionProbe_" + k++).AddComponent<ReflectionProbe>(); rp.transform.position = p; rp.size = s; rp.resolution = 128; rp.mode = ReflectionProbeMode.Baked; rp.boxProjection = true; rp.blendDistance = 2f; rp.hdr = true;
             }

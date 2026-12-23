@@ -55,7 +55,7 @@ namespace BakuQuarantine.EditorTools
             new MapSpec
             {
                 // 28 May: natrium küçə lampaları, daha sıx, sarımtıl-boz şəhər dumanı
-                Key = "may28", Fbx = "Assets/Models/Maps/May28_MVP.fbx", Scene = "Assets/Scenes/03_Map_28May.unity", Name = "Map_28May",
+                Key = "may28", Fbx = "Assets/Models/Town/May28.fbx", Town = "May28", Scene = "Assets/Scenes/03_Map_28May.unity", Name = "Map_28May",
                 Moon = new Color(0.70f, 0.76f, 0.95f), Fog = new Color(0.30f, 0.28f, 0.27f), AmbientSky = new Color(0.38f, 0.42f, 0.55f),
                 AmbientEq = new Color(0.36f, 0.33f, 0.30f), AmbientGround = new Color(0.22f, 0.19f, 0.16f), Lamp = new Color(1f, 0.58f, 0.25f),
                 FogDensity = 0.019f, MoonIntensity = 1.3f,

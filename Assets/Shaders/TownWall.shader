@@ -111,7 +111,7 @@ Shader "BakuQuarantine/TownWall"
                 d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 d.bakedGI = SAMPLE_GI(i.staticLightmapUV, i.vertexSH, d.normalWS); d.shadowMask = SAMPLE_SHADOWMASK(i.staticLightmapUV);
                 // ən qaranlıq künc də tam qara olmasın (kiçik detalların lightmap teksellərini də örtür)
-                d.bakedGI += (d.normalWS.y > 0 ? lerp(unity_AmbientEquator.rgb, unity_AmbientSky.rgb, d.normalWS.y) : lerp(unity_AmbientEquator.rgb, unity_AmbientGround.rgb, -d.normalWS.y)) * 0.45h;
+                d.bakedGI += (d.normalWS.y > 0 ? lerp(unity_AmbientEquator.rgb, unity_AmbientSky.rgb, d.normalWS.y) : lerp(unity_AmbientEquator.rgb, unity_AmbientGround.rgb, -d.normalWS.y)) * 0.45h * i.color.b;
                 SurfaceData s = (SurfaceData)0; s.albedo = alb; s.metallic = _Metal; s.smoothness = _Smooth * (0.5h + h) * (1.0h - 0.6h * i.color.a); s.normalTS = nt; s.alpha = 1;
                 s.occlusion = lerp(0.45h, 1.0h, saturate(h * 1.6h + k * 0.4h)) * lerp(0.35h, 1.0h, i.color.b);
                 half4 c = UniversalFragmentPBR(d, s); c.rgb = MixFog(c.rgb, d.fogCoord); return half4(c.rgb, 1);

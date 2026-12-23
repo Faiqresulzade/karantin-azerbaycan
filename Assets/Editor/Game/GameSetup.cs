@@ -142,7 +142,7 @@ namespace BakuQuarantine.EditorGame
             try
             {
                 Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
-                BuildMaterials(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
+                string key = Environment.GetEnvironmentVariable("BQ_TOWNMAP"); BuildMaterials(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts.FirstOrDefault(l => l.Key == key) ?? Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
@@ -642,7 +642,8 @@ namespace BakuQuarantine.EditorGame
             // ---- pullu keçidlər (Blender-dəki zona barrikadaları maneə kimi qalır)
             int doors = 0;
             foreach (var (blocker, idx, a, b, cost0) in new[] { ("Barricade_Zone1to2", 0, 1, 2, 1000), ("Barricade_Zone2to3", 1, 2, 3, 1500),
-                         ("Barricade_Zone2to4A", 2, 2, 4, 1000), ("Barricade_Zone2to4B", 3, 2, 4, 1000), ("Barricade_Zone4to3", 4, 4, 3, 1250) })
+                         ("Barricade_Zone2to4A", 2, 2, 4, 1000), ("Barricade_Zone2to4B", 3, 2, 4, 1000), ("Barricade_Zone4to3", 4, 4, 3, 1250),
+                         ("Barricade_Zone1to4", 2, 1, 4, 1000), ("Barricade_Zone2to4", 3, 2, 4, 1000) })
             {
                 int cost = lay.DoorCosts.FirstOrDefault(dc => dc.door == idx).cost;
                 if (cost <= 0) cost = cost0;
@@ -786,6 +787,10 @@ namespace BakuQuarantine.EditorGame
             {
                 float z = i == 0 ? 0f : -21.25f - (i - 1) * 24.5f;          // lokomotiv 18.5 m, vaqon 23 m, ara 1 m
                 var car = Pivot(root, i == 0 ? "Locomotive" : "Wagon" + i, new Vector3(0, 0.44f, z));
+                if (TownModel(car, i == 0 ? "TI_Loco" : "TI_Wagon", Vector3.zero))        // yeni model: rels səviyyəsi marker nöqtəsidir, burnu +X
+                {
+                    car.localPosition = new Vector3(0, 0, z); car.Find("Model").localRotation = Quaternion.Euler(0, 90, 0); continue;
+                }
                 if (!AttachModel(car, i == 0 ? "SM_Locomotive" : "SM_Wagon", Vector3.zero, _ => null))
                 {
                     Part(car, "Body", PrimitiveType.Cube, new Vector3(0, 2.7f, 0), new Vector3(3.0f, 3.2f, i == 0 ? 18f : 23f), M["HeliBody"]);
@@ -1265,6 +1270,7 @@ namespace BakuQuarantine.EditorGame
             for (int k = 0; k < 2; k++)
                 Part(vis, "Cable" + k, PrimitiveType.Cylinder, new Vector3(-0.3f + k * 0.6f, 0.05f, -0.2f), new Vector3(0.06f, 0.5f, 0.06f), M["BoardDark"], Quaternion.Euler(90, 0, 0));
             var it = t.gameObject.AddComponent<EggSeal>();
+            TownModel(vis, "TI_Battery", Vector3.zero, null, "Cabinet", "Gauge", "Cap", "Cable");
             it.Index = index; it.Visual = vis;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 1.3f, 0.9f), new Color(0.35f, 0.6f, 1f), 5f, 1f);
             it.Glow.enabled = false;
@@ -1281,7 +1287,8 @@ namespace BakuQuarantine.EditorGame
             Part(t, "Desk", PrimitiveType.Cube, new Vector3(0, 0.5f, 0), new Vector3(2.2f, 1.0f, 0.9f), M["UpgradeBody"], null, true);
             for (int k = 0; k < 3; k++)
                 Part(t, "Screen" + k, PrimitiveType.Cube, new Vector3(-0.7f + k * 0.7f, 1.3f, 0.1f), new Vector3(0.6f, 0.42f, 0.05f), M["SealGlow"], Quaternion.Euler(-15, 0, 0));
-            var circle = Pivot(t, "Circle", new Vector3(0, 1.85f, -0.2f));
+            bool town = TownModel(t, "TI_Console", Vector3.zero, null, "Desk", "Screen");
+            var circle = Pivot(t, "Circle", town ? new Vector3(0, 2.02f, 0.24f) : new Vector3(0, 1.85f, -0.2f));
             Part(circle, "Beacon", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.25f, 0.12f, 0.25f), M["FlareRed"]);
             var beam = new GameObject("BeaconLight").AddComponent<Light>();
             beam.transform.SetParent(circle, false); beam.transform.localRotation = Quaternion.Euler(10, 0, 0);

@@ -63,3 +63,14 @@ for j in range(-1, 9):
         cx, cy = i * q + q / 2, j * q + q / 2; b = r.choice([(28, 104, 112), (32, 118, 122), (24, 88, 108), (36, 124, 116), (30, 98, 104)]) if (i + j) % 2 else r.choice([(196, 188, 164), (184, 176, 152), (24, 58, 96)]); R = q * .66
         p = [(cx + math.cos(math.pi / 8 * k + math.pi / 8 * 0) * (R if k % 2 == 0 else R * .765) * .74, cy + math.sin(math.pi / 8 * k) * (R if k % 2 == 0 else R * .765) * .74) for k in range(16)]; d.polygon(p, fill=b); dh.polygon(p, fill=200)
 a = np.asarray(im.filter(ImageFilter.GaussianBlur(.7)), np.float32); n = np.asarray(Image.fromarray(rng.normal(0, 1, (64, 64)).astype(np.float32)).resize((S, S), Image.BICUBIC)); save("hamam_tile", a * (1 + .1 * n)[..., None], np.asarray(hm.filter(ImageFilter.GaussianBlur(1.2)), np.float32))
+
+# ablaq hörgü (tarixi vağzal): 0.5 m-lik açıq və tünd daş sıraları, 2 x 2 m
+S = 1024; q = lambda k: np.asarray(Image.fromarray(rng.normal(0, 1, (S // k + 1,) * 2).astype(np.float32)).resize((S, S), Image.BICUBIC)); hm = Image.new("L", (S, S), 40); im = Image.new("RGB", (S, S), (70, 60, 48)); d, dh = ImageDraw.Draw(im), ImageDraw.Draw(hm); r = random.Random(9)
+for j in range(4):
+    x = -r.randint(40, 200); y0 = j * 256
+    while x < S:
+        w = r.randint(230, 420); k = r.uniform(-9, 9); c = (206 + k, 190 + k, 156 + k) if j % 2 else (150 + k, 126 + k, 96 + k); c = tuple(int(v) for v in c)
+        for o in (0, S): d.rounded_rectangle([x + 4 + o, y0 + 4, x + w - 4 + o, y0 + 251], 9, fill=c); dh.rounded_rectangle([x + 4 + o, y0 + 4, x + w - 4 + o, y0 + 251], 9, fill=int(178 + k * 2.5))
+        x += w
+a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.6)), np.float32); h = np.asarray(hm.filter(ImageFilter.GaussianBlur(2.6)), np.float32); g = 1 + .05 * q(90) + .045 * q(22) + .05 * q(5) + .035 * q(2); pit = np.clip(q(7) * .7 + q(3) * .5 - 1.35, 0, 1)
+save("ablaq", a * (g - .35 * pit)[..., None], h + 9 * q(14) + 6 * q(4) - 60 * pit)

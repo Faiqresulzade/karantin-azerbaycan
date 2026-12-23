@@ -10,10 +10,15 @@ COLP = Buf("COL_Props"); COL = Buf("COL_World"); W = [0]                        
 
 
 def cx(y): return 4.2 * sstep(13, 25, y)                                    # əsas küçənin oxu
-def gz(x, y): s = x - cx(y); return .05 * min(1, abs(s) / 2.6) ** 2 - .02 + fbm(x * .35, y * .35, 1) * .06
+GZ = [None]                                                                 # başqa xəritənin öz yer hündürlüyü (may28.py)
+def gz(x, y):
+    if GZ[0]: return GZ[0](x, y)
+    s = x - cx(y); return .05 * min(1, abs(s) / 2.6) ** 2 - .02 + fbm(x * .35, y * .35, 1) * .06
 
 
 def fire(p, s=1.0, light=True): FIRES.append((V(p), s, light))
+COOL = set()                                                                # soyuq (lüminessent) lampalar: LAMPS indeksi
+def clamp_(p, power=60): COOL.add(len(LAMPS)); LAMPS.append((V(p), power))
 def lamp(p, power=60): LAMPS.append((V(p), power))
 
 
