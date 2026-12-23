@@ -22,7 +22,7 @@ namespace BakuQuarantine.Player
             { "ko9", S(0.216f, 0f, 0.066f, 0.065f, 0.80f, 0.03f, 0.42f) }, { "xinaliq", S(0.24f, 0f, 0.083f, 0.083f, 0.84f, 0.18f, 0.42f) },
             { "beshatan", S(0.29f, 0.002f, 0.070f, 0.068f, 0.67f, 0.02f, 0.42f) }, { "hakim", S(0.3f, 0f, 0.059f, 0.061f, 0.70f, 0.01f, 0.42f) },
             { "qala14", S(1.118f, -0.010f, 0.085f, 0.082f, 0.67f, 0.09f, 0.30f) }, { "simsek", S(0.68f, 0.0075f, 0.121f, 0.123f, 0.57f, 0.06f, 0.30f) },
-            { "baki74", S(0.73f, 0.006f, 0.180f, 0.174f, 0.63f, 0.17f, 0.30f) }, { "xezer", S(0.943f, -0.020f, 0.127f, 0.126f, 0.44f, 0.09f, 0.36f) },
+            { "baki74", S(0.73f, 0.006f, 0.180f, 0.174f, 0.63f, 0.17f, 0.30f) }, { "xezer", S(1f, -0.004f, 0.126f, 0.1255f, 0.399f, 0.05f, 0.36f) },
             { "sahdag", S(1.0f, -0.0075f, 0.118f, 0.104f, 0.61f, 0.15f, 0.26f) }, { "sirvan", S(0.76f, 0f, 0.139f, 0.128f, 0.60f, 0.19f, 0.28f) },
             { "bayil", S(1.037f, 0f, 0.205f, 0.203f, 0.57f, 0.01f, 0.32f) }, { "lenkeran", S(1.0f, 0f, 0.262f, 0.262f, 0.74f, 0.55f, 0.24f, true) },
             { "sumqayit", S(0.5f, 0.013f, 0.092f, 0.092f, 0.65f, 0.40f, 0.26f, true) }, { "abseron12", S(0.98f, 0f, 0.092f, 0.092f, 0.60f, 0.01f, 0.34f) },
@@ -54,7 +54,7 @@ namespace BakuQuarantine.Player
         }
 
         // ================================================================ hissələr
-        sealed class Piece { public Transform T; public Vector3 Pos; public Quaternion Rot; }
+        sealed class Piece { public Transform T; public Vector3 Pos; public Quaternion Rot; public Bounds B; }
         readonly Dictionary<string, Piece> _p = new Dictionary<string, Piece>();
         readonly Transform _view; readonly WeaponDef _d; readonly bool _upg;
         readonly Bounds _b; readonly Transform _hand, _shellProp;
@@ -71,12 +71,12 @@ namespace BakuQuarantine.Player
         {
             _view = view; _d = d; _upg = upg;
             foreach (var t in view.GetComponentsInChildren<Transform>(true))
-                switch (t.name)
-                {
-                    case "Mag": case "MagHand": case "Cyl": case "Barrels": case "Slide": case "Bolt": case "Pump": case "Rocket": case "Shell":
-                        if (!_p.ContainsKey(t.name)) _p[t.name] = new Piece { T = t, Pos = view.InverseTransformPoint(t.position), Rot = Quaternion.Inverse(view.rotation) * t.rotation };
-                        break;
-                }
+            {
+                // Asset Store modellərində öz adları var (WPN_AKM_magazine, WPN_AKM_bolt_carrier)
+                string n = t.name.EndsWith("_magazine") ? "Mag" : t.name.EndsWith("_bolt_carrier") ? "Bolt" : t.name;
+                if (System.Array.IndexOf(Names, n) >= 0 && !_p.ContainsKey(n))
+                    _p[n] = new Piece { T = t, Pos = view.InverseTransformPoint(t.position), Rot = Quaternion.Inverse(view.rotation) * t.rotation, B = BoundsIn(view, t) };
+            }
             _b = FpArms.LocalBounds(view);
             _hand = new GameObject("GripReload").transform; _hand.SetParent(view, false);
             _gripL = gripL != null ? gripL.localPosition : new Vector3(0f, _b.center.y, _b.center.z);
@@ -96,6 +96,15 @@ namespace BakuQuarantine.Player
                 g.transform.localScale = Vector3.one * (ext > 1e-5f ? shellLen / ext : 1f);
                 g.SetActive(false); _shellProp = g.transform;
             }
+        }
+
+        static readonly string[] Names = { "Mag", "MagHand", "Cyl", "Barrels", "Slide", "Bolt", "Pump", "Rocket", "Shell" };
+        static Bounds BoundsIn(Transform view, Transform t)
+        {
+            var mf = t.GetComponentInChildren<MeshFilter>(true); if (mf == null || mf.sharedMesh == null) return new Bounds(view.InverseTransformPoint(t.position), Vector3.zero);
+            var m = view.worldToLocalMatrix * mf.transform.localToWorldMatrix; var b = mf.sharedMesh.bounds; var r = new Bounds(m.MultiplyPoint3x4(b.center), Vector3.zero);
+            for (int i = 0; i < 8; i++) r.Encapsulate(m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
+            return r;
         }
 
         bool Has(string n) => _p.ContainsKey(n);
@@ -204,8 +213,7 @@ namespace BakuQuarantine.Player
             RotOffset = Quaternion.Euler(tilt * w) * Quaternion.Euler(3f * jerk - 6f * slap, 0f, 2.5f * jerk);
 
             Vector3 dir = top ? new Vector3(-0.30f, -0.06f, -0.06f) : new Vector3(-0.05f, -0.36f, pistol ? -0.10f : -0.04f);
-            var grab = m.Pos + (top ? new Vector3(-0.02f, 0f, 0f) : new Vector3(-0.015f, pistol ? -0.075f : -Mathf.Min(0.11f, (_b.max.y - _b.min.y) * 0.30f), 0f));
-            if (pistol) grab = new Vector3(m.Pos.x - 0.01f, _b.min.y + 0.01f, m.Pos.z - 0.012f);
+            var grab = top ? m.Pos + new Vector3(-0.02f, 0f, 0f) : new Vector3(m.B.center.x - 0.015f, Mathf.Lerp(m.B.min.y, m.B.max.y, pistol ? 0.04f : 0.30f), m.B.center.z - (pistol ? 0.012f : 0.02f));
             float o = p < comeIn ? Ease(Seg(p, reach + 0.01f, outEnd)) : 1f - SeatCurve(Seg(p, comeIn, seat));
             mag = p < reach ? Vector3.zero : p < seat ? dir * o : Vector3.zero;
             // əl
@@ -215,7 +223,7 @@ namespace BakuQuarantine.Player
             // boş daraq: əl zatvora / sürgüyə gedir, arxaya çəkib buraxır, sonra qabağa qayıdır
             float b0 = seat + tail * 0.34f, b1 = seat + tail * 0.52f, b2 = seat + tail * 0.60f;
             var rack = Has("Slide") ? new Vector3(_b.center.x, _b.max.y - 0.012f, _b.min.z + (_b.max.z - _b.min.z) * 0.22f)
-                     : _p.TryGetValue("Bolt", out var bp) ? bp.Pos + new Vector3(0.01f, 0.012f, 0.01f)
+                     : _p.TryGetValue("Bolt", out var bp) ? new Vector3(bp.B.max.x + 0.005f, bp.B.center.y + 0.012f, bp.B.center.z)
                      : new Vector3(_b.center.x + 0.02f, _b.center.y + (_b.max.y - _b.center.y) * 0.62f, _b.center.z - (_b.max.z - _b.min.z) * 0.02f);
             float pull = Mathf.Clamp01(Seg(p, b0, b1)) * (p < b1 ? 1f : 1f - Mathf.Clamp01(Seg(p, b1, b2)));
             float held = open && Has("Slide") ? (p < b1 ? 1f : 1f - Mathf.Clamp01(Seg(p, b1, b2))) : 0f;

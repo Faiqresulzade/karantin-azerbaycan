@@ -13,4 +13,4 @@ aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-23 (aa): BO2 hissi, sınaq
+# 2026-12-23 (ab): BO2 hissi, sınaq
