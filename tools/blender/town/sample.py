@@ -272,6 +272,18 @@ def dressing():
     prop("can_rusted", (-1.2, .9), .3, 1, tris=400); prop("vintage_suitcase", (.9, 7.2, gz(.9, 7.2) + .1), .5, 1, tris=1500, tilt=(-1.45, 0)); prop("cement_bag", (-2.2, 8.9), .8); prop("small_lpg_tank", (2.35, 6.9, .2), 0, 1, tris=1200); prop("rock_moss_set_01", (-2.0, 13.0), .6, .28, keep="rock03", tris=500)
 
 
+R0 = random.Random(77)
+
+
+def hang_lamp(p, q, k=.5, drop=.55, power=110):
+    """Küçənin üstündən kabeldən asılan lampa: tənəkə papaq və közərən ampul."""
+    b = Buf("HangLamp"); p, q = V(p), V(q); cable(b, p, q, .35, .012); c = p.lerp(q, k) - V((0, 0, .35 * 4 * k * (1 - k))); tube(b, [c, c - V((0, 0, drop))], .008); c = c - V((0, 0, drop)); n = 10
+    R = [[c + V((math.cos(2 * math.pi * i / n) * r, math.sin(2 * math.pi * i / n) * r, z)) for i in range(n)] for r, z in ((.05, .02), (.09, -.03), (.24, -.13))]
+    for A, C in zip(R, R[1:]):
+        for i in range(n): f = [A[i], C[i], C[(i + 1) % n], A[(i + 1) % n]]; b.poly(f, "M_TownIron", (0, .5, 1, 0)); b.poly([x - V((0, 0, .006)) for x in f][::-1], "M_TownIron", (0, .2, 1, 0))
+    block(b, c - V((0, 0, .12)), (.09, .09, .11), .4, "M_TownBulb", .03, 0, R0); b.build(); lamp(c - V((0, 0, .3)), power)
+
+
 def flames():
     """Önizləmə üçün alov (Unity-də hissəcik sistemi olacaq)."""
     for i, (p, s, light) in enumerate(FIRES):
@@ -304,7 +316,7 @@ if __name__ == "__main__":
     for o in sorted(bpy.data.objects, key=lambda o: o.name):
         if o.type == 'MESH': o.data.calc_loop_triangles(); k = len(o.data.loop_triangles); n += k; print(f"  {o.name}: {k}") if k > 3000 else 0
     print("üçbucaq cəmi", n, "obyekt", len(bpy.data.objects))
-    flames(); sky(); preview.setup()
+    hang_lamp((-3, 8.9, 5.6), (3, 7.6, 5.9)); hang_lamp((-.2, 31.5, 5.2), (8.3, 32.5, 5.4), .45); flames(); sky(); preview.setup()
     if a: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a[0]))
     if "--render" in a:
         out = a[a.index("--render") + 1]; os.makedirs(out, exist_ok=True); names = a[a.index("--only") + 1].split(",") if "--only" in a else list(VIEWS); fast = "--fast" in a

@@ -76,7 +76,7 @@ namespace BakuQuarantine.EditorTools
             }
             foreach (var x in Json<PropFile>("props").props)
             {
-                var m = New(x.name, lit); m.SetTexture("_BaseMap", Tex(x.a)); m.SetColor("_BaseColor", Color.white);
+                var m = New(x.name, lit); m.doubleSidedGI = true; m.SetTexture("_BaseMap", Tex(x.a)); m.SetColor("_BaseColor", Color.white);
                 if (x.n != "") { m.EnableKeyword("_NORMALMAP"); m.SetTexture("_BumpMap", Tex(x.n)); }
                 if (x.m != "") { m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetTexture("_MetallicGlossMap", Tex(x.m)); m.SetFloat("_Smoothness", 0.9f); } else m.SetFloat("_Smoothness", 0.25f);
                 if (x.cut) { m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.4f); m.SetFloat("_Cull", 0); m.renderQueue = 2450; }
@@ -97,7 +97,7 @@ namespace BakuQuarantine.EditorTools
                 r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m ? m.name.Replace(" (Instance)", "") : "?"; if (mats.TryGetValue(n, out var q)) return q; miss.Add(n); return m; }).ToArray();
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh; tris += mesh.triangles.Length / 3; bool prop = r.name.StartsWith("Prop_");
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
-                prop &= r.bounds.size.magnitude < 1.7f; r.receiveGI = prop ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = r.name.StartsWith("FortGate") ? 0.35f : r.name.StartsWith("Dressing") || r.name.StartsWith("Prop_") ? 0.7f : 1f;
+                prop &= r.bounds.size.magnitude < 3.6f; r.receiveGI = prop ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = r.name.StartsWith("FortGate") ? 0.35f : r.name.StartsWith("Dressing") || r.name.StartsWith("Prop_") ? 0.7f : 1f;
                 r.shadowCastingMode = ShadowCastingMode.On;
             }
             Debug.Log($"[BQ-TOWN] üçbucaq {tris}, tapılmayan material: {string.Join(", ", miss)}");
@@ -114,7 +114,7 @@ namespace BakuQuarantine.EditorTools
             var skyMat = new Material(Shader.Find("Skybox/Procedural")); const string hdr = "Assets/Art/Sky/HDRI_icherisheher.hdr"; var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(hdr);
             if (cube) { skyMat = new Material(Shader.Find("Skybox/Cubemap")); skyMat.SetTexture("_Tex", cube); skyMat.SetColor("_Tint", new Color(0.5f, 0.5f, 0.55f)); skyMat.SetFloat("_Exposure", 0.42f); skyMat.SetFloat("_Rotation", 35f); }
             AssetDatabase.CreateAsset(skyMat, Mats + "/SKY_Town.mat"); RenderSettings.skybox = skyMat;
-            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.27f, 0.35f, 0.50f); RenderSettings.ambientEquatorColor = new Color(0.27f, 0.25f, 0.27f); RenderSettings.ambientGroundColor = new Color(0.16f, 0.125f, 0.11f);
+            RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.36f, 0.46f, 0.64f); RenderSettings.ambientEquatorColor = new Color(0.36f, 0.34f, 0.37f); RenderSettings.ambientGroundColor = new Color(0.22f, 0.175f, 0.155f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.17f, 0.125f, 0.115f); RenderSettings.fogDensity = 0.017f;
 
             // zondlar: küçə boyu şəbəkə (props və zombilər alov işığını alsın)
