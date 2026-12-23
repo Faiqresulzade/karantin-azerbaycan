@@ -15,7 +15,7 @@ import icheri
 from icheri import facade, barricade, sandbags, crate, stall, lampw, barrel_fire, bg_house, shop_bread, pool
 from rail import *
 
-UG, RUN0, RUN1 = -5.4, -16.5, -28.0                                         # metronun döşəməsi; pilləkənlərin yuxarı və aşağı başı (x)
+UG, RUN0, RUN1 = -5.4, -16.5, -26.55                                         # metronun döşəməsi; pilləkənlərin yuxarı və aşağı başı (x)
 HX0, HX1, HY0, HY1, HH = -36.0, -26.5, -18.5, 26.0, 4.8                      # metro zalı
 SY, UY, NY = (-18.3, -13.7), (2.95, 6.55), (21.2, 25.8)                      # cənub pilləkəni, yeraltı keçid, şimal pilləkəni (y)
 UR0, UR1 = -7.0, -18.6                                                       # yeraltı keçidin pandusu (x)
@@ -191,7 +191,7 @@ def street():
     for x in (-9.5, -15.0, -22.0): prop("mounted_fluorescent_lights", (x, 4.75, gz(x, 4.75) + 2.5), 0, 1, tris=600, col=False); clamp_((x, 4.75, gz(x, 4.75) + 2.2), 96) if x != -15 else FLICK.append((V((x, 4.75, gz(x, 4.75) + 2.2)), 96))
     scatter(b, [(r.uniform(-26, -6), r.uniform(3.2, 6.3)) for _ in range(34)], r, gz, .02, .09); b.build()
     # küçə əşyaları
-    asset("car_burnt", 2, 1.6, 6.2, 1.2); asset("car", 1, -1.3, -2.6, 1.72); fire((2.2, 7.2, .5), 1.1); prop("concrete_road_barrier", (2.7, 12.4), .35, tris=1400); prop("metal_trash_can", (-3.5, 8.9), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (4.4, 1.0), .4); prop("trashbag", (4.3, .2), 1.9, .9); prop("old_tyre", (3.3, -2.6, gz(3.3, -2.6) + .08), 0, tilt=(math.pi / 2, 0)); prop("exterior_aircon_unit", tuple(w.at(5.9, 4.9, .3)), w.rot, keep="rusted", tris=1800, col=False); prop("exterior_aircon_unit", tuple(e.at(6.6, 4.9, .3)), e.rot, keep="rusted", tris=1800, col=False)
+    asset("car_burnt", 2, 1.6, 6.2, 1.2); asset("car", 3, -1.3, -2.6, 1.72); fire((2.2, 7.2, .5), 1.1); prop("concrete_road_barrier", (2.7, 12.4), .35, tris=1400); prop("metal_trash_can", (-3.5, 8.9), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (4.4, 1.0), .4); prop("trashbag", (4.3, .2), 1.9, .9); prop("old_tyre", (3.3, -2.6, gz(3.3, -2.6) + .08), 0, tilt=(math.pi / 2, 0)); prop("exterior_aircon_unit", tuple(w.at(5.9, 4.9, .3)), w.rot, keep="rusted", tris=1800, col=False); prop("exterior_aircon_unit", tuple(e.at(6.6, 4.9, .3)), e.rot, keep="rusted", tris=1800, col=False)
     curb_line(d, -1.95 + .0, r); curb_line(d, 2.95, r)
     scatter(d, [(r.uniform(-3.6, 4.6), r.uniform(-6.6, 16.6)) for _ in range(90)], r, gz, .03, .14); rubble(d, 4.0, 4.3, 1.5, 1.9, .55, r, gz, 26, 52, peak=(.5, 0), burn=.4)
     for i, y in enumerate((-5.6, -1.2, 4.0, 9.0, 13.8)): cable(d, (-4, y, 6.4 + .3 * (i % 2)), (5, y + (.8 if i % 2 else -.7), 6.7), .5, .012)
@@ -241,7 +241,7 @@ def square():
     e = facade("Depot_E", Frame((17, 37), (17, 17)), 5.0, [('p', 1.5, 'I_Chest_3'), ('zw', 3.6), ('shop', 6.6, shop_flowers), ('d', 9.4), ('zw', 11.6), ('p', 13.7, 'I_Box_2'), ('w', 16.0, 'boards'), ('zw', 18.2)], 3, "M_TownAshlar", .35, .5, seed=654, up=[], belts=(4.4,), cor=False); upper("Up_DE", e, 5.0, 8.6, 6, 663, bal=((3, 0, 2.4),)); shop_sign(d, e, "GÜL", 6.6, 3.05, 2.2, .42, rnd=r)
     station(r)
     # yükləmə, karantin məntəqəsi
-    asset("military", 0, 8.8, 25.4, 2.5); asset("car", 3, -9.4, 31.4, .35); asset("car_burnt", 4, 12.6, 32.4, 1.9); sandbags(d, [(3.6, 28.6), (5.8, 29.8), (8.0, 29.4)], .9, r); sandbags(d, [(-5.2, 21.0), (-7.4, 22.0)], .9, r)
+    asset("military", 0, 8.8, 25.4, 2.5); prop("covered_car", (-9.4, 31.4), .35, tris=5000); asset("car_burnt", 4, 12.6, 32.4, 1.9); sandbags(d, [(3.6, 28.6), (5.8, 29.8), (8.0, 29.4)], .9, r); sandbags(d, [(-5.2, 21.0), (-7.4, 22.0)], .9, r)
     tent(d, 13.2, 21.4, .06, r); [prop("concrete_road_barrier", (x, y), a, tris=1400) for x, y, a in ((-3.8, 26.4, .2), (-1.6, 32.6, -.3), (5.6, 33.4, .15))]; prop("flood_lights", (3.4, 22.6), 2.4, 1, tris=2600); lamp((3.0, 23.2, 2.2), 130); prop("vintage_suitcase", (-2.4, 34.6), .7, tris=1400, col=False); prop("vintage_suitcase", (-3.0, 35.2), 1.9, 1.1, tris=1400, col=False); prop("wheelchair_01", (4.4, 35.0), 2.2, 1, tris=2600, col=False); prop("hand_truck", (15.6, 30.2), .4, 1, tris=1500, col=False); prop("old_military_crate", (11.2, 23.6), .3, tris=1400); prop("old_military_crate", (12.3, 24.4), 1.1, tris=1400); prop("medical_box", (12.4, 20.4, .82), .5, 1, tris=700, col=False)
     lathe(d, -6.6, 27.2, 0, [(2.0, -.1), (2.0, .45), (2.08, .48), (2.08, .6), (1.75, .6), (1.75, .42), (.01, .5)], "M_TownTrim", 14, (0, .5, 1, 0)); cpost(-6.6, 27.2, 2.08, .62, n=14, buf=COLP); asset("tree_broad", 0, -6.6, 27.2, .4, .3)
     scatter(d, [(r.uniform(-13, 16), r.uniform(18, 36)) for _ in range(110)], r, gz, .03, .14); rubble(d, 15.2, 35.2, 1.9, 1.8, 1.0, r, gz, 36, 53, peak=(.3, .3)); cable(d, (-14, 24, 6.2), (17, 27, 7.2), 1.6, .013); cable(d, (-4, 17, 7.4), (17, 33, 7.4), 1.4, .013); d.build()
