@@ -1546,7 +1546,7 @@ namespace BakuQuarantine.EditorTools
                     var t0 = DateTime.Now;
                     bool ok = Lightmapping.Bake();
                     foreach (var f in fills) UnityEngine.Object.DestroyImmediate(f);
-                    ClampProbes();
+                    ClampProbes(); FixReflections(dir);
                     RenderSettings.ambientSkyColor = a0; RenderSettings.ambientEquatorColor = a1; RenderSettings.ambientGroundColor = a2;
                     EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
                     EditorSceneManager.SaveOpenScenes();
@@ -1594,6 +1594,45 @@ namespace BakuQuarantine.EditorTools
             for (int i = 0; i < sh.Length; i++) { float y = Lum(i); if (y > max) { sh[i] *= max / y; cut++; } }
             if (cut > 0) { lp.bakedProbes = sh; EditorUtility.SetDirty(lp); }
             Debug.Log($"[BQ] Zond parlaqlığı: ən az {all[0]:0.000}, orta {mid:0.000}, 90% {all[all.Length * 9 / 10]:0.000}, ən çox {all[all.Length - 1]:0.000}; hədd {max:0.00}, kəsilən {cut}");
+        }
+
+        /// <summary>Əks zondlarını təmizləyir. Zond çəkiləndə ondan işıqlanan döşəmə hələ hazır olmayan (təsadüfi yaddaşlı) əksi oxuyur və
+        /// kadra ~65000 parlaqlıq yazılır; sonra həmin döşəmə oyunda ağ kvadrat kimi görünürdü (2026-12-23, çayxana). Belə piksellər üzün
+        /// orta rənginə çevrilir, lampa nöqtələri də məhdudlaşır. EXR 2D kimi oxunub elə həmin düzülüşlə geri yazılır.</summary>
+        static void FixReflections(string dir)
+        {
+            const string tmp = "Assets/_probe_tmp.exr"; const float Bad = 60f, Max = 10f;
+            if (!Directory.Exists(dir)) return;
+            foreach (var f in Directory.GetFiles(dir, "ReflectionProbe-*.exr"))
+            {
+                string path = f.Replace('\\', '/');
+                File.Copy(path, tmp, true); AssetDatabase.ImportAsset(tmp, ImportAssetOptions.ForceSynchronousImport);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(tmp);
+                ti.textureType = TextureImporterType.Default; ti.textureShape = TextureImporterShape.Texture2D; ti.sRGBTexture = false; ti.isReadable = true; ti.mipmapEnabled = false; ti.npotScale = TextureImporterNPOTScale.None; ti.maxTextureSize = 8192; ti.alphaSource = TextureImporterAlphaSource.None;
+                foreach (var pf in new[] { "Android", "Standalone" }) { var ps = ti.GetPlatformTextureSettings(pf); ps.overridden = true; ps.maxTextureSize = 8192; ps.format = TextureImporterFormat.RGBAFloat; ti.SetPlatformTextureSettings(ps); }
+                ti.SaveAndReimport();
+                var src = AssetDatabase.LoadAssetAtPath<Texture2D>(tmp); if (src == null) { Debug.LogWarning("[BQ] Əks zondu oxunmadı: " + path); continue; }
+                int w = src.width, h = src.height, cell = Mathf.Min(w, h), bad = 0, cut = 0; float top = 0f; var px = src.GetPixels();
+                bool Broken(Color c) => !(c.maxColorComponent <= Bad) || float.IsNaN(c.r + c.g + c.b);
+                for (int fy = 0; fy < h; fy += cell) for (int fx = 0; fx < w; fx += cell)
+                {
+                    var sum = Color.black; int n = 0;
+                    for (int y = fy; y < fy + cell; y++) for (int x = fx; x < fx + cell; x++) { var c = px[y * w + x]; if (!Broken(c)) { float m = c.maxColorComponent; sum += m > 1f ? c / m : c; n++; } }
+                    var avg = n > 0 ? sum / n : new Color(0.03f, 0.03f, 0.03f);
+                    for (int y = fy; y < fy + cell; y++) for (int x = fx; x < fx + cell; x++)
+                    {
+                        var c = px[y * w + x]; if (Broken(c)) { c = avg; bad++; } else if (c.maxColorComponent > Max) { c *= Max / c.maxColorComponent; cut++; }
+                        c.a = 1f; px[y * w + x] = c; top = Mathf.Max(top, c.maxColorComponent);
+                    }
+                }
+                if (bad + cut > 0)
+                {
+                    var o = new Texture2D(w, h, TextureFormat.RGBAFloat, false, true); o.SetPixels(px); o.Apply();
+                    File.WriteAllBytes(path, o.EncodeToEXR(Texture2D.EXRFlags.None)); UnityEngine.Object.DestroyImmediate(o); AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                }
+                Debug.Log($"[BQ] Əks zondu {Path.GetFileName(path)} {w}x{h} ({src.format}): pozuq piksel {bad}, kəsilən {cut}, ən çox {top:0.0}");
+            }
+            AssetDatabase.DeleteAsset(tmp);
         }
 
         /// <summary>Bake ambienti: xətti işıqda 1.6 dəfə (rəng gamma fəzasındadır).</summary>

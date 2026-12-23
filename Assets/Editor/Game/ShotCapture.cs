@@ -231,13 +231,20 @@ namespace BakuQuarantine.EditorGame
                 var view = new GameObject("View").transform; view.SetParent(pivot, false);
                 var hip = BakuQuarantine.Player.WeaponRig.Hip(d); view.localPosition = hip;
                 Object.Instantiate(wpf, view, false);
-                bool pistol = d.Class == BakuQuarantine.Core.WeaponClass.Pistol || key.StartsWith("plazma");
-                BakuQuarantine.Player.FpArms.MakeGrips(view, pistol, out var gr, out var gl);
+                var styleL = BakuQuarantine.Player.FpArms.MakeGrips(view, d, out var gr, out var gl);
                 var arms = armsPf != null ? BakuQuarantine.Player.FpArms.Rig(armsPf, pivot) : null;
                 var shell = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/FX/Shell12G.FBX"); var smf = shell != null ? shell.GetComponentInChildren<MeshFilter>() : null;
                 var rig = new BakuQuarantine.Player.WeaponRig(view, d, false, gl, smf != null ? smf.sharedMesh : null, Resources.Load<Material>("FX/M_Base"));
-                if (arms != null) { arms.GripR = gr; arms.GripL = gl; arms.SetPose(pistol, false); for (int i = 0; i < 6; i++) arms.Anim.Update(0.1f); }
-                void Pose() { if (arms != null) { arms.Anim.Update(0.02f); arms.GripL = rig.HandBusy ? rig.Hand : gl; arms.Solve(); } }
+                if (arms != null) { arms.GripR = gr; arms.GripL = gl; arms.StyleL = styleL; }
+                void Pose() { if (arms == null) return;
+                    arms.GripL = rig.HandBusy ? rig.Hand : gl; arms.StyleL = rig.HandBusy ? rig.HandStyle : styleL; arms.Solve();
+                    // redaktorda dəri mesh-i kadr ərzində bir dəfə hesablanır (vərəqdə qollar yerindən tərpənmirdi): hər poza ayrıca mesh-ə yazılır
+                    foreach (var smr in arms.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    {
+                        var bt = arms.transform.Find("Baked_" + smr.name); if (bt == null) { bt = new GameObject("Baked_" + smr.name, typeof(MeshFilter), typeof(MeshRenderer)).transform; bt.SetParent(arms.transform, false); bt.GetComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials; bt.GetComponent<MeshFilter>().sharedMesh = new Mesh(); }
+                        smr.BakeMesh(bt.GetComponent<MeshFilter>().sharedMesh, true); bt.SetPositionAndRotation(smr.transform.position, smr.transform.rotation); bt.localScale = Vector3.one; var ls = bt.lossyScale; var want = smr.transform.lossyScale; bt.localScale = new Vector3(want.x / ls.x, want.y / ls.y, want.z / ls.z); smr.enabled = false;
+                    }
+                }
                 rig.Tick(0f, -1f, 0.6f, false, 5); Pose();
                 hipC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(65f)));
                 BakuQuarantine.Player.WeaponRig.Ads(d, out var ap, out var ar); view.localPosition = ap; view.localRotation = ar; Pose();

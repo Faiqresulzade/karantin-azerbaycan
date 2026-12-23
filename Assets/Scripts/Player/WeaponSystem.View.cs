@@ -15,7 +15,7 @@ namespace BakuQuarantine.Player
         Transform _viewL, _muzzleL, _flashMeshL; Light _flashL;
         float _kickL, _flashUntilL; bool _fireLeft, _viewGalva;
         Animator _viewAnim;
-        FpArms _arms; bool _armsPistol;
+        FpArms _arms; GripStyle _styleL;
         WeaponRig _rig; Transform _gripLRest;
         Light _flash;
         float _flashUntil, _bobPhase, _sprintBlend;
@@ -68,11 +68,10 @@ namespace BakuQuarantine.Player
                     var armsPf = ArtLibrary.FirstPersonArms(ph != null ? ph.Character : null);
                     if (armsPf != null)
                     {
-                        bool pistolPose = d.Class == WeaponClass.Pistol || d.Class == WeaponClass.Wonder && d.Key.StartsWith("plazma");
-                        FpArms.MakeGrips(_view, pistolPose, out var gr, out var gl);
+                        _styleL = FpArms.MakeGrips(_view, d, out var gr, out var gl);
                         _wGripR = gr;
                         _arms = FpArms.Rig(armsPf, _viewPivot);
-                        if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.SetPose(pistolPose, false); _armsPistol = pistolPose; }
+                        if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.StyleL = _styleL; }
                     }
                 }
                 // BO2 qoşa tapança: gücləndirilmiş Ko-9 - sol əldə eyni model, sol əl onun tutacağında
@@ -92,7 +91,7 @@ namespace BakuQuarantine.Player
                     {
                         var gl2 = new GameObject("GripL2").transform; gl2.SetParent(_viewL, false);
                         gl2.localPosition = _wGripR.localPosition;
-                        _arms.GripL = gl2;
+                        _arms.GripL = gl2; _arms.StyleL = _styleL = GripStyle.Grip;
                     }
                 }
             }
@@ -227,7 +226,7 @@ namespace BakuQuarantine.Player
                 _rig.Tick(dt, rlNow ? ReloadProgress : -1f, ReloadAddFrac, _reloadEmpty, Clip, SegPhase);
                 pos += _rig.PosOffset; rot *= _rig.RotOffset;
                 if (rlNow) sb *= 0.35f;                            // qaçarkən doldurma: silah görünən yerdə qalır
-                if (_arms != null) _arms.GripL = _rig.HandBusy ? _rig.Hand : _gripLRest;
+                if (_arms != null) { _arms.GripL = _rig.HandBusy ? _rig.Hand : _gripLRest; _arms.StyleL = _rig.HandBusy ? _rig.HandStyle : _styleL; }
             }
             else if (IsReloading) { float s = Mathf.Sin(ReloadProgress * Mathf.PI); pos += new Vector3(0, -0.2f * s, -0.03f * s); rot *= Quaternion.Euler(25f * s, 0f, 0f); }
             if (sb > 0f)
@@ -319,7 +318,6 @@ namespace BakuQuarantine.Player
             if (_flashL && _flashL.enabled != flashOnL) _flashL.enabled = flashOnL;
             ShowFlash(_flashMeshL, flashOnL);
 
-            if (_arms != null) _arms.SetPose(_armsPistol, false);   // qollar həmişə nişan pozasında - qaçışı silahın hərəkəti + IK verir
             if (_viewAnim)
             {
                 _viewAnim.SetBool(P_Sprint, sprint);
@@ -404,7 +402,7 @@ namespace BakuQuarantine.Player
         {
             if (_bottle == null) return;
             if (_bottle.gameObject.activeSelf != drinking) _bottle.gameObject.SetActive(drinking);
-            if (_arms != null) _arms.GripR = drinking && _bottleGrip ? _bottleGrip : _wGripR;
+            if (_arms != null) { bool bt = drinking && _bottleGrip; _arms.GripR = bt ? _bottleGrip : _wGripR; _arms.StyleR = bt ? GripStyle.Bottle : GripStyle.Grip; }
             if (!drinking) return;
             // yol: aşağıdan ağıza (0-0.3), içmə - əyilmə (0.3-0.78), atılır (0.8-1)
             Vector3 low = new Vector3(0.2f, -0.34f, 0.3f), mouth = new Vector3(0.045f, -0.085f, 0.17f), away = new Vector3(0.28f, -0.42f, 0.22f);

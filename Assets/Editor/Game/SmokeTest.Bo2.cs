@@ -144,6 +144,7 @@ namespace BakuQuarantine.EditorGame
                         Check(d.Id == Weapons.Abseron && weap.Clip == mag && weap.Reserve == 20 - mag && !weap.IsReloading, $"Qırma tam doldu ({d.Key}: {weap.Clip}/{weap.Reserve})");
                         int eyes = 0, all = 0; foreach (var q in ZombieAI.Active) if (q != null && !q.IsDead && !q.IsBoss) { all++; if (q.Visual != null && q.Visual.TryEyes(out var l, out var r, out _) && (l - r).magnitude > 0.03f && (l - r).magnitude < 0.12f && Mathf.Abs(l.y - q.HeadPoint.y) < 0.4f) eyes++; }
                         Check(all == 0 || eyes == all, $"Yanan gözlər: {eyes}/{all} zombi");
+                        var fa = ph.GetComponentInChildren<FpArms>(); Check(fa != null && fa.Ready && fa.Miss < 0.02f, $"Əllər silahın tutacağındadır ({(fa != null ? fa.Miss * 100f : -1f):0.0} sm)");
                         Check(Object.FindFirstObjectByType<ZombieEyes>() != null && Object.FindFirstObjectByType<AirFx>() != null, "Göz və hava effektləri qurulub");
                         Next(65);
                     }

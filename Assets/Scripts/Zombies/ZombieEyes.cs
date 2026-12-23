@@ -12,7 +12,7 @@ namespace BakuQuarantine.Zombies
         const int Max = 128;                    // kvadrat sayı (zombi başına 4)
         Mesh _mesh; MeshRenderer _r;
         readonly Vector3[] _v = new Vector3[Max * 4]; readonly Color[] _c = new Color[Max * 4]; int _last;
-        static readonly Color Core = new Color(1f, 0.80f, 0.38f), Halo = new Color(1f, 0.36f, 0.03f), CoreCold = new Color(0.75f, 0.92f, 1f), HaloCold = new Color(0.12f, 0.42f, 1f);
+        static readonly Color Core = new Color(1f, 0.66f, 0.24f), Halo = new Color(1f, 0.30f, 0.02f), CoreCold = new Color(0.75f, 0.92f, 1f), HaloCold = new Color(0.12f, 0.42f, 1f);
 
         void Start()
         {
@@ -27,7 +27,7 @@ namespace BakuQuarantine.Zombies
             _mesh = new Mesh { name = "ZombieEyes" }; _mesh.MarkDynamic(); _mesh.vertices = _v; _mesh.colors = _c; _mesh.uv = uv; _mesh.triangles = tri; _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2000f);
             go.AddComponent<MeshFilter>().sharedMesh = _mesh;
             _r = go.AddComponent<MeshRenderer>(); _r.shadowCastingMode = ShadowCastingMode.Off; _r.receiveShadows = false; _r.lightProbeUsage = LightProbeUsage.Off; _r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            var mat = new Material(src) { name = "ZombieEyes" }; mat.SetTexture("_BaseMap", HitFx.GlowTex); mat.SetColor("_BaseColor", new Color(3f, 3f, 3f, 1f)); _r.sharedMaterial = mat;
+            var mat = new Material(src) { name = "ZombieEyes" }; mat.SetTexture("_BaseMap", HitFx.GlowTex); mat.SetColor("_BaseColor", new Color(2.6f, 2.6f, 2.6f, 1f)); _r.sharedMaterial = mat;
         }
 
         void LateUpdate()

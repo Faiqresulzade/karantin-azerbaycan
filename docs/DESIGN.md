@@ -123,3 +123,10 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Faig-dən: telefonda FPS və balans rəyi, Unity Cloud Project ID, AdMob / Firebase / Play Games ID-ləri, imza açarı (GitHub Secrets).
 - 28 May-da dairəvi yollar (İçərişəhər rəyindən sonra). Dost siyahısı və təsadüfi oyunçu axtarışı yoxdur.
 - Asset-lər gələndə: personajların səsyazması, yeni modellər (`docs/ASSETS.md`).
+
+
+### Birinci şəxs əllər (2026-12-24)
+`FpArms.cs` animasiya klipi işlətmir: personaj modelinin sümükləri T-pozada ölçülür, hər kadr çiyin → dirsək → bilək kodla qurulur, ovuc silahın tutacağına oturur, barmaqlar bükülür. Tutma nöqtələri `Grips` cədvəlindədir (t: lülədən qundağa, h: dibdən yuxarı, 0..1), əlin duruşları `Styles`-da (tutacaq, dəstək əli, qundaq altı, ön dəstək, daraq, barmaq ucu, şüşə). Doldurmada duruşu `WeaponRig.HandStyle` seçir.
+
+### Əks zondları
+Bake-dən sonra `ProjectSetup.FixReflections` hər `ReflectionProbe-*.exr` faylını yoxlayır: zond öz-özünü əks etdirəndə yazılan ~65000 parlaqlıq (oyunda ağ döşəmə kvadratı) təmizlənir. Loqda "Əks zondu … pozuq piksel" sətirləri.

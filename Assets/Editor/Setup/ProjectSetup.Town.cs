@@ -229,7 +229,7 @@ namespace BakuQuarantine.EditorTools
             // realtime oyun işıqları (avtomat, sandıq) lightmap-ə düşməsin - onlar onsuz da Realtime-dır; avtomatların özü zondla işıqlanır
             var ls = Lightmapping.lightingSettings;
             if (ls != null) { ls.lightmapResolution = TownTexels; ls.indirectSampleCount = 112; ls.environmentSampleCount = 80; ls.ao = true; ls.aoMaxDistance = 0.8f; EditorUtility.SetDirty(ls); }     // BakeBatch 28 May üçün kobud ölçü qoyur
-            var t0 = DateTime.Now; bool ok = Lightmapping.Bake(); ClampProbes(); EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene()); EditorSceneManager.SaveOpenScenes(); var lms = LightmapSettings.lightmaps;
+            var t0 = DateTime.Now; bool ok = Lightmapping.Bake(); ClampProbes(); FixReflections(Path.ChangeExtension(m.Scene, null)); EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene()); EditorSceneManager.SaveOpenScenes(); var lms = LightmapSettings.lightmaps;
             Debug.Log($"[BQ] Bake {m.Key}: ok={ok}, {(DateTime.Now - t0).TotalMinutes:0.0} dəq, lightmap {lms.Length} ({string.Join(", ", lms.Select(x => x.lightmapColor ? x.lightmapColor.width + "px" : "yox"))})");
         }
     }

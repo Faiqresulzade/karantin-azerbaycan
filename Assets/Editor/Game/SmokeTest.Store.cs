@@ -123,6 +123,8 @@ namespace BakuQuarantine.EditorGame
                     }
                     var boss = ZombieAI.Active.FirstOrDefault(z => z != null && z.IsBoss && !z.IsDead);
                     if (boss != null && Stand(ph.transform.position + fwd * 6.5f, ph.transform.position, 3f, out var bossAt)) boss.ServerRelocate(bossAt, null);
+                    // batchmode-da kamera yalnız bizim kadrda çəkir: Unity "görünməyən" zombinin sümüklərini yeniləmir (gözlər köhnə yerdə qalırdı)
+                    foreach (var z in ZombieAI.Active) if (z != null) foreach (var an in z.GetComponentsInChildren<Animator>()) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     Debug.Log($"[BQ-SHOT] {v.Name}: zombi {live.Count}, boss {(boss != null ? "var" : "yox")}");
                     Next(3);
                     break;

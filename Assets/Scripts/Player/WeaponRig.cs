@@ -66,6 +66,8 @@ namespace BakuQuarantine.Player
         public Quaternion RotOffset { get; private set; } = Quaternion.identity;
         /// <summary>Sol əl silahdan ayrılıb: IK hədəfi Hand olmalıdır.</summary>
         public bool HandBusy { get; private set; }
+        /// <summary>Sol əlin bu andakı duruşu (daraq, barmaq ucu, qundaq altı).</summary>
+        public GripStyle HandStyle { get; private set; } = GripStyle.Under;
 
         public WeaponRig(Transform view, WeaponDef d, bool upg, Transform gripL, Mesh shell = null, Material shellMat = null, float shellLen = 0.06f)
         {
@@ -81,7 +83,7 @@ namespace BakuQuarantine.Player
             _hand = new GameObject("GripReload").transform; _hand.SetParent(view, false);
             _gripL = gripL != null ? gripL.localPosition : new Vector3(0f, _b.center.y, _b.center.z);
             // sürgülü qırma: sol əl sürgüdə dayanır və hər atəşdən sonra onu çəkir
-            if (_p.TryGetValue("Pump", out var pump)) { _gripL = pump.Pos + new Vector3(-0.02f, -0.025f, -0.06f); if (gripL != null) gripL.localPosition = _gripL; }
+            if (_p.TryGetValue("Pump", out var pump)) { _gripL = new Vector3(pump.B.center.x, pump.B.min.y, pump.B.center.z); if (gripL != null) gripL.localPosition = _gripL; }
             _hand.localPosition = _gripL;
             bool seg = Weapons.Segmented(d, upg);
             Kind = _p.ContainsKey("Rocket") ? ReloadKind.Rocket : _p.ContainsKey("Barrels") ? ReloadKind.Break : _p.ContainsKey("Cyl") ? ReloadKind.Cylinder
@@ -122,7 +124,7 @@ namespace BakuQuarantine.Player
         static float Punch(float t, float a, float dur) => t < a || t > a + dur ? 0f : Mathf.Sin((t - a) / dur * Mathf.PI) * (1f - (t - a) / dur * 0.5f);
 
         // ================================================================ atəş: sürgü/zatvor arxaya gedib qayıdır, boş daraqda sürgü açıq qalır
-        float _cycle = 1f;
+        float _cycle = 1f; bool _racking;
         public void Fired() => _cycle = 0f;
 
         // ================================================================ hər kadr
@@ -136,7 +138,7 @@ namespace BakuQuarantine.Player
             _cycle = Mathf.MoveTowards(_cycle, 1f, dt / (Kind == ReloadKind.Tube && Has("Pump") ? 0.62f : 0.11f));
             float back = Mathf.Sin(Mathf.Clamp01(_cycle) * Mathf.PI);
             bool open = clip == 0 && !(p >= 0f && !empty);
-            PosOffset = Vector3.zero; RotOffset = Quaternion.identity; HandBusy = false;
+            PosOffset = Vector3.zero; RotOffset = Quaternion.identity; HandBusy = false; HandStyle = GripStyle.Under;
             var hand = _gripL;
             float slide = back, bolt = back;
             Vector3 magOff = Vector3.zero; bool magShow = true;
@@ -163,6 +165,8 @@ namespace BakuQuarantine.Player
                         break;
                 }
                 if (Kind != ReloadKind.Dip) HandBusy = true;
+                // patron və sürgü barmaq ucunda, daraq ovucda, raket altdan tutulur; əl silaha qayıdanda öz duruşu (HandBusy sönür)
+                HandStyle = Kind == ReloadKind.Mag ? (_racking ? GripStyle.Pinch : GripStyle.Mag) : Kind == ReloadKind.Rocket ? GripStyle.Under : (hand - _gripL).sqrMagnitude < 0.0016f && Has("Pump") ? GripStyle.Under : GripStyle.Pinch;
             }
             else
             {
@@ -217,6 +221,7 @@ namespace BakuQuarantine.Player
             float o = p < comeIn ? Ease(Seg(p, reach + 0.01f, outEnd)) : 1f - SeatCurve(Seg(p, comeIn, seat));
             mag = p < reach ? Vector3.zero : p < seat ? dir * o : Vector3.zero;
             // əl
+            _racking = empty && p > seat + tail * 0.10f;
             float toMag = E(p, 0.01f, reach), back = E(p, seat + tail * (empty ? 0.10f : 0.12f), seat + tail * (empty ? 0.34f : 0.75f));
             hand = Vector3.Lerp(hand, grab + mag, toMag);
             if (!empty) { hand = Vector3.Lerp(hand, _gripL, back); if (Has("Slide")) slide = 0f; return; }
