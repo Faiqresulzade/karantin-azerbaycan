@@ -1,0 +1,34 @@
+"""Alov flipbook-u (8x8, 1024): kodla, fayl/lisenziya yoxdur. python3 flame.py T_Flame.png"""
+import sys, numpy as np
+from PIL import Image
+rng = np.random.default_rng(4); G = rng.random((64, 64, 64), np.float32)
+
+
+def noise(x, y, z):
+    xi, yi, zi = np.floor(x).astype(int), np.floor(y).astype(int), np.floor(z).astype(int); u, v, w = x - xi, y - yi, z - zi; u, v, w = (q * q * (3 - 2 * q) for q in (u, v, w))
+    g = lambda a, b, c: G[(xi + a) & 63, (yi + b) & 63, (zi + c) & 63]; l = lambda a, b, t: a + (b - a) * t
+    return l(l(l(g(0, 0, 0), g(1, 0, 0), u), l(g(0, 1, 0), g(1, 1, 0), u), v), l(l(g(0, 0, 1), g(1, 0, 1), u), l(g(0, 1, 1), g(1, 1, 1), u), v), w)
+
+
+def fbm(x, y, z): return noise(x, y, z) * .5 + noise(x * 2.1, y * 2.1, z * 1.7 + 9) * .27 + noise(x * 4.3, y * 4.3, z * 2.6 + 21) * .15 + noise(x * 8.5, y * 8.5, z * 3.9 + 5) * .08
+
+
+def frame(t, S=128):
+    v, u = np.mgrid[0:S, 0:S].astype(np.float32); u = (u + .5) / S * 2 - 1; v = 1 - (v + .5) / S
+    rise = v * 3.0 - t * 5.0
+    x = u + (fbm(u * 1.4 + 3, rise * .8, t * 1.3 + 0 * u) - .5) * 1.5 * v ** .8
+    w = .62 * np.clip(1 - v, 0, 1) ** .55 * (.55 + .45 * np.clip(v / .16, 0, 1))
+    n = fbm(x * 3.2 + 7, rise * 1.5, t * 1.6 + 0 * u); d = 1 - (np.abs(x) / np.maximum(w, .02)) ** 1.6 - v * .75 + (n - .5) * (1.0 + 2.2 * v)
+    d = np.clip(d * 1.35, 0, 1) * np.clip(v / .05, 0, 1); d *= np.clip((1 - np.abs(u)) / .12, 0, 1) * np.clip((1 - v) / .1, 0, 1); return d
+
+
+def main(out):
+    S, N = 128, 64; A = np.zeros((1024, 1024, 4), np.float32)
+    for i in range(N):
+        k = i / N; d = frame(k) * (1 - k) + frame(k + 1) * k if False else frame(k * 1.0) * min(1, (1 - k) * 4) + frame(k - 1.0) * max(0, 1 - (1 - k) * 4)
+        r = np.clip(d * 2.6, 0, 1); g = np.clip(d * 1.45 - .3, 0, 1) ** 1.3; b = np.clip(d * 1.3 - .85, 0, 1) ** 1.6; y, x = i // 8 * S, i % 8 * S
+        A[y:y + S, x:x + S] = np.stack([r, g * .82, b * .7, np.clip(d * 1.6, 0, 1)], -1)
+    Image.fromarray((A * 255).astype(np.uint8), 'RGBA').save(out)
+
+
+main(sys.argv[1])

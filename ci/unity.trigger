@@ -1,14 +1,7 @@
+town=1
 build=0
-backend=il2cpp
 bake=0
-shots=0
-video=0
 compile=0
-coop=2
-may28=0
-smoke=1
-store=0
-aab=0
-services_test=0
-online_check=0
-# 2026-12-23 (k): yalnız testlər - raund nömrəsi və host zəngi yoxlaması
+shots=1
+video=0
+# 2026-12-23 (l): yeni şəhər - nümunə küçə (Blender, BO2 "Town" əhvalı)

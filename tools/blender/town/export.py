@@ -1,0 +1,61 @@
+"""s.blend -> Unity: FBX (vertex rəngli), teksturalar (hündürlük alfada), props materialları və işıqların siyahısı.
+   python3 export.py s.blend <Assets qovluğu>"""
+import sys, os, json, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy, numpy as np
+from PIL import Image
+import preview
+src, A = sys.argv[1], sys.argv[2]; MD, TD = f"{A}/Models/Town", f"{A}/Art/Town"; os.makedirs(MD, exist_ok=True); os.makedirs(TD, exist_ok=True)
+bpy.ops.wm.open_mainfile(filepath=os.path.abspath(src)); T = preview.TEX
+
+# ---- quruluş teksturaları: Albedo (RGB) + hündürlük (A), normal
+def load(d, k, size):
+    for e in ("jpg", "png"):
+        p = f"{T}/{d}/{k}.{e}"
+        if os.path.exists(p): return Image.open(p).resize((size, size), Image.LANCZOS)
+big = {"white_sandstone_blocks_02", "medieval_blocks_05", "rough_plaster_broken", "rock_tile_floor"}; used = set()
+for n, m in preview.M.items(): used.add(m[0]); used |= {m[3]} if len(m) > 3 else set()
+for d in sorted(used):
+    s = 1024 if d in big or d in ("worn_mossy_plasterwall", "white_rough_plaster", "rocky_trail") else 512
+    a = load(d, "Diffuse", s).convert("RGB"); h = load(d, "Displacement", s)
+    if h is None: hh = np.full((s, s), 128, np.uint8)
+    else: hh = np.asarray(h.convert("F") if h.mode.startswith("I") else h.convert("L"), np.float32); lo, hi = np.percentile(hh, (1, 99)); hh = (np.clip((hh - lo) / max(1e-3, hi - lo), 0, 1) * 255).astype(np.uint8)
+    Image.fromarray(np.dstack([np.asarray(a), hh]), "RGBA").save(f"{TD}/T_{d}_AH.png"); load(d, "nor_gl", s).convert("RGB").save(f"{TD}/T_{d}_N.png")
+json.dump({"materials": [dict(name=n, a=m[0], sa=m[1], ca=list(m[2]), b=m[3] if len(m) > 3 else "", sb=m[4] if len(m) > 3 else 1, cb=list(m[5]) if len(m) > 3 else [1, 1, 1]) for n, m in preview.M.items()],
+           "plain": [dict(name=n, c=list(v[0]), smooth=1 - v[1], e=list(v[2][:3]) if v[2] else [0, 0, 0], ei=v[2][3] if v[2] else 0) for n, v in preview.PLAIN.items()]}, open(f"{MD}/materials.json", "w"), indent=1)
+
+# ---- props: gltf materialından əsas, normal, ARM
+props = []
+for m in list(bpy.data.materials):
+    if not m.use_nodes or m.name in preview.M or m.name in preview.PLAIN or m.name == "Fog" or not m.users: continue
+    bs = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if not bs: continue
+    def find(sock, depth=6):
+        if not sock.is_linked or depth == 0: return None
+        n = sock.links[0].from_node
+        if n.type == 'TEX_IMAGE': return n.image
+        for i in n.inputs:
+            r = find(i, depth - 1)
+            if r: return r
+    nm = "TP_" + m.name.replace(".", "_"); d, n, r = find(bs.inputs["Base Color"]), find(bs.inputs["Normal"]), find(bs.inputs["Roughness"]); al = find(bs.inputs["Alpha"]); e = dict(name=nm, a="", n="", m="", cut=al is not None)
+    if al is not None and not d: continue
+    s = 512
+    def px(i): return Image.open(bpy.path.abspath(i.filepath))
+    if d: px(d).convert("RGBA" if al else "RGB").resize((s, s), Image.LANCZOS).save(f"{TD}/{nm}_A.png"); e["a"] = f"{nm}_A"
+    if n: px(n).convert("RGB").resize((s, s), Image.LANCZOS).save(f"{TD}/{nm}_N.png"); e["n"] = f"{nm}_N"
+    if r: q = np.asarray(px(r).convert("RGB").resize((s, s), Image.LANCZOS)); Image.fromarray(np.dstack([q[..., 2], q[..., 0], q[..., 2] * 0, 255 - q[..., 1]]), "RGBA").save(f"{TD}/{nm}_M.png"); e["m"] = f"{nm}_M"
+    m.name = nm; e["name"] = m.name; props.append(e)
+json.dump({"props": props}, open(f"{MD}/props.json", "w"), indent=1)
+
+# ---- işıqlar (Unity oxu: x, z, y)
+L = []
+for o in bpy.data.objects:
+    if o.type == 'LIGHT' and o.data.type == 'POINT': L.append(dict(kind="fire" if o.name.startswith("Fire") else "lamp", x=o.location.x, y=o.location.z, z=o.location.y, e=o.data.energy, s=math.sqrt(o.data.energy / 190) if o.name.startswith("Fire") else 1))
+import sample
+json.dump({"lights": L, "views": [dict(name=k, px=v[0][0], py=v[0][2], pz=v[0][1], lx=v[1][0], ly=v[1][2], lz=v[1][1]) for k, v in sample.VIEWS.items()]}, open(f"{MD}/lights.json", "w"), indent=1)
+
+for o in list(bpy.data.objects):
+    if o.type != 'MESH' or o.name.startswith("Preview"): bpy.data.objects.remove(o)
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.export_scene.fbx(filepath=f"{MD}/TownSample.fbx", use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', axis_forward='-Z', axis_up='Y', bake_space_transform=True, object_types={'MESH'}, mesh_smooth_type='OFF', colors_type='LINEAR', path_mode='STRIP', embed_textures=False, add_leaf_bones=False, use_tspace=False)
+print("ixrac:", len(bpy.data.objects), "obyekt,", len(props), "prop materialı")
