@@ -724,7 +724,10 @@ namespace BakuQuarantine.EditorTools
                 // LOD qrupu (FBX importun avtomatik LODGroup-unu yeniləyirik)
                 var lods = new List<LOD>();
                 var hs = foliage ? lodFoliage : kind.StartsWith("lamp") || kind == "hydrant" ? lodTall : lodH;
-                for (int i = 0; i < 3; i++)
+                // çox ağır LOD0 (BTR 90k, Volqa 70k) telefonda heç vaxt lazım deyil: yaxında da LOD1 kifayətdir
+                var r0h = rends.FirstOrDefault(x => x.name.EndsWith("_LOD0")); bool skip0 = !foliage && r0h != null && rends.Any(x => x.name.EndsWith("_LOD1")) && r0h.GetComponent<MeshFilter>() is MeshFilter hm && hm.sharedMesh && Enumerable.Range(0, hm.sharedMesh.subMeshCount).Sum(k => (long)hm.sharedMesh.GetIndexCount(k)) / 3 > 40000;
+                if (skip0) r0h.enabled = false;
+                for (int i = skip0 ? 1 : 0; i < 3; i++)
                 {
                     var rr = rends.FirstOrDefault(x => x.name.EndsWith("_LOD" + i));
                     if (rr == null) continue;

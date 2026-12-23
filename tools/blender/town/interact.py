@@ -271,7 +271,24 @@ def train():
     import rail; b = Buf("TI_Loco"); rail.loco(b, Frame((-8.4, -1.5), (8.0, -1.5)), rnd=random.Random(5)); b.build(); b = Buf("TI_Wagon"); rail.wagon(b, Frame((-11.5, -1.45), (11.5, -1.45)), rnd=random.Random(6), lit=.8); b.build()
 
 
-def build(): console(); battery(); train(); altar(); perk(); box(); pap(); bench(); locker(); bank(); chests(); seal(); small(); r = lion(); generator(); return r
+def electric():
+    """28 May: paylayıcı lövhə (ikinci yolun obyekti), divar izolyatoru, qaz klapanı."""
+    b = Buf("TI_Switchboard"); Y = .4; P = "M_LockerPaint"; f = .7; bx(b, 0, Y, .06, 1.7, .62, .12, IRON, .02, .7); bx(b, 0, Y, 1.0, 1.64, .56, 1.76, P, .02, .5); bx(b, 0, Y, 1.9, 1.74, .64, .07, IRON, .015, .5)
+    bx(b, 0, f - .01, 1.02, 1.5, .03, 1.5, IRON, .01, .6); bx(b, 0, f + .01, 1.16, 1.36, .02, .74, "M_TownTrim", .01, .35)                # mərmər lövhə
+    for x in (-.45, 0, .45):
+        for z in (.94, 1.36): bx(b, x, f + .04, z, .2, .05, .06, COP, .01, .3); [bx(b, x + s * .06, f + .075, z, .025, .05, .09, COP, .006, .3) for s in (-1, 1)]
+        a = .13 if x else -.02; [bar(b, (x + s * .06, f + .06, .95), (x + s * .06, f + .06 + a, 1.38), .014, .05, COP) for s in (-1, 1)]; cyl(b, (x - .09, f + .06 + a, 1.4), (x + .09, f + .06 + a, 1.4), .014, COP, 8); cyl(b, (x, f + .06 + a, 1.4), (x, f + .1 + a * 1.25, 1.54), .022, "M_TownBoard", 10)
+        cyl(b, (x, f, 1.68), (x, f + .035, 1.68), .1, IRON, 18); cyl(b, (x, f + .035, 1.68), (x, f + .04, 1.68), .085, "M_TownWhite", 18); bar(b, (x, f + .045, 1.65), (x + .035, f + .045, 1.735), .004, .008, "M_TownNar")
+        lathe(b, x, Y, 1.93, [(.05, 0), (.09, .01), (.09, .03), (.05, .04), (.08, .06), (.08, .08), (.04, .09), (.03, .12)], "M_TownWhite", 10)
+    for i in range(6): bx(b, -.55 + .22 * i, f + .02, .56, .1, .05, .2, "M_TownBlack", .012, .3); bx(b, -.55 + .22 * i, f + .05, .6 if i % 3 else .53, .03, .03, .06, "M_TownNar" if i % 2 else "M_TownWhite", .006, .1)
+    for x in (-.7, .7): bx(b, x, f + .015, 1.0, .03, .03, 1.4, COP, .005, .4)
+    rivets(b, [(x, z) for x in (-.72, .72) for z in (.32, .8, 1.3, 1.72)], f + .015, .014); join(b, "TI_Switchboard", text("TƏHLÜKƏ! 10 000 V", (0, f + .012, .37), math.pi, .11, "M_TownYellow", .002))
+    b = Buf("TI_Insulator"); bx(b, 0, .025, 2.12, .16, .05, .34, IRON, .015, .5); bar(b, (0, .04, 2.12), (0, .34, 2.12), .05, .05, IRON); bar(b, (0, .04, 1.98), (0, .28, 2.11), .03, .03, IRON); lathe(b, 0, .3, 2.13, [(.03, 0), (.05, .02), (.13, .05), (.13, .07), (.06, .09), (.115, .13), (.115, .15), (.055, .17), (.1, .21), (.1, .23), (.05, .25), (.08, .29), (.08, .31), (.035, .33), (.03, .37)], "M_TownWhite", 14); cyl(b, (0, .3, 2.49), (0, .3, 2.53), .045, COP, 10); tube(b, [(0, .3, 2.5), (.1, .2, 2.55), (.28, .06, 2.5), (.5, .03, 2.52)], .012, COP, 5); join(b, "TI_Insulator")
+    b = Buf("TI_GasValve"); bx(b, 0, .03, 1.38, .46, .05, .62, "M_TownIron", .015, .5); bx(b, 0, .058, 1.6, .38, .012, .1, "M_TownYellow", .005, .3); rivets(b, [(x, z) for x in (-.19, .19) for z in (1.12, 1.64)], .06, .014, COP); cyl(b, (.05, .1, 0), (.05, .1, 1.2), .035, "M_TownBoard", 10, .5); [cyl(b, (.05, .1, z), (.05, .1, z + .07), .055, IRON, 10) for z in (.12, .62, 1.1)]; block(b, (.05, .1, 1.28), (.15, .13, .16), 0, COP, .03, 0, R); cyl(b, (.05, .12, 1.3), (.05, .24, 1.3), .016, COP, 8)
+    ring(b, (.05, .23, 1.3), .13, .016, (0, 1, 0), "M_TownNar", 18); [bar(b, (.05, .23, 1.3), (.05 + .13 * math.cos(a), .23, 1.3 + .13 * math.sin(a)), .016, .016, "M_TownNar") for a in (.5, 2.07, 3.64, 5.21)]; join(b, "TI_GasValve", text("QAZ", (0, .066, 1.6), math.pi, .075, "M_TownDark", 0))
+
+
+def build(): console(); battery(); train(); electric(); altar(); perk(); box(); pap(); bench(); locker(); bank(); chests(); seal(); small(); r = lion(); generator(); return r
 
 
 if __name__ == "__main__":
@@ -285,7 +302,7 @@ if __name__ == "__main__":
         bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.fbx(filepath=a[a.index("--export") + 1], use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', axis_forward='-Z', axis_up='Y', bake_space_transform=True, object_types={'MESH'}, mesh_smooth_type='OFF', colors_type='LINEAR', path_mode='STRIP', embed_textures=False, add_leaf_bones=False, use_tspace=False)
         print("materiallar:", sorted({m.name for o in bpy.data.objects for m in o.data.materials}))
     if "--sheet" in a:                                                      # vərəq: hamısı yan-yana
-        X = {"TI_Console": (11.6, .6), "TI_Battery": (11.6, 3), "TI_Loco": (0, 60), "TI_Wagon": (0, 70), "TI_Perk": (0, 0), "TI_Box": (1.9, 0), "TI_BoxLid": (1.9, 0, 0, .1, .82), "TI_Pap": (4.0, 0), "TI_Bench": (6.1, 0), "TI_Locker": (7.9, 0), "TI_LockerDoor": (7.4, 0, .0, .58, 1.05), "TI_Bank": (9.7, 0), "TI_Chest": (0, 3), "TI_Reward": (1.6, 3), "TI_RewardLid": (1.6, 3, 0, .1, .82), "TI_RewardBoard": (1.6, 3), "TI_Seal": (3.2, 3), "TI_Torch": (4.3, 3), "TI_TorchPlaque": (4.3, 3), "TI_Hearth": (5.5, 3), "TI_AxeStand": (7.2, 3), "TI_Fizz": (8.6, 3), "TI_TrapPanel": (9.6, 3), "TI_TrapPost": (10.3, 3), "TI_LionRim": (3.0, 6), "TI_LionHead": (3.0, 6), "TI_Generator": (5.6, 6)}
+        X = {"TI_Console": (-2.6, 0), "TI_Battery": (-2.6, 2.4), "TI_Switchboard": (-4.8, 1.0), "TI_Insulator": (-1.4, 5), "TI_GasValve": (-.4, 5), "TI_Loco": (0, 60), "TI_Wagon": (0, 70), "TI_Perk": (0, 0), "TI_Box": (1.9, 0), "TI_BoxLid": (1.9, 0, 0, .1, .82), "TI_Pap": (4.0, 0), "TI_Bench": (6.1, 0), "TI_Locker": (7.9, 0), "TI_LockerDoor": (7.4, 0, .0, .58, 1.05), "TI_Bank": (9.7, 0), "TI_Chest": (0, 3), "TI_Reward": (1.6, 3), "TI_RewardLid": (1.6, 3, 0, .1, .82), "TI_RewardBoard": (1.6, 3), "TI_Seal": (3.2, 3), "TI_Torch": (4.3, 3), "TI_TorchPlaque": (4.3, 3), "TI_Hearth": (5.5, 3), "TI_AxeStand": (7.2, 3), "TI_Fizz": (8.6, 3), "TI_TrapPanel": (9.6, 3), "TI_TrapPost": (10.3, 3), "TI_LionRim": (3.0, 6), "TI_LionHead": (3.0, 6), "TI_Generator": (5.6, 6)}
         for k, v in X.items(): o = bpy.data.objects[k]; o.location = (-v[0], -v[1] * 1.0 + (v[3] if len(v) > 3 else 0), v[4] if len(v) > 4 else 0)
         h = bpy.data.objects["TI_LionHead"]; h.scale = (s, s, s); h.location = (-3.0, -6 + .1, 1.75); h.rotation_euler = (0, 0, math.pi)
         g = Buf("Floor"); g.poly([(4, 6, 0), (-14, 6, 0), (-14, -9, 0), (4, -9, 0)][::-1], "M_TownGround", (0, .4, 1, 0)); g.build(); [bpy.data.materials.get(q) or bpy.data.materials.new(q) for q in ("M_PerkGlow",)]
@@ -293,4 +310,4 @@ if __name__ == "__main__":
             m = bpy.data.materials.get(n) or bpy.data.materials.new(n); m.use_nodes = True; p = m.node_tree.nodes["Principled BSDF"]; p.inputs["Base Color"].default_value = (*c, 1); p.inputs["Emission Color"].default_value = (*c, 1); p.inputs["Emission Strength"].default_value = em; p.inputs["Roughness"].default_value = .45
         preview.setup(); w = bpy.data.worlds.new("W"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.25, .28, .34, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .7
         l = bpy.data.lights.new("S", 'SUN'); l.energy = 2.6; l.color = (1, .9, .75); q = bpy.data.objects.new("S", l); q.rotation_euler = (-.75, .35, 0); bpy.context.scene.collection.objects.link(q)
-        preview.render(a[a.index("--sheet") + 1], (-5.0, 8.4, 4.6), (-5.0, -2.2, .7), 66, 1600, 900, 40, 0)
+        preview.render(a[a.index("--sheet") + 1], (-3.4, 8.8, 4.2), (-3.4, -2.2, .7), 78, 1600, 900, 40, 0)

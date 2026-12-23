@@ -419,6 +419,9 @@ namespace BakuQuarantine.EditorGame
             if (torch) { torch.Ember.SetActive(true); torch.Glow.enabled = true; shots.Add(("23_torch", torch.transform.position + torch.transform.forward * 2.4f + torch.transform.right * 0.4f + eye, torch.transform.position + Vector3.up * 2.0f)); }
             var hearth = Object.FindObjectsByType<BakuQuarantine.World.EggRitual>(FindObjectsSortMode.None).FirstOrDefault(x => x.Path == 2);
             if (hearth) { hearth.Circle.gameObject.SetActive(true); hearth.Glow.enabled = true; hearth.Glow.intensity = 3.5f; Near("24_hearth", hearth.transform); }
+            var egg = Object.FindObjectsByType<BakuQuarantine.World.EggRitual>(FindObjectsSortMode.None).FirstOrDefault(x => x.Path != 2);
+            if (egg) Near("27_ritual", egg.transform);
+            Near("28_seal", Object.FindObjectsByType<BakuQuarantine.World.EggSeal>(FindObjectsSortMode.None).FirstOrDefault(x => x.Index == 0)?.transform);
             var axe = Object.FindFirstObjectByType<BakuQuarantine.World.AxeStand>();
             if (axe) { Gadgets.BuildAxe(axe.Slot); axe.Glow.enabled = true; Near("25_axe", axe.transform); }
             Near("26_firetrap", Object.FindObjectsByType<BakuQuarantine.World.ElectricTrap>(FindObjectsSortMode.None).FirstOrDefault(x => x.Fire)?.transform);

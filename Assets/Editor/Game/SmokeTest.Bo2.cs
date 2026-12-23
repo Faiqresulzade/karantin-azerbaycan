@@ -48,6 +48,7 @@ namespace BakuQuarantine.EditorGame
             if (ph == null || gs == null || ws == null) { Finish("BO2 testi: obyektlər yoxdur"); return; }
             if (T > 880) { Finish("BO2 testi: vaxt bitdi, addım " + _step); return; }
             if (ph.IsAlive) { ph.Hp.Value = ph.MaxHp.Value; if (_step != 61 && _step != 80 && _step != 81 && _step != 83 && _step != 90) ph.ServerHide(3.0); }
+            else if (_step < 200) { ph.ServerRespawn(ph.transform.position, Weapons.Ko9); _mark = T - 0.2; Debug.Log("[BQ-TEST] Oyunçu yıxılmışdı - ayağa qaldırıldı, addım " + _step); return; }     // əvvəlki mərhələdə zombi yıxa bilər
             double dt = T - _mark;
             if (_step >= 200) { TickQuests(ph, st, weap, gs, ws, nm, dt); return; }
 

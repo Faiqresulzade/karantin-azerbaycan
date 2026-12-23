@@ -205,7 +205,7 @@ namespace BakuQuarantine.EditorGame
                     Check(gs.Round.Value == 1 && WorldState.Instance.Boards.Count == BarricadeWindow.All.Count, "Raund və pəncərələr sinxrondur");
                     Next(3); break;
                 case 2 when dt > 200: Check(false, "Matç client-də açılmadı"); Finish("matç yoxdur"); break;
-                case 3 when me.GetComponent<PlayerStats>().Points.Value > 5000 && ZombieAI.Active.Any(z => z != null && !z.IsDead):
+                case 3 when me.GetComponent<PlayerStats>().Points.Value > 5000 && (me.GetComponent<PlayerStats>().ProfileOn.Value || dt > 8) && ZombieAI.Active.Any(z => z != null && !z.IsDead):
                     Check(true, $"Zombilər client-də görünür ({ZombieAI.Active.Count(z => z != null && !z.IsDead)})");
                     Check(me.GetComponent<PlayerStats>().ProfileOn.Value, "Client-in daimi inkişafı işləyir");
                     _pts = me.GetComponent<PlayerStats>().Points.Value; Next(4); break;

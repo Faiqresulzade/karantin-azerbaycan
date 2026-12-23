@@ -943,6 +943,7 @@ namespace BakuQuarantine.EditorGame
             else Part(t, "Lever", PrimitiveType.Cube, new Vector3(0.1f, 1.35f, 0.1f), new Vector3(0.05f, 0.25f, 0.05f), M["BoardDark"], Quaternion.Euler(-25f, 0, 0));
             Part(t, "Warn", PrimitiveType.Cube, new Vector3(0, 1.67f, 0.045f), new Vector3(0.4f, 0.06f, 0.01f), M["Chalk"]);
             if (!fire && TownModel(t, "TI_TrapPanel", Vector3.zero, null, "Panel", "Lever", "Warn")) TownModel(t, "TI_TrapLever", new Vector3(0.1f, 1.3f, 0.13f));
+            if (fire) TownModel(t, "TI_GasValve", Vector3.zero, null, "Panel", "Wheel", "Axle", "Pipe", "Warn");
             var lamp = PointLight(t, "Indicator", new Vector3(-0.12f, 1.52f, 0.25f), new Color(1f, 0.15f, 0.1f), 1.6f, 1.2f);
             var root = new GameObject($"TrapZone_{index}").transform; root.SetParent(parent, false);
             root.SetPositionAndRotation(mid, Quaternion.LookRotation(dir));
@@ -1053,7 +1054,7 @@ namespace BakuQuarantine.EditorGame
             Part(t, "Plaque", PrimitiveType.Cube, new Vector3(0, 1.62f, 0.03f), new Vector3(0.56f, 0.2f, 0.05f), M["BoardDark"]);
             var dots = new GameObject[4];
             for (int k = 0; k < 4; k++) dots[k] = Part(t, "Dot" + k, PrimitiveType.Sphere, new Vector3(-0.18f + 0.12f * k, 1.62f, 0.06f), new Vector3(0.065f, 0.065f, 0.03f), M["Chalk"]);
-            if (!electric) TownModel(t, "TI_Torch", Vector3.zero, null, "Arm", "Stick", "Bowl");
+            if (!electric) TownModel(t, "TI_Torch", Vector3.zero, null, "Arm", "Stick", "Bowl"); else TownModel(t, "TI_Insulator", Vector3.zero, null, "Arm", "Disc");
             TownModel(t, "TI_TorchPlaque", Vector3.zero, null, "Plaque");
             ember.SetActive(false);
             var q = t.gameObject.AddComponent<QuestTorch>();
@@ -1074,6 +1075,7 @@ namespace BakuQuarantine.EditorGame
                 Part(t, "Warn", PrimitiveType.Cube, new Vector3(0, 1.72f, 0.71f), new Vector3(1.4f, 0.09f, 0.02f), M["Chalk"]);
                 circle = Pivot(t, "Circle", new Vector3(0, 2.05f, 0.4f));
                 for (int k = 0; k < 3; k++) Part(circle, "Coil" + k, PrimitiveType.Sphere, new Vector3(-0.5f + k * 0.5f, 0, 0), Vector3.one * 0.2f, M["BoxGlow"]);
+                TownModel(t, "TI_Switchboard", Vector3.zero, null, "Cabinet", "Switch", "Warn");
             }
             else
             {

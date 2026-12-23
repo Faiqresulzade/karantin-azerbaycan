@@ -188,7 +188,7 @@ def street():
     doner(r)
     # yeraltı keçid: ağız, düz hissə, pandus
     corridor("Underpass", -4.45, HX1 - .05, UY, 2.65, face=-3.98, wmat="M_TownWTile", fmat="M_TownGranite", seed=7); b = Buf("Under_Dress"); fa = Frame((-4.5, UY[0]), (HX1, UY[0])); [handrail(b, [(x, y, gz(x, 4.7)) for x in (-6.6, -12.8, -18.6)], h=.9) for y in (UY[0] + .1, UY[1] - .1)]
-    for x in (-9.5, -15.0, -22.0): prop("mounted_fluorescent_lights", (x, 4.75, gz(x, 4.75) + 2.5), 0, 1, tris=600, col=False); clamp_((x, 4.75, gz(x, 4.75) + 2.2), 96) if x != -15 else FLICK.append((V((x, 4.75, gz(x, 4.75) + 2.2)), 96))
+    for x in (-9.5, -15.0, -22.0): prop("mounted_fluorescent_lights", (x, 4.75, gz(x, 4.75) + 2.5), 0, 1, tris=600, col=False); clamp_((x, 4.75, gz(x, 4.75) + 2.4), 94)
     scatter(b, [(r.uniform(-26, -6), r.uniform(3.2, 6.3)) for _ in range(34)], r, gz, .02, .09); b.build()
     # küçə əşyaları
     asset("car_burnt", 2, 1.6, 6.2, 1.2); asset("car", 3, -1.3, -2.6, 1.72); fire((2.2, 7.2, .5), 1.1); prop("concrete_road_barrier", (2.7, 12.4), .35, tris=1400); prop("metal_trash_can", (-3.5, 8.9), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (4.4, 1.0), .4); prop("trashbag", (4.3, .2), 1.9, .9); prop("old_tyre", (3.3, -2.6, gz(3.3, -2.6) + .08), 0, tilt=(math.pi / 2, 0)); prop("exterior_aircon_unit", tuple(w.at(5.9, 4.9, .3)), w.rot, keep="rusted", tris=1800, col=False); prop("exterior_aircon_unit", tuple(e.at(6.6, 4.9, .3)), e.rot, keep="rusted", tris=1800, col=False)
@@ -388,12 +388,12 @@ def metro():
             x = RUN0 - 1.4 - 2.1 * k
             if x < HX1: break
             for y in (ys[0] + .14, ys[1] - .14): z = gz(x, ym) + .95; tube(d, [(x, y, z), (x, y, z + .75)], .02, "M_TownCopper", 5); block(d, (x, y, z + .85), (.14, .14, .2), 0, "M_TownBulb" if (k + (y > ym)) % 3 else "M_TownWhite", .05, 0, r)
-            if k in (0, 2, 4): (clamp_ if k == 2 else lamp)((x, ym, gz(x, ym) + 2.6), 96)
+            if k in (0, 2, 4): (clamp_ if k == 2 else lamp)((x, ym, gz(x, ym) + 3.0), 94)                # < 95: halo yoxdur (oyunçu içindən keçir)
         scatter(d, [(r.uniform(-26, x0 - .3), r.uniform(ys[0] + .4, ys[1] - .4)) for _ in range(40)], r, gz, .02, .1); d.build()
     d = Buf("Turnstiles")                                                   # turniketlər: yalnız divar kənarında
     for x, ys in ((-14.6, SY),):
         for y in (ys[0] + .35, ys[1] - .35): block(d, (x, y, .5), (1.3, .3, 1.0), 0, "M_TownTrim", .04, 0, r); block(d, (x + .5, y, 1.02), (.2, .22, .06), 0, "M_TownGreenLit", .02, 0, r); cbox(Frame((x - .65, y - .15), (x + .65, y - .15)), 0, 1.3, 0, 1.05, 0, .3, COLP)
-    d.build(); clamp_((-14.3, -16, 3.0), 96); clamp_((-15.6, 23.5, 3.0), 60)
+    d.build(); clamp_((-14.3, -16, 3.2), 94); clamp_((-15.6, 23.5, 3.0), 60)
     # zal
     b = Buf("Metro_Floor"); slab(b, HX0, HY0, HX1 + .5, HY1, UG, "M_TownGranite"); slab(b, HX0 - .02, HY0, HX0 + .8, HY1, UG + .008, "M_TownTrim", step=1.3, col=lambda x, y: (0, .5, 1, 0)); n = int((HY1 - HY0) / .7)
     for i in range(n): y = HY0 + .7 * i + .35; b.poly([(HX0 + .62, y - .29, UG + .015), (HX0 + .86, y - .29, UG + .015), (HX0 + .86, y + .29, UG + .015), (HX0 + .62, y + .29, UG + .015)], "M_TownYellow", (0, r.uniform(.2, .8), 1, 0))
@@ -403,7 +403,7 @@ def metro():
     for u, w in ((7.0, 2.6), (15.0, 2.6), (27.2, 2.6), (35.2, 2.6)):
         z0, z1 = 2.55, 4.25; mb.poly([e.at(u - w / 2, z0, .03), e.at(u + w / 2, z0, .03), e.at(u + w / 2, z1, .03), e.at(u - w / 2, z1, .03)], "M_TownTile", (0, .3, 1, 0)); [beam(mb, e.at(*a, .04), e.at(*c, .04), .1, .1, "M_TownCopper", (0, .4, 1, 0), r) for a, c in (((u - w / 2, z0), (u + w / 2, z0)), ((u - w / 2, z1), (u + w / 2, z1)), ((u - w / 2, z0), (u - w / 2, z1)), ((u + w / 2, z0), (u + w / 2, z1)))]
     for u, m, t in ((11.8, "M_TownPlate", "28 MAY"), (30.3, "M_TownNar", "ÇIXIŞ")):
-        beam(mb, e.at(u - .75, 1.75, .07), e.at(u + .75, 1.75, .07), .12, 1.9, "M_TownBlack"); mb.poly([e.at(u - .66, .9, .135), e.at(u + .66, .9, .135), e.at(u + .66, 2.6, .135), e.at(u - .66, 2.6, .135)], "M_TownGlassLit", uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); mb.poly([e.at(u - .66, 1.9, .14), e.at(u + .66, 1.9, .14), e.at(u + .66, 2.6, .14), e.at(u - .66, 2.6, .14)], m); text(t, e.at(u, 2.25, .15), e.rot, .32, "M_TownWhite", 0, 1); clamp_(e.at(u, 1.8, .9), 30)
+        beam(mb, e.at(u - .75, 1.75, .07), e.at(u + .75, 1.75, .07), .12, 1.9, "M_TownBlack"); mb.poly([e.at(u - .66, .9, .135), e.at(u + .66, .9, .135), e.at(u + .66, 2.6, .135), e.at(u - .66, 2.6, .135)], "M_TownGlassLit", uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); mb.poly([e.at(u - .66, 1.9, .14), e.at(u + .66, 1.9, .14), e.at(u + .66, 2.6, .14), e.at(u - .66, 2.6, .14)], m); text(t, e.at(u, 2.25, .15), e.rot, .32, "M_TownWhite", 0, 1); text("28 MAY MEYDANI" if t == "ÇIXIŞ" else "STANSİYASI", e.at(u, 1.55, .15), e.rot, .13, "M_TownBlack", 0, 1); text("<<<" if t == "ÇIXIŞ" else "QIRMIZI XƏTT", e.at(u, 1.25, .15), e.rot, .12, "M_TownNar", 0, 1); clamp_(e.at(u, 1.8, .9), 30)
     mb.build()
     s = facade("Metro_S", Frame((HX1, HY0), (HX0, HY0), UG), HH, [('p', 1.4, 'I_Perk_10'), ('zw', 3.4), ('p', 5.5, 'I_Bench_3')], 4, "M_TownMarble", .1, .45, seed=702, up=[], belts=(), cor=False); nn = facade("Metro_No", Frame((HX0, HY1), (HX1, HY1), UG), HH, [('w', 1.4, 'grille'), ('p', 3.5, 'I_Bench_4'), ('zw', 5.7), ('p', 7.6, 'I_Chest_2')], 4, "M_TownMarble", .1, .45, seed=703, up=[], belts=(), cor=False)
     b = Buf("Metro_Ceiling"); CZ = UG + HH; slab(b, -41.0, HY0 - .3, HX1 + .3, HY1 + .3, CZ, I, False); X = (-34.0, -29.6)
