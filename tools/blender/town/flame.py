@@ -18,8 +18,8 @@ def frame(t, S=128):
     rise = v * 3.0 - t * 5.0
     x = u + (fbm(u * 1.4 + 3, rise * .8, t * 1.3 + 0 * u) - .5) * 1.5 * v ** .8
     w = .62 * np.clip(1 - v, 0, 1) ** .55 * (.55 + .45 * np.clip(v / .16, 0, 1))
-    n = fbm(x * 3.2 + 7, rise * 1.5, t * 1.6 + 0 * u); d = 1 - (np.abs(x) / np.maximum(w, .02)) ** 1.6 - v * .75 + (n - .5) * (1.0 + 2.2 * v)
-    d = np.clip(d * 1.35, 0, 1) * np.clip(v / .05, 0, 1); d *= np.clip((1 - np.abs(u)) / .12, 0, 1) * np.clip((1 - v) / .1, 0, 1); return d
+    n = fbm(x * 3.2 + 7, rise * 1.5, t * 1.6 + 0 * u); d = 1 - (np.abs(x) / np.maximum(w, .02)) ** 1.6 - v * .98 + (n - .5) * (1.0 + 2.2 * v)
+    d = np.clip(d * 1.35, 0, 1); q = np.clip((v - .02 - .16 * (u / .5) ** 2 - (n - .5) * .08) / .16, 0, 1); d *= q * q * (3 - 2 * q); d *= np.clip((1 - np.abs(u)) / .12, 0, 1) * np.clip((1 - v) / .1, 0, 1); return d
 
 
 def main(out):
@@ -31,4 +31,14 @@ def main(out):
     Image.fromarray((A * 255).astype(np.uint8), 'RGBA').save(out)
 
 
+def smoke(out, S=256):
+    """4 tüstü topası (2x2): alfa = sıxlıq, rəng = yumşaq işıq-kölgə"""
+    A = np.zeros((S * 2, S * 2, 4), np.float32); v, u = np.mgrid[0:S, 0:S].astype(np.float32); u = (u + .5) / S * 2 - 1; v = (v + .5) / S * 2 - 1
+    for i in range(4):
+        n = fbm(u * 2.2 + 11 * i, v * 2.2 + 5, 0 * u + i * 3.7); r = np.sqrt(u * u + v * v) + (n - .5) * .75; a = np.clip(1.05 - r * 1.25, 0, 1); a = a * a * (3 - 2 * a) * (.55 + .7 * n) * np.clip((1 - np.maximum(abs(u), abs(v))) / .12, 0, 1)
+        c = np.clip(.55 + (fbm(u * 2.2 + 11 * i, v * 2.2 + 5.25, 0 * u + i * 3.7) - n) * 2.2 + (n - .5) * .9, .15, 1); y, x = i // 2 * S, i % 2 * S; A[y:y + S, x:x + S] = np.stack([c, c, c, np.clip(a, 0, 1)], -1)
+    Image.fromarray((A * 255).astype(np.uint8), 'RGBA').save(out)
+
+
 main(sys.argv[1])
+if len(sys.argv) > 2: smoke(sys.argv[2])
