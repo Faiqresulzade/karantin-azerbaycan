@@ -280,6 +280,14 @@ jobs:
             timeout 20m $U -executeMethod BakuQuarantine.EditorGame.CoopTest.RunHost -logFile /project/ci-logs/2h_coop_host.log; echo "host kod: $?"
             wait $CLP
             grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_host.log | tail -45; grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_client.log | tail -45
+            # internet otağı: ci/online.id doludursa eyni iki proses əsl Unity Relay və Lobby üzərindən qoşulur
+            if [ -f /project/Assets/csc.rsp ] && [ "$BQ_ONLINE_CHECK" != "1" ]; then
+              echo "===== 2k_online"; export BQ_CODE_FILE=/tmp/bq_room_code; rm -f $BQ_CODE_FILE
+              ( timeout 16m unity-editor -batchmode -nographics -projectPath /project2 -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunClient -logFile /project/ci-logs/2k_online_client.log; echo "client kod: $?" ) & CLP=$!
+              timeout 16m $U -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunHost -logFile /project/ci-logs/2k_online_host.log; echo "host kod: $?"
+              wait $CLP
+              grep -hE "\[BQ-N[Ee][Tt]\]" /project/ci-logs/2k_online_host.log | tail -40; grep -hE "\[BQ-N[Ee][Tt]\]" /project/ci-logs/2k_online_client.log | tail -40
+            fi
             rm -rf /project2
           fi
           # üç oyunçu: iki dəfə host dəyişməsi, köhnə hostun client kimi qayıtması. Nüsxələr layihənin içindədir ki, dəyişməz

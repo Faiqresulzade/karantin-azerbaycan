@@ -8,9 +8,9 @@ coop=1
 may28=1
 smoke=1
 town=0
-store=1
-aab=0
+store=0
+aab=1
 services_test=0
 online_check=0
 # x
-# 2026-12-24 (e): öz balansımız + co-op yükləmə düzəlişi
+# 2026-12-24 (f): internet otağı + AAB

@@ -131,6 +131,9 @@ namespace BakuQuarantine.Networking
         }
 #endif
 
+        /// <summary>Test üçün: bir kompüterdəki iki proses internet otağında ayrı oyunçu sayılsın (oyunda boşdur).</summary>
+        public static string AuthProfile;
+
         /// <summary>İnternet otağı (Relay): oyunçuların ünvanı yoxdur, host dəyişməsini otaq xidməti aparır.</summary>
         public bool ViaRelay
         {
@@ -435,7 +438,11 @@ namespace BakuQuarantine.Networking
         static async Task SignIn()
         {
             if (UnityServices.State != ServicesInitializationState.Initialized)
-                await UnityServices.InitializeAsync();
+            {
+                var opt = new InitializationOptions();
+                if (!string.IsNullOrEmpty(AuthProfile)) opt.SetProfile(AuthProfile);
+                await UnityServices.InitializeAsync(opt);
+            }
             if (!AuthenticationService.Instance.IsSignedIn)
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
         }
