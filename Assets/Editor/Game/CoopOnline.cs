@@ -123,7 +123,7 @@ namespace BakuQuarantine.EditorGame
                 case 0 when T > 5 && LobbyUI.Instance != null && File.Exists(CodeFile):
                     LobbyUI.Instance.JoinRoom(File.ReadAllText(CodeFile)); Next(1); break;
                 case 0 when T > 300: Check(false, "Otaq kodu gəlmədi"); Finish("kod yoxdur"); break;
-                case 1 when nm != null && nm.IsConnectedClient && ls != null && ls.Players.Count == 2 && dt > 2:
+                case 1 when nm != null && nm.IsConnectedClient && ls != null && ls.Players.Count == 2 && (RelayManager.Instance.ViaRelay || dt > 15):      // otaq obyekti şəbəkədən bir az gec gəlir
                     Check(RelayManager.Instance.ViaRelay, $"Kodla otağa girdi ({dt:0.0} s)"); LobbyUI.Instance.ToggleReady(); Next(2); break;
                 case 1 when dt > 60: Check(false, "Otağa girmədi"); Finish("otaq yoxdur"); break;
                 case 2 when gs != null && me != null && Other != null && gs.State.Value == GameState.RoundActive && dt > 4:
