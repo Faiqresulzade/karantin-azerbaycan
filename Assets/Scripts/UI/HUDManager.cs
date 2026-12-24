@@ -83,7 +83,7 @@ namespace BakuQuarantine.UI
         {
             if (_subtitle == null) return;
             _subtitle.text = $"<color=#{ColorUtility.ToHtmlStringRGB(c)}>{who}:</color> {text}";
-            _subtitleUntil = Time.time + 3.5f;
+            _subtitleUntil = Time.time + Mathf.Clamp(text.Length * 0.075f, 3.5f, 8f);
         }
 
         void Build()
@@ -175,10 +175,10 @@ namespace BakuQuarantine.UI
             _downed = UiKit.Label(r, "Downed", new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(1400, 80), "", 64, new Color(1f, 0.4f, 0.35f), TextAnchor.MiddleCenter, false, UiKit.Display);
             _bleedBar = UiKit.Bar(r, "BleedBar", new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(420, 12), new Color(0, 0, 0, 0.6f), new Color(0.85f, 0.15f, 0.1f));
             _reviveBar = UiKit.Bar(r, "ReviveBar", new Vector2(0.5f, 0.5f), new Vector2(0, 85), new Vector2(420, 18), new Color(0, 0, 0, 0.6f), new Color(0.3f, 0.8f, 1f));
-            _subPanel = UiKit.At(r, "SubtitlePanel", new Vector2(0.5f, 0), new Vector2(0, _touch ? 330 : 190), new Vector2(1200, 56));
+            _subPanel = UiKit.At(r, "SubtitlePanel", new Vector2(0.5f, _touch ? 1 : 0), new Vector2(0, _touch ? -350 : 190), new Vector2(1200, 56));      // telefonda yuxarıda: aşağıda uzun cümlə düymələrin altına düşürdü
             UiKit.Image(_subPanel, new Color(0.06f, 0.07f, 0.05f, 0.66f));
             _subtitle = UiKit.Text(UiKit.Stretch(_subPanel, "T"), "", 34, UiKit.TextMain, TextAnchor.MiddleCenter);
-            _subtitle.supportRichText = true;
+            _subtitle.supportRichText = true; _subtitle.horizontalOverflow = HorizontalWrapMode.Wrap; _subtitle.verticalOverflow = VerticalWrapMode.Overflow;
             // Zaman Bombası: raund göstəricisinin altında dairə, içində qayıdılacaq raund
             _bomb = UiKit.At(r, "TimeBomb", new Vector2(0, 1), new Vector2(64 + lx, -205), new Vector2(76, 76));
             UiKit.Image(_bomb, new Color(0f, 0f, 0f, 0.45f), UiKit.Disc);
@@ -499,7 +499,7 @@ namespace BakuQuarantine.UI
                 _lastSubtitle = subText;
                 bool sub = subText.Length > 0;
                 if (_subPanel.gameObject.activeSelf != sub) _subPanel.gameObject.SetActive(sub);
-                if (sub) _subPanel.sizeDelta = new Vector2(Mathf.Min(1500f, _subtitle.preferredWidth + 60f), 56);
+                if (sub) { float max = _touch ? 940f : 1500f, w = _subtitle.preferredWidth; int lines = Mathf.CeilToInt(w * 1.04f / (max - 60f)); _subPanel.sizeDelta = new Vector2(Mathf.Min(max, w + 64f), 56f + 40f * (lines - 1)); }
             }
         }
 

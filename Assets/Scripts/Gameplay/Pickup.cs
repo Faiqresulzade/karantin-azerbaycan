@@ -79,7 +79,7 @@ namespace BakuQuarantine.Gameplay
             if (Type.Value == PickupType.PowerUp && !_model) Vfx.Attach("PowerUpGlow", transform, Vector3.up * 0.9f, 0.6f);
             if (Type.Value == PickupType.Tombstone) _visual.localPosition = Vector3.up * 0.4f;
             _light = _visual.gameObject.AddComponent<Light>();
-            _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 3.4f : 2f; _light.intensity = _model ? 0.7f : 2.5f;
+            _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 3.4f : 2f; _light.intensity = _model ? 0.4f : 2.5f;
             _light.color = Type.Value == PickupType.PowerUp ? (_model ? Color.Lerp(c, new Color(1f, 0.9f, 0.7f), 0.6f) : new Color(0.4f, 1f, 0.4f)) : c; _light.shadows = LightShadows.None;
             _turn = (NetworkObjectId % 8) * 45f;
             if (_model) Pose(0f);
