@@ -22,7 +22,7 @@ permissions:
   contents: write
 concurrency:
   # [town] yazılan commit tək xəritənin sürətli yoxlamasıdır: tam yığımla yanaşı gedir, onu gözlətmir və nəticələrini əzmir (logs-town, shots-town)
-  group: unity-${{ contains(github.event.head_commit.message, '[town]') && 'town' || 'full' }}
+  group: unity-${{ contains(github.event.head_commit.message, '[town28]') && 'town28' || contains(github.event.head_commit.message, '[town]') && 'town' || 'full' }}
   cancel-in-progress: false
 jobs:
   unity:
@@ -390,7 +390,7 @@ jobs:
           git init -q && git checkout -q -b logs
           echo "${{ github.sha }} run ${{ github.run_id }}" > COMMIT
           git add . && git -c user.name=log-bot -c user.email=log-bot@users.noreply.github.com commit -qm "logs @ ${GITHUB_SHA::7}"
-          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" logs:logs$([ "${BQ_TOWN:-0}" = "1" ] && echo -town) || echo "log push alınmadı"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" logs:logs$([ "${BQ_TOWN:-0}" = "1" ] && { [ "$BQ_TOWNMAP" = may28 ] && echo -town28 || echo -town; }) || echo "log push alınmadı"
 
       # APK/AAB public repoda artifact kimi yüklənmir (hamı yükləyə bilərdi) - APK private repo-nun "apk" budağına yazılır
       - name: AAB (Play Store) - private repoya
@@ -424,7 +424,7 @@ jobs:
           git init -q && git checkout -q -b shots
           echo "${{ github.sha }}" > COMMIT
           git add . && git -c user.name=shot-bot -c user.email=shot-bot@users.noreply.github.com commit -qm "shots @ ${GITHUB_SHA::7}"
-          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" shots:shots$([ "${BQ_TOWN:-0}" = "1" ] && echo -town)   # private: kadrlarda lisenziyalı assetlər
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" shots:shots$([ "${BQ_TOWN:-0}" = "1" ] && { [ "$BQ_TOWNMAP" = may28 ] && echo -town28 || echo -town; })   # private: kadrlarda lisenziyalı assetlər
           ls
 
       - name: APK-nı "apk" budağına yaz (parçalarla, artifact-a çıxışı olmayanlar üçün)

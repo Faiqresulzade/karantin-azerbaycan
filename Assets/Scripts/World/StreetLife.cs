@@ -95,8 +95,17 @@ namespace BakuQuarantine.World
             var pts = new Vector3[13]; for (int i = 0; i < pts.Length; i++) pts[i] = At(i / 12f); Rope(pts);
             float yaw = -Mathf.Atan2(d.z, d.x) * Mathf.Rad2Deg;
             if (l.kind == "lamp") HangLamp(At(0.5f), 1f);
-            if (l.items != null) foreach (var it in l.items) Spawn("Cloth" + it.kind, At(it.t), Quaternion.Euler(0f, yaw, 0f));
+            if (l.items != null) foreach (var it in l.items)
+            {
+                var go = Spawn("Cloth" + it.kind, At(it.t), Quaternion.Euler(0f, yaw + (Random.value < 0.5f ? 180f : 0f), 0f)); if (go == null) continue;
+                var pal = it.kind == "Shirt" ? ShirtColors : it.kind == "Sheet" ? SheetColors : it.kind == "Trousers" ? TrouserColors : null; if (pal == null) continue;
+                var mpb = new MaterialPropertyBlock(); mpb.SetColor("_BaseColor", pal[_dye++ % pal.Length]); foreach (var r in go.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Sway")) r.SetPropertyBlock(mpb);
+            }
         }
+
+        // solğun, yuyulmuş rənglər
+        int _dye; static readonly Color[] ShirtColors = { new Color(0.40f, 0.17f, 0.14f), new Color(0.47f, 0.46f, 0.42f), new Color(0.19f, 0.25f, 0.33f), new Color(0.27f, 0.30f, 0.20f), new Color(0.45f, 0.35f, 0.19f) },
+                                  SheetColors = { new Color(0.50f, 0.48f, 0.43f), new Color(0.36f, 0.41f, 0.46f), new Color(0.48f, 0.38f, 0.36f) }, TrouserColors = { new Color(0.17f, 0.21f, 0.29f), new Color(0.24f, 0.21f, 0.17f), new Color(0.14f, 0.15f, 0.15f) };
 
         void HangLamp(Vector3 p, float amp)
         {

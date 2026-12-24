@@ -8,6 +8,7 @@ Shader "BakuQuarantine/Cloth"
         [MainColor] _BaseColor ("Rəng", Color) = (1, 1, 1, 1)
         _Sway ("Yellənmə (m)", Range(0, 1.5)) = 0.55
         _Through ("Arxadan işıq", Range(0, 1)) = 0.35
+        _Wrinkle ("Qırış", Range(0, 1.5)) = 1
     }
     SubShader
     {
@@ -17,7 +18,7 @@ Shader "BakuQuarantine/Cloth"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; half4 _BaseColor; half _Sway, _Through;
+            float4 _BaseMap_ST; half4 _BaseColor; half _Sway, _Through, _Wrinkle;
         CBUFFER_END
         float4 _BQWind;
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -47,23 +48,27 @@ Shader "BakuQuarantine/Cloth"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; half4 c : COLOR; };
-            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 w : TEXCOORD1; half4 n : TEXCOORD2; half3 sh : TEXCOORD3; };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 w : TEXCOORD1; half4 n : TEXCOORD2; half4 sh : TEXCOORD3; float2 raw : TEXCOORD4; };
 
             V vert(A v)
             {
                 V o; float3 w = TransformObjectToWorld(v.p.xyz), n = TransformObjectToWorldNormal(v.n); Sway(w, n, v.c.r);
-                o.w = w; o.cs = TransformWorldToHClip(w); o.uv = TRANSFORM_TEX(v.uv, _BaseMap); o.n = half4(n, ComputeFogFactor(o.cs.z)); o.sh = SampleSH(n); return o;
+                o.w = w; o.cs = TransformWorldToHClip(w); o.uv = TRANSFORM_TEX(v.uv, _BaseMap); o.n = half4(n, ComputeFogFactor(o.cs.z)); o.sh = half4(SampleSH(n), v.c.r); o.raw = v.uv; return o;
             }
 
             half4 frag(V i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                half3 alb = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb; half3 N = normalize(i.n.xyz) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
+                half3 alb = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
+                // qırışlar: mismardan aşağı açılan bükmələr; yuxarıda sıx, aşağıda yumşaq. Toxunuş dənəsi və ətəkdə kir.
+                float2 q = i.raw; half k = i.sh.w; half fold = sin(q.x * 31.0 + sin(q.y * 7.0 + q.x * 5.0) * 1.7) * 0.6h + sin(q.x * 67.0 - q.y * 13.0) * 0.25h; fold *= lerp(1.0h, 0.45h, k) * _Wrinkle;
+                half3 T = normalize(cross(half3(0, 1, 0), i.n.xyz) + half3(0.0001h, 0, 0)); half3 N = normalize(i.n.xyz + T * fold * 0.55h) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
+                half weave = frac(sin(dot(floor(q * 260.0), float2(12.9898, 78.233))) * 43758.5453); alb *= (0.90h + 0.12h * weave) * (1.0h - 0.16h * saturate(-fold)) * lerp(1.0h, 0.72h, k * k);
                 float4 sc = 0;
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
                     sc = TransformWorldToShadowCoord(i.w);
                 #endif
                 Light m = GetMainLight(sc, i.w, unity_ProbesOcclusion); half nl = dot(N, m.direction);
-                half3 c = i.sh + m.color * (m.shadowAttenuation * m.distanceAttenuation * (saturate(nl) + saturate(-nl) * _Through));
+                half3 c = i.sh.rgb + m.color * (m.shadowAttenuation * m.distanceAttenuation * (saturate(nl) + saturate(-nl) * _Through));
                 #if defined(_ADDITIONAL_LIGHTS)
                     uint cnt = GetAdditionalLightsCount();
                     for (uint k = 0u; k < cnt; k++) { Light l = GetAdditionalLight(k, i.w); half d = dot(N, l.direction); c += l.color * (l.distanceAttenuation * (saturate(d) + saturate(-d) * _Through)); }

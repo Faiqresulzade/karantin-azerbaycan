@@ -23,20 +23,26 @@ namespace BakuQuarantine.World
         public static RoundMood? Force;
         public static SkyFx Instance { get; private set; }
 
-        Light _moon; float _moon0, _fog0, _sky0, _post0; Color _fogCol; Material _sky; ColorAdjustments _ca; GameObject _cones;
+        Light _moon; float _moon0, _fog0, _sky0, _post0; Color _fogCol; Material _sky; ColorAdjustments _ca;
         float _flash, _boltAt, _dark, _thick; readonly List<float> _hits = new List<float>(); readonly List<(float at, float vol, int clip)> _rumble = new List<(float, float, int)>();
-        RoundMood _mood; bool _started; AudioSource _air; RainFx _rain;
+        RoundMood _mood; bool _started; Material _haze; Transform _dome; float _powerWas = 1f; readonly List<Renderer> _halos = new List<Renderer>(); readonly List<(Material m, Color e)> _bulbs = new List<(Material, Color)>(); MaterialPropertyBlock _mpb;
+        static readonly HashSet<string> Electric = new HashSet<string> { "M_TownBulb", "M_TownAmber", "M_TownFluo", "M_TownNeon", "M_TownGreenLit", "M_TownGlassLit", "M_TownSign" };
+        /// <summary>Kadr çəkən üçün: parıltını sabit saxla (-1 = adi).</summary>
+        public static float HoldFlash = -1f; AudioSource _air; RainFx _rain;
 
         void Start()
         {
             Instance = this; Power = 1f; Storm = 0f; _moon = RenderSettings.sun; _moon0 = _moon != null ? _moon.intensity : 0f; _fog0 = RenderSettings.fogDensity; _fogCol = RenderSettings.fogColor;
             if (RenderSettings.skybox != null) { _sky = new Material(RenderSettings.skybox); RenderSettings.skybox = _sky; _sky0 = _sky.HasProperty("_Exposure") ? _sky.GetFloat("_Exposure") : 1f; }
             foreach (var v in FindObjectsByType<Volume>(FindObjectsSortMode.None)) if (v.isGlobal && v.sharedProfile != null && v.profile.TryGet(out ColorAdjustments c)) { _ca = c; _post0 = c.postExposure.value; }
-            _cones = GameObject.Find("/Atmosphere/LampCones"); _rain = FindFirstObjectByType<RainFx>(); _boltAt = Time.time + Random.Range(18f, 40f); _heliAt = Time.time + Random.Range(70f, 130f);
+            var atmo = GameObject.Find("/Atmosphere"); _mpb = new MaterialPropertyBlock();
+            if (atmo != null) foreach (var r in atmo.GetComponentsInChildren<MeshRenderer>(true)) if (r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Intensity") && (r.name.StartsWith("Glow_") || r.name.StartsWith("Cone_"))) { _halos.Add(r); }
+            var seen = new HashSet<Material>(); foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) foreach (var m in r.sharedMaterials) if (m != null && seen.Add(m) && Electric.Contains(m.name.Replace(" (Instance)", "")) && m.HasProperty("_EmissionColor")) _bulbs.Add((m, m.GetColor("_EmissionColor")));
+            _dome = BuildDome(); _rain = FindFirstObjectByType<RainFx>(); _boltAt = Time.time + Random.Range(18f, 40f); _heliAt = Time.time + Random.Range(70f, 130f);
             _air = gameObject.AddComponent<AudioSource>(); _air.spatialBlend = 0f; _air.playOnAwake = false; _started = true;
         }
 
-        void OnDestroy() { if (Instance == this) { Instance = null; Power = 1f; Storm = 0f; Force = null; } if (_sky != null) Destroy(_sky); }
+        void OnDestroy() { if (Instance == this) { Instance = null; Power = 1f; Storm = 0f; Force = null; HoldFlash = -1f; } Lamps(1f); if (_sky != null) Destroy(_sky); if (_haze != null) Destroy(_haze); }
 
         /// <summary>Uçan patrul helikopteri; yoxdursa null.</summary>
         public Transform Helicopter => _heli != null && _heli.gameObject.activeSelf ? _heli : null;
@@ -51,15 +57,32 @@ namespace BakuQuarantine.World
             _dark = Mathf.MoveTowards(_dark, mood == RoundMood.Dark ? 1f : 0f, dt / (mood == RoundMood.Dark ? 1.1f : 3.5f)); _thick = Mathf.MoveTowards(_thick, mood == RoundMood.Fog ? 1f : 0f, dt / 7f);
             // lampalar sönməzdən əvvəl iki dəfə titrəyir
             Power = _dark <= 0f ? 1f : _dark >= 1f ? 0f : Mathf.Clamp01(1f - _dark) * (Mathf.PerlinNoise(t * 21f, 0.5f) > 0.45f ? 1f : 0.15f);
-            if (_cones != null && PerfTiers.Current.Cones) { bool on = Power > 0.4f; if (_cones.activeSelf != on) _cones.SetActive(on); }
+            if (Mathf.Abs(Power - _powerWas) > 0.02f || Power != _powerWas && (Power == 0f || Power == 1f)) Lamps(Power);
             Lightning(t, dt); Heli(t, dt, gs);
             // hamısı bir yerdə: əsas qiymət * raund havası * şimşək
-            bool under = _cam != null && Under(_cam.position); float fl = under ? _flash * 0.15f : _flash;
+            bool under = _cam != null && Under(_cam.position); float fl = HoldFlash >= 0f ? HoldFlash : under ? _flash * 0.15f : _flash;
             if (_moon != null) _moon.intensity = _moon0 * Mathf.Lerp(1f, 0.6f, _dark) * Mathf.Lerp(1f, 0.55f, _thick) * (1f + fl * 3.2f);
-            RenderSettings.fogDensity = _fog0 * Mathf.Lerp(1f, 2.7f, _thick) * Mathf.Lerp(1f, 1.15f, _dark);
-            RenderSettings.fogColor = Color.Lerp(Color.Lerp(_fogCol, new Color(0.25f, 0.235f, 0.22f), _thick * 0.7f) * Mathf.Lerp(1f, 0.45f, _dark), new Color(0.55f, 0.62f, 0.78f), fl * 0.3f);
-            if (_sky != null && _sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", _sky0 * Mathf.Lerp(1f, 0.5f, _dark) * (1f + fl * 2.6f));
+            RenderSettings.fogDensity = _fog0 * Mathf.Lerp(1f, 2.5f, _thick) * Mathf.Lerp(1f, 1.15f, _dark);
+            var fog = Color.Lerp(Color.Lerp(_fogCol, new Color(0.315f, 0.305f, 0.30f), _thick * 0.92f) * Mathf.Lerp(1f, 0.45f, _dark), new Color(0.50f, 0.56f, 0.70f), fl * 0.25f); RenderSettings.fogColor = fog;
+            // göy də dumanın içində itsin: kameranı əhatə edən yarımşəffaf kürə
+            if (_dome != null) { bool on = _thick > 0.01f && _cam != null; if (_dome.gameObject.activeSelf != on) _dome.gameObject.SetActive(on); if (on) { _dome.position = _cam.position; fog.a = _thick * 0.93f; _haze.SetColor("_BaseColor", fog); } }
+            if (_sky != null && _sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", _sky0 * Mathf.Lerp(1f, 0.5f, _dark) * (1f + fl * 1.1f));
             if (_ca != null) _ca.postExposure.Override(_post0 - 0.75f * _dark);
+        }
+
+        /// <summary>Küçə elektriki (halo, konus, lampa və lit pəncərə materialları): k 0 sönük, 1 adi. İşıq mənbələrini LightBudget söndürür.</summary>
+        void Lamps(float k)
+        {
+            _powerWas = k;
+            foreach (var r in _halos) { if (r == null) continue; if (k >= 1f) { r.SetPropertyBlock(null); continue; } _mpb.Clear(); _mpb.SetFloat("_Intensity", r.sharedMaterial.GetFloat("_Intensity") * k); r.SetPropertyBlock(_mpb); }
+            foreach (var (m, e) in _bulbs) if (m != null) m.SetColor("_EmissionColor", e * Mathf.Lerp(0.03f, 1f, k));
+        }
+
+        Transform BuildDome()
+        {
+            var src = ArtLibrary.Load<Material>("FX/M_Smoke"); if (src == null) return null; var go = GameObject.CreatePrimitive(PrimitiveType.Sphere); go.name = "HazeDome"; Destroy(go.GetComponent<Collider>()); go.transform.SetParent(transform, false); go.transform.localScale = Vector3.one * 170f;
+            _haze = new Material(src) { name = "HazeDome", renderQueue = 2900 }; _haze.SetTexture("_BaseMap", Texture2D.whiteTexture); _haze.SetFloat("_Cull", 0f);
+            var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = _haze; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; go.SetActive(false); return go.transform;
         }
 
         void Play(AudioClip c, float vol) { if (c != null) _air.PlayOneShot(c, vol * GameSettings.SfxVolume); }
@@ -73,10 +96,10 @@ namespace BakuQuarantine.World
             {
                 _boltAt = t + Random.Range(28f, 75f); float far = Random.value;                     // 0 yaxın, 1 uzaq: uzaqda zəif parıltı, gec gurultu
                 int n = Random.Range(2, 5); float at = t; for (int i = 0; i < n; i++) { _hits.Add(at); at += Random.Range(0.05f, 0.19f); }
-                _power = Mathf.Lerp(1f, 0.4f, far); Storm = 1f; _rumble.Add((t + Mathf.Lerp(0.7f, 4.2f, far), Mathf.Lerp(0.85f, 0.35f, far), Random.Range(0, 2)));
+                _power = Mathf.Lerp(1f, 0.6f, far); Storm = 1f; _rumble.Add((t + Mathf.Lerp(0.7f, 4.2f, far), Mathf.Lerp(0.85f, 0.35f, far), Random.Range(0, 2)));
             }
             _flash = Mathf.MoveTowards(_flash, 0f, dt * (_flash > 0.4f ? 7f : 2.6f)); Storm = Mathf.MoveTowards(Storm, 0f, dt / 9f);
-            for (int i = _hits.Count - 1; i >= 0; i--) if (t >= _hits[i]) { _flash = Mathf.Max(_flash, _power * Random.Range(0.55f, 1f)); _hits.RemoveAt(i); }
+            for (int i = _hits.Count - 1; i >= 0; i--) if (t >= _hits[i]) { _flash = Mathf.Max(_flash, _power * Random.Range(0.75f, 1f)); _hits.RemoveAt(i); }
             for (int i = _rumble.Count - 1; i >= 0; i--)
                 if (t >= _rumble[i].at) { var clip = ArtLibrary.RandomSound("World/Thunder"); Play(clip != null ? clip : ProcAudio.Thunder(_rumble[i].clip), _rumble[i].vol * (_cam != null && Under(_cam.position) ? 0.45f : 1f)); _rumble.RemoveAt(i); }
         }

@@ -205,7 +205,7 @@ namespace BakuQuarantine.EditorGame
             float aspect = cam.aspect; cam.targetTexture = rt; cam.aspect = StoreW / (float)StoreH;
             if (hud)
                 foreach (var c in _hud)
-                    if (c && c.enabled && (c.name == "HUD" || c.name == "TouchControls")) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = cam.nearClipPlane + 0.01f; on.Add(c); }
+                    if (c && c.enabled && (c.name == "HUD" || c.name == "TouchControls" || c.name == "TeamOverlay")) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = cam.nearClipPlane + 0.01f; on.Add(c); }
             Canvas.ForceUpdateCanvases();
             cam.Render(); cam.Render();
             var prev = RenderTexture.active; RenderTexture.active = rt;

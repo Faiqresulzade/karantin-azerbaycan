@@ -75,11 +75,11 @@ namespace BakuQuarantine.Gameplay
                 if (src) { var m = new Material(src); m.SetColor("_BaseColor", c); if (src == mat) m.SetColor("_EmissionColor", c * 3f); r.sharedMaterial = m; }
             }
             _renderers = _visual.GetComponentsInChildren<Renderer>();
-            // arxasında zəif parıltı: model aydın görünsün (prefab yoxdursa heç nə)
-            if (Type.Value == PickupType.PowerUp) Vfx.Dim(Vfx.Attach("PowerUpGlow", transform, Vector3.up * (_model ? 0.5f : 0.9f), _model ? 0.34f : 0.6f), _model ? 0.35f : 1f);
+            // model varsa burulğan effekti qoyulmur: əşyanın özünü örtürdü (yalnız zəif işıq qalır)
+            if (Type.Value == PickupType.PowerUp && !_model) Vfx.Attach("PowerUpGlow", transform, Vector3.up * 0.9f, 0.6f);
             if (Type.Value == PickupType.Tombstone) _visual.localPosition = Vector3.up * 0.4f;
             _light = _visual.gameObject.AddComponent<Light>();
-            _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 3.4f : 2f; _light.intensity = _model ? 1.1f : 2.5f;
+            _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 3.4f : 2f; _light.intensity = _model ? 0.7f : 2.5f;
             _light.color = Type.Value == PickupType.PowerUp ? (_model ? Color.Lerp(c, new Color(1f, 0.9f, 0.7f), 0.6f) : new Color(0.4f, 1f, 0.4f)) : c; _light.shadows = LightShadows.None;
             _turn = (NetworkObjectId % 8) * 45f;
             if (_model) Pose(0f);

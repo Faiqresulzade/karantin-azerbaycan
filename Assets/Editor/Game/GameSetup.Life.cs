@@ -33,7 +33,7 @@ namespace BakuQuarantine.EditorGame
                 Object.DestroyImmediate(root);
             }
             foreach (var m in new[] { "PkOlive", "PkBone", "PkRed", "PkCard", "PkSack", "PkSteel", "PkGold", "PkBrass" })
-            { var c = M[m].GetColor("_BaseColor"); M[m].EnableKeyword("_EMISSION"); M[m].SetColor("_EmissionColor", c * 0.16f); M[m].globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(M[m]); }
+            { var c = M[m].GetColor("_BaseColor"); M[m].EnableKeyword("_EMISSION"); M[m].SetColor("_EmissionColor", c * 0.07f); M[m].globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(M[m]); }
             AssetDatabase.SaveAssets();
             Log($"bonus modelləri: {n}/{keys.Count}");
         }
@@ -48,10 +48,10 @@ namespace BakuQuarantine.EditorGame
             var paper = Mat("LfPaper", new Color(0.78f, 0.75f, 0.66f), 0.08f); paper.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Town/T_Newspaper.png")); EditorUtility.SetDirty(paper);
             // paltar: öz şeyderi (küləkdə yellənir)
             var sh = Shader.Find("BakuQuarantine/Cloth"); if (sh == null) Log("QEYD: Cloth şeyderi tapılmadı"); var rug = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Town/T_carpet_AH.png");
-            foreach (var (n, c, sway) in new[] { ("LfSheet", new Color(0.8f, 0.77f, 0.7f), 0.7f), ("LfShirt", new Color(0.6f, 0.24f, 0.19f), 0.6f), ("LfDenim", new Color(0.3f, 0.38f, 0.52f), 0.45f), ("LfRug", new Color(0.92f, 0.88f, 0.84f), 0.16f) })
+            foreach (var (n, c, sway) in new[] { ("LfSheet", new Color(0.50f, 0.48f, 0.43f), 0.6f), ("LfShirt", new Color(0.46f, 0.44f, 0.40f), 0.5f), ("LfDenim", new Color(0.17f, 0.21f, 0.29f), 0.4f), ("LfRug", new Color(0.80f, 0.76f, 0.72f), 0.14f) })
             {
                 string p = $"{MatDir}/{n}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (m == null) { m = new Material(sh) { name = n }; AssetDatabase.CreateAsset(m, p); }
-                m.shader = sh; m.SetColor("_BaseColor", c); m.SetFloat("_Sway", sway); if (n == "LfRug") { m.SetTexture("_BaseMap", rug); m.SetTextureScale("_BaseMap", Vector2.one * 0.488f); m.SetTextureOffset("_BaseMap", new Vector2(0.506f, 0.006f)); m.SetFloat("_Through", 0.08f); } EditorUtility.SetDirty(m); M[n] = m;
+                m.shader = sh; m.SetColor("_BaseColor", c); m.SetFloat("_Sway", sway); if (n == "LfRug") { m.SetTexture("_BaseMap", rug); m.SetTextureScale("_BaseMap", Vector2.one * 0.488f); m.SetTextureOffset("_BaseMap", new Vector2(0.506f, 0.006f)); m.SetFloat("_Through", 0.08f); m.SetFloat("_Wrinkle", 0.2f); } EditorUtility.SetDirty(m); M[n] = m;
             }
 
             string dir = ResDir + "/Life"; Directory.CreateDirectory(dir); int k = 0;

@@ -129,7 +129,29 @@ def laundry():
         for x in (-W * .4, W * .4): block(b, (x, 0, .01), (.012, .02, .06), 0, WOOD, .003, 0, R, (0, .2, 1, 0))
         return b.build(merge=True)
     sheet("TL_ClothSheet", 1.25, 1.15, "M_LfSheet"); sheet("TL_ClothCarpet", .8, 1.2, "M_TownCarpet")
-    sheet("TL_ClothShirt", .95, .72, "M_LfShirt", 12, 9, lambda u, v: (.24 < u < .76) or (v < .42 and abs(u - .5) < .5 - v * .12)); sheet("TL_ClothTrousers", .46, .95, "M_LfDenim", 9, 9, lambda u, v: v < .3 or abs(u - .5) > .06)
+    def grid(b, f, nx, nz, mat):
+        """f(u, v) -> (x, aşağı məsafə); yellənmə payı ipdən olan məsafədir."""
+        for i in range(nx):
+            for k in range(nz):
+                q = [(i, k + 1), (i + 1, k + 1), (i + 1, k), (i, k)]; P = []; c = []; uv = []
+                for a, d in q: x, y = f(a / nx, d / nz); P.append(V((x, .012 * math.sin(x * 23) * min(1, y * 3), -y))); c.append((min(1, y / .95), .2, 1, 0)); uv.append((x + .5, 1 - y))
+                b.poly(P, mat, c, uv=uv)
+    def pegs(b, xs): [block(b, (x, 0, .01), (.012, .02, .06), 0, WOOD, .003, 0, R, (0, .2, 1, 0)) for x in xs]
+    # köynək çiyinlərindən asılıb: yaxa oyuğu, düz ətək, aşağı sallanan qollar
+    b = Buf("TL_ClothShirt"); neck = lambda u: .075 * math.exp(-((u - .5) / .13) ** 2)
+    def body(u, v): w = .245 - .03 * math.sin(math.pi * min(1, v * 1.3)) + .02 * v; top = neck(u) + .035 * (2 * abs(u - .5)) ** 2; return (2 * u - 1) * w, top + (.70 - top + .02 * math.sin(math.pi * u)) * v
+    grid(b, body, 12, 8, "M_LfShirt")
+    for s in (-1, 1):
+        def sleeve(u, v, s=s): # u eninə, v uzunluğuna
+            ax, ay = .215 + .13 * v ** .8, .04 + .50 * v; w = .092 - .028 * v; return s * (ax + (u - .25) * 2 * w * (.95 - .15 * v)), ay + (u - .5) * .10 * (1 - v) - .02 * u
+        grid(b, (lambda u, v, f=sleeve: f(u, v)) if s > 0 else (lambda u, v, f=sleeve: f(1 - u, v)), 4, 7, "M_LfShirt")
+    pegs(b, (-.2, .2)); b.build(merge=True)
+    # şalvar kəmərindən: iki balaq
+    b = Buf("TL_ClothTrousers"); grid(b, lambda u, v: ((2 * u - 1) * (.205 + .012 * v), .26 * v + .012 * math.sin(math.pi * u) * (1 - v)), 8, 3, "M_LfDenim")
+    for s in (-1, 1):
+        def leg(u, v, s=s): x0, x1 = .004 + .035 * v, .217 - .012 * v; return s * (x0 + (x1 - x0) * u), .26 + .70 * v + .01 * math.sin(math.pi * u) * v
+        grid(b, (lambda u, v, f=leg: f(u, v)) if s > 0 else (lambda u, v, f=leg: f(1 - u, v)), 4, 7, "M_LfDenim")
+    pegs(b, (-.17, .17)); b.build(merge=True)
 
 
 def heli():

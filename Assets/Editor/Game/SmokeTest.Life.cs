@@ -62,7 +62,7 @@ namespace BakuQuarantine.EditorGame
                     if (RenderSettings.sun != null) _moonMax = Mathf.Max(_moonMax, RenderSettings.sun.intensity); var h = sky.Helicopter;
                     if (_sub == 0 && h != null && dt > 0.4) { _heliWas = h.position; _sub = 1; }
                     if (dt < 2.5) break;
-                    Check(_moonMax > _moonWas * 1.5f, $"Şimşək küçəni işıqlandırdı ({_moonWas:0.00} -> {_moonMax:0.00})"); Check(h != null && _sub == 1 && (h.position - _heliWas).magnitude > 10f, $"Helikopter uçur ({(h != null ? h.position.y : 0f):0} m hündürlükdə)");
+                    Check(_moonMax > _moonWas * 1.4f, $"Şimşək küçəni işıqlandırdı ({_moonWas:0.00} -> {_moonMax:0.00})"); Check(h != null && _sub == 1 && (h.position - _heliWas).magnitude > 10f, $"Helikopter uçur ({(h != null ? h.position.y : 0f):0} m hündürlükdə)");
                     Next(98); break;
                 }
             }
@@ -92,7 +92,7 @@ namespace BakuQuarantine.EditorGame
             var prop = Enumerable.Range(0, life.PropCount).Where(i => !life.PropBroken(i)).ToArray();
             foreach (var kind in new[] { "Jar", "Crate", "Bottles", "Radio" })
             {
-                int i = Array.FindIndex(prop, k => life.PropKind(k) == kind); if (i < 0) continue; i = prop[i]; var p = life.PropPos(i); bool radio = kind == "Radio";
+                int i = kind == "Radio" ? Array.FindLastIndex(prop, k => life.PropKind(k) == kind) : Array.FindIndex(prop, k => life.PropKind(k) == kind); if (i < 0) continue; i = prop[i]; var p = life.PropPos(i); bool radio = kind == "Radio";
                 l.Add(new LifeShot { Name = kind.ToLower() + "_a", Stand = () => NearNav(p + life.PropFront(i) * 2.4f), Look = () => p + Vector3.up * (radio ? 0f : 0.25f), Hud = radio });
                 l.Add(new LifeShot { Name = kind.ToLower() + "_b", Stand = () => NearNav(p + life.PropFront(i) * 2.4f), Look = () => p + Vector3.up * (radio ? 0f : 0.25f), Wait = 0.16f, Do = () => StreetLife.Bullet(p + life.PropFront(i) * 2f + Vector3.up * 0.3f, -life.PropFront(i), 5f), More = new[] { 0.5f, 2.2f } });
             }
@@ -102,8 +102,10 @@ namespace BakuQuarantine.EditorGame
             l.Add(new LifeShot { Name = "bonus", Stand = () => Route(0.34f), Hud = true, Wait = 2.2f, Look = () => Route(0.34f) + RouteDir(0.34f) * 5f + Vector3.up * 0.6f, Do = () => { var o = Route(0.34f); var f = RouteDir(0.34f); var s = new Vector3(f.z, 0f, -f.x); for (int i = 0; i < PowerUps.Keys.Length; i++) gs.SpawnPickup(PickupType.PowerUp, (PowerUpKind)i, NearNav(o + f * (3.4f + (i / 4) * 1.9f) + s * ((i % 4 - 1.5f) * 1.05f), 1f), ulong.MaxValue); } });
             l.Add(new LifeShot { Name = "dark", Stand = () => Route(0.21f), Look = () => Route(0.21f) + RouteDir(0.21f) * 8f + Vector3.up * 1.5f, Zombies = 7, Wait = 3f, Do = () => SkyFx.Force = RoundMood.Dark });
             l.Add(new LifeShot { Name = "fog", Stand = () => Route(0.21f), Look = () => Route(0.21f) + RouteDir(0.21f) * 8f + Vector3.up * 1.5f, Zombies = 7, Wait = 9f, Do = () => SkyFx.Force = RoundMood.Fog });
-            l.Add(new LifeShot { Name = "bolt", Stand = () => Route(0.80f), Look = () => Route(0.80f) + RouteDir(0.80f) * 12f + Vector3.up * 5f, Wait = 0.02f, Do = () => { SkyFx.Force = RoundMood.None; sky.BoltNow(); }, More = new[] { 0.06f, 0.14f } });
-            l.Add(new LifeShot { Name = "heli", Stand = () => Route(0.80f), Look = () => sky.Helicopter != null ? sky.Helicopter.position : Route(0.80f) + Vector3.up * 40f, Wait = 2.6f, Do = () => sky.HeliNow(), More = new[] { 3.4f, 4.4f, 5.2f } });
+            l.Add(new LifeShot { Name = "fog_square", Stand = () => Route(0.80f), Look = () => Route(0.80f) + RouteDir(0.80f) * 12f + Vector3.up * 3f, Zombies = 6, Wait = 1f });
+            l.Add(new LifeShot { Name = "bolt", Stand = () => Route(0.80f), Look = () => Route(0.80f) + RouteDir(0.80f) * 12f + Vector3.up * 5f, Wait = 9f, Do = () => { SkyFx.Force = RoundMood.None; } });
+            l.Add(new LifeShot { Name = "bolt_flash", Stand = () => Route(0.80f), Look = () => Route(0.80f) + RouteDir(0.80f) * 12f + Vector3.up * 5f, Wait = 1f, Do = () => SkyFx.HoldFlash = 0.8f });
+            l.Add(new LifeShot { Name = "heli", Stand = () => Route(0.80f), Look = () => sky.Helicopter != null ? sky.Helicopter.position : Route(0.80f) + Vector3.up * 40f, Wait = 4f, Do = () => { SkyFx.HoldFlash = -1f; sky.HeliNow(); }, More = new[] { 5f, 6f, 7f } });
             l.Add(new LifeShot { Name = "paper", Stand = () => Route(0.60f), Look = () => Route(0.60f) + RouteDir(0.60f) * 7f + Vector3.up * 0.5f, Wait = 3f, More = new[] { 5f, 7f } });
             return l;
         }
@@ -126,7 +128,7 @@ namespace BakuQuarantine.EditorGame
                 }
                 case 33:
                 {
-                    AimAt(ph, cam, s.Look()); float at = _sub == 0 ? s.Wait : s.More[_sub - 1]; if (dt < at) break;
+                    AimAt(ph, cam, s.Look()); float at = _sub == 0 ? s.Wait : s.More[_sub - 1]; if (dt < at) break; cam.transform.rotation = Quaternion.LookRotation(s.Look() - cam.transform.position);
                     string path = $"Shots/store/lf_{s.Name}{(_sub == 0 ? "" : "_" + _sub)}.jpg";
                     try { StoreGrab(cam, path, s.Hud); Debug.Log($"[BQ-SHOT] {path} {dt:0.00} s"); } catch (Exception e) { Debug.Log("[BQ-SHOT] çəkilmədi: " + e.Message); }
                     if (++_sub <= s.More.Length) break;

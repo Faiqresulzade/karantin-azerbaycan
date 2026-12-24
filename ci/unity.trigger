@@ -13,4 +13,4 @@ aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-24 (i): küçə canlıları, bonus modelləri, xüsusi hava (sürətli yoxlama, yalnız İçərişəhər)
+# 2026-12-24 (k): paltar, duman, qaranlıq, şimşək düzəlişləri (sürətli yoxlama, İçərişəhər)
