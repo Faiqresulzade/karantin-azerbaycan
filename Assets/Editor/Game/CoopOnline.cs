@@ -92,7 +92,7 @@ namespace BakuQuarantine.EditorGame
                     Check(RelayManager.OnlineAvailable, "İnternet rejimi açıqdır"); LobbyUI.Instance.CreateRoom(); Next(1); break;
                 case 1 when ls != null && !string.IsNullOrEmpty(RelayManager.Instance.JoinCode):
                     Check(RelayManager.Instance.ViaRelay && RelayManager.LanAddress(RelayManager.Instance.JoinCode) == null, $"İnternet otağı açıldı ({dt:0.0} s, kod {RelayManager.Instance.JoinCode.Length} simvol)");
-                    File.WriteAllText(CodeFile, RelayManager.Instance.JoinCode); Next(2); break;
+                    File.WriteAllText(CodeFile + ".tmp", RelayManager.Instance.JoinCode); File.Move(CodeFile + ".tmp", CodeFile); Next(2); break;      // bütöv yazılmış fayl: client yarımçıq (boş) kodu oxumasın
                 case 1 when dt > 60: Check(false, "İnternet otağı açılmadı"); Finish("otaq yoxdur"); break;
                 case 2 when ls != null && ls.Players.Count == 2: Check(true, $"Client internetdən qoşuldu ({dt:0} s)"); LobbyUI.Instance.ToggleReady(); Next(3); break;
                 case 2 when dt > 300: Check(false, "Client qoşulmadı"); Finish("client yoxdur"); break;
@@ -121,7 +121,7 @@ namespace BakuQuarantine.EditorGame
             switch (_step)
             {
                 case 0 when T > 5 && LobbyUI.Instance != null && File.Exists(CodeFile):
-                    LobbyUI.Instance.JoinRoom(File.ReadAllText(CodeFile)); Next(1); break;
+                    { string code = File.ReadAllText(CodeFile).Trim(); Debug.Log($"{Tag} kod {code.Length} simvol"); if (code.Length < 6) break; RelayManager.Instance.OnStatus += m => Debug.Log($"{Tag} vəziyyət: {m}"); LobbyUI.Instance.JoinRoom(code); Next(1); break; }
                 case 0 when T > 300: Check(false, "Otaq kodu gəlmədi"); Finish("kod yoxdur"); break;
                 case 1 when nm != null && nm.IsConnectedClient && ls != null && ls.Players.Count == 2 && (RelayManager.Instance.ViaRelay || dt > 15):      // otaq obyekti şəbəkədən bir az gec gəlir
                     Check(RelayManager.Instance.ViaRelay, $"Kodla otağa girdi ({dt:0.0} s)"); LobbyUI.Instance.ToggleReady(); Next(2); break;

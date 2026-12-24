@@ -405,7 +405,7 @@ namespace BakuQuarantine.Networking
                 Status(Core.Loc.Get("lan_created"));
                 return true;
             }
-            catch (Exception e) { Status("Xəta: " + e.Message); return false; }
+            catch (Exception e) { NetError("otaq açılmadı", e); return false; }
 #else
             await Task.Yield();
             Status("Onlayn rejim aktiv deyil (BQ_ONLINE)");
@@ -426,12 +426,19 @@ namespace BakuQuarantine.Networking
                 Status(Core.Loc.Get("net_joined"));
                 return true;
             }
-            catch (Exception e) { Status("Xəta: " + e.Message); return false; }
+            catch (Exception e) { NetError("otağa girmədi", e); return false; }
 #else
             await Task.Yield();
             Status("Onlayn rejim aktiv deyil (BQ_ONLINE)");
             return false;
 #endif
+        }
+
+        /// <summary>Oyunçuya öz dilində qısa səbəb, jurnala isə xidmətin tam cavabı.</summary>
+        void NetError(string what, Exception e)
+        {
+            Debug.LogWarning($"[BQ-Net] {what}: {e.GetType().Name}: {e.Message}"); string m = (e.Message ?? "").ToLowerInvariant();
+            Status(Core.Loc.Get(Application.internetReachability == NetworkReachability.NotReachable ? "net_offline" : m.Contains("not found") || m.Contains("invalid") && m.Contains("code") ? "net_no_room" : m.Contains("full") ? "net_full" : "net_failed"));
         }
 
 #if BQ_ONLINE

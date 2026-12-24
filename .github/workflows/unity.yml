@@ -99,6 +99,7 @@ jobs:
           M2=$(get may28); echo "BQ_MAY28=${M2:-1}" >> $GITHUB_ENV        # 28 May tam testi
           ST=$(get services_test); echo "BQ_SERVICES_TEST=${ST:-0}" >> $GITHUB_ENV   # xidmətlər Google-un sınaq ID-ləri ilə yığılsın (APK yayılmır)
           SO=$(get store); echo "BQ_STORE=${SO:-0}" >> $GITHUB_ENV                    # Google Play ekran şəkilləri (Shots/store)
+          OR=$(get online_runs); echo "BQ_ONLINE_RUNS=${OR:-1}" >> $GITHUB_ENV
           OC=$(get online_check); echo "BQ_ONLINE_CHECK=${OC:-0}" >> $GITHUB_ENV     # internet otağı kodu ID olmadan yalnız kompilyasiya olunsun
           echo "BQ_BUILD=${B:-0}" >> $GITHUB_ENV; echo "BQ_BAKE=${K:-0}" >> $GITHUB_ENV; echo "BQ_BACKEND=${BE:-mono}" >> $GITHUB_ENV
           echo "build=${B:-0} bake=${K:-0} backend=${BE:-mono}"
@@ -283,11 +284,14 @@ jobs:
             grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_host.log | tail -45; grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_client.log | tail -45
             # internet otağı: ci/online.id doludursa eyni iki proses əsl Unity Relay və Lobby üzərindən qoşulur
             if [ -f /project/Assets/csc.rsp ] && [ "${BQ_ONLINE_CHECK:-0}" != "1" ]; then
-              echo "===== 2k_online"; export BQ_CODE_FILE=/tmp/bq_room_code; rm -f $BQ_CODE_FILE
-              ( timeout 16m unity-editor -batchmode -nographics -projectPath /project2 -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunClient -logFile /project/ci-logs/2k_online_client.log; echo "client kod: $?" ) & CLP=$!
-              timeout 16m $U -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunHost -logFile /project/ci-logs/2k_online_host.log; echo "host kod: $?"
-              wait $CLP
-              grep -hE "\[BQ-N[Ee][Tt]\]" /project/ci-logs/2k_online_host.log | tail -40; grep -hE "\[BQ-N[Ee][Tt]\]" /project/ci-logs/2k_online_client.log | tail -40
+              export BQ_CODE_FILE=/tmp/bq_room_code
+              for r in $(seq 1 ${BQ_ONLINE_RUNS:-1}); do
+                echo "===== 2k_online $r"; rm -f $BQ_CODE_FILE; x=$([ $r -gt 1 ] && echo _$r || true)
+                ( timeout 16m unity-editor -batchmode -nographics -projectPath /project2 -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunClient -logFile /project/ci-logs/2k_online_client$x.log; echo "client kod: $?" ) & CLP=$!
+                timeout 16m $U -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunHost -logFile /project/ci-logs/2k_online_host$x.log; echo "host kod: $?"
+                wait $CLP
+                grep -hE "\[BQ-N[Ee][Tt]\]" /project/ci-logs/2k_online_host$x.log | tail -40; grep -hE "\[BQ-N[Ee][Tt]\]" /project/ci-logs/2k_online_client$x.log | tail -40
+              done
             fi
             rm -rf /project2
           fi
@@ -373,7 +377,7 @@ jobs:
           # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
           [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore
           export BQ_RUN=${{ github.run_number }}
-          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP -e BQ_ONLINE_CHECK \
+          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP -e BQ_ONLINE_CHECK -e BQ_ONLINE_RUNS \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks .ci-debug.keystore
 
@@ -449,7 +453,7 @@ jobs:
           df -h /
 
       - name: Yaradılan faylları repoya yaz
-        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1'
+        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1' && env.BQ_BAKE == '1'
         run: |
           sudo chown -R "$(id -u):$(id -g)" .
           git config user.name "unity-bot"; git config user.email "unity-bot@users.noreply.github.com"
@@ -475,7 +479,7 @@ jobs:
           exit 1
 
       - name: Yaradılan assetləri private repoya yaz
-        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1'
+        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1' && env.BQ_BAKE == '1'
         run: |
           sudo chown -R "$(id -u):$(id -g)" . || true
           bash ci/private.sh push "unity: avtomatik quraşdırma nəticəsi (${GITHUB_SHA::7})"

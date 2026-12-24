@@ -16,7 +16,7 @@ namespace BakuQuarantine.EditorGame
 {
     public static partial class SmokeTest
     {
-        static float _fogWas, _moonWas, _moonMax; static Vector3 _heliWas;
+        static int _propB; static float _fogWas, _moonWas, _moonMax; static Vector3 _heliWas;
 
         static void TickLife(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm, double dt)
         {
@@ -29,15 +29,17 @@ namespace BakuQuarantine.EditorGame
                     int models = PowerUps.Keys.Count(k => Resources.Load<GameObject>("Pickups/" + k) != null);
                     Check(models == PowerUps.Keys.Length, $"Bonusların 3D modelləri: {models}/{PowerUps.Keys.Length}");
                     Check(life.PropCount >= 20 && life.CarCount > 0 && life.CrowCount >= 10, $"Sınan əşya {life.PropCount}, maşın {life.CarCount}, qarğa {life.CrowCount}, siçovul yolu {life.RatCount}, qəzet {life.PaperCount}");
-                    ph.ServerHide(120); ws.BrokenProps.Value = 0; var p = life.PropPos(0); var from = p + new Vector3(0f, 1.2f, 0f) + Vector3.right * 1.5f;
-                    StreetLife.Bullet(from, (p + Vector3.up * 0.2f - from).normalized, 0.6f); Check(!life.PropBroken(0), "Güllə çatmırsa sınmır");
-                    StreetLife.Bullet(from, (p + Vector3.up * 0.2f - from).normalized, 6f); Check(life.PropBroken(0) && (ws.BrokenProps.Value & 1u) != 0, $"Güllə əşyanı sındırdı, server bilir (maska {ws.BrokenProps.Value})");
+                    // əvvəlki addımların partlayışları bəzilərini sındırmış ola bilər: bütöv qalanlardan ikisi
+                    ph.ServerHide(120); var whole = Enumerable.Range(0, life.PropCount).Where(i => !life.PropBroken(i)).ToArray(); if (whole.Length < 2) { Check(false, "Bütöv əşya qalmayıb"); Next(98); break; }
+                    int a = whole[0]; _propB = whole[whole.Length - 1]; var p = life.PropPos(a); var from = p + new Vector3(0f, 1.2f, 0f) + Vector3.right * 1.5f;
+                    StreetLife.Bullet(from, (p + Vector3.up * 0.2f - from).normalized, 0.6f); Check(!life.PropBroken(a), $"Güllə çatmırsa sınmır (əşya {a}, bütöv {whole.Length})");
+                    StreetLife.Bullet(from, (p + Vector3.up * 0.2f - from).normalized, 6f); Check(life.PropBroken(a) && (ws.BrokenProps.Value & (1u << a)) != 0, $"Güllə əşyanı sındırdı, server bilir (maska {ws.BrokenProps.Value})");
                     // server sınmış sayırsa, ekranda da sınır
-                    ws.BrokenProps.Value |= 1u << 5; Next(221); break;
+                    if (life.PropBroken(_propB)) _propB = Enumerable.Range(0, life.PropCount).First(i => !life.PropBroken(i)); ws.BrokenProps.Value |= 1u << _propB; Next(221); break;
                 }
                 case 221 when dt > 0.8:
                 {
-                    Check(life.PropBroken(5), "Yoldaşın sındırdığı burada da sındı");
+                    Check(life.PropBroken(_propB), "Yoldaşın sındırdığı burada da sındı");
                     ws.AlarmEnd.Value = 0; ws.HitCar(0, true); var c = life.CarPos(0); Check(ws.AlarmCar == 0, "Partlayış maşının siqnalını işə saldı");
                     Check(ws.AlarmLure(c + Vector3.forward * 8f, out var at) && (at - c).magnitude < 5f && !ws.AlarmLure(c + Vector3.forward * 40f, out _), $"Siqnal yaxındakı zombiləri çəkir ({(at - c).magnitude:0.0} m)");
                     ws.AlarmEnd.Value = 0; Check(ws.AlarmCar == -1, "Siqnal susdu"); ws.HitCar(0, true); Check(ws.AlarmCar == -1, "Eyni raundda ikinci dəfə çalmır");

@@ -21,7 +21,7 @@ namespace BakuQuarantine.EditorGame
     {
         static double _t0, _mark;
         static int _step, _killsBefore, _pointsBefore;
-        static ZombieAI _boss, _target; static ZombieAI[] _specials;
+        static ZombieAI _boss, _target; static float _bossAt; static ZombieAI[] _specials;
         static Vector3[] _zpos;
         static double _ik0;
         static float _hp0;
@@ -387,15 +387,15 @@ namespace BakuQuarantine.EditorGame
                     {
                         TeleportLocal(ph, MapMarkers.RoutePoint(0.01f) + Vector3.up * 0.2f);
                         _boss.ServerRelocate(machine.transform.position + machine.transform.forward * 2f, null);
-                        _boss.ServerForceLockRun();
+                        _boss.ServerForceLockRun(); _bossAt = Time.time;
                     }
                     _step = 24; _mark = T;
                     break;
                 }
 
-                case 24 when ws.Locked.Count > 0 || T - _mark > 25:
+                case 24 when ws.Locked.Count > 0 || T - _mark > 25 && (Time.time - _bossAt > 20f || T - _mark > 60):
                 {
-                    Check(ws.Locked.Count > 0, $"Boss obyekt kilidlədi ({ws.Locked.Count})");
+                    Check(ws.Locked.Count > 0, $"Boss obyekt kilidlədi ({ws.Locked.Count})" + (ws.Locked.Count > 0 || _boss == null ? "" : $" mövqe {_boss.transform.position}, mərhələ {_boss.Phase.Value}, oyunçuya {Vector3.Distance(_boss.transform.position, ph.transform.position):0.0} m, oyun vaxtı {Time.time - _bossAt:0.0} s"));
                     if (ws.Locked.Count > 0)
                     {
                         var it = Interactable.ById(ws.Locked[0]);
