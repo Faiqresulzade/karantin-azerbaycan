@@ -46,6 +46,8 @@ Başqa rəqəmlər:
 - Yeriş 4.83 m/s, qaçış 7.24 m/s; baxış bucağı 65 (şaquli 51 dərəcə).
 - Zombi sürəti (BO2 `_zm.gsc`, `_zm_utility.gsc`): raund 1-də move_speed 1 (hamı yeriyir), sonra raund x 8; təsadüfi (s, s+35): <=35 yeriş,
   <=70 qaçış, qalanı sprint. "Asan": raund x 2, aralıq 25, sprint yoxdur. 4-cü raunddan sonuncu zombi sprintə keçir (`zombie_speed_up`).
-- Zombinin m/s sürəti (0.85 / 3.0 / 4.7), yerdən çıxma (3.6 / 2.6 / 1.8 s) və dırmaşma (2.3 / 1.6 / 0.9 s) müddəti təxminidir: BO2-də
+- Zombinin m/s sürəti (0.75 / 3.0 / 4.7), yerdən çıxma (3.6 / 2.6 / 1.8 s) və dırmaşma (2.3 / 1.6 / 0.9 s) müddəti təxminidir: BO2-də
   bunlar animasiya fayllarındadır, skriptdə rəqəm yoxdur.
 - Raund 1-də Ko-9: gövdəyə 6, başa 3 güllə; bıçaq 1 zərbə. Qolun arxasında gövdə varsa zərər gövdəyə sayılır.
+- Zombi boyu 1.76 m (qadın 1.66), boss 2.35 m; oyunçu 1.80, kamera 1.62. BO2-də zombi ~1.8 m-dir. Miqyas `bindings.json`-dadır: Mixamo
+  zombi modellərinin çoxu 2.03-2.07 m gəlir.

@@ -87,7 +87,7 @@ namespace BakuQuarantine.Zombies
         public bool IsCrawler => Gait.Value == ZombieGait.Crawl;
         public float Health => _hp;
         public float MaxHealth => _maxHp;
-        public Vector3 AimPoint => transform.position + Vector3.up * (IsCrawler ? 0.35f : IsBoss ? 1.7f : 1.2f);
+        public Vector3 AimPoint => transform.position + Vector3.up * (IsCrawler ? 0.35f : IsBoss ? 1.45f : 1.08f);
         public BarricadeWindow Window => _window;
         /// <summary>Baş nöqtəsi (Qartal Gözü): aktiv modelin baş zonası, tapılmasa hündürlüyə görə.</summary>
         public Vector3 HeadPoint

@@ -41,9 +41,10 @@ namespace BakuQuarantine.Zombies
                 var to = cp - a; float d = to.magnitude; if (d > 70f || d < 0.05f) continue;
                 float face = Mathf.Clamp01((Vector3.Dot(fwd, to / d) + 0.10f) * 2.2f); if (face <= 0f) continue;      // arxadan baxanda parıltı başın kənarından görünməsin
                 float core = Mathf.Clamp(d * 0.0026f, 0.024f, 0.10f);
+                float near = Mathf.Clamp01((d - 1f) / 6f), halo = core * Mathf.Lerp(2.4f, 4.4f, near), ha = Mathf.Lerp(0.32f, 0.60f, near);      // yaxında parıltı "eynək" kimi görünməsin
                 bool cold = z.Special.Value == ZombieAI.SpecialGhost || z.Special.Value == ZombieAI.SpecialVolt;
                 Color hc = cold ? HaloCold : Halo, cc = cold ? CoreCold : Core; var push = to / d * 0.014f;
-                Put(ref n, a + push, right, up, core * 4.4f, hc, face * 0.60f); Put(ref n, b + push, right, up, core * 4.4f, hc, face * 0.60f);
+                Put(ref n, a + push, right, up, halo, hc, face * ha); Put(ref n, b + push, right, up, halo, hc, face * ha);
                 Put(ref n, a + push, right, up, core, cc, face); Put(ref n, b + push, right, up, core, cc, face);
             }
             for (int i = n * 4; i < _last * 4; i++) _v[i] = Vector3.zero;                                              // artıq qalanlar: sıfır ölçülü

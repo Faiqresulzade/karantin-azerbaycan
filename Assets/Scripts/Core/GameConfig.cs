@@ -83,7 +83,7 @@ namespace BakuQuarantine.Core
         public const int PoolSize = 26;
         public const float ZombieHitDamage = 60f;        // BO2: 100 canla 2-ci, Zireh ilə (250) 5-ci zərbədə yıxılır
         public const float ZombieAttackRange = 1.45f, ZombieAttackCooldown = 1.0f;
-        public const float WalkerSpeed = 0.85f, RunnerSpeed = 3.0f, SprinterSpeed = 4.7f, CrawlerSpeed = 0.45f;   // m/san; klip sürətlərinə yaxın. Sprinter oyunçunun yerişindən (4.83) bir az yavaşdır
+        public const float WalkerSpeed = 0.75f, RunnerSpeed = 3.0f, SprinterSpeed = 4.7f, CrawlerSpeed = 0.45f;   // m/san; klip sürətlərinə yaxın. Sprinter oyunçunun yerişindən (4.83) bir az yavaşdır
         public const float ZombieRelocateDistance = 48f, ZombieRelocateTime = 14f;
         public const float CrawlerDamageFrac = 0.1f, CrawlerChance = 0.5f;   // partlayış ayaqları qopara bilər
         public const int BoardsPerWindow = 6;

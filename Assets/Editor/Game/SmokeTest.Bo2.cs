@@ -172,10 +172,13 @@ namespace BakuQuarantine.EditorGame
                         var dir = StandOnRoute(ph, 0.12f); ZombieAI.RiseScale = 1f;
                         z.ServerRelocate(ph.transform.position + dir * 9f, null); _guest = z; _hp0 = z.Health; _sub = 3; _mark = T; break;
                     }
+                    if (_sub < 3) break;
                     if (_guest == null || !_guest.IsSpawned) { Check(false, "Raund 1 zombisi itdi, alt addım " + _sub); ZombieAI.RiseScale = 0.39f; Next(65); break; }
                     if (_sub == 3 && _guest.Phase.Value != ZombiePhase.Rising)
                     {
                         Check(dt > 3.0 && dt < 5.0, $"Yerdən çıxma {dt:0.0} s (hədəf {GameConfig.RiseTime(ZombieGait.Walk):0.0})"); Check(_guest.Gait.Value == ZombieGait.Walk && Mathf.Abs(_hp0 - 150f) < 1f, $"Raund 1: {_guest.Gait.Value}, can {_hp0:0}");
+                        var zm = ArtLibrary.ZombieModels().Select(m => (m.name, h: m.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith("Head")).Select(t => t.position.y - m.transform.position.y).DefaultIfEmpty(0f).Max())).ToArray();
+                        Check(zm.All(x => x.h > 1.2f && x.h < 1.68f), "Zombinin baş sümüyü: " + string.Join(", ", zm.Select(x => $"{x.name} {x.h:0.00}")) + " m (oyunçunun kamerası 1.62)");
                         ZombieAI.RiseScale = 0.39f; _r1From = _guest.transform.position; _sub = 4; _mark = T; break;
                     }
                     if (_sub == 3 && dt > 8) { Check(false, "Zombi yerdən çıxmadı"); ZombieAI.RiseScale = 0.39f; Next(65); break; }
@@ -187,7 +190,7 @@ namespace BakuQuarantine.EditorGame
                         var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var ko = Weapons.Get(Weapons.Ko9); var cam = ph.GetComponent<MobileFPSController>()?.Cam;
                         weap.GrantWeaponRpc(Weapons.Ko9, false);
                         int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
-                        while (n < 20 && !_guest.IsDead) { cam.transform.rotation = Quaternion.LookRotation(_guest.transform.position + Vector3.up * 1.15f - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
+                        while (n < 20 && !_guest.IsDead) { cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
                         int want = Mathf.CeilToInt(150f / (25f * mul));
                         Check(_guest.IsDead && n <= want + 1, $"Ko-9 ilə gövdəyə {n} güllə (BO2 {want}, zərər çarpanı {mul:0.0})");
                         Next(65);
