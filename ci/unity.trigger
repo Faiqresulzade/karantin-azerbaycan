@@ -13,4 +13,4 @@ aab=1
 services_test=0
 online_check=0
 # x
-# 2026-12-24 (f): internet otağı + AAB
+# 2026-12-24 (g): 3 davam + internet otağı + AAB

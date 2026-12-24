@@ -19,10 +19,11 @@ namespace BakuQuarantine.Networking
         public static MatchSnapshot PendingResume;
         /// <summary>Davam edən matçda gözlənilən oyunçu sayı (host dəyişəndə qalanlar yenidən qoşulur).</summary>
         public static int ExpectedPlayers = 1;
-        /// <summary>Tək oyun bitdi: son raundun əvvəlindən davam etmək olar (bir dəfə, könüllü video ilə - EndMatchUI).</summary>
+        /// <summary>Tək oyun bitdi: son raundun əvvəlindən davam etmək olar (ən çox GameConfig.ContinuesPerMatch dəfə, könüllü video ilə - EndMatchUI).</summary>
         public static MatchSnapshot SecondChance { get; private set; }
-        /// <summary>Bu matç video ilə davam etdirilib.</summary>
-        public bool UsedSecondChance { get; private set; }
+        /// <summary>Bu matç neçə dəfə video ilə davam etdirilib.</summary>
+        public int ContinuesUsed { get; private set; }
+        public bool UsedSecondChance => ContinuesUsed > 0;
 
         /// <summary>Bu matç yaddaşdan və ya başqa hostdan davam edir (nəticə jurnalı təkrar saymasın).</summary>
         public readonly NetworkVariable<bool> ResumedMatch = new NetworkVariable<bool>(false);
@@ -158,7 +159,7 @@ namespace BakuQuarantine.Networking
                 BossRound = active && (_bossQueued || _boss != null) ? Round.Value : _bossRound,
                 SpecialRound = active && SpecialRound.Value ? Round.Value : _specialRound,
                 HookRound = active && _hookNow == Round.Value ? Round.Value : _hookRound,
-                DropInc = _dropIncrement, DropAt = _scoreToDrop, SecondChance = UsedSecondChance,
+                DropInc = _dropIncrement, DropAt = _scoreToDrop, Continues = ContinuesUsed,
             };
             w.Capture(s);
             foreach (var ph in PlayerHealth.All)
@@ -223,7 +224,7 @@ namespace BakuQuarantine.Networking
         void BeginResume(MatchSnapshot s)
         {
             ResumedMatch.Value = true;
-            UsedSecondChance = s.SecondChance;
+            ContinuesUsed = s.Continues;
             Round.Value = Mathf.Max(0, s.Round - 1);
             _bossRound = s.BossRound; _specialRound = s.SpecialRound; _hookRound = s.HookRound;
             _dropIncrement = s.DropInc; _scoreToDrop = s.DropAt;
@@ -240,7 +241,7 @@ namespace BakuQuarantine.Networking
             var s = SecondChance;
             SecondChance = null;
             if (s == null || !IsServer || !SoloRun) return;
-            s.SecondChance = true;
+            s.Continues++;
             PendingResume = s; ExpectedPlayers = 1;
             RelayManager.SelectedMap = Maps.ByKey(s.Map).Id;
             HostRestart();

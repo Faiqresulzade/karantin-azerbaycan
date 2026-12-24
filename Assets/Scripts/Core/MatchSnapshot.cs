@@ -10,7 +10,7 @@ namespace BakuQuarantine.Core
 {
     public sealed class MatchSnapshot
     {
-        const byte Version = 1;
+        const byte Version = 2;       // 1: davam sayı əvəzinə bir bool (SecondChance)
 
         public sealed class PlayerPart
         {
@@ -42,8 +42,8 @@ namespace BakuQuarantine.Core
         public byte[] Boards = Array.Empty<byte>(), Gens = Array.Empty<byte>(), Seals = Array.Empty<byte>(), Souls = Array.Empty<byte>(), Chests = Array.Empty<byte>();
         public int BoxLocation, BoxUses, SoloQr, PartMask, PartSeed, Built, Fizz;
         public bool BoxMoved;
-        /// <summary>Oyun bitəndən sonra video ilə davam etdirilib: ikinci dəfə olmur və liderlər cədvəlinə düşmür.</summary>
-        public bool SecondChance;
+        /// <summary>Oyun bitəndən sonra neçə dəfə video ilə davam etdirilib (ən çox GameConfig.ContinuesPerMatch; belə oyun liderlər cədvəlinə düşmür).</summary>
+        public int Continues;
         /// <summary>Sonradan əlavə olunan mexanikaların vəziyyəti (WorldState.CaptureExtra düzülüşü).</summary>
         public int[] Extra = Array.Empty<int>();
         public List<PlayerPart> Players = new List<PlayerPart>();
@@ -52,7 +52,7 @@ namespace BakuQuarantine.Core
         {
             x.X(ref Map); x.X(ref Rules); x.X(ref Round); x.X(ref BossRound); x.X(ref SpecialRound); x.X(ref HookRound); x.X(ref DropInc); x.X(ref DropAt);
             x.X(ref Doors); x.X(ref Boards); x.X(ref Gens); x.X(ref Seals); x.X(ref Souls); x.X(ref Chests);
-            x.X(ref BoxLocation); x.X(ref BoxUses); x.X(ref SoloQr); x.X(ref PartMask); x.X(ref PartSeed); x.X(ref Built); x.X(ref Fizz); x.X(ref BoxMoved); x.X(ref SecondChance); x.X(ref Extra);
+            x.X(ref BoxLocation); x.X(ref BoxUses); x.X(ref SoloQr); x.X(ref PartMask); x.X(ref PartSeed); x.X(ref Built); x.X(ref Fizz); x.X(ref BoxMoved); if (x.Ver == 1) { bool b = Continues > 0; x.X(ref b); Continues = b ? 1 : 0; } else x.X(ref Continues); x.X(ref Extra);
             int n = Players.Count; x.X(ref n);
             for (int i = 0; i < n && i < 8; i++)
             {
@@ -66,7 +66,7 @@ namespace BakuQuarantine.Core
         public byte[] ToBytes()
         {
             using var ms = new MemoryStream(1024);
-            using (var w = new BinaryWriter(ms)) { w.Write((byte)'B'); w.Write((byte)'Q'); w.Write(Version); Xfer(new Io { W = w }); w.Write((byte)0xA5); }
+            using (var w = new BinaryWriter(ms)) { w.Write((byte)'B'); w.Write((byte)'Q'); w.Write(Version); Xfer(new Io { W = w, Ver = Version }); w.Write((byte)0xA5); }
             return ms.ToArray();
         }
 
@@ -77,9 +77,10 @@ namespace BakuQuarantine.Core
             try
             {
                 using var r = new BinaryReader(new MemoryStream(data));
-                if (r.ReadByte() != 'B' || r.ReadByte() != 'Q' || r.ReadByte() != Version) return null;
+                if (r.ReadByte() != 'B' || r.ReadByte() != 'Q') return null;
+                byte ver = r.ReadByte(); if (ver < 1 || ver > Version) return null;
                 var s = new MatchSnapshot();
-                s.Xfer(new Io { R = r });
+                s.Xfer(new Io { R = r, Ver = ver });
                 return r.ReadByte() == 0xA5 && s.Round > 0 && s.Players.Count > 0 ? s : null;
             }
             catch (Exception e) { Debug.LogWarning("[BQ] Matç surəti oxunmadı: " + e.Message); return null; }
@@ -88,7 +89,7 @@ namespace BakuQuarantine.Core
         /// <summary>Yazma və oxuma eyni ardıcıllıqla (bir siyahı) getsin deyə ikitərəfli axın.</summary>
         internal sealed class Io
         {
-            public BinaryWriter W; public BinaryReader R;
+            public BinaryWriter W; public BinaryReader R; public byte Ver;
             public bool Reading => R != null;
             public void X(ref int v) { if (W != null) W.Write(v); else v = R.ReadInt32(); }
             public void X(ref long v) { if (W != null) W.Write(v); else v = R.ReadInt64(); }

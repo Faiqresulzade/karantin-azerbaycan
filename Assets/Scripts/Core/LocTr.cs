@@ -284,7 +284,7 @@ namespace BakuQuarantine.Core
             { "pv_buy", "• Oyunda satın alma yoktur." },
             { "pv_foot", "Tam gizlilik politikası: faiqresulzade.github.io/karantin-azerbaycan-privacy\nSorular: faigrasulzada@gmail.com" },
             { "ad_continue", "VİDEOYU İZLE, DEVAM ET · RAUNT {0}" },
-            { "ad_continue_note", "Oyun başına bir kez: rauntun başından, aynı silahlarla" },
+            { "ad_continue_note", "Kalan devam: {0}/{1} · rauntun başından, aynı silahlarla" },
             { "ad_continue_board", "liderlik tablosuna girmez" },
             { "ad_failed", "Video açılmadı veya sonuna kadar izlenmedi" },
             { "ad_bank", "VİDEOYU İZLE: BANKAYA +{0}  ({1}/{2})" },

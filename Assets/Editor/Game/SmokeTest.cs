@@ -688,7 +688,16 @@ namespace BakuQuarantine.EditorGame
 
                 case 15 when T - _mark > 3:
                 {
-                    Check(gs != null && gs.State.Value == GameState.MatchEnded && GameStateManager.SecondChance == null, $"İkinci dəfə video təklif olunmur ({(gs != null ? gs.State.Value.ToString() : "yox")})");
+                    var again = GameStateManager.SecondChance;
+                    if (gs != null && gs.ContinuesUsed < GameConfig.ContinuesPerMatch)
+                    {
+                        Check(gs.State.Value == GameState.MatchEnded && again != null && again.Continues == gs.ContinuesUsed, $"Video yenə təklif olunur (işlənib {gs.ContinuesUsed}/{GameConfig.ContinuesPerMatch})");
+                        if (again == null) { Finish("davam təklif olunmadı"); break; }
+                        again.Continues = GameConfig.ContinuesPerMatch - 1;     // sonuncu hüququ yoxla
+                        _step = 13; _mark = T;
+                        break;
+                    }
+                    Check(gs != null && gs.State.Value == GameState.MatchEnded && again == null, $"{GameConfig.ContinuesPerMatch} davamdan sonra video təklif olunmur ({(gs != null ? gs.State.Value.ToString() : "yox")})");
                     int bank = Profile.Bank, left = Services.BankAdsLeft;
                     Services.TakeBankBonus();
                     Check(Profile.Bank == Mathf.Min(GameConfig.BankCap, bank + GameConfig.AdBankPoints) && Services.BankAdsLeft == left - 1, $"Bank bonusu ({bank} -> {Profile.Bank}, qalan {Services.BankAdsLeft})");

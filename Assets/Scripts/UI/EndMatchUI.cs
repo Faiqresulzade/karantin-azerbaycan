@@ -70,7 +70,7 @@ namespace BakuQuarantine.UI
             int[] vals = { 18650, 243, 96, 0, 2 };
             for (int k = 0; k < vals.Length; k++) UiKit.Label(e._card, "V" + k, new Vector2(0, 1), new Vector2(ColX[k + 1], -70), new Vector2(160, 50), vals[k].ToString(), 34, k == 0 ? UiKit.Brass : UiKit.Paper, TextAnchor.MiddleLeft, false, UiKit.Mono);
             e._room.gameObject.SetActive(false);
-            e._second.SetTitle(Loc.Format("ad_continue", 14)); e._secondNote.text = Loc.Get("ad_continue_note") + " · " + Loc.Get("ad_continue_board");
+            e._second.SetTitle(Loc.Format("ad_continue", 14)); e._secondNote.text = Loc.Format("ad_continue_note", 3, GameConfig.ContinuesPerMatch) + " · " + Loc.Get("ad_continue_board");
             e._second.gameObject.SetActive(true); e._secondNote.gameObject.SetActive(true);
             return new[] { go, e._c.gameObject };
         }
@@ -88,7 +88,7 @@ namespace BakuQuarantine.UI
             if (can)
             {
                 _second.SetTitle(Loc.Format("ad_continue", s.Round));
-                _secondNote.text = Loc.Get("ad_continue_note") + (Services.HasBoards ? " · " + Loc.Get("ad_continue_board") : "");
+                _secondNote.text = Loc.Format("ad_continue_note", GameConfig.ContinuesPerMatch - s.Continues, GameConfig.ContinuesPerMatch) + (Services.HasBoards ? " · " + Loc.Get("ad_continue_board") : "");
             }
             _second.gameObject.SetActive(can); _secondNote.gameObject.SetActive(can);
         }

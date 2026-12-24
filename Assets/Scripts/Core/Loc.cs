@@ -295,7 +295,7 @@ namespace BakuQuarantine.Core
                 "Full privacy policy: faiqresulzade.github.io/karantin-azerbaycan-privacy\nQuestions: faigrasulzada@gmail.com" } },
             // ---- könüllü video, liderlər cədvəli, anonim statistika
             { "ad_continue", new[] { "VİDEOYA BAX, DAVAM ET · RAUND {0}", "WATCH A VIDEO, CONTINUE · ROUND {0}" } },
-            { "ad_continue_note", new[] { "Bir oyunda bir dəfə: raundun əvvəlindən, həmin silahlarla", "Once per game: from the start of the round with the same weapons" } },
+            { "ad_continue_note", new[] { "Qalan davam: {0}/{1} · raundun əvvəlindən, həmin silahlarla", "Continues left: {0}/{1} · from the start of the round with the same weapons" } },
             { "ad_continue_board", new[] { "liderlər cədvəlinə düşmür", "not counted on the leaderboard" } },
             { "ad_failed", new[] { "Video açılmadı və ya sona qədər baxılmadı", "The video did not open or was not watched to the end" } },
             { "ad_bank", new[] { "VİDEOYA BAX: BANKA +{0}  ({1}/{2})", "WATCH A VIDEO: +{0} TO THE BANK  ({1}/{2})" } },

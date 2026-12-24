@@ -259,7 +259,7 @@ namespace BakuQuarantine.Networking
             Result.Value = r;
             _spawner.StopAll(r == MatchResult.Victory);
             SetState(GameState.MatchEnded, 0);
-            SecondChance = SoloRun && r == MatchResult.Defeat && !UsedSecondChance ? SaveSlot.Peek() : null;
+            SecondChance = SoloRun && r == MatchResult.Defeat && ContinuesUsed < GameConfig.ContinuesPerMatch ? SaveSlot.Peek() : null;
             if (SoloRun) SaveSlot.Clear();
             MatchEndedRpc(r);
         }
