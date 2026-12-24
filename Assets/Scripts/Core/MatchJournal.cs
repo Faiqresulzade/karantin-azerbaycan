@@ -11,6 +11,8 @@ namespace BakuQuarantine.Core
         static string _map;
         static int _round, _kills, _heads, _downs, _revives, _players;
         static float _began;
+        static int _doubled;                // bu matçda artıq ikiqat yazılmış öldürmələr
+        static bool _continuing;
         static Records.Best _bestBefore;
 
         /// <summary>Bu matçda xəritənin rekordu təzələnib.</summary>
@@ -19,12 +21,25 @@ namespace BakuQuarantine.Core
         public static int RankBefore { get; private set; }
         public static Records.Best BestBefore => _bestBefore;
 
+        /// <summary>Matç sonu videosu: rütbəyə ikinci dəfə yazıla bilən öldürmələr (bu matçda, hələ ikiqat olmayanlar).</summary>
+        public static int DoubleLeft => _ranked ? Mathf.Max(0, _kills - _doubled) : 0;
+        public static int TakeDouble()
+        {
+            int n = DoubleLeft;
+            Profile.AddRankBonus(n); _doubled = _kills;
+            return n;
+        }
+        /// <summary>Eyni matç video ilə davam edir: ikiqat yazılanlar bir də sayılmasın.</summary>
+        public static void KeepDoubled() => _continuing = true;
+
         /// <summary>Matç başladı (yerli oyunçu yarandı). lateRound - oyun gedərkən qoşulanda həmin anın raundu (0 = əvvəldən);
         /// board - nəticə liderlər cədvəlinə düşə bilər (video ilə davam etdirilən matç düşmür).</summary>
         public static void Begin(string map, bool ranked, int lateRound = 0, bool board = true, int players = 1)
         {
             _open = true; _ranked = ranked; _counted = false; _map = map; _late = lateRound > 0; _board = board; _reported = false; _players = players;
             _round = lateRound; _kills = _heads = _downs = _revives = 0; _began = Time.realtimeSinceStartup;
+            if (!_continuing) _doubled = 0;
+            _continuing = false;
             NewRecord = false; RankBefore = Profile.Rank; _bestBefore = Records.Get(map);
             PerfGovernor.ResetAverage();
             Services.Event("match_start", "map", map, "players", players.ToString(), "ranked", ranked ? "1" : "0", "late", lateRound.ToString());
@@ -34,6 +49,7 @@ namespace BakuQuarantine.Core
         public static void Resume(int round, int kills, int heads, int downs, int revives)
         {
             _counted = true; _round = round; _kills = kills; _heads = heads; _downs = downs; _revives = revives;
+            _doubled = Mathf.Min(_doubled, kills);
         }
 
         public static void Commit(int round, int points, int kills, int heads, int downs, int revives)

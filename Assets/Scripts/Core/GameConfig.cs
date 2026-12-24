@@ -168,6 +168,8 @@ namespace BakuQuarantine.Core
         public const int AdBankPoints = 2000, AdBankPerDay = 5;
         /// <summary>Tək oyunda məğlubiyyətdən sonra video ilə neçə dəfə davam etmək olar.</summary>
         public const int ContinuesPerMatch = 3;
+        /// <summary>Matçdan əvvəl baxılan video: oyuna bu qədər artıq xalla başlanır (matçda bir dəfə).</summary>
+        public const int AdStartPoints = 1000;
         public const float PermaArmorHp = 90f, PermaHeadMul = 2f;
         public const int PermaArmorEarnRound = 5, PermaArmorMaxRound = 15, PermaDoubleEarn = 5000, PermaLuckyMul = 3, CashBackMax = 1000, PermaSniperPoints = 50;
 

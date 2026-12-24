@@ -104,6 +104,13 @@ namespace BakuQuarantine.Core
             Profile.Save();
         }
 
+        // ---- başlanğıc bonusu: video matçdan əvvəl baxılır, növbəti yeni matçın əvvəlində server xalı verir (PlayerStats.Profile)
+        public static bool StartBonus
+        {
+            get => PlayerPrefs.GetInt("bq_ad_start", 0) == 1;
+            set { PlayerPrefs.SetInt("bq_ad_start", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
         // ================================================================ liderlər cədvəli
         static string BoardKey(string map) => "bq_board_" + map;
 

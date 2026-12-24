@@ -55,6 +55,9 @@ namespace BakuQuarantine.UI
             _second = MenuKit.Primary(_safe, "Second", new Vector2(0.5f, 0), new Vector2(0, 226), new Vector2(980, 100), "", WatchForSecond, 38);
             _secondNote = UiKit.Label(_safe, "SecondNote", new Vector2(0.5f, 0), new Vector2(0, 184), new Vector2(1200, 34), "", 24, UiKit.Mute, TextAnchor.MiddleCenter);
             _second.gameObject.SetActive(false); _secondNote.gameObject.SetActive(false);
+            // könüllü video: bu matçın öldürmələri rütbəyə iki dəfə yazılır. Yalnız tək oyunda: video açıq olanda oyun dayanır, otaqda isə bu, bağlantını kəsərdi
+            _double = MenuKit.Small(_safe, "Double", new Vector2(0.5f, 0), new Vector2(0, 346), new Vector2(980, 84), "", WatchForDouble, 32);
+            _double.gameObject.SetActive(false);
             _c.enabled = false;
         }
 
@@ -72,16 +75,18 @@ namespace BakuQuarantine.UI
             e._room.gameObject.SetActive(false);
             e._second.SetTitle(Loc.Format("ad_continue", 14)); e._secondNote.text = Loc.Format("ad_continue_note", 3, GameConfig.ContinuesPerMatch) + " · " + Loc.Get("ad_continue_board");
             e._second.gameObject.SetActive(true); e._secondNote.gameObject.SetActive(true);
+            e._double.SetTitle(Loc.Format("ad_double", 243)); e._double.gameObject.SetActive(true);
             return new[] { go, e._c.gameObject };
         }
 
-        MenuEntry _second; Text _secondNote; bool _watching; float _secondAt;
+        MenuEntry _second, _double; int _doubleShown = -1; Text _secondNote; bool _watching; float _secondAt;
 
         /// <summary>Video ekran açıq ikən də hazır ola bilər - düymə onda çıxır.</summary>
         void TickSecond()
         {
             if (Time.unscaledTime < _secondAt) return;
             _secondAt = Time.unscaledTime + 0.4f;
+            TickDouble();
             var s = GameStateManager.SecondChance;
             bool can = s != null && !_watching && Services.AdReady;
             if (can == _second.gameObject.activeSelf) return;
@@ -91,6 +96,33 @@ namespace BakuQuarantine.UI
                 _secondNote.text = Loc.Format("ad_continue_note", GameConfig.ContinuesPerMatch - s.Continues, GameConfig.ContinuesPerMatch) + (Services.HasBoards ? " · " + Loc.Get("ad_continue_board") : "");
             }
             _second.gameObject.SetActive(can); _secondNote.gameObject.SetActive(can);
+        }
+
+        void TickDouble()
+        {
+            bool solo = RelayManager.Instance == null || RelayManager.Instance.IsSolo;
+            int n = solo && !_watching && Services.AdReady ? MatchJournal.DoubleLeft : 0;
+            // davam təklifi olmayanda (qələbə, hüquq bitib) aşağı düşür
+            ((RectTransform)_double.transform).anchoredPosition = new Vector2(0, GameStateManager.SecondChance != null ? 346 : 206);
+            if (n == _doubleShown) return;
+            _doubleShown = n;
+            if (n > 0) _double.SetTitle(Loc.Format("ad_double", n));
+            _double.gameObject.SetActive(n > 0);
+        }
+
+        void WatchForDouble()
+        {
+            if (_watching || MatchJournal.DoubleLeft <= 0) return;
+            _watching = true;
+            Services.ShowAd("double", ok =>
+            {
+                if (this == null) return;
+                _watching = false;
+                int before = Profile.Rank;
+                _record.text = ok ? Loc.Format("ad_double_ok", MatchJournal.TakeDouble()) : Loc.Get("ad_failed");
+                if (ok) { _record.text += "   ·   " + Loc.Get("m_rank") + ": " + Profile.RankName(Profile.Rank) + (Profile.Rank > before ? "  ▲" : ""); UiSound.Start(); }
+                _record.color = ok ? UiKit.Brass : UiKit.Mute;
+            });
         }
 
         void WatchForSecond()

@@ -234,6 +234,52 @@ namespace BakuQuarantine.UI
         }
     }
 
+    /// <summary>Matçdan əvvəl könüllü video: növbəti yeni oyun artıq xalla başlayır. Otağa girməzdən əvvəl baxılır - video açıq olanda oyun
+    /// dayanır və açıq otağın bağlantısı kəsilərdi. Reklam olmayan build-də və ilk matçdan əvvəl görünmür.</summary>
+    public sealed class StartBonusButton
+    {
+        readonly MenuEntry _b; readonly MenuRouter _r; readonly Func<bool> _allowed; float _at; string _text; bool _watching;
+
+        public StartBonusButton(MenuRouter r, Transform root, Vector2 anchor, Vector2 pos, Vector2 size, Func<bool> allowed)
+        {
+            _r = r; _allowed = allowed;
+            _b = MenuKit.Small(root, "StartBonus", anchor, pos, size, "", Watch, 24);
+            Refresh();
+        }
+
+        public void Tick()
+        {
+            if (Time.unscaledTime < _at) return;
+            _at = Time.unscaledTime + 0.4f;
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            bool show = (Services.HasAds && Profile.Matches > 0 || Services.StartBonus) && _allowed();
+            if (_b.gameObject.activeSelf != show) _b.gameObject.SetActive(show);
+            if (!show) return;
+            bool can = !Services.StartBonus && Services.AdReady && !_watching;
+            string t = Services.StartBonus ? Loc.Format("ad_start_on", GameConfig.AdStartPoints) : can ? Loc.Format("ad_start", GameConfig.AdStartPoints) : Loc.Get("ad_bank_wait");
+            if (t != _text) { _text = t; _b.SetTitle(t); }
+            if (_b.interactable != can) _b.SetEnabled(can);
+        }
+
+        void Watch()
+        {
+            if (_watching || Services.StartBonus) return;
+            _watching = true;
+            Services.ShowAd("start", ok =>
+            {
+                _watching = false;
+                if (ok) { Services.StartBonus = true; UiSound.Start(); }
+                if (_b == null) return;
+                if (!ok) _r.Toast(Loc.Get("ad_failed"));
+                Refresh();
+            });
+        }
+    }
+
     // ====================================================================== TƏK OYUNÇU (fərdi oyun - xəritə, rejim, başla)
     public class SoloScreen : MenuScreen
     {
@@ -258,7 +304,11 @@ namespace BakuQuarantine.UI
             _start = MenuKit.Primary(Root, "Start", TL, new Vector2(X, -815), new Vector2(560, 104), Loc.Get("m_start"), Begin, 46);
             // saxlanmış oyun (SaveSlot): hər raundun əvvəlində yazılır, oyun bitəndə silinir
             _cont = MenuKit.Primary(Root, "Continue", TL, new Vector2(X, -815), new Vector2(640, 104), "", Continue, 42);
+            _bonus = new StartBonusButton(R, Root, TL, new Vector2(X, -940), new Vector2(640, 72), () => MatchRules.FromSettings().IsDefault);
         }
+
+        StartBonusButton _bonus;
+        public override void Tick() => _bonus.Tick();
 
         void ChangeMap(int d)
         {
@@ -272,6 +322,7 @@ namespace BakuQuarantine.UI
 
         void Refresh()
         {
+            _bonus.Refresh();
             var save = SaveSlot.Peek();
             _cont.gameObject.SetActive(save != null);
             if (save != null) _cont.SetTitle(Loc.Format("m_continue", save.Round) + " · " + Maps.ByKey(save.Map).Name);
@@ -399,7 +450,7 @@ namespace BakuQuarantine.UI
             _next.text = Profile.NextRank;
             int l = Profile.LockerValid(Profile.Locker) ? Profile.Locker : 0;
             _stats.text = Row(Loc.Get("m_best_round"), Profile.BestRound.ToString())
-                + Row(Loc.Get("m_total_kills"), Profile.Kills.ToString()) + Row(Loc.Get("m_total_heads"), Profile.Headshots.ToString())
+                + Row(Loc.Get("m_total_kills"), Profile.Kills.ToString()) + (Profile.RankBonus > 0 ? Row(Loc.Get("m_rank_bonus"), "+" + Profile.RankBonus) : "") + Row(Loc.Get("m_total_heads"), Profile.Headshots.ToString())
                 + Row(Loc.Get("m_kpd"), (Profile.Kills / (float)Mathf.Max(1, Profile.Downs)).ToString("0.0"))
                 + Row(Loc.Get("revives"), Profile.Revives.ToString())
                 + Row(Loc.Get("m_total_match"), Profile.Matches + " / " + Profile.Rounds) + Row(Loc.Get("m_streak"), days.ToString()) + "\n"
@@ -448,7 +499,12 @@ namespace BakuQuarantine.UI
                 _create.SetEnabled(false);
                 _note.text = Loc.Get("m_online_off");
             }
+            _bonus = new StartBonusButton(R, Root, TL, new Vector2(X, -720), new Vector2(640, 72), () => true);
         }
+
+        StartBonusButton _bonus;
+        public override void OnShow() => _bonus.Refresh();
+        public override void Tick() => _bonus.Tick();
     }
 
     // ====================================================================== OTAQ (onlayn lobbi)

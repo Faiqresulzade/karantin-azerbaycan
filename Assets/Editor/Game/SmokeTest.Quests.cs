@@ -14,7 +14,7 @@ namespace BakuQuarantine.EditorGame
 {
     public static partial class SmokeTest
     {
-        static ZombieAI[] _row; static ulong _doorsWas; static int _roundWas, _perksWas; static Vector3 _posWas; static float _leftWas; static PlacedGadget _plant;
+        static ZombieAI[] _row; static ulong _doorsWas; static int _roundWas, _bonusWas, _perksWas; static Vector3 _posWas; static float _leftWas; static PlacedGadget _plant;
 
         /// <summary>Marşrutda düz yerə qoyur və yol boyu baxdırır; istiqaməti qaytarır.</summary>
         static Vector3 StandOnRoute(PlayerHealth ph, float f)

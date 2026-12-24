@@ -35,6 +35,9 @@ namespace BakuQuarantine.Core
         public static int Matches => Get("matches");
         public static int Rounds => Get("rounds");
         public static int BestRound => Get("best");
+        /// <summary>Matç sonu videosu ilə rütbəyə əlavə yazılan öldürmələr (ümumi statistikaya qarışmır).</summary>
+        public static int RankBonus => Get("rank_bonus");
+        public static void AddRankBonus(int kills) { if (kills <= 0) return; Set("rank_bonus", RankBonus + kills); Save(); }
         /// <summary>Ardıcıl neçə gün oynanıb (rütbənin yanındakı cızıqlar, ən çox 5).</summary>
         public static int DayStreak => Mathf.Clamp(Get("streak"), 0, 5);
 
@@ -61,7 +64,7 @@ namespace BakuQuarantine.Core
             for (int i = 1; i < RankKills.Length; i++) if (kills >= RankKills[i] && best >= RankRound[i]) r = i;
             return r;
         }
-        public static int Rank => RankOf(Kills, BestRound);
+        public static int Rank => RankOf(Kills + RankBonus, BestRound);
         public static string RankName(int r) => Loc.Get("rank" + r);
         /// <summary>Növbəti rütbənin şərti (sonuncudursa boş).</summary>
         public static string NextRank

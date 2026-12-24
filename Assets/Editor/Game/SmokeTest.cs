@@ -704,6 +704,27 @@ namespace BakuQuarantine.EditorGame
                     var ev = string.Join(" | ", Services.SimEvents);
                     Check(ev.Contains("match_end") && ev.Contains("match_start") && ev.Contains("ad_reward place continue done 1"), "Statistika hadisələri yazılır");
                     Debug.Log("[BQ-TEST] Hadisələr: " + ev);
+                    // matç sonu videosu: öldürmələr rütbəyə ikinci dəfə yazılır
+                    var dbl = Object.FindObjectsByType<BakuQuarantine.UI.MenuEntry>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name == "Double");
+                    _pts = MatchJournal.DoubleLeft; _bonusWas = Profile.RankBonus;
+                    Check(_pts > 0 && dbl != null && dbl.gameObject.activeSelf, $"Rütbəyə 2 qat təklif olunur (+{_pts})");
+                    if (dbl != null) dbl.OnClick?.Invoke();
+                    _step = 16; _mark = T;
+                    break;
+                }
+
+                case 16 when T - _mark > 1.2:
+                    Check(Profile.RankBonus == _bonusWas + _pts && MatchJournal.DoubleLeft == 0, $"Öldürmələr rütbəyə 2 qat yazıldı ({_bonusWas} -> {Profile.RankBonus})");
+                    // matçdan əvvəl baxılmış video: yeni oyun +1000 xalla başlayır, bonus bir dəfəlikdir
+                    Services.StartBonus = true;
+                    if (gs == null) { Finish("oyun obyekti yoxdur"); break; }
+                    gs.HostRestart(); _step = 17; _mark = T;
+                    break;
+
+                case 17 when T - _mark > 4 && gs != null && st != null && gs.State.Value == GameState.RoundActive || T - _mark > 60:
+                {
+                    Check(st != null && gs != null && gs.Round.Value == 1 && st.Points.Value == GameConfig.StartPoints + GameConfig.AdStartPoints && !Services.StartBonus,
+                        $"Başlanğıc bonusu verildi (xal {(st != null ? st.Points.Value : -1)}, qalıb {Services.StartBonus})");
                     Check(Services.PrivacyText().Contains("AdMob"), "Məxfilik mətni reklamı göstərir");
                     Services.Simulate(false);
                     Check(!Services.PrivacyText().Contains("AdMob") && Services.PrivacyText().Length > 200, "Xidmətsiz məxfilik mətni");
@@ -711,7 +732,7 @@ namespace BakuQuarantine.EditorGame
                     break;
                 }
             }
-            if (T > 900 && _step < 99) Finish("vaxt bitdi");
+            if (T > 1080 && _step < 99) Finish("vaxt bitdi");
         }
 
         static void TeleportLocal(PlayerHealth ph, Vector3 pos)

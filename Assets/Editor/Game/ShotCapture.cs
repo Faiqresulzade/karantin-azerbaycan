@@ -330,6 +330,11 @@ namespace BakuQuarantine.EditorGame
             router.ResetTo(BakuQuarantine.Networking.LobbyUI.Main);
             Services.Simulate(true);                            // banka video bonusu və liderlər cədvəli düymələri də görünsün
             router.Push(BakuQuarantine.Networking.LobbyUI.Record); Shot("m08_record");
+            if (Profile.Matches < 1) Profile.AddProgress(true, 1, 1, 5, 1, 0, 0, Profile.Today);      // başlanğıc bonusu ilk matçdan sonra görünür
+            router.ResetTo(BakuQuarantine.Networking.LobbyUI.Main);
+            router.Push(BakuQuarantine.Networking.LobbyUI.Solo); Shot("m02b_solo_ad");
+            router.ResetTo(BakuQuarantine.Networking.LobbyUI.Main);
+            router.Push(BakuQuarantine.Networking.LobbyUI.Online); Shot("m04b_online_ad");
             Services.Simulate(false);
             Object.DestroyImmediate(router.gameObject);
 

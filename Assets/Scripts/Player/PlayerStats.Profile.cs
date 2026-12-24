@@ -33,11 +33,11 @@ namespace BakuQuarantine.Player
             Locker.OnValueChanged += (o, n) => { if (ProfileOn.Value) { Profile.Locker = n; Profile.Save(); } };
             var prog = new int[PermaPerks.Count];
             for (int i = 0; i < prog.Length; i++) prog[i] = Profile.PermaProgress(i);
-            ProfileRpc(Profile.Perma, Profile.Bank, Profile.LockerValid(Profile.Locker) ? Profile.Locker : 0, prog);
+            ProfileRpc(Profile.Perma, Profile.Bank, Profile.LockerValid(Profile.Locker) ? Profile.Locker : 0, prog, Services.StartBonus);
         }
 
         [Rpc(SendTo.Server)]
-        void ProfileRpc(int perma, int bank, int locker, int[] prog)
+        void ProfileRpc(int perma, int bank, int locker, int[] prog, bool startBonus)
         {
             var gs = GameStateManager.Instance;
             if (ProfileOn.Value || gs == null || !gs.Rules.IsDefault) return;
@@ -46,8 +46,23 @@ namespace BakuQuarantine.Player
             Locker.Value = Profile.LockerValid(locker) ? locker : 0;
             Perma.Value = perma & ((1 << PermaPerks.Count) - 1);
             ProfileOn.Value = true;
+            _startBonus = startBonus;
             GetComponent<PlayerHealth>()?.ServerRefreshMaxHp(true);
         }
+
+        bool _startBonus;
+
+        /// <summary>Server: matçdan əvvəl baxılan videonun xalı. Yalnız yeni matçın birinci raundunda; davam edən oyunda bonus növbəti matça qalır.</summary>
+        void GiveStartBonus(GameStateManager gs)
+        {
+            _startBonus = false;
+            if (gs.ResumedMatch.Value || gs.Round.Value > gs.Rules.StartRound) return;
+            Points.Value += GameConfig.AdStartPoints;
+            StartBonusRpc();
+        }
+
+        [Rpc(SendTo.Owner)]
+        void StartBonusRpc() { Services.StartBonus = false; GameEvents.Notice(Loc.Format("ad_start_ok", GameConfig.AdStartPoints)); }
 
         // ================================================================ daimi üstünlüklər (server)
         /// <summary>Şərtə doğru irəliləyiş; dolanda üstünlük açılır.</summary>
@@ -139,6 +154,7 @@ namespace BakuQuarantine.Player
             _permaTick = Time.time + 0.25f;
             var gs = GameStateManager.Instance;
             if (gs == null || !ProfileOn.Value) return;
+            if (_startBonus) GiveStartBonus(gs);
             // Ani Ölüm başlayıb-bitəndə: heç kimi öldürməyən yaxınlaşır, istifadə edən itirir
             bool insta = gs.InstaKillActive;
             if (insta && !_instaWas) { _instaKills = Kills.Value; _avenged = false; }

@@ -241,7 +241,7 @@ namespace BakuQuarantine.Networking
             var s = SecondChance;
             SecondChance = null;
             if (s == null || !IsServer || !SoloRun) return;
-            s.Continues++;
+            s.Continues++; MatchJournal.KeepDoubled();
             PendingResume = s; ExpectedPlayers = 1;
             RelayManager.SelectedMap = Maps.ByKey(s.Map).Id;
             HostRestart();
