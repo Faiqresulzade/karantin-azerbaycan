@@ -8,9 +8,10 @@ coop=0
 may28=0
 smoke=1
 town=1
+townmap=may28
 store=1
 aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-24 (k): paltar, duman, qaranlıq, şimşək düzəlişləri (sürətli yoxlama, İçərişəhər)
+# 2026-12-24 (l): canlandırma, 28 May (sürətli yoxlama)
