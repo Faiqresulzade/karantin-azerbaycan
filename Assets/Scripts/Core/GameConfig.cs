@@ -220,6 +220,8 @@ namespace BakuQuarantine.Core
         // ================================================================ silah/avadanlıq
         public const int StartGrenades = 2, GrenadesPerRound = 2, MaxGrenades = 4, MaxTactical = 3;
         public const float GrenadeFuse = 3.5f, GrenadeRadius = 6.5f, GrenadeMaxDamage = 320f, GrenadeMinDamage = 80f, SemtexMinDamage = 60f;
+        /// <summary>Maşın siqnalı (WorldState.Props): güllə ilə işə düşmə şansı, müddət, zombiləri çəkmə məsafəsi.</summary>
+        public const float AlarmChance = 0.4f, AlarmTime = 9f, AlarmRadius = 16f;
         public const float DecoyLifetime = 8f, DecoyRadius = 18f, DecoyBlastRadius = 4.5f, DecoyBlastDamage = 5000f, DecoyBlastMin = 450f;
         public const float KnifeDamage = 145f, BowieDamage = 1080f, KnifeRange = 1.8f, KnifeLungeRange = 3.2f, KnifeCooldown = 0.5f;
         public const int BowieCost = 2800;

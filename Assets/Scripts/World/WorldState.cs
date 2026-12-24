@@ -105,6 +105,7 @@ namespace BakuQuarantine.World
             RitualEnd.Value = GamePause.Shift(RitualEnd.Value, at, secs);
             ShiftTraps(at, secs);
             ShiftEmp(at, secs);
+            AlarmEnd.Value = GamePause.Shift(AlarmEnd.Value, at, secs);
             FizzEnd.Value = GamePause.Shift(FizzEnd.Value, at, secs);
         }
 

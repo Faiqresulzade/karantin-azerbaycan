@@ -122,7 +122,7 @@ namespace BakuQuarantine.EditorGame
             {
                 Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
                 Log("Materiallar"); BuildMaterials();
-                Log("Bonus modelləri"); BuildPickups();
+                Log("Bonus modelləri"); BuildPickups(); BuildLife();
                 Log("Prefablar"); var prefabs = BuildPrefabs();
                 Log("NetworkManager"); BuildNetworkManager(prefabs);
                 Log("Menyu səhnəsi"); SetupMenuScene(prefabs["LobbyState"]);
@@ -143,7 +143,7 @@ namespace BakuQuarantine.EditorGame
             try
             {
                 Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
-                string key = Environment.GetEnvironmentVariable("BQ_TOWNMAP"); BuildMaterials(); BuildPickups(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts.FirstOrDefault(l => l.Key == key) ?? Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
+                string key = Environment.GetEnvironmentVariable("BQ_TOWNMAP"); BuildMaterials(); BuildPickups(); BuildLife(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts.FirstOrDefault(l => l.Key == key) ?? Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }

@@ -248,6 +248,8 @@ namespace BakuQuarantine.EditorGame
                 case 8 when _sub == 1 && dt > 0.8: me.ReviveHoldRpc(ho.NetworkObject, true); _sub = 2; _mark = T; break;
                 case 8 when _sub == 2 && ho != null && ho.IsAlive: Check(me.GetComponent<PlayerStats>().Revives.Value >= 0, "Host client-in ekranında dirildi"); Next(9); break;
                 case 8 when dt > 60: Check(false, $"Host dirilmədi (addım {_sub})"); Next(9); break;
+                case 9 when _sub == 0 && dt > 0.5: WorldState.Instance.BreakProp(3); _sub = 1; _mark = T; break;
+                case 9 when _sub == 1 && dt > 1.5: Check((WorldState.Instance.BrokenProps.Value & 8u) != 0 && StreetLife.Instance != null && StreetLife.Instance.PropBroken(3), "Client-in sındırdığı əşyanı server qəbul etdi"); _sub = 2; break;
                 case 9 when dt > 3: RelayManager.Instance.ReturnToMenu(); Next(10); break;
                 case 10 when dt > 6:
                     Check(LobbyUI.Instance != null && !nm.IsListening, "Client menyuya qayıtdı");

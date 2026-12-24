@@ -257,7 +257,7 @@ namespace BakuQuarantine.EditorGame
                     ws.DefendDone.Value = false; ws.RitualPath.Value = 1;
                     typeof(WorldState).GetField("_ritualFinished", Priv)?.SetValue(ws, false);
                     ws.RitualEnd.Value = nm.ServerTime.Time + 600;
-                    Next(98);
+                    Next(220);
                     break;
                 }
             }

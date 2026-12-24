@@ -430,6 +430,7 @@ namespace BakuQuarantine.Zombies
                 _target = NearestPlayer();
                 Vector3 dest;
                 if (decoy != null) dest = decoy.transform.position;
+                else if (WorldState.Instance != null && WorldState.Instance.AlarmLure(transform.position, out var car)) dest = car;      // maşın siqnalı yaxındakıları çəkir
                 else if (focus != null && (GetInstanceID() & 1) == 0 && (_target == null || Vector3.Distance(_target.transform.position, focus.position) > 6f)) dest = focus.position;
                 else dest = _target != null ? _target.transform.position : WanderPoint();
                 _agent.SetDestination(dest);

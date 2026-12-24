@@ -36,6 +36,9 @@ namespace BakuQuarantine.Networking
         public readonly NetworkVariable<bool> BossActive = new NetworkVariable<bool>(false);
         /// <summary>Sürü raundu (klassik köpək raundunun bizim variantı): hamısı qaçan, zəif, çox; sonda Tam Sursat.</summary>
         public readonly NetworkVariable<bool> SpecialRound = new NetworkVariable<bool>(false);
+        /// <summary>Raundun havası (World.RoundMood): işıqlar sönüb və ya qatı duman. Boss və sürü raundlarında yoxdur.</summary>
+        public readonly NetworkVariable<byte> Mood = new NetworkVariable<byte>(0);
+        int _moodRound; byte _moodLast;
         int _specialRound; Vector3 _lastKillPos;
         public readonly NetworkVariable<int> EggStage = new NetworkVariable<int>(0);
         /// <summary>Oyun ayarları (MatchRules.Pack) - host oyun başlayanda yazır.</summary>
@@ -199,10 +202,20 @@ namespace BakuQuarantine.Networking
             WorldState.Instance?.ServerMaybeStartContest(r);
             QueueGuests(r, special);
             if (r >= _bossRound && _boss == null) { _bossQueued = true; _bossRound = r + Random.Range(4, 7); }
+            PickMood(r, special);
             SetState(GameState.RoundActive, 0);
             _checkAt = Time.time + 1.5f;                 // raundun əvvəli: yoxlama nöqtəsi
             RoundStartedRpc(r);
             if (special) AnnounceRpc("special", 0);
+            else if (Mood.Value != 0) AnnounceRpc(Mood.Value == 1 ? "mood_dark" : "mood_fog", 0);
+        }
+
+        /// <summary>Xüsusi hava: ilk dəfə 5-7-ci raundda, sonra hər 4-6 raunddan bir; qaranlıq və duman növbələşir.</summary>
+        void PickMood(int r, bool special)
+        {
+            Mood.Value = 0; if (_moodRound == 0) _moodRound = Mathf.Max(r + 1, Random.Range(5, 8));
+            if (r < _moodRound || special || _bossQueued || BossActive.Value) return;
+            _moodRound = r + Random.Range(4, 7); _moodLast = (byte)(_moodLast == 0 ? Random.Range(1, 3) : 3 - _moodLast); Mood.Value = _moodLast;
         }
 
         int _hookRound, _hookNow;             // _hookNow: Dalğıc bu raunda çağırılıb (surət raundu əvvəldən başladanda təkrar gəlsin)
@@ -232,6 +245,7 @@ namespace BakuQuarantine.Networking
             }
             bool broken = WorldState.Instance != null && WorldState.Instance.BrokenWindows > 0;
             foreach (var st in PlayerStats.All) st.PermaRoundEnd(broken);
+            Mood.Value = 0;
             RoundEndedRpc(Round.Value);
             SetState(GameState.RoundBreak, GameConfig.BetweenRoundTime);
         }
@@ -431,7 +445,7 @@ namespace BakuQuarantine.Networking
         {
             OnAnnounce?.Invoke(key, arg);
             GameEvents.Announce(key, arg);
-            if (key == "boss" || key == "extraction" || key == "gen_attack" || key == "special") ProcAudio.PlayUi(ProcAudio.Siren(), 0.6f);
+            if (key == "boss" || key == "extraction" || key == "gen_attack" || key == "special" || key == "mood_fog") ProcAudio.PlayUi(ProcAudio.Siren(), 0.6f);
         }
 
         [Rpc(SendTo.ClientsAndHost)]

@@ -51,7 +51,7 @@ namespace BakuQuarantine.Audio
             var go = new GameObject("Audio_" + name);
             go.transform.SetParent(transform, false);
             var a = go.AddComponent<AudioSource>();
-            a.playOnAwake = false; a.loop = loop; a.spatialBlend = 0f;
+            a.playOnAwake = false; a.loop = loop; a.spatialBlend = 0f; a.reverbZoneMix = 0f;
             return a;
         }
 

@@ -126,6 +126,67 @@ namespace BakuQuarantine.Core
         public static AudioClip Generator() => Make("gen", 2f, (t, r) => (Mathf.Sin(2 * Mathf.PI * 50 * t) * 0.4f + Mathf.Sin(2 * Mathf.PI * 100 * t) * 0.2f + r * 0.08f) * 0.6f);
         public static AudioClip Heli() => Make("heli", 1f, (t, r) => r * (0.5f + 0.5f * Mathf.Sin(2 * Mathf.PI * 14 * t)) * 0.5f);
 
+        // ---- küçə (StreetLife, SkyFx): real fayl varsa (Resources/Audio/World/...) o çalınır
+        /// <summary>Qarğa: boğazdan gələn cır "qarr".</summary>
+        public static AudioClip Caw(int v) => Make("caw" + v, 0.42f, (t, r) =>
+        {
+            float f = (610f - 60f * v) * (1f - 0.35f * t), env = Mathf.Clamp01(t * 30f) * Mathf.Clamp01((0.42f - t) * 9f), rasp = 0.55f + 0.45f * Mathf.Sign(Mathf.Sin(2 * Mathf.PI * (78f + 6f * v) * t));
+            float saw = Mathf.Repeat(f * t, 1f) * 2f - 1f;
+            return (saw * 0.45f + Mathf.Sin(2 * Mathf.PI * f * 2.6f * t) * 0.3f + r * 0.22f) * rasp * env * 0.8f;
+        });
+        /// <summary>Qanad çalması (qalxanda).</summary>
+        public static AudioClip Flap() => Make("flap", 0.9f, (t, r) => r * Mathf.Pow(Mathf.Abs(Mathf.Sin(Mathf.PI * 7.5f * t)), 6f) * Mathf.Exp(-t * 2.2f) * 0.5f);
+        public static AudioClip Squeak(int v) => Make("squeak" + v, 0.3f, (t, r) =>
+        {
+            float k = Mathf.Repeat(t * 9f, 1f), f = 3300f + 380f * v + 900f * Mathf.Sin(Mathf.PI * k);
+            return Mathf.Sin(2 * Mathf.PI * f * t) * Mathf.Sin(Mathf.PI * k) * (t < 0.24f ? 0.28f : 0f);
+        });
+        /// <summary>Şüşə / saxsı sınması: tez sönən yüksək tonlar və qırıntı cingiltisi. pitch: şüşə 1, saxsı 0.35.</summary>
+        public static AudioClip Smash(float pitch) => Make("smash" + pitch, 0.7f, (t, r) =>
+        {
+            float s = r * Mathf.Exp(-t * 34f) * 0.8f;
+            for (int i = 0; i < 9; i++)
+            {
+                float at = i * i * 0.0065f, q = t - at; if (q < 0f) continue;
+                s += Mathf.Sin(2 * Mathf.PI * (2100f + 677f * i + 313f * (i % 3)) * pitch * q) * Mathf.Exp(-q * (26f + 5f * (i % 4))) * 0.2f;
+            }
+            return s;
+        });
+        /// <summary>Göy gurultusu: çatlama, sonra uzanan alçaq gurultu.</summary>
+        public static AudioClip Thunder(int v)
+        {
+            float a = 0f, b = 0f, c = 0f;
+            return Make("thunder" + v, 5.5f, (t, r) =>
+            {
+                a += (r - a) * 0.055f; b += (a - b) * 0.05f; c += (r - c) * 0.35f;
+                float roll = 0.35f + 0.65f * Mathf.PerlinNoise(t * 3.1f + v * 7f, 0.4f), env = Mathf.Clamp01(t * 9f) * Mathf.Exp(-t * 0.62f) * Mathf.Clamp01((5.5f - t) * 1.2f);
+                return (b * 9f * roll + a * 1.2f * Mathf.Exp(-t * 1.6f)) * env + c * 0.35f * Mathf.Exp(-t * 7f);
+            });
+        }
+        /// <summary>Maşın siqnalı: iki tonlu, dövrlü (1 s).</summary>
+        public static AudioClip CarAlarm() => Make("caralarm", 1f, (t, r) =>
+        {
+            float f = Mathf.Repeat(t * 2f, 1f) < 0.5f ? 1010f : 760f, k = Mathf.Repeat(t * 4f, 1f), env = Mathf.Clamp01(k * 30f) * Mathf.Clamp01((1f - k) * 14f);
+            return (Mathf.Sign(Mathf.Sin(2 * Mathf.PI * f * t)) * 0.32f + Mathf.Sin(2 * Mathf.PI * f * 1.007f * t) * 0.3f) * env;
+        });
+        /// <summary>Köhnə radionun xışıltısı (dövrlü, 4 s): efir küyü, uzaq fit, 50 Hz uğultu.</summary>
+        public static AudioClip RadioStatic()
+        {
+            float lp = 0f, hp = 0f;
+            return Make("radiostatic", 4f, (t, r) =>
+            {
+                lp += (r - lp) * 0.42f; float x = lp - hp; hp += (lp - hp) * 0.06f;
+                float am = 0.45f + 0.35f * Mathf.Sin(2 * Mathf.PI * 0.5f * t) * Mathf.Sin(2 * Mathf.PI * 1.25f * t), whistle = Mathf.Sin(2 * Mathf.PI * (1400f + 260f * Mathf.Sin(2 * Mathf.PI * 0.25f * t)) * t) * 0.035f;
+                return x * am * 0.75f + whistle + Mathf.Sin(2 * Mathf.PI * 50f * t) * 0.05f;
+            });
+        }
+        /// <summary>İşıqlar sönür: transformatorun uğultusu düşür.</summary>
+        public static AudioClip PowerDown() => Make("powerdown", 1.8f, (t, r) =>
+        {
+            float ph = 190f * t - 48f * t * t, env = Mathf.Clamp01(t * 40f) * Mathf.Clamp01((1.8f - t) * 1.3f);
+            return (Mathf.Sin(2 * Mathf.PI * ph) * 0.42f + Mathf.Sign(Mathf.Sin(4 * Mathf.PI * ph)) * 0.1f + r * 0.5f * Mathf.Exp(-t * 26f)) * env;
+        });
+
         // ---- menyu səsləri (real UI səsləri gələnə qədər)
         public static AudioClip UiMove() => Make("ui_move", 0.05f, (t, r) => Mathf.Sin(2 * Mathf.PI * 1900 * t) * Mathf.Exp(-t * 90) * 0.35f);
         public static AudioClip UiSelect() => Make("ui_select", 0.14f, (t, r) =>
@@ -145,8 +206,17 @@ namespace BakuQuarantine.Core
                 _ui = go.AddComponent<AudioSource>();
                 _ui.spatialBlend = 0f;
                 _ui.ignoreListenerPause = true;      // fasilə menyusunun səsləri işləsin
+                _ui.reverbZoneMix = 0f;              // menyu və HUD səsləri küçənin əks-sədasına düşməsin (EchoZone)
             }
             if (clip != null) _ui.PlayOneShot(clip, vol * GameSettings.SfxVolume);
+        }
+
+        static AudioSource _gun;
+        /// <summary>Öz silahının atəşi: 2D, amma məkanın əks-sədası ilə (EchoZone).</summary>
+        public static void PlayGun(AudioClip clip, float vol = 1f)
+        {
+            if (_gun == null) { var go = new GameObject("GunAudio"); Object.DontDestroyOnLoad(go); _gun = go.AddComponent<AudioSource>(); _gun.spatialBlend = 0f; }
+            if (clip != null) _gun.PlayOneShot(clip, vol * GameSettings.SfxVolume);
         }
 
         // 3D səslər üçün hovuz: hər səs üçün yeni GameObject + AudioSource yaradıb silmək (atəş zamanı saniyədə onlarla)
@@ -202,6 +272,7 @@ namespace BakuQuarantine.Core
             Siren(); Heartbeat(); Hitmarker(); Purchase(); Denied(); Reload(); Hurt(); Swipe(); Generator(); Heli(); Fuse(); BladeLaunch(); WoodCrack(); BoardSlam(); DirtBurst(); Step();
             UiMove(); UiSelect(); UiBack();
             Growl(); Ignite(); Flames(); for (int v = 0; v < 3; v++) Charge(v); Catch(); Tick(); TimeWarp();
+            for (int v = 0; v < 3; v++) { Caw(v); Squeak(v); } for (int v = 0; v < 2; v++) Thunder(v); Flap(); Smash(1f); Smash(0.35f); CarAlarm(); RadioStatic(); PowerDown();
         }
     }
 }

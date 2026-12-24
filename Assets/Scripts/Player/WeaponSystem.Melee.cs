@@ -46,7 +46,7 @@ namespace BakuQuarantine.Player
                     target = z; dist = d; zone = HitZone.Torso;
                 }
             }
-            if (target == null) return;
+            if (target == null) { BakuQuarantine.World.StreetLife.Swing(cam.position, cam.forward); return; }
             if (dist > GameConfig.KnifeRange)
             {
                 var dir = target.transform.position - transform.position; dir.y = 0;

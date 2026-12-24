@@ -27,7 +27,7 @@ namespace BakuQuarantine.Networking
         public const string MapScene = "02_Map_Icherisheher";
         public const int MaxPlayers = 4;
         /// <summary>Şəbəkə dilinin versiyası: fərqli versiyalı oyunlar bir otağa düşməsin (RPC/dəyişən dəyişəndə artır).</summary>
-        public const int Protocol = 4;
+        public const int Protocol = 5;
 
         // ============================================================ otaqdakı oyunçular (yalnız hostda)
         public sealed class Peer { public ulong Client; public string Id = "", Name = ""; }

@@ -61,6 +61,7 @@ namespace BakuQuarantine.EditorGame
             if (ph.IsAlive) { ph.Hp.Value = ph.MaxHp.Value; if (_step != 61 && _step != 80 && _step != 81 && _step != 83 && _step != 90) ph.ServerHide(3.0); }
             else if (_step < 200) { ph.ServerRespawn(ph.transform.position, Weapons.Ko9); _mark = T - 0.2; Debug.Log("[BQ-TEST] Oyunçu yıxılmışdı - ayağa qaldırıldı, addım " + _step); return; }     // əvvəlki mərhələdə zombi yıxa bilər
             double dt = T - _mark;
+            if (_step >= 220) { TickLife(ph, st, weap, gs, ws, nm, dt); return; }
             if (_step >= 200) { TickQuests(ph, st, weap, gs, ws, nm, dt); return; }
 
             switch (_step)
@@ -188,7 +189,7 @@ namespace BakuQuarantine.EditorGame
                         float asp = an != null ? an.GetFloat("AnimSpeed") : 0f;
                         Check(v > 0.4f && v < 1.05f && asp < 2.0f, $"Raund 1 zombisi yeriyir: {v:0.00} m/s, animasiya x{asp:0.00}");
                         var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var ko = Weapons.Get(Weapons.Ko9); var cam = ph.GetComponent<MobileFPSController>()?.Cam;
-                        weap.GrantWeaponRpc(Weapons.Ko9, false);
+                        weap.GrantWeaponRpc(Weapons.Ko9, false); weap.UpgradeMask.Value &= ~(1 << Weapons.Ko9);      // əvvəlki addım gücləndirmişdi: bir güllə öldürürdü
                         gs.InstaKillUntil.Value = 0; _guest.ServerScaleHealth(1f); int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
                         while (n < 20 && !_guest.IsDead) { cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
                         int want = Mathf.CeilToInt(GameConfig.ZombieHealth(1) / (25.3f * mul));

@@ -16,13 +16,14 @@ namespace BakuQuarantine.World
         struct Entry
         {
             public Light L; public LightFlicker F; public Transform T; public GameObject G; public float Base; public float Cur; public bool Want;
-            public float Weight; public float Range; public bool Shadow;
+            public float Weight; public float Range; public bool Shadow; public bool Lamp;      // Lamp: küçə elektriki (işıqlar sönən raundda SkyFx.Power ilə sönür)
         }
 
         Entry[] _e = new Entry[0];
         int[] _best = new int[16];
         float[] _bestScore = new float[16];
         float _nextPick;
+        static float _power = 1f;
         Transform _cam;
 
         public static int Count { get; private set; }
@@ -47,7 +48,7 @@ namespace BakuQuarantine.World
                     // böyük səhnə işıqları (projektor, yanğın) uzaqdan da seçilsin
                     Weight = n.StartsWith("BeaconLight") || n.StartsWith("FlareLight") ? 0.6f
                            : n.StartsWith("FireLight") ? 0.8f : 1f,
-                    T = l.transform, G = l.gameObject, Range = l.range,
+                    T = l.transform, G = l.gameObject, Range = l.range, Lamp = n.StartsWith("LampLight_") || n.StartsWith("LampFlicker_"),
                 });
                 l.shadows = LightShadows.None;
             }
@@ -100,6 +101,7 @@ namespace BakuQuarantine.World
         void Update()
         {
             if (Time.unscaledTime >= _nextPick) { _nextPick = Time.unscaledTime + 0.25f; Pick(); }
+            float power = SkyFx.Power; bool powered = Mathf.Abs(power - _power) > 0.01f; _power = power;
             float step = Time.unscaledDeltaTime / 0.35f;
             int lit = 0;
             for (int i = 0; i < _e.Length; i++)
@@ -108,6 +110,7 @@ namespace BakuQuarantine.World
                 if (e.L == null) continue;
                 float target = e.Want ? 1f : 0f;
                 if (e.Cur != target) { e.Cur = Mathf.MoveTowards(e.Cur, target, step); Apply(ref e); }
+                else if (powered && e.Lamp) Apply(ref e);
                 if (e.Cur > 0f) lit++;
             }
             Lit = lit;
@@ -116,10 +119,10 @@ namespace BakuQuarantine.World
         static void Apply(ref Entry e)
         {
             if (e.L == null) return;
-            bool on = e.Cur > 0.001f;
+            float k = e.Lamp ? e.Cur * _power : e.Cur; bool on = k > 0.001f;
             if (e.L.enabled != on) e.L.enabled = on;
-            if (e.F != null) e.F.Scale = e.Cur;                 // yanıb-sönən işıq intensivliyi özü yazır
-            else e.L.intensity = e.Base * e.Cur;
+            if (e.F != null) e.F.Scale = k;                 // yanıb-sönən işıq intensivliyi özü yazır
+            else e.L.intensity = e.Base * k;
         }
     }
 }

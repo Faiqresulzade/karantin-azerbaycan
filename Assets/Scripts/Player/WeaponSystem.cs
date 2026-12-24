@@ -461,13 +461,16 @@ namespace BakuQuarantine.Player
                     }
                     end = h.point;
                     if (!hadImpact) { impact = h.point; hadImpact = true; }
+                    BakuQuarantine.World.StreetLife.Impact(h.point);
                     ImpactFx(h.point, h.normal);
                     WorldImpactSound(h.point);
                     BakuQuarantine.Gameplay.HitFx.BulletWorld(h.point + h.normal * 0.02f, h.normal);
                     break;
                 }
                 lastEnd = end;
+                BakuQuarantine.World.StreetLife.Bullet(cam.position, dir, Vector3.Distance(cam.position, end) + 0.15f);      // küp, yeşik, şüşə: güllə sındırıb keçir
             }
+            BakuQuarantine.World.StreetLife.Noise(cam.position, 16f);
             foreach (var kv in hits)
             {
                 var acc = kv.Value;
@@ -481,8 +484,8 @@ namespace BakuQuarantine.Player
             // yerli effektlər
             if (d.Mode == FireMode.Semi && (d.Class == WeaponClass.Sniper || d.Class == WeaponClass.Shotgun || d.Class == WeaponClass.Launcher || d.IsWonder)) Haptics.Shot();
             OnFiredAnim();
-            if (d.Ballistic) ProcAudio.PlayUi(ProcAudio.BladeLaunch(), 0.85f);
-            else { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayUi(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), fc != null ? 0.85f : d.SoundAs == WeaponClass.Shotgun ? 0.9f : 0.7f); }
+            if (d.Ballistic) ProcAudio.PlayGun(ProcAudio.BladeLaunch(), 0.85f);
+            else { var fc = ArtLibrary.WeaponSound(d, "Fire"); ProcAudio.PlayGun(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), fc != null ? 0.85f : d.SoundAs == WeaponClass.Shotgun ? 0.9f : 0.7f); }
             FireTailAndShell(d);
             if (upg && !d.IsWonder) ProcAudio.PlayUi(ProcAudio.UpgradeShot(), 0.26f);
             // qoşa tapança: növbə ilə sol/sağ - alov, geri təpmə və iz həmin lülədən
@@ -637,6 +640,7 @@ namespace BakuQuarantine.Player
             if (d.Ballistic) { ProcAudio.PlayAt(ProcAudio.BladeLaunch(), from, 0.8f, 30f); BladeFx(from + (to - from).normalized * 0.8f, to); return; }
             { var fc = ArtLibrary.WeaponSound(d, "Fire3p"); ProcAudio.PlayAt(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), from, 0.8f, 70f); }
             Tracer(from + (to - from).normalized * 0.8f, to, d.IsWonder, d.Tint);
+            BakuQuarantine.World.StreetLife.Noise(from, 16f);
         }
     }
 }

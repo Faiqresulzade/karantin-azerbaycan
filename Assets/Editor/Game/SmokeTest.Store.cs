@@ -56,7 +56,7 @@ namespace BakuQuarantine.EditorGame
         {
             _batch = true; _quick = false; _store = true; _vi = 0;
             bool may = System.Environment.GetEnvironmentVariable("BQ_STORE_MAP") == "may28";
-            _views = may ? StoreMay28 : StoreIcheri;
+            _views = may ? StoreMay28 : StoreIcheri; if (System.Environment.GetEnvironmentVariable("BQ_TOWN") == "1") _vi = _views.Length;      // sürətli yoxlama: yalnız canlandırma kadrları (lf_*)
             Directory.CreateDirectory("Shots/store");
             ShaderUtil.allowAsyncCompilation = false;
             GameInput.ForceTouch = true;                                     // HUD telefondakı kimi qurulsun
@@ -65,11 +65,12 @@ namespace BakuQuarantine.EditorGame
 
         static void TickStore(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws)
         {
-            if (T > 1200) { Finish("ekran şəkilləri: vaxt bitdi"); return; }
+            if (T > 1380) { Finish("ekran şəkilləri: vaxt bitdi"); return; }
             if (ph == null || gs == null || ws == null || weap == null) return;
             var cam = ph.GetComponent<MobileFPSController>()?.Cam;
             if (cam == null) return;
             if (ph.IsAlive) ph.Hp.Value = ph.MaxHp.Value;
+            if (_step >= 30) { TickLifeShots(ph, gs, ws, cam); return; }
             double dt = T - _mark;
             switch (_step)
             {
@@ -86,7 +87,7 @@ namespace BakuQuarantine.EditorGame
                 // hazırlıq: zombilər doğulur, oyunçu yerinə qoyulur
                 case 1:
                 {
-                    if (_vi >= _views.Length) { Finish("ekran şəkilləri hazırdır: " + _views.Length); break; }
+                    if (_vi >= _views.Length) { _lifeShots = false; Next(30); break; }
                     var v = _views[_vi];
                     GameInput.TouchFire = false;
                     foreach (var z in ZombieAI.Active.ToArray()) if (z != null && !z.IsDead) Combat.DamageZombie(z, 1e8f, ulong.MaxValue, HitZone.Torso, DamageKind.Nuke);
