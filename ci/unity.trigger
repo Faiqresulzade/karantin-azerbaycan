@@ -13,4 +13,4 @@ aab=0
 services_test=0
 online_check=0
 # x
-# 2026-12-24 (d): zombi boyları, tam yığım
+# 2026-12-24 (e): öz balansımız + co-op yükləmə düzəlişi
