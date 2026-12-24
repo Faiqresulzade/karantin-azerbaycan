@@ -152,7 +152,7 @@ namespace BakuQuarantine.Networking
             switch (State.Value)
             {
                 case GameState.WaitingForPlayers:
-                    if (timeUp && players.Count >= NetworkManager.ConnectedClientsIds.Count && (players.Count >= ExpectedPlayers || Time.time > _waitUntil))
+                    if (timeUp && (RelayManager.EveryoneLoaded || Time.realtimeSinceStartup > RelayManager.LoadStarted + 90f) && players.Count >= NetworkManager.ConnectedClientsIds.Count && (players.Count >= ExpectedPlayers || Time.time > _waitUntil))
                     {
                         SetState(GameState.RoundBreak, GameConfig.FirstRoundDelay);
                         AnnounceRpc("prep", 0);

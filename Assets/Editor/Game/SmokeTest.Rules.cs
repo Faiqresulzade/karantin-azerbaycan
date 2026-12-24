@@ -189,10 +189,10 @@ namespace BakuQuarantine.EditorGame
                         Check(v > 0.4f && v < 1.05f && asp < 2.0f, $"Raund 1 zombisi yeriyir: {v:0.00} m/s, animasiya x{asp:0.00}");
                         var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var ko = Weapons.Get(Weapons.Ko9); var cam = ph.GetComponent<MobileFPSController>()?.Cam;
                         weap.GrantWeaponRpc(Weapons.Ko9, false);
-                        int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
+                        gs.InstaKillUntil.Value = 0; _guest.ServerScaleHealth(1f); int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
                         while (n < 20 && !_guest.IsDead) { cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
                         int want = Mathf.CeilToInt(GameConfig.ZombieHealth(1) / (25.3f * mul));
-                        Check(_guest.IsDead && n <= want + 1, $"Ko-9 ilə gövdəyə {n} güllə (cədvəl {want}, zərər çarpanı {mul:0.0})");
+                        Check(_guest.IsDead && n <= want + 1 && n >= want - 2, $"Ko-9 ilə gövdəyə {n} güllə (cədvəl {want}, zərər çarpanı {mul:0.0})");
                         Next(65);
                     }
                     break;

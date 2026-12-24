@@ -355,6 +355,11 @@ jobs:
           # Play Store imzası (aab=1): açar faylı GitHub secret-dən, repoya düşmür (.gitignore), build-dən sonra silinir
           if [ "$BQ_AAB" = "1" ] && [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks
+          elif [ "$BQ_AAB" = "1" ] && [ -f _private/ci/upload.keystore ]; then
+            # yükləmə açarı private repoda saxlanır (Faig, 2026-12-24); parol loga düşməsin deyə maskalanır
+            set -a; . _private/ci/upload.env; set +a
+            echo "::add-mask::$BQ_KEYSTORE_PASS"; echo "::add-mask::$BQ_KEY_PASS"
+            cp _private/ci/upload.keystore .ci-keystore.jks && export BQ_KEYSTORE=/project/.ci-keystore.jks && echo "mağaza açarı: private repodan"
           fi
           # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
           [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore

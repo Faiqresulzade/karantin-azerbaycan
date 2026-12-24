@@ -51,6 +51,9 @@ namespace BakuQuarantine.Networking
             _leaving = false;
             if (host) Peers.Clear();
             nm.NetworkConfig.ConnectionApproval = true;
+            // Zəif telefonda xəritə 10 saniyədən gec açıla bilər: standart hədd (10 s) o vaxta qədər gələn vəziyyəti atırdı və oyunçu
+            // başlamış matçı heç vaxt görmürdü.
+            nm.NetworkConfig.SpawnTimeout = 120f;
             nm.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes($"{Protocol}|{PlayerIdentity.Id}|{PlayerIdentity.Name}");
             nm.ConnectionApprovalCallback = Approve;
         }
@@ -171,6 +174,7 @@ namespace BakuQuarantine.Networking
             {
                 t.DisconnectTimeoutMS = 15000;   // mobil zəng/bildiriş zamanı qopmasın (GDD)
                 t.HeartbeatTimeoutMS = 1000;
+                t.MaxPacketQueueSize = 512;      // yükləmədən sonra yığılan paketlər (standart 128 dolub itirirdi)
             }
         }
 
@@ -438,11 +442,29 @@ namespace BakuQuarantine.Networking
 #endif
 
         // ============================================================ Ümumi
+        /// <summary>Host: xəritə bütün telefonlarda açılıb (birinci raund bunu gözləyir ki, gec yükləyən oyunçu zombilərin arasına düşməsin).</summary>
+        public static bool EveryoneLoaded { get; private set; } = true;
+        public static float LoadStarted { get; private set; }
+        static void OnMapLoaded(string scene, LoadSceneMode mode, List<ulong> done, List<ulong> late)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm != null && nm.SceneManager != null) nm.SceneManager.OnLoadEventCompleted -= OnMapLoaded;
+            EveryoneLoaded = true;
+            if (late.Count > 0) Debug.LogWarning($"[BQ-Net] {late.Count} oyunçuda xəritə vaxtında açılmadı");
+        }
+
         /// <summary>Host: hamını xəritəyə keçirir (Netcode səhnə idarəsi ilə).</summary>
         public void LoadMap()
         {
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsServer) return;
+            EveryoneLoaded = nm.ConnectedClientsIds.Count <= 1;
+            LoadStarted = Time.realtimeSinceStartup;
+            if (!EveryoneLoaded)
+            {
+                nm.SceneManager.OnLoadEventCompleted -= OnMapLoaded;
+                nm.SceneManager.OnLoadEventCompleted += OnMapLoaded;
+            }
             var map = BakuQuarantine.Core.Maps.Get(SelectedMap);
             nm.SceneManager.LoadScene(map.Available ? map.Scene : MapScene, LoadSceneMode.Single);
         }
