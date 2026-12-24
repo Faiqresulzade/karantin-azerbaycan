@@ -423,8 +423,9 @@ namespace BakuQuarantine.Player
                 int pierced = 0; float pen = 1f;
                 var seen = new HashSet<ZombieAI>();
                 Vector3 end = cam.position + dir * d.Range;
-                foreach (var h in all)
+                for (int hi = 0; hi < all.Length; hi++)
                 {
+                    var h = all[hi];
                     if (h.collider.gameObject.layer == Layers.Barricade) continue;    // güllə taxtalardan keçir
                     var hb = h.collider.GetComponent<HitBox>();
                     var z = hb != null ? hb.Owner : h.collider.GetComponentInParent<ZombieAI>();
@@ -433,6 +434,14 @@ namespace BakuQuarantine.Player
                         if (z.IsDead || seen.Contains(z)) continue;
                         seen.Add(z);
                         var zone = hb != null ? hb.Zone : (h.collider.CompareTag("Head") ? HitZone.Head : HitZone.Torso);
+                        // zombilər qollarını irəli uzadır: güllə qoldan keçib arxadakı gövdəyə / başa dəyirsə, zərər ora sayılır
+                        // (yoxsa 1-ci raundda sinəyə atılan güllələrin yarısı 25 yox, 17 vururdu)
+                        if (zone == HitZone.Arm)
+                            for (int k = hi + 1; k < all.Length && all[k].distance < h.distance + 1f; k++)
+                            {
+                                var hb2 = all[k].collider.GetComponent<HitBox>();
+                                if (hb2 != null && hb2.Owner == z && ZoneRank(hb2.Zone) > ZoneRank(zone)) zone = hb2.Zone;
+                            }
                         hits.TryGetValue(z, out var acc);
                         bool first = acc.head + acc.neck + acc.torso + acc.limb == 0;
                         if (first || ZoneRank(zone) > ZoneRank(acc.best)) acc.best = zone;

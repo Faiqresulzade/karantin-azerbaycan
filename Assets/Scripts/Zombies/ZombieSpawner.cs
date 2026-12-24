@@ -78,11 +78,20 @@ namespace BakuQuarantine.Zombies
             var nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsServer || !_running) return;
             TickGuests();
-            if (_toSpawn <= 0) return;
+            if (_toSpawn <= 0) { LastRunner(); return; }
             if (Time.time < _nextSpawn) return;
             if (Alive >= MaxActive || _pool.FreeCount == 0) { _nextSpawn = Time.time + 0.4f; return; }
             _nextSpawn = Time.time + (_special ? 0.45f : GameConfig.SpawnDelay(_round));
             if (SpawnOne()) _toSpawn--;
+        }
+
+        float _lastCheck;
+        void LastRunner()
+        {
+            if (_round < GameConfig.LastRunnerFromRound || Time.time < _lastCheck) return;
+            _lastCheck = Time.time + 0.5f;
+            if (Alive != 1) return;
+            foreach (var z in ZombieAI.Active) if (z != null && !z.IsDead && !z.OutsideRound) { z.ServerLastRunner(); return; }
         }
 
         // ================================================================ qonaq düşmənlər (raund sayından kənar)
@@ -167,7 +176,7 @@ namespace BakuQuarantine.Zombies
             var z = _pool.SpawnAt(pos, look);
             if (z == null) return false;
             bool easy = Networking.GameStateManager.Instance != null && Networking.GameStateManager.Instance.Rules.Easy;
-            z.ServerInit(this, _round, _special ? ZombieGait.Sprint : GameConfig.RollGait(easy ? Mathf.Max(1, _round - GameConfig.EasyGaitRounds) : _round), window);
+            z.ServerInit(this, _round, _special ? ZombieGait.Sprint : GameConfig.RollGait(_round, easy), window);
             if (_special) z.ServerScaleHealth(0.55f);       // sürü: tez gəlir, tez ölür
             else if (GameSettings.SpecialEnemies && _round >= 4)
             {

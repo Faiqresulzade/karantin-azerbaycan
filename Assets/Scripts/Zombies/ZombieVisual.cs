@@ -13,7 +13,7 @@ namespace BakuQuarantine.Zombies
             P_Tear = Animator.StringToHash("Tear"), P_Rise = Animator.StringToHash("Rise"), P_Climb = Animator.StringToHash("Climb"),
             P_Dead = Animator.StringToHash("Dead"), P_Stunned = Animator.StringToHash("Stunned"), P_Attack = Animator.StringToHash("Attack"),
             P_AnimSpeed = Animator.StringToHash("AnimSpeed"), P_NomWalk = Animator.StringToHash("NomWalk"), P_NomRun = Animator.StringToHash("NomRun"),
-            P_NomSprint = Animator.StringToHash("NomSprint"), P_NomCrawl = Animator.StringToHash("NomCrawl");
+            P_ActSpeed = Animator.StringToHash("ActSpeed"), P_LenRise = Animator.StringToHash("LenRise"), P_LenClimb = Animator.StringToHash("LenClimb"), P_NomSprint = Animator.StringToHash("NomSprint"), P_NomCrawl = Animator.StringToHash("NomCrawl");
 
         Transform _visual, _torso, _head, _armL, _armR, _legL, _legR;
         Renderer[] _primitiveRenderers;
@@ -25,7 +25,7 @@ namespace BakuQuarantine.Zombies
         AudioSource _audio;
         float _phase, _attackAnim, _fall, _groanAt;
         float _smoothSpeed, _animSpeed = 1f;
-        bool _hasAnimSpeed; float _nomWalk, _nomRun, _nomSprint, _nomCrawl;   // klipin öz sürəti (m/s, bu modelin ölçüsündə)
+        bool _hasAnimSpeed, _hasAct; float _lenRise, _lenClimb, _riseAt; int _riseFx; float _nomWalk, _nomRun, _nomSprint, _nomCrawl;   // klipin öz sürəti (m/s, bu modelin ölçüsündə)
         int _lastAttack;
         byte _lostShown = 255;
         Vector3 _lastPos;
@@ -84,10 +84,11 @@ namespace BakuQuarantine.Zombies
             foreach (var c in _model.GetComponentsInChildren<Collider>()) if (c.GetComponent<HitBox>() == null) Destroy(c);
             _anim = _model.GetComponentInChildren<Animator>();
             CacheBones(); AttachEyes(src.name, z.IsBoss); _gibShown = 0; _specialShown = 255;
-            _hasAnimSpeed = false;
+            _hasAnimSpeed = false; _hasAct = false; _lenRise = _lenClimb = 0f;
             if (_anim != null && _anim.runtimeAnimatorController != null)
             {
-                foreach (var p in _anim.parameters) if (p.nameHash == P_AnimSpeed) _hasAnimSpeed = true;
+                foreach (var p in _anim.parameters) { if (p.nameHash == P_AnimSpeed) _hasAnimSpeed = true; if (p.nameHash == P_ActSpeed) _hasAct = true; }
+                if (_hasAct) { _lenRise = _anim.GetFloat(P_LenRise); _lenClimb = _anim.GetFloat(P_LenClimb); }
                 if (_hasAnimSpeed)
                 {
                     // humanoid klip sürəti normallaşdırılıb: modelin ölçüsünə (humanScale × miqyas) vurulur
@@ -404,11 +405,10 @@ namespace BakuQuarantine.Zombies
             _flinch = Mathf.MoveTowards(_flinch, 0f, Time.deltaTime * 5f);
             if (_anim && _rag == null)
             {
-                // yerdən qalxma: model -1.7 m-dən yuxarı çıxır (əvvəl import olunmuş modeldə yerin altında qalırdı)
                 if (_visual)
                 {
-                    bool rising = z.Phase.Value == ZombiePhase.Rising;
-                    _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * (rising ? 1.5f : 8f));
+                    if (z.Phase.Value == ZombiePhase.Rising) TickRise(z);
+                    else _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * 8f);
                     // zərbədən səndələmə: model güllə istiqamətində bir az itələnir və arxaya əyilir
                     if (_flinch > 0.001f)
                     {
@@ -428,6 +428,7 @@ namespace BakuQuarantine.Zombies
                     _animSpeed = Mathf.Lerp(_animSpeed, target, 1f - Mathf.Exp(-Time.deltaTime * 4f));
                     _anim.SetFloat(P_AnimSpeed, _animSpeed);
                 }
+                if (_hasAct) _anim.SetFloat(P_ActSpeed, z.Phase.Value == ZombiePhase.Rising ? (_lenRise > 0f && !z.IsBoss ? _lenRise / Mathf.Max(0.2f, z.RiseTime) : 1f) : _lenClimb > 0f ? _lenClimb / GameConfig.ClimbTime(z.Gait.Value) : 1f);
                 _anim.SetFloat(P_Speed, _smoothSpeed);
                 _anim.SetInteger(P_Gait, (int)z.Gait.Value);
                 _anim.SetBool(P_Crawl, z.IsCrawler);
@@ -510,7 +511,7 @@ namespace BakuQuarantine.Zombies
                 _visual.localPosition = new Vector3(0, 0.1f * e, -0.4f * e);
                 return;
             }
-            if (phase == ZombiePhase.Rising) _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * 1.5f);
+            if (phase == ZombiePhase.Rising) TickRise(z);
             else _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * 8f);
             bool crawl = z.IsCrawler;
             bool tear = phase == ZombiePhase.Tearing || phase == ZombiePhase.Locking;
@@ -536,8 +537,28 @@ namespace BakuQuarantine.Zombies
         /// <summary>Server yerdən qalxmanı başlayanda çağırılır ki, model yerin altından çıxsın.</summary>
         public void StartRise()
         {
+            _riseAt = Time.time; _riseFx = 0;
             if (_visual) _visual.localPosition = new Vector3(0, -1.7f, 0);
             RiseDirt();
+        }
+
+        // üzüüstə klip (StandUp_3) torpağın altından başlayır: əvvəl baş və əllər, sonra çiyin, diz, axırda ayaq üstə
+        static readonly float[] RiseT = { 0f, 0.10f, 0.30f, 0.50f, 0.65f, 1f }, RiseY = { -0.62f, -0.32f, -0.23f, -0.12f, 0f, 0f };
+        void TickRise(ZombieAI z)
+        {
+            float p = Mathf.Clamp01((Time.time - _riseAt) / Mathf.Max(0.2f, z.RiseTime)), y;
+            if (_lenRise > 0f && !z.IsBoss && !z.IsCrawler)
+            {
+                int i = 1; while (i < RiseT.Length - 1 && p > RiseT[i]) i++;
+                y = Mathf.Lerp(RiseY[i - 1], RiseY[i], Mathf.InverseLerp(RiseT[i - 1], RiseT[i], p)) * (_model != null ? _model.transform.lossyScale.y : 1f);
+            }
+            else y = -1.7f * (1f - Mathf.SmoothStep(0f, 1f, p));                 // dik çıxan (boss, primitiv model)
+            _visual.localPosition = new Vector3(0f, y, 0f);
+            if (_riseFx < 2 && p > (_riseFx == 0 ? 0.16f : 0.38f))               // əllə qazanda və gövdə çıxanda torpaq yenə dağılır
+            {
+                _riseFx++; var cam = Camera.main;
+                if (cam != null && (cam.transform.position - transform.position).sqrMagnitude < 25f * 25f) BakuQuarantine.Gameplay.HitFx.Dirt(transform.position + transform.forward * (_riseFx == 1 ? 0.45f : 0.1f));
+            }
         }
 
         static Material _dirtMat;

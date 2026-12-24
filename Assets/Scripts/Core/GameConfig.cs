@@ -83,7 +83,7 @@ namespace BakuQuarantine.Core
         public const int PoolSize = 26;
         public const float ZombieHitDamage = 60f;        // BO2: 100 canla 2-ci, Zireh ilə (250) 5-ci zərbədə yıxılır
         public const float ZombieAttackRange = 1.45f, ZombieAttackCooldown = 1.0f;
-        public const float WalkerSpeed = 1.1f, RunnerSpeed = 4.0f, SprinterSpeed = 5.2f, CrawlerSpeed = 0.45f;   // klip sürətlərinə yaxın (ayaq sürüşməsin)   // m/san
+        public const float WalkerSpeed = 0.85f, RunnerSpeed = 3.0f, SprinterSpeed = 4.7f, CrawlerSpeed = 0.45f;   // m/san; klip sürətlərinə yaxın. Sprinter oyunçunun yerişindən (4.83) bir az yavaşdır
         public const float ZombieRelocateDistance = 48f, ZombieRelocateTime = 14f;
         public const float CrawlerDamageFrac = 0.1f, CrawlerChance = 0.5f;   // partlayış ayaqları qopara bilər
         public const int BoardsPerWindow = 6;
@@ -118,13 +118,21 @@ namespace BakuQuarantine.Core
             return h;
         }
 
-        /// <summary>BO1/BO2 sürət seçimi: move_speed = raund×8, rand(move_speed, move_speed+35): ≤35 yeriyir, ≤70 qaçır, qalanı sprint.</summary>
-        public static ZombieGait RollGait(int round)
+        /// <summary>BO1/BO2 sürət seçimi: move_speed = raund×8, rand(move_speed, move_speed+35): ≤35 yeriyir, ≤70 qaçır, qalanı sprint.
+        /// 1-ci raundda move_speed = 1-dir (BO2 _zm.gsc): hamı yeriyir. "Asan": raund×2, aralıq 25, sprint yoxdur.</summary>
+        public static ZombieGait RollGait(int round, bool easy = false)
         {
-            int ms = Mathf.Max(1, round) * 8;
-            int r = Random.Range(ms, ms + 35);
-            return r <= 35 ? ZombieGait.Walk : r <= 70 ? ZombieGait.Run : ZombieGait.Sprint;
+            int ms = round <= 1 ? 1 : round * (easy ? 2 : 8);
+            int r = Random.Range(ms, ms + (easy ? 25 : 35));
+            return r <= 35 ? ZombieGait.Walk : r <= 70 || easy ? ZombieGait.Run : ZombieGait.Sprint;
         }
+
+        /// <summary>Yerdən çıxma və pəncərədən aşma müddəti: BO2-də də yeriyən zombi ağır-ağır, sprinter tez çıxır.</summary>
+        public static float RiseTime(ZombieGait g) => g == ZombieGait.Walk ? 3.6f : g == ZombieGait.Run ? 2.6f : g == ZombieGait.Sprint ? 1.8f : 1.2f;
+        public static float ClimbTime(ZombieGait g) => g == ZombieGait.Walk ? 2.3f : g == ZombieGait.Run ? 1.6f : 0.9f;
+        public const float BossRiseTime = 2.0f;
+        /// <summary>BO2: 4-cü raunddan raundun sonuncu zombisi qaçmağa başlayır.</summary>
+        public const int LastRunnerFromRound = 4;
 
         public static float GaitSpeed(ZombieGait g) => g switch
         {
@@ -273,6 +281,5 @@ namespace BakuQuarantine.Core
 
         // ================================================================ "Asan" çətinlik (BO2 Easy)
         public const float EasyHealth = 0.7f, EasyCount = 0.75f, EasyPlayerHp = 50f;
-        public const int EasyGaitRounds = 3;
     }
 }

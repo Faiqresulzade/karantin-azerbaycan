@@ -28,7 +28,10 @@ namespace BakuQuarantine.EditorGame
             return L;
         }
         static PlacedGadget _pad; static float _hpWas;
-        static ZombieAI _guest; static bool _hooked;
+        static ZombieAI _guest; static bool _hooked; static Vector3 _r1From;
+        /// <summary>CI testləri zombinin yerdən tam çıxmasını (3.6 s) hər dəfə gözləməsin; həqiqi müddəti addım 64 ölçür.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void QuickRise() { if (Application.isBatchMode) ZombieAI.RiseScale = 0.39f; }
         static GameObject _wall; static Vector3 _from; static int _pts; static int _sub;
 
         static void Next(int s) { _step = s; _mark = T; _sub = 0; }
@@ -146,9 +149,49 @@ namespace BakuQuarantine.EditorGame
                         Check(all == 0 || eyes == all, $"Yanan gözlər: {eyes}/{all} zombi");
                         var fa = ph.GetComponentInChildren<FpArms>(); Check(fa != null && fa.Ready && fa.Miss < 0.02f, $"Əllər silahın tutacağındadır ({(fa != null ? fa.Miss * 100f : -1f):0.0} sm)");
                         Check(Object.FindFirstObjectByType<ZombieEyes>() != null && Object.FindFirstObjectByType<AirFx>() != null, "Göz və hava effektləri qurulub");
-                        Next(65);
+                        Next(64);
                     }
                     if (dt > 20) { Check(false, "Doldurma testi ilişdi, alt addım " + _sub); Next(65); }
+                    break;
+                }
+
+                // ================================================= 1-ci raund: hamı yeriyir, yerdən ağır çıxır, tapança 6 güllə
+                case 64:
+                {
+                    if (_sub == 0)
+                    {
+                        int w1 = 0, s2 = 0, w10 = 0, e3 = 0;
+                        for (int i = 0; i < 600; i++) { if (GameConfig.RollGait(1) == ZombieGait.Walk) w1++; if (GameConfig.RollGait(2) == ZombieGait.Sprint) s2++; if (GameConfig.RollGait(10) == ZombieGait.Walk) w10++; if (GameConfig.RollGait(1, true) == ZombieGait.Walk && GameConfig.RollGait(25, true) != ZombieGait.Sprint) e3++; }
+                        Check(w1 == 600 && s2 == 0 && w10 == 0 && e3 == 600, $"Sürət seçimi: raund 1 yeriyən {w1}/600, raund 2 sprint {s2}, raund 10 yeriyən {w10}, asan {e3}/600");
+                        gs.Spawner.StopAll(true); _sub = 1; _mark = T; break;
+                    }
+                    if (_sub == 1 && dt > 3.0) { gs.Spawner.StartRound(1, 6, false); _sub = 2; _mark = T; break; }
+                    if (_sub == 2)
+                    {
+                        var z = AnyZombie(); if (z == null) { if (dt > 20) { Check(false, "Raund 1 zombisi gəlmədi"); Next(65); } break; }
+                        var dir = StandOnRoute(ph, 0.12f); ZombieAI.RiseScale = 1f;
+                        z.ServerRelocate(ph.transform.position + dir * 9f, null); _guest = z; _hp0 = z.Health; _sub = 3; _mark = T; break;
+                    }
+                    if (_guest == null || !_guest.IsSpawned) { Check(false, "Raund 1 zombisi itdi, alt addım " + _sub); ZombieAI.RiseScale = 0.39f; Next(65); break; }
+                    if (_sub == 3 && _guest.Phase.Value != ZombiePhase.Rising)
+                    {
+                        Check(dt > 3.0 && dt < 5.0, $"Yerdən çıxma {dt:0.0} s (hədəf {GameConfig.RiseTime(ZombieGait.Walk):0.0})"); Check(_guest.Gait.Value == ZombieGait.Walk && Mathf.Abs(_hp0 - 150f) < 1f, $"Raund 1: {_guest.Gait.Value}, can {_hp0:0}");
+                        ZombieAI.RiseScale = 0.39f; _r1From = _guest.transform.position; _sub = 4; _mark = T; break;
+                    }
+                    if (_sub == 3 && dt > 8) { Check(false, "Zombi yerdən çıxmadı"); ZombieAI.RiseScale = 0.39f; Next(65); break; }
+                    if (_sub == 4 && dt > 2.5)
+                    {
+                        float v = Vector3.Distance(_guest.transform.position, _r1From) / (float)dt; var an = _guest.GetComponentInChildren<Animator>();
+                        float asp = an != null ? an.GetFloat("AnimSpeed") : 0f;
+                        Check(v > 0.4f && v < 1.05f && asp < 2.0f, $"Raund 1 zombisi yeriyir: {v:0.00} m/s, animasiya x{asp:0.00}");
+                        var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var ko = Weapons.Get(Weapons.Ko9); var cam = ph.GetComponent<MobileFPSController>()?.Cam;
+                        weap.GrantWeaponRpc(Weapons.Ko9, false);
+                        int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
+                        while (n < 20 && !_guest.IsDead) { cam.transform.rotation = Quaternion.LookRotation(_guest.transform.position + Vector3.up * 1.15f - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
+                        int want = Mathf.CeilToInt(150f / (25f * mul));
+                        Check(_guest.IsDead && n <= want + 1, $"Ko-9 ilə gövdəyə {n} güllə (BO2 {want}, zərər çarpanı {mul:0.0})");
+                        Next(65);
+                    }
                     break;
                 }
 

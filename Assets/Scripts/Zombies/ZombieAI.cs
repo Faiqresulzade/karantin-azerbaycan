@@ -189,11 +189,23 @@ namespace BakuQuarantine.Zombies
             else
             {
                 Phase.Value = ZombiePhase.Rising;
-                _phaseStart = Time.time; _phaseUntil = Time.time + (IsBoss ? 2.0f : 1.4f);
+                _phaseStart = Time.time; _phaseUntil = Time.time + RiseTime;
                 EnableAgentAt(transform.position);
                 if (_agent.isOnNavMesh) _agent.isStopped = true;
             }
             ApplySpeed();
+        }
+
+        /// <summary>Avtomatik testlər və şəkil çəkilişi gözləməsin deyə qısaldır; oyunda həmişə 1.</summary>
+        public static float RiseScale = 1f;
+        /// <summary>Yerdən çıxma müddəti (server və görünüş eyni dəyəri işlədir).</summary>
+        public float RiseTime => IsBoss ? GameConfig.BossRiseTime : GameConfig.RiseTime(Gait.Value) * RiseScale;
+
+        /// <summary>BO2: raundun sonuncu zombisi qaçmağa başlayır.</summary>
+        public void ServerLastRunner()
+        {
+            if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler || Special.Value != 0 || Gait.Value == ZombieGait.Sprint || Phase.Value != ZombiePhase.Chasing) return;
+            Gait.Value = ZombieGait.Sprint; ApplySpeed();
         }
 
         public static float BossHealth(int round) => GameConfig.ZombieHealth(round) * 14f + 3000f;
@@ -366,7 +378,7 @@ namespace BakuQuarantine.Zombies
                     {
                         Phase.Value = ZombiePhase.Climbing;
                         _climbFrom = transform.position; _climbTo = _window.Inside.position;
-                        _phaseStart = Time.time; _phaseUntil = Time.time + (Gait.Value == ZombieGait.Sprint ? 0.8f : 1.3f);
+                        _phaseStart = Time.time; _phaseUntil = Time.time + GameConfig.ClimbTime(Gait.Value);
                     }
                     else if (Time.time >= _tearAt)
                     {

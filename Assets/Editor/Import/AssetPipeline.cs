@@ -574,8 +574,15 @@ namespace BakuQuarantine.EditorImport
             var tear = State(sm, "Tear", Clip(a.tear) ?? Clip(a.attack));
             var cClimb = Clip(a.climb);
             var climb = State(sm, "Climb", cClimb ?? Clip(a.walk));
-            if (cClimb != null) climb.speed = Mathf.Clamp(cClimb.length / 1.1f, 0.5f, 3f);    // server keçidi ~0.8-1.3 s: klip vaxtında bitsin
-            var rise = State(sm, "Rise", Clip(a.rise) ?? Clip(a.idle));
+            var cRise = Clip(a.rise);
+            var rise = State(sm, "Rise", cRise ?? Clip(a.idle));
+            // yerdən çıxma və dırmaşma zombinin sürətindən asılı müddətdə bitir (GameConfig.RiseTime / ClimbTime): ActSpeed = klip / müddət.
+            // Qalxma klipinin yalnız RiseFrom..RiseTo hissəsi işləyir (sonu yerində durmaqdır)
+            const float RiseFrom = 0.3f, RiseTo = 3.9f;
+            foreach (var (n, v) in new[] { ("ActSpeed", 1f), ("LenRise", cRise != null ? Mathf.Min(cRise.length, RiseTo) - RiseFrom : 0f), ("LenClimb", cClimb != null ? cClimb.length : 0f) })
+                ctl.AddParameter(new AnimatorControllerParameter { name = n, type = AnimatorControllerParameterType.Float, defaultFloat = v });
+            rise.speedParameterActive = true; rise.speedParameter = "ActSpeed"; climb.speedParameterActive = true; climb.speedParameter = "ActSpeed";
+            Debug.Log($"[BQ-IMPORT] Zombi {c.key}: qalxma {(cRise ? cRise.name : "-")} {(cRise ? cRise.length : 0f):0.0} s, dırmaşma {(cClimb ? cClimb.length : 0f):0.0} s");
             var attack = State(sm, "Attack", Clip(a.attack));
             var death = State(sm, "Death", Clip(a.death));
             sm.defaultState = walk;
@@ -593,7 +600,7 @@ namespace BakuQuarantine.EditorImport
             }
 
             Any(sm, death, "Dead", true, 0.1f);
-            Any(sm, rise, "Rise", true, 0f);
+            Any(sm, rise, "Rise", true, 0f); if (cRise != null) sm.anyStateTransitions.Last().offset = RiseFrom / Mathf.Max(0.5f, cRise.length);
             Any(sm, climb, "Climb", true, 0.1f);
             Any(sm, tear, "Tear", true, 0.15f);
             var toCrawl = sm.AddAnyStateTransition(crawl); toCrawl.AddCondition(AnimatorConditionMode.If, 0, "Crawl"); toCrawl.AddCondition(AnimatorConditionMode.IfNot, 0, "Dead"); toCrawl.canTransitionToSelf = false; toCrawl.duration = 0.2f;

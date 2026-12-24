@@ -36,6 +36,7 @@ namespace BakuQuarantine.EditorGame
             new StoreView { Name = "i6_hud", Route = 0.22f, Weapon = Weapons.Simsek, Zombies = 7, Act = "hud" },
             new StoreView { Name = "i7_gate", Route = 0.10f, Weapon = Weapons.Ko9, Upgraded = true, Zombies = 8, Act = "fire", Near = 4.5f },
             new StoreView { Name = "x_fx", Route = 0.34f, Weapon = Weapons.Ko9, Zombies = 0, Act = "fx" },          // mağaza üçün deyil
+            new StoreView { Name = "x_rise", Route = 0.34f, Weapon = Weapons.Ko9, Zombies = 3, Act = "rise", Near = 4f, Far = 6.5f },   // yoxlama: yerdən çıxma və yeriş ardıcıllığı
         };
 
         static readonly StoreView[] StoreMay28 =
@@ -49,7 +50,7 @@ namespace BakuQuarantine.EditorGame
         };
 
         const int StoreW = 2880, StoreH = 1620;
-        static bool _store; static StoreView[] _views; static int _vi; static Canvas[] _hud;
+        static bool _store; static float _riseT; static StoreView[] _views; static int _vi; static Canvas[] _hud;
 
         public static void RunStoreShots()
         {
@@ -114,8 +115,10 @@ namespace BakuQuarantine.EditorGame
                     var fwd = ph.transform.forward; fwd.y = 0; fwd.Normalize(); var side = new Vector3(fwd.z, 0, -fwd.x);
                     var live = ZombieAI.Active.Where(z => z != null && !z.IsDead && !z.IsBoss).Take(v.Zombies).ToList();
                     float[] lanes = { -0.9f, 1.3f, 0.2f, -2.2f, 2.6f, -1.2f, 1.0f, -3.0f, 3.2f, 0f };
+                    bool rise = v.Act == "rise"; ZombieAI.RiseScale = rise ? 1f : 0.39f; _riseT = Time.time;
                     foreach (var z in live)
                     {
+                        if (rise) z.Gait.Value = ZombieGait.Walk;
                         float k = live.Count > 1 ? n / (float)(live.Count - 1) : 0f, d = Mathf.Lerp(v.Near, v.Far, k * k * 0.5f + k * 0.5f);
                         var p = ph.transform.position + fwd * d + side * (lanes[n % lanes.Length] * (0.6f + d * 0.09f));
                         if (Stand(p, ph.transform.position, 2.5f, out var at)) { z.Special.Value = 0; z.ServerRelocate(at, null); }     // tullanan zombi kadrda havada qalırdı
@@ -144,6 +147,12 @@ namespace BakuQuarantine.EditorGame
                         var g = o + fw * 5f - sd * 2f; g.y = gy; HitFx.Dirt(g);
                         g = o + fw * 9f + sd * 1f; g.y = gy; Fx.Explosion(g, 4f, DamageKind.Explosive);
                         _mark = T - 0.5; break;
+                    }
+                    if (v.Act == "rise")
+                    {
+                        float[] at = { 0.4f, 0.9f, 1.4f, 1.9f, 2.5f, 3.2f, 4.2f, 4.7f, 5.2f, 5.7f };
+                        if (_sub < at.Length) { if (Time.time - _riseT >= at[_sub]) { StoreGrab(cam, $"Shots/store/x_rise_{_sub}.jpg", false); Debug.Log($"[BQ-SHOT] x_rise_{_sub} {Time.time - _riseT:0.00} s"); _sub++; } break; }
+                        _vi++; Next(1); break;
                     }
                     if (dt < 0.62) break;
                     string path = $"Shots/store/{v.Name}.jpg";
