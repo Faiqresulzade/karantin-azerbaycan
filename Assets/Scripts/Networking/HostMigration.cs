@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - host çıxanda (və ya telefonu sönəndə) oyunun davamı (BO2 "host migration"). Hər oyunçuda matçın son surəti
+// Karantin Azərbaycan - host çıxanda (və ya telefonu sönəndə) oyunun davamı (klassik "host migration"). Hər oyunçuda matçın son surəti
 // və qalanların siyahısı var (GameStateManager.SnapshotRpc). Əlaqə kəsiləndə əvvəlcə köhnə host yoxlanır (bəlkə bizim telefon arxa
 // fonda qalmışdı), cavab vermirsə hamı eyni sıra ilə baxır: ən əvvəl qoşulan yeni host olur
 // və matçı surətdən açır, qalanlar onun ünvanına qoşulur; o da cavab verməsə, növbəti. Raund əvvəldən başlayır.

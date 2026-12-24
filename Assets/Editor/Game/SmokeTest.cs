@@ -1,4 +1,4 @@
-// Baku Quarantine - CI tüstü testi: xəritəni Play rejimində açır və BO2 axınını avtomatik yoxlayır:
+// Baku Quarantine - CI tüstü testi: xəritəni Play rejimində açır və klassik axınını avtomatik yoxlayır:
 // solo host, raund 1, divardan silah, pullu keçid, generator, içki, sirli sandıq, gücləndirici, barrikada bərpası,
 // power-up-lar, zombi öldürmə və xal, raund keçidi, solo Dirilmə İçkisi ilə özünü diriltmə, oyunun bitməsi.
 // CI: -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunBatch   (-quit OLMADAN)
@@ -209,7 +209,7 @@ namespace BakuQuarantine.EditorGame
             if (_store) { TickStore(ph, st, weap, gs, ws); return; }
             // yığcam xəritədə zombi 10 saniyəyə çatır: yıxılma testlərinə (30, 10-15) qədər oyunçu ölməsin
             if (ph != null && ph.IsServer && ph.IsAlive && (_step <= 9 || _step >= 20 && _step <= 25 || _step >= 40 && _step <= 50)) ph.Hp.Value = ph.MaxHp.Value;
-            if (_step >= 60 && _step < 99 || _step >= 200) { TickBo2(ph, st, weap, gs, ws, nm); return; }
+            if (_step >= 60 && _step < 99 || _step >= 200) { TickRules(ph, st, weap, gs, ws, nm); return; }
             switch (_step)
             {
                 case 0 when T > 6:
@@ -320,7 +320,7 @@ namespace BakuQuarantine.EditorGame
                 case 4 when T - _mark > 1:
                     Check(ws.AllGeneratorsOn, "Güc bərpa olundu");
                     Use(ph, Interactable.All.OfType<PerkMachine>().FirstOrDefault(p => p.Perk == Perks.Armor));
-                    Use(ph, Object.FindFirstObjectByType<PackAPunch>());          // əldəki silah: Şimşək
+                    Use(ph, Object.FindFirstObjectByType<UpgradeForge>());          // əldəki silah: Şimşək
                     if (ws.Boards.Count > 0) ws.ServerTearBoard(0);
                     _step = 5; _mark = T;
                     break;
@@ -340,7 +340,7 @@ namespace BakuQuarantine.EditorGame
 
                 case 6 when T - _mark > 4:
                     Check(ws.Pap.Value == PapPhase.Ready, $"Gücləndirmə hazırdır ({ws.Pap.Value})");
-                    Use(ph, Object.FindFirstObjectByType<PackAPunch>());
+                    Use(ph, Object.FindFirstObjectByType<UpgradeForge>());
                     Check(gs.InstaKillActive, "Ani Ölüm power-up-ı götürüldü");
                     _step = 7; _mark = T;
                     break;
@@ -608,7 +608,7 @@ namespace BakuQuarantine.EditorGame
                         var wd = Weapons.Get(wid);
                         Debug.Log($"[BQ-TEST] Silah {wd.Key}: model {(ArtLibrary.HasImportedView(wd) ? "var" : "YOX")}, sandıqda {(Maps.Current.InBox(wd) ? "bəli" : "xeyr")}");
                     }
-                    weap.HasGalva.Value = true;
+                    weap.HasKastet.Value = true;
                     weap.GrantWeaponRpc(Weapons.Ko9, true);
                     _step = 50; _mark = T;
                     break;
@@ -630,7 +630,7 @@ namespace BakuQuarantine.EditorGame
                         knife?.Invoke(weap, null);
                         Debug.Log($"[BQ-TEST] Elektrik kasteti zərbəsi: zombi {(zg.IsDead ? "öldü" : "sağ (can " + zg.Health.ToString("0") + ")")}");
                     }
-                    _step = 60; _mark = T;                 // BO2 mexanikaları: SmokeTest.Bo2.cs, sonra 30-a qayıdır
+                    _step = 60; _mark = T;                 // oyun mexanikaları: SmokeTest.Rules.cs, sonra 30-a qayıdır
                     break;
                 }
                 case 9 when T - _mark > 20:

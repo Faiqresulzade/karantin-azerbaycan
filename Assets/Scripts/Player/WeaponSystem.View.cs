@@ -13,7 +13,7 @@ namespace BakuQuarantine.Player
         Transform _view, _viewPivot, _muzzle, _knifeModel, _grenadeModel, _flashMesh;
         // qoşa tapança (gücləndirilmiş Ko-9): sol əldə ikinci nüsxə, öz lüləsi, alovu və geri təpməsi
         Transform _viewL, _muzzleL, _flashMeshL; Light _flashL;
-        float _kickL, _flashUntilL; bool _fireLeft, _viewGalva;
+        float _kickL, _flashUntilL; bool _fireLeft, _viewKastet;
         Animator _viewAnim;
         FpArms _arms; GripStyle _styleL;
         WeaponRig _rig; Transform _gripLRest;
@@ -32,9 +32,9 @@ namespace BakuQuarantine.Player
         void EnsureViewmodel()
         {
             int id = CurrentWeaponId; bool upg = CurrentUpgraded;
-            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewGalva == HasGalva.Value) return;
+            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewKastet == HasKastet.Value) return;
             if (_viewPivot != null) Destroy(_viewPivot.gameObject);
-            _viewWeapon = id; _viewUpg = upg; _viewGalva = HasGalva.Value;
+            _viewWeapon = id; _viewUpg = upg; _viewKastet = HasKastet.Value;
             _viewL = null; _muzzleL = null; _flashMeshL = null; _flashL = null; _kickL = 0f;
             _arms = null; _rig = null; _gripLRest = null;
             var d = Weapons.Get(id);
@@ -58,7 +58,7 @@ namespace BakuQuarantine.Player
                 foreach (var r in vm.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _viewAnim = vm.GetComponentInChildren<Animator>();
                 if (!imported) Recolor(vm, tint, upg);
-                if (upg) AddCamo(vm);                       // BO2: təkmilləşdirilmiş silahın canlı kamuflyajı
+                if (upg) AddCamo(vm);                       // təkmilləşdirilmiş silahın canlı kamuflyajı
                 var mz = vm.GetComponentsInChildren<Transform>(true);
                 foreach (var t in mz) if (t.name == "Muzzle" || t.name == "muzzle") { _muzzle = t; break; }
                 // birinci şəxs qollar (oyunçunun öz personajı) - əllər silahın tutacaqlarına IK ilə
@@ -74,7 +74,7 @@ namespace BakuQuarantine.Player
                         if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.StyleL = _styleL; }
                     }
                 }
-                // BO2 qoşa tapança: gücləndirilmiş Ko-9 - sol əldə eyni model, sol əl onun tutacağında
+                // klassik qoşa tapança: gücləndirilmiş Ko-9 - sol əldə eyni model, sol əl onun tutacağında
                 if (upg && d.DualWieldUpg)
                 {
                     _viewL = new GameObject("ViewmodelL_" + d.Key).transform;
@@ -148,7 +148,7 @@ namespace BakuQuarantine.Player
             // bıçaq və qumbara (görünüşdə ayrıca, animasiya ilə çıxır)
             // real modellər (Resources/Weapons/Equip): bıçaq tiyəsi +Z, qumbara ~9 sm; yoxdursa primitiv
             _knifeModel = new GameObject("Knife").transform; _knifeModel.SetParent(_viewPivot, false);
-            if (_viewGalva)
+            if (_viewKastet)
             {
                 // elektrik kasteti: model (Weapons/Equip/knuckles) yoxdursa dörd halqa; mavi parıltı
                 if (!AttachEquip(_knifeModel, "knuckles", Vector3.zero))
@@ -231,7 +231,7 @@ namespace BakuQuarantine.Player
             else if (IsReloading) { float s = Mathf.Sin(ReloadProgress * Mathf.PI); pos += new Vector3(0, -0.2f * s, -0.03f * s); rot *= Quaternion.Euler(25f * s, 0f, 0f); }
             if (sb > 0f)
             {
-                // BO2 qaçışı: silah aşağı və bir az içəri əyilir, lülə yerə baxır; addımla yüngül səkkiz hərəkəti.
+                // klassik qaçışı: silah aşağı və bir az içəri əyilir, lülə yerə baxır; addımla yüngül səkkiz hərəkəti.
                 // Kiçik yan fırlanma - sol əl IK ilə ön tutacağa çatır, qol uzanıb qırılmır.
                 pos += new Vector3(-0.03f, -0.05f, -0.04f) * sb
                      + new Vector3(Mathf.Sin(_bobPhase) * 0.018f, Mathf.Sin(_bobPhase * 2f) * 0.008f, 0) * sb * move;
@@ -249,7 +249,7 @@ namespace BakuQuarantine.Player
                 if (knifeVis)
                 {
                     float a = Mathf.Sin(k * Mathf.PI);
-                    if (_viewGalva)
+                    if (_viewKastet)
                     {
                         // kastet: düz irəli yumruq (halqalar sırası üfüqi)
                         _knifeModel.localPosition = new Vector3(0.1f - 0.07f * a, -0.13f + 0.05f * a, 0.2f + 0.32f * a);
@@ -351,7 +351,7 @@ namespace BakuQuarantine.Player
             }
         }
 
-        // ---------------------------------------------------------------- içki içmə (BO2): perk alananda
+        // ---------------------------------------------------------------- içki içmə: perk alananda
         public const float DrinkTime = 2.1f;
         float _drinkStart = -100f; int _drinkPerk = -1, _lastPerkSeen = -1;
         Transform _bottle, _bottleGrip, _wGripR;
@@ -365,7 +365,7 @@ namespace BakuQuarantine.Player
             if (_lastPerkSeen < 0 || _health.Life.Value != LifeState.Alive) { _lastPerkSeen = mask; return; }
             int added = mask & ~_lastPerkSeen;
             _lastPerkSeen = mask;
-            if (added == 0 || (added & (added - 1)) != 0) return;      // yalnız tək yeni içki (Who's Who/Tombstone bərpası deyil)
+            if (added == 0 || (added & (added - 1)) != 0) return;      // yalnız tək yeni içki (Kölgə Əkizi/Məzar Daşı bərpası deyil)
             int perk = 0; while ((added >> perk) != 1) perk++;
             _drinkStart = Time.time; _drinkPerk = perk; _gulped1 = _gulped2 = false;
             _reloadEnd = 0; IsAds = false;

@@ -1,5 +1,5 @@
 // Baku Quarantine - atılmış qumbara / sirena (server fizikası, NetworkTransform ilə client-lərə).
-// Sirena: 8 san ərzində radiusdakı zombiləri özünə çəkir (BO2 "monkey bomb" mexanikası), sonra partlayır.
+// Sirena: 8 san ərzində radiusdakı zombiləri özünə çəkir, sonra partlayır.
 // Semtex: ilk toxunduğu yerə (zombiyə də) yapışır, 2.4 s sonra partlayır. EMP: radiusdakı zombiləri 5 s dondurur (xal vermir).
 // Təbərzin və Zaman Bombasının modeli Throwable.Axe.cs-dədir.
 // Claymore: yerdə durur, 1 s sonra silahlanır, qarşısındakı konusa zombi girəndə istiqamətli partlayır; oyunçu başına 2.

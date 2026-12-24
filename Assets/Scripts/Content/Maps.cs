@@ -1,5 +1,5 @@
-// Baku Quarantine - xəritələr və personajlar. Mexanikalar bütün xəritələrdə eynidir (BO2), fərqli olan:
-// səhnə, 4 personaj (BO2 kimi hər xəritədə yeni heyət), boss, möcüzə silah, sandığın silah siyahısı, içki dəsti.
+// Baku Quarantine - xəritələr və personajlar. Mexanikalar bütün xəritələrdə eynidir, fərqli olan:
+// səhnə, 4 personaj (klassik kimi hər xəritədə yeni heyət), boss, möcüzə silah, sandığın silah siyahısı, içki dəsti.
 // Yeni xəritə: Maps.All-a MapDef + Characters-ə 4 personaj + Assets/Scenes/<Scene>.unity.
 using System.Linq;
 using UnityEngine;
@@ -78,7 +78,7 @@ namespace BakuQuarantine.Core
 
         public static CharacterDef Get(int id) => (id >= 0 && id < All.Length) ? All[id] : All[0];
 
-        /// <summary>Xəritədəki oyunçu sırasına görə personaj (BO2: hər oyunçuya heyətdən biri).</summary>
+        /// <summary>Xəritədəki oyunçu sırasına görə personaj (hər oyunçuya heyətdən biri).</summary>
         public static CharacterDef ForSlot(MapDef map, int slot)
         {
             var crew = map.Crew;

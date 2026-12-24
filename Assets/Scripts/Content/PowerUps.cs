@@ -1,5 +1,5 @@
-// Baku Quarantine - power-up-lar (BO2 mexanikası, yerli adlar). Düşmə qaydası BO2 kimidir:
-// komandanın ümumi xalı hədd keçəndə növbəti öldürmədə düşür (hədd 2000, hər dəfə ×1.14), üstəlik 2% təsadüfi şans,
+// Baku Quarantine - power-up-lar (janrın mexanikası, yerli adlar). Düşmə qaydası klassikdir:
+// komandanın ümumi xalı hədd keçəndə növbəti öldürmədə düşür (hədd 2200, hər dəfə ×1.12), üstəlik 2.2% təsadüfi şans,
 // raundda maksimum 4. Növlər qarışdırılmış dövrə ilə gəlir.
 using System.Collections.Generic;
 using UnityEngine;
@@ -24,7 +24,7 @@ namespace BakuQuarantine.Core
         public static string Name(PowerUpKind k) => Loc.Name(NameAz[(int)k], NameEn[(int)k]);
         public static bool IsTimed(PowerUpKind k) => k == PowerUpKind.InstaKill || k == PowerUpKind.DoublePoints || k == PowerUpKind.FireSale || k == PowerUpKind.ZombieBlood;
 
-        /// <summary>BO2: power-up dövrəsi - bütün növlər qarışdırılır, biri bitəndə yenisi qarışdırılır.</summary>
+        /// <summary>power-up dövrəsi - bütün növlər qarışdırılır, biri bitəndə yenisi qarışdırılır.</summary>
         public class Cycle
         {
             readonly List<PowerUpKind> _bag = new List<PowerUpKind>();

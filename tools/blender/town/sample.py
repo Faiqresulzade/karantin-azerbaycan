@@ -1,4 +1,4 @@
-"""Nümunə küçə: İçərişəhər, gecə, yanğın, dağıntı (BO2 "Town" əhvalı). Küçə +Y istiqamətində gedir, 18 m-də sağa dönür, sonda qala qapısı.
+"""Nümunə küçə: İçərişəhər, gecə, yanğın, dağıntı. Küçə +Y istiqamətində gedir, 18 m-də sağa dönür, sonda qala qapısı.
    python3 sample.py out.blend [--render qovluq] [--fast]"""
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

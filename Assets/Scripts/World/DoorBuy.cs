@@ -1,4 +1,4 @@
-// Baku Quarantine - pullu qapı / dağıntı (BO2): xalla açılır, iki zonanı birləşdirir. Açılanda maneə yox olur.
+// Baku Quarantine - pullu qapı / dağıntı: xalla açılır, iki zonanı birləşdirir. Açılanda maneə yox olur.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using UnityEngine;
@@ -14,7 +14,7 @@ namespace BakuQuarantine.World
 
         public static List<DoorBuy> All => SceneRegistry.Get<DoorBuy>(d => d.Index);
 
-        // BO2 kimi: yazı dağıntının hansı hissəsinə yaxınlaşsan çıxır - məsafə maneənin ən yaxın kənarından ölçülür
+        // klassik kimi: yazı dağıntının hansı hissəsinə yaxınlaşsan çıxır - məsafə maneənin ən yaxın kənarından ölçülür
         public override float Range => _hasBounds ? 2.2f : 3.4f;   // maneənin vizualı tapılmasa köhnə mərkəz məsafəsi
         // keçid bir neçə ayrı parçadan ibarət ola bilər - hər parça ayrıca ölçülür
         readonly List<Bounds> _parts = new List<Bounds>(); bool _hasBounds;

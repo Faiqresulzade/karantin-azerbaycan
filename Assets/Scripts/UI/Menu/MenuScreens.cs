@@ -1,4 +1,4 @@
-// Baku Quarantine - menyu ekranları (BO2 axını: ZOMBİLƏR -> Tək oyunçu / Onlayn -> xəritə və rejim -> başla),
+// Baku Quarantine - menyu ekranları (klassik axını: ZOMBİLƏR -> Tək oyunçu / Onlayn -> xəritə və rejim -> başla),
 // görünüş Böyük Qayıdışdan (stensil başlıq, mis rəng, tünd panellər, soldan qaralan fon).
 // Kətan hündürlüyə görə miqyaslanır: hündürlük həmişə 1080 vahid, en ekran nisbətinə görə (1440..2400).
 // Ekranlar arasında yumşaq keçid, bəndlər ardıcıl çıxır; Android "geri" düyməsi = bir addım geri.
@@ -234,7 +234,7 @@ namespace BakuQuarantine.UI
         }
     }
 
-    // ====================================================================== TƏK OYUNÇU (BO2: fərdi oyun - xəritə, rejim, başla)
+    // ====================================================================== TƏK OYUNÇU (fərdi oyun - xəritə, rejim, başla)
     public class SoloScreen : MenuScreen
     {
         Text _title, _sub, _char, _crew, _record, _rules;
@@ -315,7 +315,7 @@ namespace BakuQuarantine.UI
         }
     }
 
-    // ====================================================================== OYUN AYARLARI (BO2 custom game): tək oyunçu və host üçün eyni ekran
+    // ====================================================================== OYUN AYARLARI: tək oyunçu və host üçün eyni ekran
     public class RulesScreen : MenuScreen
     {
         protected override void Build()

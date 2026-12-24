@@ -1,4 +1,4 @@
-// Baku Quarantine - divardan silah alışı (BO2 təbaşir çertyoju): alış, sursat (yarı qiymət; gücləndirilmiş - 4500), Xəncər.
+// Baku Quarantine - divardan silah alışı (klassik təbaşir çertyoju): alış, sursat (yarı qiymət; gücləndirilmiş - 4500), Xəncər.
 using BakuQuarantine.Core;
 using UnityEngine;
 
@@ -17,7 +17,7 @@ namespace BakuQuarantine.World
             if (c.Weapons == null) return "";
             if (Equip == 1) return c.Weapons.HasClaymore.Value && c.Weapons.Mines.Value >= GameConfig.MaxMines ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("claymore")}", Cost);
             if (Equip == 2) return c.Weapons.LethalKind.Value == 1 && c.Weapons.Lethal.Value >= GameConfig.MaxGrenades ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("semtex")}", Cost);
-            if (Equip == 3) return c.Weapons.HasGalva.Value ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("galva")}", Cost);
+            if (Equip == 3) return c.Weapons.HasKastet.Value ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("galva")}", Cost);
             if (Bowie) return c.Weapons.HasBowie.Value ? "" : Price($"{Loc.Get("buy")}: {Loc.Get("bowie")}", Cost);
             var w = Weapons.Get(WeaponId);
             if (c.Weapons.HasWeapon(WeaponId)) return Price($"{Loc.Get("ammo")}: {Weapons.DisplayName(WeaponId, c.Weapons.IsUpgraded(WeaponId))}", AmmoCost(c));
@@ -41,8 +41,8 @@ namespace BakuQuarantine.World
             }
             if (Equip == 3)
             {
-                if (c.Weapons.HasGalva.Value || !c.Stats.TrySpend(Cost)) return false;
-                c.Weapons.GrantGalvaRpc();
+                if (c.Weapons.HasKastet.Value || !c.Stats.TrySpend(Cost)) return false;
+                c.Weapons.GrantKastetRpc();
                 return true;
             }
             if (Bowie)

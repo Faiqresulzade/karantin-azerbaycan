@@ -1,4 +1,4 @@
-// Baku Quarantine - oyun obyektlərinin avtomatik qurulması (BO2 mexanikaları).
+// Baku Quarantine - oyun obyektlərinin avtomatik qurulması (oyun mexanikaları).
 // Menyu: Baku Quarantine/5. Oyun obyektlərini qur      CI: -executeMethod BakuQuarantine.EditorGame.GameSetup.RunBatch
 // ProjectSetup-dan SONRA işləyir (xəritə səhnəsi və NavMesh hazır olmalıdır).
 //  - Prefablar: Player, Zombie, BossZombie (zərbə zonaları ilə), Throwable, Pickup, GameState (+WorldState), LobbyState
@@ -36,7 +36,7 @@ namespace BakuQuarantine.EditorGame
         const string ResDir = "Assets/Resources";
         const string MenuScene = "Assets/Scenes/01_MainMenu.unity";
 
-        /// <summary>Xəritənin BO2 düzülüşü (marşrut faizləri 0..1: başlanğıc -> son). Yeni xəritə = yeni layout.</summary>
+        /// <summary>Xəritənin klassik düzülüşü (marşrut faizləri 0..1: başlanğıc -> son). Yeni xəritə = yeni layout.</summary>
         class MapLayout
         {
             public string Key, Scene;
@@ -46,8 +46,8 @@ namespace BakuQuarantine.EditorGame
             public float Pap = 0.955f;
             public float[] Windows, Seals;
             public (int door, int cost)[] DoorCosts = { (0, 1000), (1, 1500) };
-            public (float f, int gen)[] Traps = { (0.38f, 0), (0.72f, 1) };   // BO2 elektrik tələləri: marşrutda yer, generator
-            public float[] Chests = { 0.13f, 0.36f, 0.61f, 0.84f };              // ruh sandıqları (Origins)
+            public (float f, int gen)[] Traps = { (0.38f, 0), (0.72f, 1) };   // klassik elektrik tələləri: marşrutda yer, generator
+            public float[] Chests = { 0.13f, 0.36f, 0.61f, 0.84f };              // ruh sandıqları
             public (float f, int gen)[] Fizz = { (0.24f, 0), (0.55f, 0), (0.81f, 1) };   // Bəxt Maşınının yerləri
             public float Bank = 0.34f, Locker = 0.46f;                            // bankomat və silah şkafı (2-ci zona)
             // avadanlıq dəzgahları və hissələrin yerləri (hər hissənin 2 mümkün yeri): qalxan 1-ci zonadan yığılır
@@ -77,7 +77,7 @@ namespace BakuQuarantine.EditorGame
                 {
                     (Perks.Revive, 0.12f, -1), (Perks.Armor, 0.21f, 0), (Perks.Speed, 0.26f, 0), (Perks.DoubleTap, 0.37f, 0),
                     (Perks.Stamina, 0.40f, 0), (Perks.Deadshot, 0.50f, 0), (Perks.Mule, 0.58f, 1), (Perks.Cherry, 0.62f, 1),
-                    (Perks.Vulture, 0.70f, 1), (Perks.Tombstone, 0.74f, 1), (Perks.WhosWho, 0.85f, 1), (Perks.Flopper, 0.89f, 1),
+                    (Perks.Kerkes, 0.70f, 1), (Perks.Tombstone, 0.74f, 1), (Perks.WhosWho, 0.85f, 1), (Perks.Flopper, 0.89f, 1),
                 },
                 // 10.xx və 20.xx - arxa küçə (dairəvi yol; 4-cü zona 10.30-10.87 və 20.00-20.37)
                 Boxes = new[] { (0.16f, true), (0.52f, true), (0.78f, false), (10.62f, false) },
@@ -104,7 +104,7 @@ namespace BakuQuarantine.EditorGame
                 {
                     (Perks.Revive, 0.10f, -1), (Perks.Armor, 0.33f, 0), (Perks.Speed, 0.39f, 0), (Perks.DoubleTap, 0.47f, 0),
                     (Perks.Stamina, 0.25f, -1), (Perks.Deadshot, 0.55f, 0), (Perks.Mule, 0.62f, 1), (Perks.Cherry, 0.70f, 1),
-                    (Perks.Vulture, 0.78f, 1), (Perks.Tombstone, 0.82f, 1), (Perks.WhosWho, 0.88f, 1), (Perks.Flopper, 0.92f, 1),
+                    (Perks.Kerkes, 0.78f, 1), (Perks.Tombstone, 0.82f, 1), (Perks.WhosWho, 0.88f, 1), (Perks.Flopper, 0.92f, 1),
                 },
                 Boxes = new[] { (0.18f, true), (0.49f, true), (0.72f, false), (0.9f, false) },
                 Pap = 0.95f,
@@ -278,7 +278,7 @@ namespace BakuQuarantine.EditorGame
             return true;
         }
 
-        /// <summary>BO2 təbaşir cizgisi: divarda silahın konturu (tools/blender/town/chalk.py).</summary>
+        /// <summary>klassik təbaşir cizgisi: divarda silahın konturu (tools/blender/town/chalk.py).</summary>
         static bool ChalkDecal(Transform t, string key)
         {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Town/T_Chalk_{key}.png"); if (tex == null) return false;
@@ -679,14 +679,14 @@ namespace BakuQuarantine.EditorGame
             // ---- sirli sandığın yerləri və gücləndirici
             int loc = 0;
             foreach (var (f, start) in lay.Boxes) MysteryBox(inter, loc++, f, start);
-            PackAPunch(inter, lay.Pap);
+            UpgradeForge(inter, lay.Pap);
 
             // ---- Easter egg: üç möhür (hər zonada bir) və Qız Qalasında ritual nöqtəsi
             int seal = 0;
             foreach (var f in lay.Seals) { if (lay.BatteryEgg) Battery(inter, seal++, f); else Seal(inter, seal++, f); }
             if (lay.BatteryEgg) DispatchConsole(inter); else Ritual(inter);
 
-            // ---- tapşırıqlar (Origins): Bəxt Maşını, mükafat sandığı, ruh sandıqları
+            // ---- tapşırıqlar: Bəxt Maşını, mükafat sandığı, ruh sandıqları
             int fz = 0;
             foreach (var (ff, fgen) in lay.Fizz) Fizz(inter, fz++, ff, Mathf.Min(fgen, gens.Count - 1));
             Reward(inter, lay.Reward);
@@ -703,7 +703,7 @@ namespace BakuQuarantine.EditorGame
             else foreach (var f in lay.Windows)
                 if (Window(inter, win, f)) win++;
 
-            // ---- elektrik tələləri (BO2): ən sonda - zona bütün maşın/silah/pəncərə/qapılardan aralı seçilir
+            // ---- elektrik tələləri: ən sonda - zona bütün maşın/silah/pəncərə/qapılardan aralı seçilir
             int trapIdx = 0;
             foreach (var (tf, tgen) in lay.Traps) TrapAt(inter, trapIdx++, tf, Mathf.Min(tgen, gens.Count - 1), false);
             TrapAt(inter, trapIdx++, lay.FireTrap, -1, true);                    // yanğın tələsi: cərəyansız, 1-ci zonada
@@ -819,7 +819,7 @@ namespace BakuQuarantine.EditorGame
             if (ChalkDecal(t, bowie ? "bowie" : claymore ? "claymore" : semtex ? "semtex" : galva ? "galva" : Weapons.Get(weaponId).Key))
             {
                 var wb = t.gameObject.AddComponent<WallBuy>(); wb.WeaponId = weaponId >= 0 ? weaponId : -1; wb.Bowie = bowie; wb.Equip = claymore ? 1 : semtex ? 2 : galva ? 3 : 0;
-                wb.Cost = bowie ? GameConfig.BowieCost : claymore ? GameConfig.ClaymoreCost : semtex ? GameConfig.SemtexCost : galva ? GameConfig.GalvaCost : Weapons.Get(weaponId).WallCost;
+                wb.Cost = bowie ? GameConfig.BowieCost : claymore ? GameConfig.ClaymoreCost : semtex ? GameConfig.SemtexCost : galva ? GameConfig.KastetCost : Weapons.Get(weaponId).WallCost;
                 return;
             }
             Part(t, "Board", PrimitiveType.Cube, new Vector3(0, 1.45f, 0.02f), new Vector3(1.5f, 0.75f, 0.04f), M["BoardDark"]);
@@ -831,7 +831,7 @@ namespace BakuQuarantine.EditorGame
                 Part(t, "ChalkGrip", PrimitiveType.Cube, new Vector3(0f, 1.44f, 0.05f), new Vector3(0.46f, 0.07f, 0.01f), M["Chalk"]);
                 Part(t, "ChalkBolt", PrimitiveType.Cube, new Vector3(0.32f, 1.62f, 0.05f), new Vector3(0.04f, 0.2f, 0.01f), M["Chalk"], Quaternion.Euler(0f, 0f, 25f));
                 var gv = t.gameObject.AddComponent<WallBuy>();
-                gv.WeaponId = -1; gv.Bowie = false; gv.Equip = 3; gv.Cost = GameConfig.GalvaCost;
+                gv.WeaponId = -1; gv.Bowie = false; gv.Equip = 3; gv.Cost = GameConfig.KastetCost;
                 return;
             }
             string name; int cost; float len;
@@ -874,7 +874,7 @@ namespace BakuQuarantine.EditorGame
             it.WeaponId = bowie ? -1 : weaponId; it.Bowie = bowie; it.Cost = cost;
         }
 
-        /// <summary>BO2 elektrik tələsi: küçənin eni boyu 2.2 m-lik zona, iki tərəfdə dirək, zonadan 3.4 m kənarda divarda açar.
+        /// <summary>klassik elektrik tələsi: küçənin eni boyu 2.2 m-lik zona, iki tərəfdə dirək, zonadan 3.4 m kənarda divarda açar.
         /// Bütün digər interaktivlərdən sonra qoyulur: marşrutda ±40 m axtarılır, zona digər əşyalardan küçə boyu ≥3.1 m aralı olur
         /// (oyunçu maşından/pəncərədən istifadə edəndə tələnin içində dayanmasın).</summary>
         static void TrapAt(Transform parent, int index, float f0, int gen, bool fire)
@@ -1326,14 +1326,14 @@ namespace BakuQuarantine.EditorGame
             circle.gameObject.SetActive(false);
         }
 
-        static void PackAPunch(Transform parent, float f)
+        static void UpgradeForge(Transform parent, float f)
         {
             var t = Spot(parent, "I_Pap", f, 4f);
             var body = Part(t, "Body", PrimitiveType.Cube, new Vector3(0, 0.7f, 0.55f), new Vector3(1.4f, 1.4f, 1.0f), M["UpgradeBody"], null, true);
             var ob = body.AddComponent<NavMeshObstacle>(); ob.carving = true;
             Part(t, "Core", PrimitiveType.Cylinder, new Vector3(0, 1.45f, 0.55f), new Vector3(0.5f, 0.1f, 0.5f), M["UpgradeGlow"]);
             bool town = TownModel(t, "TI_Pap", Vector3.zero, null, "Body", "Core"); if (!town) AttachModel(t, "SM_UpgradeStation", new Vector3(0, 0, 0.55f), n => n == "M_UpgradeBody" ? M["UpgradeBody"] : n == "M_UpgradeGlow" ? M["UpgradeGlow"] : n == "M_Rubber" ? M["BoardDark"] : null);
-            var it = t.gameObject.AddComponent<PackAPunch>();
+            var it = t.gameObject.AddComponent<UpgradeForge>();
             it.Cost = GameConfig.UpgradeCost;
             it.Glow = PointLight(t, "Glow", new Vector3(0, 2.2f, 0.8f), new Color(0.6f, 0.25f, 1f), 6f, 3f);
             it.ItemAnchor = Pivot(t, "ItemAnchor", town ? new Vector3(0, 1.2f, 0.62f) : new Vector3(0, 1.75f, 0.55f));
@@ -1393,7 +1393,7 @@ namespace BakuQuarantine.EditorGame
             return (p + s * 2.5f, Quaternion.LookRotation(-s), false);
         }
 
-        // BO2 kimi havada asılı qiymət yazıları yoxdur - təklif yalnız yaxınlaşanda HUD-da çıxır (helper ehtiyat üçün qalır)
+        // klassik kimi havada asılı qiymət yazıları yoxdur - təklif yalnız yaxınlaşanda HUD-da çıxır (helper ehtiyat üçün qalır)
         static TextMesh Label3D(Transform parent, string text, Vector3 local, float size, Color c, bool billboardBoth = false)
         {
             var go = new GameObject("Label");

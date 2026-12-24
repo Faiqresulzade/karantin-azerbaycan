@@ -79,7 +79,7 @@ namespace BakuQuarantine.Player
         public static Vector2 ConsumeLook() => ConsumeLook(false);
 
         // ---- toxunma baxışı: yavaş sürüşdürmədə kadr titrəməsi hamarlanır (incə nişan), sürətli
-        //      sürüşdürmədə qazanc artır (180° dönüş üçün ekranı dəfələrlə silmək lazım deyil) - CODM/BO2 mobil hissi
+        //      sürüşdürmədə qazanc artır (180° dönüş üçün ekranı dəfələrlə silmək lazım deyil) - mobil atıcı hissi
         static Vector2 _prevLook;
         static Vector2 TouchLookFilter(Vector2 px)
         {

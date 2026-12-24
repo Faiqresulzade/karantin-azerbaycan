@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - xəritə içi tapşırıqların server vəziyyəti: ruh sandıqları, mükafatlar, Bəxt Maşını (Origins).
+// Karantin Azərbaycan - xəritə içi tapşırıqların server vəziyyəti: ruh sandıqları, mükafatlar, Bəxt Maşını.
 using System.Collections.Generic;
 using System.Linq;
 using BakuQuarantine.Core;
@@ -166,7 +166,7 @@ namespace BakuQuarantine.World
             switch (Fizz.Value)
             {
                 case FizzPhase.Spinning: Fizz.Value = FizzPhase.Result; FizzEnd.Value = Now + GameConfig.FizzPickTime; break;
-                case FizzPhase.Result: EndFizz(); break;                       // götürülmədi - itdi (BO2)
+                case FizzPhase.Result: EndFizz(); break;                       // götürülmədi - itdi
                 case FizzPhase.Moving:
                 {
                     var o = FizzMachine.All.Where(f => f.Location != FizzLocation.Value).ToList();

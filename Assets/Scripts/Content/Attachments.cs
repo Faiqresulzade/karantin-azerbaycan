@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - silah əlavələri (BO2: gücləndirilmiş silahı təkrar gücləndirəndə 2000 xala təsadüfi əlavə çıxır,
+// Karantin Azərbaycan - silah əlavələri (gücləndirilmiş silahı təkrar gücləndirəndə 2200 xala təsadüfi əlavə çıxır,
 // hər dəfə başqası ilə əvəzlənir). Silah yuvasında bir bayt kimi saxlanılır; yeni əlavə SONA yazılır.
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,7 +23,7 @@ namespace BakuQuarantine.Core
         static readonly Attachment[] Dual = { Attachment.Laser, Attachment.FastMag, Attachment.Fmj };
         static readonly Attachment[] No = new Attachment[0];
 
-        /// <summary>Silaha uyğun əlavələr. Möcüzə silahlar, qumbaraatanlar və atılan bıçaq əlavə almır (BO2 kimi).</summary>
+        /// <summary>Silaha uyğun əlavələr. Möcüzə silahlar, qumbaraatanlar və atılan bıçaq əlavə almır.</summary>
         public static Attachment[] For(WeaponDef d)
         {
             if (d == null || d.IsWonder || d.Ballistic || d.Class == WeaponClass.Launcher) return No;

@@ -1,4 +1,4 @@
-// Baku Quarantine - bıçaq (BO2): yaxın zərbə, yaxındakı zombiyə "lunge", doldurmanı ləğv edir (reload cancel).
+// Baku Quarantine - bıçaq: yaxın zərbə, yaxındakı zombiyə "lunge", doldurmanı ləğv edir (reload cancel).
 // Zərər: bıçaq 150, Xəncər (divardan alınır) 1000. Öldürmə xalı 130.
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
@@ -20,7 +20,7 @@ namespace BakuQuarantine.Player
             _knifeReady = Time.time + GameConfig.KnifeCooldown;
             _knifeUntil = Time.time + 0.4f;
             _knifeAnimStart = Time.time;
-            _reloadEnd = 0;                     // BO2: bıçaq doldurmanı ləğv edir
+            _reloadEnd = 0;                     // bıçaq doldurmanı ləğv edir
             _burstLeft = 0;
             ProcAudio.PlayUi(ProcAudio.Swipe(), 0.8f);
             OnKnifeAnim();
@@ -64,11 +64,11 @@ namespace BakuQuarantine.Player
             if (Vector3.Distance(z.transform.position, transform.position) > GameConfig.KnifeLungeRange + 1.5f) return;
             float dmg = HasBowie.Value ? GameConfig.BowieDamage : GameConfig.KnifeDamage;
             if (CurrentDef.Ballistic) dmg = Mathf.Max(dmg, GameConfig.BowieDamage);      // atılan bıçaq əldədirsə zərbə Xəncər qədər
-            bool galva = HasGalva.Value;
-            if (galva) dmg = Mathf.Max(dmg, GameConfig.GalvaDamage);
+            bool galva = HasKastet.Value;
+            if (galva) dmg = Mathf.Max(dmg, GameConfig.KastetDamage);
             bool killed = Combat.DamageZombie(z, dmg, OwnerClientId, zone, DamageKind.Melee);
             if (!galva) return;
-            // elektrik kasteti: qığılcım, sağ qalanı və yanındakıları sərsəmlədir (BO2 kimi geri itələyir)
+            // elektrik kasteti: qığılcım, sağ qalanı və yanındakıları sərsəmlədir (klassik kimi geri itələyir)
             BakuQuarantine.Networking.GameStateManager.Instance?.ShockFxRpc(z.AimPoint, 1.1f);
             if (!killed) z.ServerStun(1.0f);
             foreach (var o in ZombieAI.Active)

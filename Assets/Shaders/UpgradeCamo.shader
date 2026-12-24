@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - təkmilləşdirilmiş silahın kamuflyajı (BO2-dəki kimi canlı örtük): silahın öz materialının ÜSTÜNDƏN
+// Karantin Azərbaycan - təkmilləşdirilmiş silahın kamuflyajı (janrdaki kimi canlı örtük): silahın öz materialının ÜSTÜNDƏN
 // ikinci material kimi çəkilir (additiv). Obyekt fəzasında axan enerji damarları + altıbucaqlı şəbəkə + kənar parıltısı.
 // Naxış metrlə ölçülür (obyektin miqyası çıxılır), ona görə müxtəlif ölçülü modellərdə eyni sıxlıqdadır. GLES3 (target 3.5).
 Shader "BakuQuarantine/UpgradeCamo"

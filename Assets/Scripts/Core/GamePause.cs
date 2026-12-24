@@ -1,7 +1,7 @@
 // Baku Quarantine - solo oyunda fasilə: vaxt (timeScale), səs və girişi dayandırır.
 // Şəbəkə vaxtı (NetworkManager.ServerTime) fasilədə də axır, ona görə ona bağlı son tarixlər (raund fasiləsi,
 // qanaxma, sandıq, gücləndirmə, bonuslar, ritual) davam edəndə fasilə müddəti qədər irəli çəkilir - Resumed hadisəsi.
-// Onlayn oyunda fasilə yoxdur (BO2 kimi): menyu açılır, oyun davam edir.
+// Onlayn oyunda fasilə yoxdur: menyu açılır, oyun davam edir.
 using System;
 using UnityEngine;
 

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - silah şkafı (BO2 Weapon Locker): bir silah saxlayır, növbəti oyunda götürmək olur. Əllər doludursa
+// Karantin Azərbaycan - silah şkafı: bir silah saxlayır, növbəti oyunda götürmək olur. Əllər doludursa
 // əldəki silahla dəyişir. Patron olduğu kimi qalır.
 using BakuQuarantine.Core;
 using UnityEngine;

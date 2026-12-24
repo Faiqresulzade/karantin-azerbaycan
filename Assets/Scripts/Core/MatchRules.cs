@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - oyun ayarları (BO2 "Custom Game"): başlanğıc raundu, çətinlik, yalnız başa atəş, "sehr" (sandıq, içkilər,
+// Karantin Azərbaycan - oyun ayarları: başlanğıc raundu, çətinlik, yalnız başa atəş, "sehr" (sandıq, içkilər,
 // gücləndirici, bonuslar). Host menyuda seçir (GameSettings), oyunda GameStateManager.RulesPacked ilə hamıya paylanır.
 // Standart olmayan ayarla oynanan oyun rekord sayılmır.
 using UnityEngine;
@@ -10,10 +10,10 @@ namespace BakuQuarantine.Core
         public int StartRound;
         public bool HeadshotsOnly;
         public bool Magic;
-        /// <summary>BO2 "Easy": zombi az və zəif, qaçış gec başlayır, oyunçu bir zərbə artıq dözür.</summary>
+        /// <summary>klassik "Easy": zombi az və zəif, qaçış gec başlayır, oyunçu bir zərbə artıq dözür.</summary>
         public bool Easy;
 
-        /// <summary>BO2-dəki seçimlər.</summary>
+        /// <summary>janrdaki seçimlər.</summary>
         public static readonly int[] StartRounds = { 1, 5, 10, 15, 20 };
         public static MatchRules Default => new MatchRules { StartRound = 1, HeadshotsOnly = false, Magic = true };
         public bool IsDefault => StartRound <= 1 && !HeadshotsOnly && Magic && !Easy;

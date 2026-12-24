@@ -1,4 +1,4 @@
-"""28 May - BO2 "Town" üslubunda yığcam xəritə (Bakı vağzalı, gecə, yanğın, dağıntı).
+"""28 May - yığcam xəritə (Bakı vağzalı, gecə, yanğın, dağıntı).
    Zona 1: 28 May meydanı və metro girişi (y < -7).  Zona 2: Vağzal küçəsi + dönərxana + yeraltı keçid.
    Zona 3: vağzal meydanı, tarixi vağzalın kassa zalı və perron (y > 17).  Zona 4: metro stansiyası (z = -5.4).
    Dairə: meydan -> metro -> vağzal meydanı -> küçə -> meydan; küçədən metroya yeraltı keçid də var.

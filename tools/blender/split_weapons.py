@@ -1,4 +1,4 @@
-# Karantin Azərbaycan - silah modellərindən hərəkət edən hissələri ayırır ki, reload BO2-dəki kimi olsun: daraq çıxır, baraban açılır,
+# Karantin Azərbaycan - silah modellərindən hərəkət edən hissələri ayırır ki, reload janrdaki kimi olsun: daraq çıxır, baraban açılır,
 # qoşalülə sınır, zatvor/sürgü geri gedir. Mesh-in ayrı (bir-birinə bitişik olmayan) parçaları qutu ilə seçilir.
 #   python3.13 tools/blender/split_weapons.py <Assets/Models/Weapons qovluğu> [Ad ...] [--preview qovluq]
 # Koordinatlar: t - uzunluq boyu (0 = lülənin ucu, 1 = arxa), h - hündürlük (0 = alt, 1 = üst). FBX yerində yenilənir (.meta dəyişmir):

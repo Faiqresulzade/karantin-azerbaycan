@@ -1,4 +1,4 @@
-// Baku Quarantine - silah gücləndirici (BO2 Pack-a-Punch): bütün generatorlar yananda işləyir, 5000 xal,
+// Baku Quarantine - silah gücləndirici: bütün generatorlar yananda işləyir, 5000 xal,
 // 3.6 san gözləmə, 15 san ərzində götürülməsə silah itir.
 using BakuQuarantine.Core;
 using BakuQuarantine.Networking;
@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.World
 {
-    public class PackAPunch : Interactable
+    public class UpgradeForge : Interactable
     {
         public Light Glow;
         public Transform ItemAnchor;

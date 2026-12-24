@@ -1,4 +1,4 @@
-// Baku Quarantine - içki maşını (BO2 Perk-a-Cola): generator gücü lazımdır (Origins), limit 4,
+// Baku Quarantine - içki maşını: generator gücü lazımdır, limit 4,
 // solo Dirilmə İçkisi 500 xal və 3 dəfədən sonra maşın yox olur.
 using BakuQuarantine.Core;
 using BakuQuarantine.Networking;

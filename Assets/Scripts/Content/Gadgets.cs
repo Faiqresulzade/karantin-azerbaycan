@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - quraşdırılan avadanlıq (BO2 buildables): qalxan, turbin, avtomat turel, zombi atan platforma.
+// Karantin Azərbaycan - quraşdırılan avadanlıq: qalxan, turbin, avtomat turel, zombi atan platforma.
 // Hər biri 3 hissədən dəzgahda yığılır; hissələri kim tapsa komandanındır, yığılandan sonra dəzgahdan pulsuz götürülür.
 using UnityEngine;
 

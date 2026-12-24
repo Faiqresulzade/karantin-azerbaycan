@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - EMP qumbarasının mühitə təsiri (BO2): radiusdakı içki maşınları müddətli sönür, həmin içkilərin
+// Karantin Azərbaycan - EMP qumbarasının mühitə təsiri: radiusdakı içki maşınları müddətli sönür, həmin içkilərin
 // effekti hər kəsdə dayanır (tək oyunda Dirilmə İçkisi istisna), fırlanan sandıq və işləyən gücləndirici dayanır,
 // yerdəki bonuslar və sirenalar yox olur, radiusdakı oyunçunun HUD-u qısa müddət sönür.
 using BakuQuarantine.Core;
@@ -36,7 +36,7 @@ namespace BakuQuarantine.World
                 {
                     Box.Value = BoxPhase.Idle; BoxSpot.Value = -1; BoxWeapon.Value = -1; BoxUser.Value = ulong.MaxValue; _pendingTeddy = false;
                 }
-                else if (it is PackAPunch && Pap.Value == PapPhase.Working)
+                else if (it is UpgradeForge && Pap.Value == PapPhase.Working)
                 {
                     // silah itmir: gücləndirilməmiş halda sahibinə qayıdır
                     var owner = PlayerHealth.ForClient(PapUser.Value);

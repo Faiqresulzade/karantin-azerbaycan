@@ -1,5 +1,5 @@
-// Baku Quarantine - pəncərə barrikadası (BO2): 6 taxta. Zombilər bayırdan taxtaları bir-bir qoparır və içəri dırmaşır,
-// oyunçu saxlayaraq bərpa edir (taxta başına +10, raund limiti BO2-dəki kimi; Sürət İçkisi 2× sürətli).
+// Baku Quarantine - pəncərə barrikadası: 6 taxta. Zombilər bayırdan taxtaları bir-bir qoparır və içəri dırmaşır,
+// oyunçu saxlayaraq bərpa edir (taxta başına +10, raund limiti janrdaki kimi; Sürət İçkisi 2× sürətli).
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using BakuQuarantine.Zombies;

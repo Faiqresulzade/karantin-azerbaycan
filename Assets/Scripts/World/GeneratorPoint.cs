@@ -1,4 +1,4 @@
-// Baku Quarantine - generator (Origins kimi): oyunçu başına 200 xal, 30 san ərzində yanında dayanıb zombilərdən qorumaq lazımdır.
+// Baku Quarantine - generator: oyunçu başına 200 xal, 30 san ərzində yanında dayanıb zombilərdən qorumaq lazımdır.
 // Yanan generator içki maşınlarına və gücləndiriciyə güc verir; sonrakı raundlarda zombilər onu geri almağa çalışa bilər.
 using System.Collections.Generic;
 using BakuQuarantine.Core;

@@ -102,7 +102,7 @@ namespace BakuQuarantine.Gameplay
             if (GameSettings.GoreEnabled) { Exit(p, -toShooter, head ? 1.5f : 1f); BloodOn(p, -toShooter, head); }
         }
 
-        /// <summary>Güllənin çıxdığı tərəf: qan dumanı və güllə istiqamətində uçan damcılar (BO2 kimi hər zərbədə görünür).</summary>
+        /// <summary>Güllənin çıxdığı tərəf: qan dumanı və güllə istiqamətində uçan damcılar (klassik kimi hər zərbədə görünür).</summary>
         static void Exit(Vector3 p, Vector3 dir, float k)
         {
             var f = I; Color lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f); p += dir * 0.12f;

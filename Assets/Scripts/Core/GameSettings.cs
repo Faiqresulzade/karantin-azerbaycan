@@ -75,7 +75,7 @@ namespace BakuQuarantine.Core
         public static bool Hints { get { Ensure(); return _hints; } set { Ensure(); _hints = value; PlayerPrefs.SetInt("bq_hints", value ? 1 : 0); Changed(); } }
         /// <summary>Ekranın parlaqlığı 0..1 (0.5 = oyunun öz görünüşü) - TierVisuals tətbiq edir.</summary>
         public static float Brightness { get { Ensure(); return _bright; } set { Ensure(); _bright = Mathf.Clamp01(value); PlayerPrefs.SetFloat("bq_bright", _bright); Changed(); } }
-        /// <summary>Baxış bucağı CoD ölçüsündə (4:3 üfüqi): 65 = BO2 konsol, 90 = geniş.</summary>
+        /// <summary>Baxış bucağı klassik ölçüdə (4:3 üfüqi): 65 = standart, 90 = geniş.</summary>
         public static float FieldOfView { get { Ensure(); return _fov; } set { Ensure(); _fov = Mathf.Clamp(Mathf.Round(value), 65f, 90f); PlayerPrefs.SetFloat("bq_fov", _fov); Changed(); } }
         public static bool ShowFps { get { Ensure(); return _showFps; } set { Ensure(); _showFps = value; PlayerPrefs.SetInt("bq_fps", value ? 1 : 0); Changed(); } }
         public static bool AdsToggle { get { Ensure(); return _adsToggle; } set { Ensure(); _adsToggle = value; PlayerPrefs.SetInt("bq_ads_toggle", value ? 1 : 0); Changed(); } }

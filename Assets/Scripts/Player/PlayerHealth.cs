@@ -1,7 +1,7 @@
-// Baku Quarantine - can, yıxılma (son müdafiə), diriltmə, ölüm, içkilər (BO2). Server avtoritetlidir.
+// Baku Quarantine - can, yıxılma (son müdafiə), diriltmə, ölüm, içkilər. Server avtoritetlidir.
 //  - yıxılanda bütün içkilər itir, xalın 5%-i gedir; 45 san qan itirmə; diriltmə 3 san (Dirilmə İçkisi ilə 1.5)
 //  - solo + Dirilmə İçkisi: 10 san sonra özünü diriltmə (maşından 3 dəfə alına bilər)
-//  - Kölgə Əkizi (Who's Who): yıxılanda bədən yerdə qalır, oyunçu yaxınlıqda tapança ilə doğulur və öz bədənini diriltməlidir
+//  - Kölgə Əkizi (ikinci bədən): yıxılanda bədən yerdə qalır, oyunçu yaxınlıqda tapança ilə doğulur və öz bədənini diriltməlidir
 //  - Məzar Daşı (co-op): ölüm yerində silah və içkilər qalır, növbəti raundda götürülür
 //  - ölüm: xalın 10%-i gedir, növbəti raundun əvvəlində başlanğıc tapança ilə qayıdır
 using System.Collections.Generic;
@@ -126,7 +126,7 @@ namespace BakuQuarantine.Player
         float MaxHpFor(int perks)
         {
             var st = GetComponent<PlayerStats>();
-            return (Perks.Has(perks, Perks.Armor) ? GameConfig.PlayerJuggHp : GameConfig.PlayerBaseHp)
+            return (Perks.Has(perks, Perks.Armor) ? GameConfig.PlayerArmorHp : GameConfig.PlayerBaseHp)
                  + (st != null && st.HasPerma(PermaPerks.Armor) ? GameConfig.PermaArmorHp : 0f)
                  + (GameStateManager.Instance != null && GameStateManager.Instance.Rules.Easy ? GameConfig.EasyPlayerHp : 0f);
         }
@@ -157,7 +157,7 @@ namespace BakuQuarantine.Player
             if (ws != null) ws.DownedRpc(Solo && Perks.Has(perks, Perks.Revive));
             GameStateManager.Instance?.OnPlayerDowned(this);
 
-            // BO2: İldırım Albalısı yıxılan anda da güclü elektrik dalğası verir
+            // İldırım Albalısı yıxılan anda da güclü elektrik dalğası verir
             if (Perks.Has(perks, Perks.Cherry))
                 Combat.ServerShock(transform.position + Vector3.up, GameConfig.CherryRadius * 1.25f, GameConfig.CherryMaxDamage, OwnerClientId);
 
@@ -304,7 +304,7 @@ namespace BakuQuarantine.Player
             return true;
         }
 
-        /// <summary>Easter egg-in ikinci yolu (BO2 Buried mükafatı): bütün içkilər birdən, limitə baxmadan.</summary>
+        /// <summary>Easter egg-in ikinci yolu: bütün içkilər birdən, limitə baxmadan.</summary>
         public void ServerAllPerks()
         {
             if (!IsServer || !IsAlive) return;

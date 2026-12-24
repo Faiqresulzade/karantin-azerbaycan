@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - Zaman Bombası (BO2 Buried). Sandıqdan çıxır, xəritədə eyni anda bir dənədir. Qoyulanda matçın surəti çıxarılır;
+// Karantin Azərbaycan - Zaman Bombası. Sandıqdan çıxır, xəritədə eyni anda bir dənədir. Qoyulanda matçın surəti çıxarılır;
 // sahibi yenidən basanda hamı həmin ana qayıdır: raund, xal, silah, patron, içkilər, mövqelər, qapılar və xəritənin vəziyyəti.
 // Qayıtmır: öldürmə/yıxılma statistikası, daimi üstünlüklər, bank. Tam Patron yenisini verir. Sahibi ölsə və ya çıxsa bomba itir.
 using System.Linq;

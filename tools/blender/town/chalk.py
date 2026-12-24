@@ -1,4 +1,4 @@
-"""Divardakı təbaşir cizgiləri (BO2 wall-buy): silah modelinin yan siluetindən. python3 chalk.py <fbx qovluğu> <çıxış>"""
+"""Divardakı təbaşir cizgiləri (klassik wall-buy): silah modelinin yan siluetindən. python3 chalk.py <fbx qovluğu> <çıxış>"""
 import sys, os, math, bpy, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 src, out = sys.argv[1], sys.argv[2]; W, H, K = 1024, 512, 2; rng = np.random.default_rng(1)

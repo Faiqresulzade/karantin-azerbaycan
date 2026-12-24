@@ -44,7 +44,7 @@ namespace BakuQuarantine.Player
         /// <summary>Server: oyunçuya bildirilmiş tamamlanmış tapşırıqlar.</summary>
         public int NotifiedChallenges { get; set; }
 
-        /// <summary>Bu raundda barrikada bərpasından qazanılan xal (BO2 limiti).</summary>
+        /// <summary>Bu raundda barrikada bərpasından qazanılan xal.</summary>
         public int RebuildPointsThisRound { get; set; }
 
         public event System.Action<bool> OnPurchase;

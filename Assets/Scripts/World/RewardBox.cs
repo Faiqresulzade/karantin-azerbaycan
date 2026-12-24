@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - mükafat sandığı (Origins): yaxınlaşanda tapşırıqların gedişini göstərir, tamamlananın mükafatını verir.
+// Karantin Azərbaycan - mükafat sandığı: yaxınlaşanda tapşırıqların gedişini göstərir, tamamlananın mükafatını verir.
 using BakuQuarantine.Core;
 using UnityEngine;
 

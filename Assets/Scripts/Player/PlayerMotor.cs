@@ -1,4 +1,4 @@
-// Baku Quarantine - oyunçu hərəkəti (BO2): yeriş, enerjili qaçış, tullanma, çömelmə/uzanma (bas = çömel,
+// Baku Quarantine - oyunçu hərəkəti: yeriş, enerjili qaçış, tullanma, çömelmə/uzanma (bas = çömel,
 // saxla = uzan), qaçarkən dalış (dolphin dive), düşmə zərəri, yıxılmış halda sürünmə.
 // Sahib-avtoritetlidir (CharacterController + ClientNetworkTransform); poza başqalarına NetStance ilə ötürülür.
 using BakuQuarantine.Core;
@@ -44,7 +44,7 @@ namespace BakuQuarantine.Player
         bool _wasGrounded = true; float _apexY;
         float _lungeUntil; Vector3 _lungeVel;
 
-        // ---- maneədən aşmaq (BO2 mantle)
+        // ---- maneədən aşmaq
         const float MantleTime = 0.55f;
         bool _mantling; float _mantleT; Vector3 _mFrom, _mTo; float _mArc;
         static UnityEngine.AI.NavMeshPath _navPath;
@@ -175,7 +175,7 @@ namespace BakuQuarantine.Player
         // ================================================================ poza
         void HandleStanceInput()
         {
-            // ayrıca UZAN düyməsi (Böyük Qayıdış kimi): uzanmışsa qalx, qaçarkən - dalış (BO2 dolphin dive)
+            // ayrıca UZAN düyməsi (Böyük Qayıdış kimi): uzanmışsa qalx, qaçarkən - dalış
             if (GameInput.ConsumeProne())
             {
                 if (IsSprinting && _sprintTime >= GameConfig.DiveMinSprint && IsGrounded) StartDive();
@@ -296,7 +296,7 @@ namespace BakuQuarantine.Player
                 FallDamageRpc((drop - GameConfig.FallDamageMinHeight) * GameConfig.FallDamagePerMeter);
         }
 
-        /// <summary>Bıçaq zərbəsində hədəfə doğru qısa sıçrayış (BO2 lunge).</summary>
+        /// <summary>Bıçaq zərbəsində hədəfə doğru qısa sıçrayış.</summary>
         public void Lunge(Vector3 dir, float distance)
         {
             if (distance <= 0.05f || _health.IsDowned) return;

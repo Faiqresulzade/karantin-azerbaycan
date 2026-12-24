@@ -1,4 +1,4 @@
-// Baku Quarantine - döyüş (BO2): 2 silah yuvası (Dəvə Yükü ilə 3), atəş rejimləri (tək/avtomat/növbə),
+// Baku Quarantine - döyüş: 2 silah yuvası (Dəvə Yükü ilə 3), atəş rejimləri (tək/avtomat/növbə),
 // nişan (ADS), doldurma (Sürət İçkisi 2×, İldırım Albalısı dalğası), güllə keçməsi və zona zərəri,
 // bıçaq (lunge), qumbara/sirena, son müdafiə (yıxılanda tapança), gücləndirilmiş silah effektləri.
 // Hitscan sahibdə hesablanır (dərhal effekt), zərər server-də Combat vasitəsilə tətbiq olunur.
@@ -24,11 +24,11 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<int> Active = new NetworkVariable<int>(0, AllR, OwnerW);
         public readonly NetworkVariable<int> UpgradeMask = new NetworkVariable<int>(0, AllR, OwnerW);
         public readonly NetworkVariable<bool> HasBowie = new NetworkVariable<bool>(false, AllR, OwnerW);
-        /// <summary>Elektrik kasteti (BO2 Galvaknuckles, divardan 6000): bıçaq zərbəsi 3000 + elektrik, yaxındakıları sərsəmlədir.</summary>
-        public readonly NetworkVariable<bool> HasGalva = new NetworkVariable<bool>(false, AllR, OwnerW);
+        /// <summary>Elektrik kasteti (divardan 6000): bıçaq zərbəsi 3000 + elektrik, yaxındakıları sərsəmlədir.</summary>
+        public readonly NetworkVariable<bool> HasKastet = new NetworkVariable<bool>(false, AllR, OwnerW);
         public readonly NetworkVariable<int> Lethal = new NetworkVariable<int>(GameConfig.StartGrenades, AllR, OwnerW);
         public readonly NetworkVariable<int> Tactical = new NetworkVariable<int>(0, AllR, OwnerW);
-        // BO2 avadanlığı: öldürücü növü (0 qumbara, 1 Semtex), taktiki növü (0 sirena, 1 EMP, 2 Zaman Bombası), Claymore minaları
+        // klassik avadanlığı: öldürücü növü (0 qumbara, 1 Semtex), taktiki növü (0 sirena, 1 EMP, 2 Zaman Bombası), Claymore minaları
         public readonly NetworkVariable<byte> LethalKind = new NetworkVariable<byte>(0, AllR, OwnerW);
         public readonly NetworkVariable<byte> TacticalKind = new NetworkVariable<byte>(0, AllR, OwnerW);
         public readonly NetworkVariable<bool> HasClaymore = new NetworkVariable<bool>(false, AllR, OwnerW);
@@ -101,7 +101,7 @@ namespace BakuQuarantine.Player
             if (IsOwner) { Refill(Weapons.StartPistol, false); Ammo(Weapons.StartPistol).reserve = StartReserve; }
         }
 
-        const int StartReserve = 32;              // BO2: oyun 8/32 ilə başlayır
+        const int StartReserve = 32;              // oyun 8/32 ilə başlayır
 
         // ================================================================ sursat
         AmmoState Ammo(int id)
@@ -164,7 +164,7 @@ namespace BakuQuarantine.Player
             int target = -1;
             for (int i = 0; i < slots; i++) if (SlotWeapon(i) == id) { target = i; break; }
             for (int i = 0; i < slots && target < 0; i++) if (SlotWeapon(i) < 0) target = i;
-            if (target < 0) target = Mathf.Clamp(Active.Value, 0, slots - 1);     // dolu: əldəkini dəyiş (BO2)
+            if (target < 0) target = Mathf.Clamp(Active.Value, 0, slots - 1);     // dolu: əldəkini dəyiş
             int old = SlotWeapon(target);
             if (old >= 0) { UpgradeMask.Value &= ~(1 << old); _ammo.Remove(old); }
             SetSlot(target, id);
@@ -196,14 +196,14 @@ namespace BakuQuarantine.Player
         {
             for (int i = 0; i < 3; i++) Refill(SlotWeapon(i), true);
             Lethal.Value = GameConfig.MaxGrenades;
-            if (_ownsTactical) Tactical.Value = TacticalKind.Value == 2 ? 1 : GameConfig.MaxTactical;      // BO2: taktiki qumbaralar da dolur (sıfırlansa belə); Zaman Bombası - bir dənə
+            if (_ownsTactical) Tactical.Value = TacticalKind.Value == 2 ? 1 : GameConfig.MaxTactical;      // taktiki qumbaralar da dolur (sıfırlansa belə); Zaman Bombası - bir dənə
             if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;
         }
         bool _ownsTactical;
 
         /// <summary>Kərkəs Şərbəti düşməsi: əldəki silaha bir az ehtiyat patron.</summary>
         [Rpc(SendTo.Owner)]
-        public void VultureAmmoRpc()
+        public void KerkesAmmoRpc()
         {
             int id = CurrentWeaponId; var d = Weapons.Get(id); var a = Ammo(id); bool upg = IsUpgraded(id);
             a.reserve = Mathf.Min(Weapons.ReserveFor(d, upg), a.reserve + Mathf.Max(1, Weapons.MagFor(d, upg) / 3));
@@ -213,7 +213,7 @@ namespace BakuQuarantine.Player
         public void GrantGrenadesRpc(int n)
         {
             Lethal.Value = Mathf.Min(GameConfig.MaxGrenades, Lethal.Value + n);
-            if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;          // BO2: hər raund minalar tamamlanır
+            if (HasClaymore.Value) Mines.Value = GameConfig.MaxMines;          // hər raund minalar tamamlanır
         }
 
         [Rpc(SendTo.Owner)]
@@ -237,7 +237,7 @@ namespace BakuQuarantine.Player
         public void GrantBowieRpc() => HasBowie.Value = true;
 
         [Rpc(SendTo.Owner)]
-        public void GrantGalvaRpc() => HasGalva.Value = true;
+        public void GrantKastetRpc() => HasKastet.Value = true;
 
         /// <summary>Yıxıldı: Dəvə Yükünün 3-cü silahı itir; solo + Dirilmə İçkisi -> gücləndirilmiş tapança.</summary>
         [Rpc(SendTo.Owner)]
@@ -268,7 +268,7 @@ namespace BakuQuarantine.Player
             Refill(startWeapon, false);
             if (resetEquipment)
             {
-                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; _ownsTactical = false; HasBowie.Value = false; HasGalva.Value = false; HasAxe.Value = false; _axeOut = false;
+                Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; _ownsTactical = false; HasBowie.Value = false; HasKastet.Value = false; HasAxe.Value = false; _axeOut = false;
                 LethalKind.Value = 0; TacticalKind.Value = 0; HasClaymore.Value = false; Mines.Value = 0;
             }
             _reloadEnd = 0; _cooking = false;
@@ -349,7 +349,7 @@ namespace BakuQuarantine.Player
             bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked || _motor.IsMantling;
 
             // ---- nişan (ADS)
-            IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving && !IsReloading;      // BO2: doldurarkən nişan açılır
+            IsAds = GameInput.Ads && !_motor.IsSprinting && !busy && !_motor.IsDiving && !IsReloading;      // doldurarkən nişan açılır
             var att = CurrentAttach;
             _adsBlend = Mathf.MoveTowards(_adsBlend, IsAds ? 1f : 0f, Time.deltaTime / Mathf.Max(0.05f, d.AdsTime) * Attachments.AdsRate(att));
             float hipFov = GameConfig.VFov(GameSettings.FieldOfView);

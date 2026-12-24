@@ -54,7 +54,7 @@ namespace BakuQuarantine.Gameplay
                 {
                     var to = owner.transform.position + Vector3.up * 1.2f - p;
                     if (to.magnitude <= Mathf.Max(step, 1f)) { transform.position = p; AxeDone(owner); return; }
-                    p += to.normalized * step;                  // BO2 kimi: qayıdanda divardan keçir
+                    p += to.normalized * step;                  // klassik kimi: qayıdanda divardan keçir
                 }
                 AxeCut(p); AxeLoot(p);
                 if (!IsSpawned) return;

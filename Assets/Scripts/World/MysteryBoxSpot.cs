@@ -1,4 +1,4 @@
-// Baku Quarantine - sirli sandığın yerləşə biləcəyi nöqtə (BO2): fırlanma (4.2 san), nəticə (12 san ancaq alan götürə bilər),
+// Baku Quarantine - sirli sandığın yerləşə biləcəyi nöqtə: fırlanma (4.2 san), nəticə (12 san ancaq alan götürə bilər),
 // oyuncaq ayı (xal qaytarılır, sandıq başqa yerə uçur), Ucuz Bazar zamanı bütün yerlər açıq və qiymət 10.
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +12,7 @@ namespace BakuQuarantine.World
         public int Location;
         public bool StartCandidate = true;
         public GameObject BoxVisual;      // sandıq (yoxdursa gizlənir)
-        public GameObject EmptyVisual;    // sandıq burada olmayanda (BO2: işarə/oyuncaq)
+        public GameObject EmptyVisual;    // sandıq burada olmayanda (işarə/oyuncaq)
         public Transform Lid;
         public Light Glow;
 
@@ -79,7 +79,7 @@ namespace BakuQuarantine.World
 
         void UpdateFloating(WorldState w, BoxPhase phase)
         {
-            // açıq sandıqdan qalxan parıltı (BO2 sirli qutu işığı)
+            // açıq sandıqdan qalxan parıltı (klassik sirli qutu işığı)
             bool open = phase == BoxPhase.Spinning || phase == BoxPhase.Result;
             if (open && _boxFx == null) _boxFx = BakuQuarantine.Gameplay.Vfx.Attach("BoxGlow", transform, Vector3.up * 0.8f, 0.8f);
             else if (!open && _boxFx != null) { Destroy(_boxFx); _boxFx = null; }

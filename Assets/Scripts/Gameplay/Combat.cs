@@ -1,4 +1,4 @@
-// Baku Quarantine - server tərəfində zərər və xal (BO2): zona/növə görə öldürmə xalı, Ani Ölüm, partlayışlar,
+// Baku Quarantine - server tərəfində zərər və xal: zona/növə görə öldürmə xalı, Ani Ölüm, partlayışlar,
 // elektrik dalğası, Bomba. Bütün silah/avadanlıq zərəri buradan keçir ki, qaydalar bir yerdə olsun.
 using System.Collections.Generic;
 using System.Linq;
@@ -20,7 +20,7 @@ namespace BakuQuarantine.Gameplay
         {
             if (!IsServer || z == null || z.IsDead || dmg <= 0f) return false;
             var gs = GameStateManager.Instance;
-            // BO2 "Headshots Only": yalnız başa dəyən zərbə işləyir (tələlər və Bomba istisna - onlar xal vermir)
+            // klassik "Headshots Only": yalnız başa dəyən zərbə işləyir (tələlər və Bomba istisna - onlar xal vermir)
             if (givePoints && zone != HitZone.Head && gs != null && gs.Rules.HeadshotsOnly) return false;
             if (gs != null && gs.InstaKillActive && !z.IsElite && kind != DamageKind.Nuke) dmg = Mathf.Max(dmg, z.Health + 1f);
             var st = PlayerStats.ForClient(attacker);
@@ -41,8 +41,8 @@ namespace BakuQuarantine.Gameplay
         }
 
         /// <summary>Partlayış: radiusda zombilərə azalan zərər; partlayış ayaqları qopara bilər (sürünən zombi).
-        /// bonus: raunda görə əlavə zərər (BO2 - GameConfig.GrenadeBonus / MineBonus / RocketBonus).
-        /// hurtAttacker: atanın özünə zərər (BO2; Zərbə Dalğası içkisi qoruyur). Komanda yoldaşlarına zərər yoxdur.</summary>
+        /// bonus: raunda görə əlavə zərər (GameConfig.GrenadeBonus / MineBonus / RocketBonus).
+        /// hurtAttacker: atanın özünə zərər (Zərbə Dalğası içkisi qoruyur). Komanda yoldaşlarına zərər yoxdur.</summary>
         public static int ServerExplosion(Vector3 pos, float radius, float maxDamage, ulong attacker, DamageKind kind, bool hurtAttacker, float minDamage = -1f, System.Func<int, float> bonus = null)
         {
             if (!IsServer) return 0;

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - divardakı daş şir başı (BO2 Mob of the Dead-dəki üç baş): yaxınında ölən zombiləri yeyir.
+// Karantin Azərbaycan - divardakı daş şir başı: yaxınında ölən zombiləri yeyir.
 // 6 zombidən sonra doyub yenidən daşa çevrilir; üçü də doyanda Təbərzin götürülə bilər (AxeStand). Vəziyyət WorldState.HeadFed-dədir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;

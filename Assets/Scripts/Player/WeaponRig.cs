@@ -1,6 +1,6 @@
-// Karantin Azərbaycan - silahın birinci şəxsdəki "skeleti": nişangah xətti, belə tutma yeri və BO2 tipli doldurma hərəkəti.
+// Karantin Azərbaycan - silahın birinci şəxsdəki "skeleti": nişangah xətti, belə tutma yeri və klassik tipli doldurma hərəkəti.
 // Modeldən ayrılmış hissələr (tools/blender/split_weapons.py): Mag, MagHand, Cyl, Barrels, Slide, Bolt, Pump, Rocket, Shell.
-// Hərəkət koddur: silah yana əyilir, sol əl IK ilə darağı çıxarır, yenisini taxır, boşdursa zatvoru çəkir. Vaxtlar BO2 silah
+// Hərəkət koddur: silah yana əyilir, sol əl IK ilə darağı çıxarır, yenisini taxır, boşdursa zatvoru çəkir. Vaxtlar klassik silah
 // fayllarındandır (WeaponDef.Reload*/Seg*), patron da eyni anda daraqda sayılır. Sinif oyunçudan asılı deyil - ShotCapture də işlədir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;

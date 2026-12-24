@@ -693,7 +693,7 @@ def route_pos(c, route):
 
 
 def choose_interiors(cands, route, n=4, spacing=45.0, max_dist=16.0):
-    """cands: [(açar, mərkəz, üslub, sahə)] - marşruta yaxın, bir-birindən aralı N bina (BO2 kimi içəri girilən otaqlar)."""
+    """cands: [(açar, mərkəz, üslub, sahə)] - marşruta yaxın, bir-birindən aralı N bina (klassik kimi içəri girilən otaqlar)."""
     scored = []
     for key, c, style, area in cands:
         if style not in INTERIOR_STYLES or not (30.0 <= area <= 420.0):

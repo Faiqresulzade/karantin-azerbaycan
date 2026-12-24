@@ -1,4 +1,4 @@
-// Baku Quarantine - personaj danışıqları (BO2-də hər personajın öz replikaları var). Səs faylı varsa
+// Baku Quarantine - personaj danışıqları (janrda hər personajın öz replikaları var). Səs faylı varsa
 // Resources/Audio/Voice/<personaj>/<hadisə>/* çalınır, yoxdursa yalnız altyazı göstərilir.
 // Hadisə açarları: downed, revived_other, perk (perk_<açar> yoxdursa), box_weapon, box_wonder, pap, door, whoswho.
 using System.Collections.Generic;

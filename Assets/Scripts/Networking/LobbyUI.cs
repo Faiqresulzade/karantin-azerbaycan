@@ -1,4 +1,4 @@
-// Baku Quarantine - menyu səhnəsinin girişi: menyunu qurur (BO2 axını, Böyük Qayıdış üslubu - UI/Menu/*) və
+// Baku Quarantine - menyu səhnəsinin girişi: menyunu qurur (klassik axını, Böyük Qayıdış üslubu - UI/Menu/*) və
 // menyu hərəkətlərini şəbəkəyə bağlayır: tək oyun, otaq yarat/qoşul, hazıram, host başladır, otaqdan çıx.
 // Oyun başlayanda yükləmə ekranı (UI/LoadingScreen) xəritə açılıb şeyderlər isinənə qədər qalır.
 using BakuQuarantine.Core;

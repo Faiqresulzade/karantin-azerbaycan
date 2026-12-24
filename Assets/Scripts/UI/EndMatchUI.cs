@@ -1,4 +1,4 @@
-// Baku Quarantine - matç sonu (BO2): qırmızı "OYUN BİTDİ", "N raund sağ qaldınız" (və ya Easter egg qələbəsi),
+// Baku Quarantine - matç sonu: qırmızı "OYUN BİTDİ", "N raund sağ qaldınız" (və ya Easter egg qələbəsi),
 // rekord (hər xəritə üçün telefonda saxlanır, yeni rekord vurğulanır), oyunçu cədvəli (xal, öldürmə, baş, diriltmə,
 // yıxılma), Yenidən (host) / Menyu. Böyük Qayıdış üslubu: stensil başlıq, mono sütun başlıqları, kart.
 using System.Collections.Generic;
@@ -151,7 +151,7 @@ namespace BakuQuarantine.UI
                 _record.text += "   ·   " + Loc.Get("m_rank") + ": " + Profile.RankName(Profile.Rank) + (Profile.Rank > MatchJournal.RankBefore ? "  ▲" : "");
             }
 
-            // cədvəl (BO2: xala görə)
+            // cədvəl (xala görə)
             foreach (var r in _rows) if (r) Destroy(r);
             _rows.Clear();
             int i = 0;

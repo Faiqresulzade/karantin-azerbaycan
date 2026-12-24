@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - bankomat (BO2 bankı): sol yarısı xal yatırır, sağ yarısı çıxarır (1000-1000, çıxarış haqqı 100).
+// Karantin Azərbaycan - bankomat: sol yarısı xal yatırır, sağ yarısı çıxarır (1000-1000, çıxarış haqqı 100).
 // Balans telefonda saxlanır və növbəti oyunlarda qalır.
 using BakuQuarantine.Core;
 

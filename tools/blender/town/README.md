@@ -1,4 +1,4 @@
-# Yeni şəhər üslubu (BO2 "Town" əhvalı)
+# Yeni şəhər üslubu
 
 Xəritə kodla qurulur, əl ilə Blender faylı saxlanmır.
 

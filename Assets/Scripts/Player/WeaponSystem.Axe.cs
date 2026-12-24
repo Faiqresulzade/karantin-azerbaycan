@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - Təbərzin (BO2 Hell's Retriever): tapşırıqla açılır (LionHead, AxeStand), tükənmir. Düyməni saxlamaq onu
+// Karantin Azərbaycan - Təbərzin: tapşırıqla açılır (LionHead, AxeStand), tükənmir. Düyməni saxlamaq onu
 // doldurur (3 səviyyə: daha uzağa, daha çox zombi), buraxanda uçur, kəsir, yolundakı bonusları yığır və ələ qayıdır (Throwable.Axe.cs).
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;

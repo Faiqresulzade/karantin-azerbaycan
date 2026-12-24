@@ -1,4 +1,4 @@
-"""İçərişəhər - BO2 "Town" ölçüsündə yığcam xəritə (Bakı, gecə, yanğın, dağıntı).
+"""İçərişəhər - yığcam xəritə (Bakı, gecə, yanğın, dağıntı).
    Zona 1: Qoşa Qala meydanı (y < -8).  Zona 2: əsas küçə + dağılmış ev + çayxana.  Zona 3: Qız Qalası meydanı (y > 41).
    Zona 4: hamam həyəti və arxa dalan (qərb). Dairə: küçə -> dağılmış ev -> həyət -> dalan -> meydan -> qala qapısı -> küçə.
    python3 icheri.py out.blend [--render qovluq] [--fast] [--only v1,v2]"""

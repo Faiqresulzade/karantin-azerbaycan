@@ -93,7 +93,7 @@ namespace BakuQuarantine.UI
             _open = true;
             _c.enabled = true;
             GameInput.ResetTouch();
-            // solo: oyun tam dayanır (zombilər, taymerlər, səs); onlayn: yalnız menyu (BO2 kimi)
+            // solo: oyun tam dayanır (zombilər, taymerlər, səs); onlayn: yalnız menyu
             if (RelayManager.Instance != null && RelayManager.Instance.IsSolo)
                 GamePause.Set(true, Unity.Netcode.NetworkManager.Singleton != null ? Unity.Netcode.NetworkManager.Singleton.ServerTime.Time : 0);
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
@@ -124,7 +124,7 @@ namespace BakuQuarantine.UI
 
         public void Toggle() { if (_open) Close(); else Open(); }
 
-        // zəng gələndə və ya başqa tətbiqə keçəndə tək oyun özü fasiləyə keçir (birlikdə oyunda fasilə yoxdur, BO2 kimi)
+        // zəng gələndə və ya başqa tətbiqə keçəndə tək oyun özü fasiləyə keçir (birlikdə oyunda fasilə yoxdur)
         void OnApplicationPause(bool paused) { if (paused) AutoPause(); }
         void OnApplicationFocus(bool focus) { if (!focus) AutoPause(); }
 

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - zombilərin yanan gözləri (BO2-nin əsas əlaməti): qaranlıqda uzaqdan yalnız sarı-narıncı gözlər görünür, öləndə sönür.
+// Karantin Azərbaycan - zombilərin yanan gözləri (janrın əsas əlaməti): qaranlıqda uzaqdan yalnız sarı-narıncı gözlər görünür, öləndə sönür.
 // Bütün gözlər bir mesh-dədir (bir çəkiliş): hər kadrda, animasiyadan sonra, ZombieAI.Active üzrə yenidən qurulur; ayrıca obyekt və işıq yoxdur.
 using BakuQuarantine.Gameplay;
 using UnityEngine;

@@ -1,5 +1,5 @@
 // Baku Quarantine - xəritənin şəbəkə vəziyyəti (server yazır, hamı oxuyur): pullu qapılar, pəncərə barrikadaları,
-// sirli sandıq (yer dəyişməsi, Ucuz Bazar), silah gücləndirici, Origins tipli generatorlar, solo Dirilmə İçkisi sayı.
+// sirli sandıq (yer dəyişməsi, Ucuz Bazar), silah gücləndirici, generatorlar, solo Dirilmə İçkisi sayı.
 // İnteraktivlər (World/*.cs) vizualı buradan oxuyur, alışları buradakı server metodları ilə edir.
 using System.Collections.Generic;
 using System.Linq;
@@ -152,7 +152,7 @@ namespace BakuQuarantine.World
             return true;
         }
 
-        /// <summary>Oyunçu bir taxta bərpa edir; BO2 raund limitinə qədər +10 xal.</summary>
+        /// <summary>Oyunçu bir taxta bərpa edir; klassik raund limitinə qədər +10 xal.</summary>
         public bool ServerRepairBoard(int i, PlayerStats st)
         {
             if (!IsServer || i < 0 || i >= Boards.Count || Boards[i] >= GameConfig.BoardsPerWindow) return false;
@@ -197,7 +197,7 @@ namespace BakuQuarantine.World
             BoxUser.Value = ph.OwnerClientId;
             if (teddy)
             {
-                st.Refund(BoxCostNow);               // BO2: oyuncaq ayı çıxanda xal qaytarılır
+                st.Refund(BoxCostNow);               // oyuncaq ayı çıxanda xal qaytarılır
                 BoxWeapon.Value = -1;
             }
             else BoxWeapon.Value = PickBoxItem(map, ws, ph);
@@ -279,7 +279,7 @@ namespace BakuQuarantine.World
             int id = ws.CurrentWeaponId;
             if (id < 0 || !ws.HasWeapon(id)) return false;
             bool free = !ws.IsUpgraded(id) && FreeUpgrade(id);           // dörd məşəl yandırılıb
-            // BO2: gücləndirilmiş silah 2000 xala təkrar qoyulur - təsadüfi əlavə (hazırkından fərqli), patron dolmur
+            // gücləndirilmiş silah 2000 xala təkrar qoyulur - təsadüfi əlavə (hazırkından fərqli), patron dolmur
             bool repack = ws.IsUpgraded(id);
             var cur = ws.AttachOf(id);
             var att = repack ? Attachments.Pick(Weapons.Get(id), cur) : Attachment.None;
@@ -306,10 +306,10 @@ namespace BakuQuarantine.World
         {
             if (Pap.Value == PapPhase.Idle || Now < PapEnd.Value) return;
             if (Pap.Value == PapPhase.Working) { Pap.Value = PapPhase.Ready; PapEnd.Value = Now + GameConfig.UpgradePickTime; }
-            else { Pap.Value = PapPhase.Idle; PapWeapon.Value = -1; PapUser.Value = ulong.MaxValue; }   // götürülmədi: itdi (BO2)
+            else { Pap.Value = PapPhase.Idle; PapWeapon.Value = -1; PapUser.Value = ulong.MaxValue; }   // götürülmədi: itdi
         }
 
-        // ================================================================ generatorlar (Origins)
+        // ================================================================ generatorlar
         public GenPhase Gen(int i) => i >= 0 && i < GenState.Count ? (GenPhase)GenState[i] : GenPhase.On;
         public bool GeneratorOn(int i) => i < 0 || Gen(i) == GenPhase.On || Gen(i) == GenPhase.Contested;
         public bool AllGeneratorsOn { get { for (int i = 0; i < GenState.Count; i++) if (!GeneratorOn(i)) return false; return true; } }
@@ -390,7 +390,7 @@ namespace BakuQuarantine.World
             }
         }
 
-        /// <summary>Origins: raund başında zombilər yanan generatorlardan birini geri almağa gəlir.</summary>
+        /// <summary>raund başında zombilər yanan generatorlardan birini geri almağa gəlir.</summary>
         public void ServerMaybeStartContest(int round)
         {
             if (!IsServer || round < GameConfig.GeneratorRecaptureFirstRound || ContestedGen.Value >= 0) return;

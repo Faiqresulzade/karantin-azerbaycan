@@ -28,7 +28,7 @@ namespace BakuQuarantine.Player
             if (v != AttachPacked.Value) AttachPacked.Value = v;
         }
 
-        // gücləndiricidə olan silahın patronu (təkrar gücləndirmə patron doldurmur - BO2)
+        // gücləndiricidə olan silahın patronu (təkrar gücləndirmə patron doldurmur)
         int _stashId = -1, _stashClip, _stashReserve;
         void StashAmmo(int id) { var a = Ammo(id); _stashId = id; _stashClip = a.clip; _stashReserve = a.reserve; }
 

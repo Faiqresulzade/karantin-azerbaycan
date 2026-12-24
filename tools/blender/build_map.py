@@ -145,7 +145,7 @@ _R0_CUM = [0.0]
 for _i in range(1, len(ROUTE0)):
     _R0_CUM.append(_R0_CUM[-1] + (ROUTE0[_i] - ROUTE0[_i - 1]).length)
 
-# ---- dairəvi yollar (BO2 "loop"): marşrutdan ayrılıb qayıdan REAL küçələr. Hər biri marşrutla birlikdə dövrə yaradır,
+# ---- dairəvi yollar (klassik "loop"): marşrutdan ayrılıb qayıdan REAL küçələr. Hər biri marşrutla birlikdə dövrə yaradır,
 #      pullu keçidlərin arxasında ayrıca zona (4) olur. via = lokal koordinatlar (m), ən yaxın OSM düyünlərinə bağlanır.
 LOOP_VIA = [
     [(-21.7, 46.0), (-36.0, -54.5), (-58.5, -92.0), (-53.0, -125.0), (1.5, -99.0)],    # 0: qərb küçəsi (Xan sarayının altı) -> Qız Qalası meydanı
@@ -463,7 +463,7 @@ for b in blds:
     spec = FA.make_spec(style, (ov or {}).get("floors", b["lv"]), R_, {k: v for k, v in (ov or {}).items() if k not in ("style", "floors", "landmark")})
     rd_ = R_.random()
     dmg = 0 if (ov or rd_ < 0.35) else (1 if rd_ < 0.82 else 2)
-    # BO2 kimi içəri girilən otaqlar: marşruta yaxın, bir-birindən ≥45 m aralı 4 bina (birinci mərtəbə)
+    # klassik kimi içəri girilən otaqlar: marşruta yaxın, bir-birindən ≥45 m aralı 4 bina (birinci mərtəbə)
     door_fn = None
     if not b["far"] and not ov and len(interior_s) < 4 and style in FA.INTERIOR_STYLES and 30 <= b["A"] <= 420:
         d_, s_ = FA.route_pos(b["c"], ROUTE0)
@@ -1029,7 +1029,7 @@ for i in range(4):
     p, d = along(0.02 + i * 0.012)
     empty(f"PlayerSpawn_{i + 1}", (p.x, p.y, 0.1), 0.5, 'SINGLE_ARROW')
 
-# ---- oynanan sahə: marşrut boyu dəhliz (D_PLAY m). Dəhlizin kənarındakı küçə/meydan çıxışlarına hasar (BO2 xəritə sərhədi),
+# ---- oynanan sahə: marşrut boyu dəhliz (D_PLAY m). Dəhlizin kənarındakı küçə/meydan çıxışlarına hasar (klassik xəritə sərhədi),
 #      zombilər o çıxışlardan gəlir. Zona sərhədləri bu dəhlizin içində hesablanır.
 import zones as ZN
 D_PLAY = 36.0

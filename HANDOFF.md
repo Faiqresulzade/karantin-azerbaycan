@@ -3,12 +3,12 @@
 > Əvvəlcə `docs/DESIGN.md`: qərarlar və bütün mexanikalar oradadır.
 
 ## Vəziyyət
-- İki mərhələ bitib: BO2 mexanikaları (8 faza) və qalan işlər (8 faza: səhvlər, co-op, tapşırıq silahı və Zaman Bombası, yeni oyunçu, 28 May tam testi, xidmətlər, Google Play hazırlığı, son APK).
+- İki mərhələ bitib: oyun mexanikaları (8 faza) və qalan işlər (8 faza: səhvlər, co-op, tapşırıq silahı və Zaman Bombası, yeni oyunçu, 28 May tam testi, xidmətlər, Google Play hazırlığı, son APK).
 - Faig-dən gözlənilən: bax DESIGN "Açıq işlər". ID-lər gələndə: `ci/services.id`, `ci/online.id`, private repoda kökdə `google-services.json`; sonra `services_test=0` ilə adi yığım.
 - İnternet otağında host dəyişməsi (`RelayManager.Watch`, `HostMigration.WaitForRoom`) yazılıb, amma Unity Cloud ID-si olmadığı üçün heç işə salınmayıb: ID gələn kimi iki proseslə yoxla.
 
 ## Testlər (`ci/unity.trigger`)
-- `SmokeTest.cs` (0-15, 30, 50), `SmokeTest.Bo2.cs` (60-98), `SmokeTest.Quests.cs` (200-214): bir oyunda ardıcıl gedir, sonda ikinci şans və bank bonusu. `may28=1` eyni testi 28 May-da işlədir.
+- `SmokeTest.cs` (0-15, 30, 50), `SmokeTest.Rules.cs` (60-98), `SmokeTest.Quests.cs` (200-214): bir oyunda ardıcıl gedir, sonda ikinci şans və bank bonusu. `may28=1` eyni testi 28 May-da işlədir.
 - `coop=1` iki proses (qoşulma, alış, diriltmə, çıxıb qayıtmaq, host dəyişməsi); `coop=2` üç proses (iki dəfə host dəyişməsi, köhnə hostun qayıtması); `coop=3` hər ikisi.
 - `smoke=0` İçərişəhər tüstü testini ötürür (yalnız başqa mərhələ yoxlananda; son yığımda həmişə 1).
 - `store=1` Google Play kadrları (`Shots/store`, `shots` budağında `store/`), yazılı variant: `tools/store/shots.py`.
@@ -24,11 +24,11 @@
 
 # Əvvəlki qeyd (2026-12-04)
 
-> Dizayn qərarları (BO2 mexanikaları, qrafika, realizm, asset-lər, lisenziya): əvvəlcə `docs/DESIGN.md`-ni oxu.
+> Dizayn qərarları (oyun mexanikaları, qrafika, realizm, asset-lər, lisenziya): əvvəlcə `docs/DESIGN.md`-ni oxu.
 > Asset-lərin oyuna bağlanması: `docs/ASSETS.md`.
 
 ## Son vəziyyət
-- BO2 mexanikaları (fazalar 1–10) hazırdır; İçərişəhər tam tüstü testi keçir (boss, Easter egg, evakuasiya daxil). 28 May qısa tüstü testi + Pantoqraf (zəncirvari ildırım) yoxlaması; `MapDef.Available = true`.
+- oyun mexanikaları (fazalar 1–10) hazırdır; İçərişəhər tam tüstü testi keçir (boss, Easter egg, evakuasiya daxil). 28 May qısa tüstü testi + Pantoqraf (zəncirvari ildırım) yoxlaması; `MapDef.Available = true`.
 - Realizm (Faig: "binalar bire bir realda olanla eyni olmalıdır"):
   - Kub doldurma və fon qutuları silindi. Binalar yalnız real konturlarla: OSM + Microsoft ML bina konturları (`data/<ad>_ms.geojson`, `tools/blender/msgaps.py`).
   - Üsluba görə fasad generatoru `tools/blender/facades.py` (12 üslub, 3 LOD, fon binaları `detail="far"`).
@@ -94,7 +94,7 @@
   - Zombi/SFX: Zombie Sound Pack - Free Version (Catastic), Zombie Voice Audio Pack - Free (Tybug), Free Sound Effects Pack Starter (Olivier Girardot).
   - Musiqi/atmosfer: LAMENT Post-Apocalyptic Horror Music, Atmospheric Horror Music (Moxie), Free Horror Ambience 2 (N91music).
   - Modellər (ChamferZone): FPS AKM, FPS Grenade, AMMO Types.
-  - Əlavə VFX (Faig təsdiqlədi, 2026-12-04 axşam): Free Fire VFX - URP, Easy Shockwaves VFX - URP (Nuke/qumbara), Distortion VFX - URP, Zap VFX - URP + Lightning Bolt Effect (Digital Ruby; Pantoqraf), Trails VFX - URP (güllə izi), Magic Effects FREE (Hovl; bonus/Pack-a-Punch parıltısı), Simple Fake Volume Fog, Free Game VFX Collection (URP), Free Quick Effects Vol. 1.
+  - Əlavə VFX (Faig təsdiqlədi, 2026-12-04 axşam): Free Fire VFX - URP, Easy Shockwaves VFX - URP (Nuke/qumbara), Distortion VFX - URP, Zap VFX - URP + Lightning Bolt Effect (Digital Ruby; Pantoqraf), Trails VFX - URP (güllə izi), Magic Effects FREE (Hovl; bonus və gücləndirici parıltısı), Simple Fake Volume Fog, Free Game VFX Collection (URP), Free Quick Effects Vol. 1.
 - Sketchfab silahlar (CC-BY, endirmə CI-da): `tools/assets/weapons.json` (22: 13 silah, 4 möcüzə, 2 bıçaq, qumbara, sirena, FP qollar) → `ci/blender.trigger` `weapons=1` → `tools/blender/import_weapons.py` (istiqamət avtomatik: lülə Unity +Z; `preview/weapons/_sheet.png`-də hamısı sağa baxmalıdır, qırmızı nöqtə = Muzzle; səhv olanlara `flip`/`upside`/`rot`).
   Çıxış: `Assets/Models/Weapons/SM_W_*.fbx` (LOD0/LOD1 + Muzzle), `Assets/Art/weapon_materials.json`, `Resources/weapon_catalog.json`, `credits_weapons.txt` (Kreditlər ekranında).
 

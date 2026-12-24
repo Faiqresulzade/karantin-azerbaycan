@@ -72,7 +72,7 @@ namespace BakuQuarantine.Player
 
         public void AddRecoil(float pitchDeg, float yawDeg)
         {
-            // BO2 "view kick": nişan sıçrayır və özü geri qayıdır, yalnız kiçik hissəsi qalır
+            // klassik "view kick": nişan sıçrayır və özü geri qayıdır, yalnız kiçik hissəsi qalır
             _pitch = Mathf.Clamp(_pitch - pitchDeg * 0.2f, -GameConfig.MaxLookPitch, GameConfig.MaxLookPitch);
             _yaw += yawDeg * 0.4f;
             _kickTo.x = Mathf.Min(_kickTo.x + pitchDeg * 1.25f, 7f); _kickTo.y = Mathf.Clamp(_kickTo.y + yawDeg * 1.2f, -2.5f, 2.5f);
@@ -148,7 +148,7 @@ namespace BakuQuarantine.Player
         }
 
         // ================================================================ nişan yardımı (toxunma)
-        /// <summary>CoD Mobile tipli: (1) hədəf üzərində baxış yavaşlayır, (2) oyunçu hərəkət edəndə/atəş açanda nişan
+        /// <summary>Mobil tipli: (1) hədəf üzərində baxış yavaşlayır, (2) oyunçu hərəkət edəndə/atəş açanda nişan
         /// hədəfi yumşaq izləyir, (3) nişan almağa başlayanda yaxın hədəfə tez çəkilir. Yalnız görünən, menzildəki zombilər.</summary>
         Vector2 AimAssist(Vector2 look, bool ads, bool blocked)
         {
@@ -175,7 +175,7 @@ namespace BakuQuarantine.Player
             }
             var t = _assistTarget;
             if (t == null) return look;
-            // Qartal Gözü (BO2 Deadshot): nişan alanda gövdə əvəzinə başa çəkilir
+            // Qartal Gözü: nişan alanda gövdə əvəzinə başa çəkilir
             var dir = (ads && Perks.Has(_health.PerkMask.Value, Perks.Deadshot) ? t.HeadPoint : t.AimPoint) - cam.position;
             float yawTo = Mathf.DeltaAngle(_yaw, Quaternion.LookRotation(dir).eulerAngles.y);
             float pitchTo = Mathf.DeltaAngle(_pitch, Quaternion.LookRotation(dir).eulerAngles.x);

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - humanoid (Mixamo) zombi modelindən işləmə vaxtı ragdoll (partlayışla ölüm: BO2 kimi havaya atılma).
+// Karantin Azərbaycan - humanoid (Mixamo) zombi modelindən işləmə vaxtı ragdoll (partlayışla ölüm: klassik kimi havaya atılma).
 // Hazır ragdoll prefabı yoxdur: ölüm anında 11 sümüyə Rigidbody + kollayder + CharacterJoint əlavə olunur, Animator söndürülür.
 // Eyni anda ən çox MaxActive fizika ragdoll-u (telefon üçün); qalanlar adi ölüm animasiyası ilə yıxılır.
 // Hovuzdan qayıdanda Remove: əlavə olunan komponentlər silinir, qatlar bərpa olunur, Animator yenidən qurulur.

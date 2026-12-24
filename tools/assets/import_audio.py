@@ -65,7 +65,7 @@ MAP = [
     ("Zombies/BodyFall", ZSP, rng(0, "BodyFall/Foley_BodyFall_00{}.wav", 3), "sfx"),
     ("Zombies/Flesh", ZSP, rng(0, "Impact/Impact_Flesh_00{}.wav", 3) + ["Impact/Impact_Flesh_Gory_Light_001.wav", "Impact/Impact_Flesh_Gory_Light_002.wav"], "sfx"),
     ("Zombies/Footstep", ZSP, rng(0, "Footsteps/Footsteps_Zombie_concret_00{}.wav", 4), "sfx"),
-    # BO2 hissi (2026-12-05): başa dəyəndə qan sıçrayışı, sürünən zombinin səsi
+    # klassik hissi (2026-12-05): başa dəyəndə qan sıçrayışı, sürünən zombinin səsi
     ("Zombies/Gore", ZSP, rng(0, "Blood/Blood_Splash_A_00{}.wav", 3), "sfx"),
     ("Zombies/Crawl", ZSP, rng(0, "Foley/Foley_Crawling_A_00{}.wav", 3), "sfx"),
     # --- effektlər
@@ -82,7 +82,7 @@ MAP = [
     ("Music/GameOver", LAM, ["grief.wav"], "music:75"),
     ("Music/Victory", LAM, ["shared sorrow.wav"], "music:75"),
     ("Music/Boss", LAM, ["infected nearby.wav"], "music:180"),
-    # raund siqnalları (BO2 cinglinin yerinə: tutqun ildırım + xəyal səsi)
+    # raund siqnalları (klassik cinglinin yerinə: tutqun ildırım + xəyal səsi)
     # raund başlanğıcı: Faig seçdi (2026-12-05) - sadə simli, 8 s (əvvəl 30 s-lik ildırım dövrü idi). Əl ilə: ha-simplestring_1 0-8 s, loudnorm -16
     ("Music/RoundStart", HA2, ["ha-simplestring_1.wav"], "music:8"),
     ("Music/RoundEnd", FSE, ["Ghost Manifestation 2.wav"], "music:8"),

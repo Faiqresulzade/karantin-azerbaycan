@@ -1,5 +1,5 @@
 """
-Zona sərhədləri (BO2 qapıları): marşrutu kəsən barrikada xətti + yan yollardan "sızma" olmasın deyə əlavə kəsiklər.
+Zona sərhədləri (klassik qapıları): marşrutu kəsən barrikada xətti + yan yollardan "sızma" olmasın deyə əlavə kəsiklər.
 Real xəritədə (park, meydan, paralel küçə) zonalar tək xətlə ayrılmır - burada gedilə bilən raster üzərində
 əlaqəlilik yoxlanılır və lazım olsa ən dar keçidlərə əlavə barrikadalar qoyulur.
 """

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - Kərkəs Şərbəti görməsi (BO2 Vulture Aid): yaxındakı içki maşınları, divar silahları, sandıq və
+// Karantin Azərbaycan - Kərkəs Şərbəti görməsi: yaxındakı içki maşınları, divar silahları, sandıq və
 // gücləndirici divar arxasından işarə ilə görünür. İşarələr hovuzdandır, siyahı saniyədə 4 dəfə yenilənir (kadrda sətir yaratmır).
 using System.Collections.Generic;
 using BakuQuarantine.Core;
@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace BakuQuarantine.UI
 {
-    public class VultureVision : MonoBehaviour
+    public class KerkesVision : MonoBehaviour
     {
         sealed class Mark { public RectTransform Rt; public CanvasGroup Cg; public Image Icon; public Text Letter; public Interactable Target; public int Meters = -1; public Text Dist; }
 
@@ -23,14 +23,14 @@ namespace BakuQuarantine.UI
 
         public void Init(RectTransform canvasRoot)
         {
-            _root = UiKit.Stretch(canvasRoot, "VultureVision");
+            _root = UiKit.Stretch(canvasRoot, "KerkesVision");
             _root.SetAsFirstSibling();
         }
 
         static bool Relevant(Interactable it, WorldState w)
         {
             if (it == null || !it.isActiveAndEnabled) return false;
-            if (it is PerkMachine || it is WallBuy || it is PackAPunch) return true;
+            if (it is PerkMachine || it is WallBuy || it is UpgradeForge) return true;
             if (it is FizzMachine f) return w != null && w.FizzLocation.Value == f.Location;
             return it is MysteryBoxSpot b && w != null && w.BoxAt(b.Location);
         }
@@ -38,7 +38,7 @@ namespace BakuQuarantine.UI
         void LateUpdate()
         {
             var me = PlayerHealth.Local;
-            bool on = _root != null && me != null && me.IsAlive && Perks.Has(me.PerkMask.Value, Perks.Vulture);
+            bool on = _root != null && me != null && me.IsAlive && Perks.Has(me.PerkMask.Value, Perks.Kerkes);
             if (!on)
             {
                 if (_on) { foreach (var m in _marks) if (m.Rt.gameObject.activeSelf) m.Rt.gameObject.SetActive(false); Shown = 0; }
@@ -65,8 +65,8 @@ namespace BakuQuarantine.UI
                     m.Rt.anchoredPosition = lp;
                     float d = Vector3.Distance(pos, it.transform.position);
                     // yaxında obyektin özü görünür - işarə sönür
-                    m.Cg.alpha = Mathf.Clamp01((d - 2.5f) / 2f) * Mathf.Clamp01((GameConfig.VultureSightRange - d) / 4f) * 0.85f;
-                    m.Rt.localScale = Vector3.one * Mathf.Lerp(1.05f, 0.6f, d / GameConfig.VultureSightRange);
+                    m.Cg.alpha = Mathf.Clamp01((d - 2.5f) / 2f) * Mathf.Clamp01((GameConfig.KerkesSightRange - d) / 4f) * 0.85f;
+                    m.Rt.localScale = Vector3.one * Mathf.Lerp(1.05f, 0.6f, d / GameConfig.KerkesSightRange);
                     int mt = Mathf.RoundToInt(d);
                     if (mt != m.Meters) { m.Meters = mt; m.Dist.text = mt + " m"; }
                     if (!m.Rt.gameObject.activeSelf) m.Rt.gameObject.SetActive(true);
@@ -79,7 +79,7 @@ namespace BakuQuarantine.UI
         {
             _near.Clear();
             var w = WorldState.Instance;
-            float r2 = GameConfig.VultureSightRange * GameConfig.VultureSightRange;
+            float r2 = GameConfig.KerkesSightRange * GameConfig.KerkesSightRange;
             foreach (var it in Interactable.All)
                 if (Relevant(it, w) && (it.transform.position - pos).sqrMagnitude < r2) _near.Add(it);
             _near.Sort((a, b) => (a.transform.position - pos).sqrMagnitude.CompareTo((b.transform.position - pos).sqrMagnitude));

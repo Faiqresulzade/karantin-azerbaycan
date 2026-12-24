@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - daimi üstünlüklər (BO2 persistent upgrades): oyunda müəyyən işi görəndə açılır, növbəti oyunlarda
+// Karantin Azərbaycan - daimi üstünlüklər: oyunda müəyyən işi görəndə açılır, növbəti oyunlarda
 // da qalır, bəziləri müəyyən hadisə ilə itir və yenidən qazanılır. Hesabı server aparır (PlayerStats.Profile.cs).
 using BakuQuarantine.Core;
 

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - doldurma (BO2): vaxtlar silah cədvəlindəndir, patron ReloadAdd anında daraqda sayılır (ondan sonra bıçaq və ya
+// Karantin Azərbaycan - doldurma: vaxtlar silah cədvəlindəndir, patron ReloadAdd anında daraqda sayılır (ondan sonra bıçaq və ya
 // silah dəyişmək hərəkəti kəssə də patron qalır - "reload cancel"). Qırma, revolver və qumbaraatan patron-patron dolur, atəş düyməsi
 // doldurmanı dayandırır. Ləğv: _reloadEnd = 0. Görünüş WeaponRig-dədir.
 using BakuQuarantine.Core;
@@ -74,7 +74,7 @@ namespace BakuQuarantine.Player
                 if (_segLeft > 0 && _reloadAdded && now >= _segFrom + _segStep)
                 {
                     _segLeft--; _segFrom += _segStep; _reloadAdded = false;
-                    // atəş düyməsi: əldəki patronla kifayətlən (BO2)
+                    // atəş düyməsi: əldəki patronla kifayətlən
                     if (_segLeft > 0 && GameInput.Fire) { _segLeft = 0; _reloadEnd = now + d.SegEnd * _reloadScale; _reloadDur = _reloadEnd - _reloadFrom; }
                 }
                 if (_segLeft == 0 && !_sndBolt && _reloadEmpty && now >= _reloadEnd - 0.55f * _reloadScale) { _sndBolt = true; if (d.Key == "abseron12") ReloadSound("Pump", 0.8f); else ReloadSound("Bolt", 0.7f); }

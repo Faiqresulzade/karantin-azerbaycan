@@ -1,4 +1,4 @@
-// Baku Quarantine - oyun HUD-u (BO2 üslubu): raund (1-5 təbaşir xətləri, sonra qırmızı rəqəm), xal siyahısı və +xal,
+// Baku Quarantine - oyun HUD-u (klassik üslubu): raund (1-5 təbaşir xətləri, sonra qırmızı rəqəm), xal siyahısı və +xal,
 // içki ikonları, power-up ikonları və taymerləri, silah/patron/qumbara, nişangah + hitmarker (öldürücü - qırmızı),
 // təklif + saxlama zolağı, bildirişlər, can vinyeti, yıxılma/qan itirmə, generator irəliləyişi, Kölgə Əkizi, FPS, fasilə.
 using System.Collections.Generic;
@@ -38,7 +38,7 @@ namespace BakuQuarantine.UI
         int _roundShown = -1; float _roundPulse;
         PlayerHealth _boundHealth;
         Image _stealth; Text _stealthLbl; bool _stealthOn;
-        RectTransform _bomb; Text _bombNum; int _bombShown; Image _bombRing;               // Zaman Bombası: qaytarılacaq raund (BO2-dəki dairə)
+        RectTransform _bomb; Text _bombNum; int _bombShown; Image _bombRing;               // Zaman Bombası: qaytarılacaq raund (janrdaki dairə)
         Image _warp; float _warpAt = -9f;                                                   // zaman qayıdanda ağ-yaşıl parıltı
         RectTransform _breathRt; Image _breathBar; bool _breathOn;
         RectTransform _reticle; Image _reticleRing; bool _reticleOn; Text _attachLbl; float _attachUntil; Attachment _lastAttach;
@@ -100,9 +100,9 @@ namespace BakuQuarantine.UI
             _stealth = UiKit.Image(UiKit.Stretch(r, "Stealth"), new Color(0.35f, 0.8f, 0.15f, 0.55f), UiKit.Radial);
             _stealthLbl = UiKit.Label(r, "StealthLbl", new Vector2(0.5f, 0), new Vector2(0, _touch ? 400 : 260), new Vector2(900, 40), Loc.Get("stealth"), 28, new Color(0.7f, 1f, 0.45f), TextAnchor.MiddleCenter, true);
             _stealth.gameObject.SetActive(false); _stealthLbl.gameObject.SetActive(false);
-            gameObject.AddComponent<VultureVision>().Init((RectTransform)r);
+            gameObject.AddComponent<KerkesVision>().Init((RectTransform)r);
 
-            // yuxarı sol: raund (BO2: 1-5 təbaşir xətləri, sonra qırmızı rəqəm - stensil şrift)
+            // yuxarı sol: raund (1-5 təbaşir xətləri, sonra qırmızı rəqəm - stensil şrift)
             _round = UiKit.Label(r, "Round", new Vector2(0, 1), new Vector2(130 + lx, -95), new Vector2(260, 150), "", 130, Red, TextAnchor.MiddleLeft, false, UiKit.Display);
             for (int i = 0; i < 5; i++)
             {
@@ -129,7 +129,7 @@ namespace BakuQuarantine.UI
             _popupRoot = UiKit.At(r, "Popups", new Vector2(1, 1), new Vector2(-380, -60), new Vector2(10, 10));
             _team = UiKit.Label(r, "Team", new Vector2(1, 1), new Vector2(-180, -160), new Vector2(360, 140), "", 28, UiKit.TextMain, TextAnchor.UpperRight);
             _fps = UiKit.Label(r, "Fps", new Vector2(1, 1), new Vector2(-690, -25), new Vector2(560, 30), "", 20, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
-            // Easter egg: götürülmüş möhürlər/akkumulyatorlar (Origins-dəki hissə ikonları kimi)
+            // Easter egg: götürülmüş möhürlər/akkumulyatorlar
             _egg = UiKit.Label(r, "EggParts", new Vector2(1, 1), new Vector2(-480, -60), new Vector2(320, 32), "", 22, new Color(0.55f, 0.8f, 1f, 0.9f), TextAnchor.MiddleRight);
             if (!_touch) UiKit.Button(r, "Pause", new Vector2(1, 1), new Vector2(-560, -60), new Vector2(90, 70), "II", TogglePause, 34);
             // aşağı sağ (PC; toxunmada silah yuvaları göstərir): BQ #ammo - mis rəngli ad, iri daraq rəqəmi, ehtiyat
@@ -581,7 +581,7 @@ namespace BakuQuarantine.UI
                 }
                 for (int i = 0; i < 5; i++) _tally[i].gameObject.SetActive(tally && i < r);
             }
-            // BO2: raund dəyişəndə rəqəm ağdan qırmızıya keçərək yanıb-sönür
+            // raund dəyişəndə rəqəm ağdan qırmızıya keçərək yanıb-sönür
             _roundPulse = Mathf.Max(0f, _roundPulse - Time.deltaTime);
             var c = _roundPulse > 0f ? Color.Lerp(Red, Color.white, Mathf.PingPong(Time.time * 2f, 1f)) : Red;
             _round.color = c;

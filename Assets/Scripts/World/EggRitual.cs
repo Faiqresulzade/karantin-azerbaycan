@@ -1,4 +1,4 @@
-// Baku Quarantine - Easter egg ritual nöqtəsi. Üç möhür götürüləndən sonra iki yoldan biri seçilir (BO2 Buried kimi):
+// Baku Quarantine - Easter egg ritual nöqtəsi. Üç möhür götürüləndən sonra iki yoldan biri seçilir:
 //  Yol 1 (Qız Qalası / dispetçer pultu): 60 s ərzində zombilər rituala axışır, sonra evakuasiya və qələbə.
 //  Yol 2 (şəhərin içində ocaq): 75 s yanında durub qorumaq; sonda hamıya bütün içkilər, oyun davam edir.
 using BakuQuarantine.Core;

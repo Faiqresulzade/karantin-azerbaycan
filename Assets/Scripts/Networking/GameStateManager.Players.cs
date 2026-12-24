@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - oyunçuların yaranması və matçın davamı (server): oyunun ortasında qoşulan (BO2: növbəti raunda qədər
+// Karantin Azərbaycan - oyunçuların yaranması və matçın davamı (server): oyunun ortasında qoşulan (növbəti raunda qədər
 // tamaşaçı), çıxıb qayıdan oyunçunun yerinin saxlanması, yoxlama nöqtələri (hər raundun əvvəli + 20 s-dən bir). Tək oyunda nöqtə
 // telefona yazılır (SaveSlot), birlikdə oyunda hamıya göndərilir - host çıxsa, oyun başqa telefonda davam edir (HostMigration).
 using System.Collections.Generic;
@@ -86,7 +86,7 @@ namespace BakuQuarantine.Networking
                 ps.Points.Value = Rules.StartPoints;
             }
             if (Rules.Easy && ph != null) ph.ServerRefreshMaxHp(true);
-            // raund gedərkən qoşulan növbəti raundda oyuna girir (BO2)
+            // raund gedərkən qoşulan növbəti raundda oyuna girir
             bool wait = late && (State.Value == GameState.RoundActive || State.Value == GameState.Extraction);
             if (wait && ph != null) ph.ServerWaitForRound();
             if (part != null && ph != null)

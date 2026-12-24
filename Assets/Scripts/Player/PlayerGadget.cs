@@ -44,7 +44,7 @@ namespace BakuQuarantine.Player
             if (Time.time >= _nearAt) { _nearAt = Time.time + 0.2f; NearOwn = PlacedGadget.NearOwn(OwnerClientId, transform.position); }
             if (!_health.IsAlive || _health.WhosWhoActive.Value) { Lower(); return; }
             if (Raised.Value && HeldKind != Gadget.Shield) Lower();
-            // qalxan: qısa basış qaldırır/endirir, 0.45 s saxlamaq yerə sancır (BO2: arxanı qoruyan maneə); digərləri dərhal qoyulur
+            // qalxan: qısa basış qaldırır/endirir, 0.45 s saxlamaq yerə sancır (arxanı qoruyan maneə); digərləri dərhal qoyulur
             if (HeldKind == Gadget.Shield)
             {
                 if (press) _pressAt = Time.time;

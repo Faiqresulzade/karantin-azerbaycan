@@ -44,7 +44,7 @@ ICONS = {
     "emp": f'<path d="M13.6 2.4L5.4 13.6h5.3l-1.3 8L18 10.2h-5.5z" {F}/>',
     "clock": f'<circle cx="12" cy="13" r="7.8" {OS}/><path d="M12 8.6V13l3 2.2M9.5 2.6h5M12 2.6v2.6" {OS}/>',
     "flame": f'<path d="M12.4 2.5c.6 3.4-4.9 6-4.9 11.2A4.6 4.6 0 0 0 12 18.6a4.6 4.6 0 0 0 4.6-4.9c0-2-.9-3.4-1.9-4.7-.3 1.4-.9 2.2-1.8 2.6.6-3.4.5-6.5-.5-9.1z" {F}/><path d="M6 21.4h12" {OS}/>',
-    # sirena (BO2 "Monkey Bomb" əvəzi): qırmızı işıqlı qutu + səs dalğaları
+    # sirena (diqqət yayındıran): qırmızı işıqlı qutu + səs dalğaları
     "siren": f'<path d="M7 18v-6a5 5 0 0 1 10 0v6z" {F}/><rect x="5" y="18" width="14" height="3" rx="1" {F}/><path d="M3.5 7.5L2 6M20.5 7.5L22 6M12 4V2" {OS} stroke-width="1.8"/><path d="M10 13.5a2 2 0 0 1 2-2" stroke="#000" stroke-opacity=".4" stroke-width="1.4" fill="none"/>',
     "shield": f'<path d="M12 2.6l7.6 2.6v6.2c0 4.8-3.2 8.2-7.6 10-4.4-1.8-7.6-5.2-7.6-10V5.2z" {F}/><path d="M8 8.2h8v3H8z" fill="#000" opacity=".5"/>',
     "turbine": f'<path d="M12 12v9M8.5 21h7" {OS}/><path d="M12 9.4c-.6-3-.2-5 1.2-7 1.6 2.4 1.4 4.8 0 7zM10.2 11.4c-2.9 1-4.9.9-7.1-.2 2-2 4.4-2.2 6.8-1.2zM13.9 10.2c2.3-2 4.2-2.6 6.6-2.2-1.2 2.6-3.3 3.8-6 3.6z" {F}/><circle cx="12" cy="10.6" r="1.7" {F}/>',

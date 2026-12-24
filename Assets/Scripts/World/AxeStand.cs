@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.World
 {
-    /// <summary>Təbərzinin asıldığı yer: şirlər doyanda hər oyunçu birini götürə bilir (BO2: hərəyə bir).</summary>
+    /// <summary>Təbərzinin asıldığı yer: şirlər doyanda hər oyunçu birini götürə bilir (hərəyə bir).</summary>
     public class AxeStand : Interactable
     {
         public Transform Slot;               // balta burada fırlanır

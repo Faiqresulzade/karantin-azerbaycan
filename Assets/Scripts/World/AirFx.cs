@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - havanın özü (BO2 "Town" əhvalı): uçan qor, yağan kül, yer boyu sürünən duman, odlardan qalxan qığılcım.
+// Karantin Azərbaycan - havanın özü: uçan qor, yağan kül, yer boyu sürünən duman, odlardan qalxan qığılcım.
 // Kameranı izləyən üç hissəcik sistemi, teksturalar koddan (HitFx.Puff). Zəif telefonda say azalır, duman seyrəlir.
 // Damaltında və metroda qor və duman söndürülür (RainFx.Dry), kül qalır. MapRuntime xəritə açılanda əlavə edir.
 using System.Collections.Generic;

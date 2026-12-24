@@ -33,7 +33,7 @@ namespace BakuQuarantine.Zombies
         void Awake()
         {
             _audio = GetComponent<AudioSource>();
-            if (_audio != null) { _audio.maxDistance = 42f; _audio.minDistance = 2f; _audio.spread = 60f; }   // BO2: sürü uzaqdan eşidilir
+            if (_audio != null) { _audio.maxDistance = 42f; _audio.minDistance = 2f; _audio.spread = 60f; }   // sürü uzaqdan eşidilir
             _visual = transform.Find("Visual");
             if (_visual)
             {
@@ -358,7 +358,7 @@ namespace BakuQuarantine.Zombies
             if (z.Phase.Value != _lastPhase)
             {
                 if (z.Phase.Value == ZombiePhase.Rising) { StartRise(); _screamed = false; }
-                // qaçan zombi hücuma keçəndə qışqırır (BO2: sprinter-in ilk nərəsi)
+                // qaçan zombi hücuma keçəndə qışqırır (sprinter-in ilk nərəsi)
                 if (z.Phase.Value == ZombiePhase.Chasing && !_screamed && (z.Gait.Value == ZombieGait.Run || z.Gait.Value == ZombieGait.Sprint) && _audio)
                 {
                     _screamed = true; _groanAt = Time.time + Random.Range(2f, 4f);
@@ -562,7 +562,7 @@ namespace BakuQuarantine.Zombies
         }
 
         static Material _dirtMat;
-        /// <summary>BO2: zombi yerdən çıxanda torpaq partlayışı - toz, xırda kəsəklər (HitFx), dörd iri parça, gurultu (kameraya 35 m-dən
+        /// <summary>zombi yerdən çıxanda torpaq partlayışı - toz, xırda kəsəklər (HitFx), dörd iri parça, gurultu (kameraya 35 m-dən
         /// yaxın). İri parçalar ət parçaları ilə eyni limitdən istifadə edir (eyni anda ≤24 fizika obyekti).</summary>
         void RiseDirt()
         {

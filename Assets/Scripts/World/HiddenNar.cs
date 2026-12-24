@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.World
 {
-    /// <summary>Gizli nar (BO2-dəki gizli mahnı kimi): xəritədə üç dənədir, üçünü də tapanda musiqi çalınır.</summary>
+    /// <summary>Gizli nar (janrdaki gizli mahnı kimi): xəritədə üç dənədir, üçünü də tapanda musiqi çalınır.</summary>
     public class HiddenNar : Interactable
     {
         public int Index;

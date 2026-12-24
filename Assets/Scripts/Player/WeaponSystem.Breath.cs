@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - snayper nəfəsi (BO2 "hold breath"). Nişan alanda nəfəs özü saxlanır: 4 s nişan sabitdir, sonra əl titrəyir;
+// Karantin Azərbaycan - snayper nəfəsi (klassik "hold breath"). Nişan alanda nəfəs özü saxlanır: 4 s nişan sabitdir, sonra əl titrəyir;
 // nişandan çıxanda nəfəs qayıdır. Ayrıca düymə yoxdur - telefonda barmaq çatmır. Əyilmək və uzanmaq titrəməni azaldır.
 using BakuQuarantine.Core;
 using UnityEngine;

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - tüstü testinin ikinci hissəsi: BO2 mexanikaları (faza-faza əlavə olunur). Addım 60-dan başlayır,
+// Karantin Azərbaycan - tüstü testinin ikinci hissəsi: oyun mexanikaları (faza-faza əlavə olunur). Addım 60-dan başlayır,
 // bitəndə əsas testin 30-cu addımına (evakuasiya, yıxılma, oyun sonu) qayıdır. Oyunçu bütün bu müddətdə zombilərdən gizlədilir.
 using System.Linq;
 using System.Reflection;
@@ -54,10 +54,10 @@ namespace BakuQuarantine.EditorGame
 
         static ZombieAI AnyZombie() => ZombieAI.Active.FirstOrDefault(z => z != null && !z.IsDead && !z.IsBoss && z.Special.Value == 0);
 
-        static void TickBo2(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm)
+        static void TickRules(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm)
         {
-            if (ph == null || gs == null || ws == null) { Finish("BO2 testi: obyektlər yoxdur"); return; }
-            if (T > 880) { Finish("BO2 testi: vaxt bitdi, addım " + _step); return; }
+            if (ph == null || gs == null || ws == null) { Finish("Qayda testi: obyektlər yoxdur"); return; }
+            if (T > 880) { Finish("Qayda testi: vaxt bitdi, addım " + _step); return; }
             if (ph.IsAlive) { ph.Hp.Value = ph.MaxHp.Value; if (_step != 61 && _step != 80 && _step != 81 && _step != 83 && _step != 90) ph.ServerHide(3.0); }
             else if (_step < 200) { ph.ServerRespawn(ph.transform.position, Weapons.Ko9); _mark = T - 0.2; Debug.Log("[BQ-TEST] Oyunçu yıxılmışdı - ayağa qaldırıldı, addım " + _step); return; }     // əvvəlki mərhələdə zombi yıxa bilər
             double dt = T - _mark;
@@ -70,11 +70,11 @@ namespace BakuQuarantine.EditorGame
                 {
                     st.Points.Value = 90000;
                     ph.StealthUntil.Value = 0;
-                    ph.PerkMask.Value = (1 << Perks.Vulture) | (1 << Perks.Deadshot);
+                    ph.PerkMask.Value = (1 << Perks.Kerkes) | (1 << Perks.Deadshot);
                     ph.ServerAddPerk(Perks.Armor);
                     ph.ServerAddPerk(Perks.Cherry);
                     Check(!ph.IsStealthed, "Gizlənmə sönülüdür");
-                    gs.SpawnPickup(PickupType.VultureGas, PowerUpKind.MaxAmmo, ph.transform.position, ulong.MaxValue);
+                    gs.SpawnPickup(PickupType.KerkesGas, PowerUpKind.MaxAmmo, ph.transform.position, ulong.MaxValue);
                     weap.GrantTacticalKindRpc(3, 0);
                     Next(61);
                     break;
@@ -89,7 +89,7 @@ namespace BakuQuarantine.EditorGame
                         Check(m != null && m.Invoke(z, null) == null, "Gizlənmiş oyunçu hədəf seçilmir");
                         Check(z.HeadPoint.y > z.AimPoint.y, $"Baş nöqtəsi gövdədən yuxarıdır ({z.HeadPoint.y - z.AimPoint.y:0.00} m)");
                     }
-                    var vv = Object.FindFirstObjectByType<BakuQuarantine.UI.VultureVision>();
+                    var vv = Object.FindFirstObjectByType<BakuQuarantine.UI.KerkesVision>();
                     Check(vv != null, "Kərkəs görməsi qurulub");
                     Debug.Log($"[BQ-TEST] Kərkəs görməsi: ekranda {(vv != null ? vv.Shown : 0)} işarə");
                     Check(weap.Tactical.Value > 0, "Sirena verildi");
@@ -116,18 +116,18 @@ namespace BakuQuarantine.EditorGame
                     break;
                 }
 
-                // ================================================= BO2 rəqəmləri və doldurma
+                // ================================================= balans rəqəmləri və doldurma
                 case 63:
                 {
                     if (_sub == 0)
                     {
-                        int[] rounds = { 1, 5, 9, 10, 20, 30 }; float[] hp = { 150f, 550f, 950f, 1045f, 2710f, 7030f };
-                        for (int i = 0; i < rounds.Length; i++) Check(Mathf.Abs(GameConfig.ZombieHealth(rounds[i]) - hp[i]) < hp[i] * 0.003f, $"Zombi canı raund {rounds[i]}: {GameConfig.ZombieHealth(rounds[i]):0} (BO2 {hp[i]:0})");
-                        foreach (var (id, up, zone, want) in new[] { (Weapons.Ko9, false, HitZone.Head, 70f), (Weapons.Ko9, false, HitZone.Torso, 25f), (Weapons.Qala14, false, HitZone.Head, 315f), (Weapons.Simsek, false, HitZone.Head, 400f),
-                            (Weapons.Simsek, true, HitZone.Head, 700f), (Weapons.Baki74, false, HitZone.Torso, 120f), (Weapons.Xezer, false, HitZone.Head, 600f), (Weapons.Bayil, true, HitZone.Head, 720f), (Weapons.Susa, false, HitZone.Head, 6000f), (Weapons.Neft, true, HitZone.Head, 8100f) })
+                        int[] rounds = { 1, 5, 9, 10, 20, 30 }; float[] hp = { 140f, 560f, 980f, 1068f, 2529f, 5987f };
+                        for (int i = 0; i < rounds.Length; i++) Check(Mathf.Abs(GameConfig.ZombieHealth(rounds[i]) - hp[i]) < hp[i] * 0.003f, $"Zombi canı raund {rounds[i]}: {GameConfig.ZombieHealth(rounds[i]):0} (cədvəl {hp[i]:0})");
+                        foreach (var (id, up, zone, want) in new[] { (Weapons.Ko9, false, HitZone.Head, 70.4f), (Weapons.Ko9, false, HitZone.Torso, 25.3f), (Weapons.Qala14, false, HitZone.Head, 300f), (Weapons.Simsek, false, HitZone.Head, 380f),
+                            (Weapons.Simsek, true, HitZone.Head, 650f), (Weapons.Baki74, false, HitZone.Torso, 130f), (Weapons.Xezer, false, HitZone.Head, 560f), (Weapons.Bayil, true, HitZone.Head, 680f), (Weapons.Susa, false, HitZone.Head, 6350f), (Weapons.Neft, true, HitZone.Head, 8685f) })
                         {
                             var wd = Weapons.Get(id); float got = Weapons.DamageFor(wd, up) * Weapons.ZoneMult(wd, zone, up);
-                            Check(Mathf.Abs(got - want) < 0.6f, $"{wd.Key}{(up ? "+" : "")} {zone}: {got:0} (BO2 {want:0})");
+                            Check(Mathf.Abs(got - want) < 0.6f, $"{wd.Key}{(up ? "+" : "")} {zone}: {got:0} (cədvəl {want:0})");
                         }
                         weap.GrantWeaponRpc(Weapons.Xezer, false); _sub = 1; _mark = T; break;
                     }
@@ -176,7 +176,7 @@ namespace BakuQuarantine.EditorGame
                     if (_guest == null || !_guest.IsSpawned) { Check(false, "Raund 1 zombisi itdi, alt addım " + _sub); ZombieAI.RiseScale = 0.39f; Next(65); break; }
                     if (_sub == 3 && _guest.Phase.Value != ZombiePhase.Rising)
                     {
-                        Check(dt > 3.0 && dt < 5.0, $"Yerdən çıxma {dt:0.0} s (hədəf {GameConfig.RiseTime(ZombieGait.Walk):0.0})"); Check(_guest.Gait.Value == ZombieGait.Walk && Mathf.Abs(_hp0 - 150f) < 1f, $"Raund 1: {_guest.Gait.Value}, can {_hp0:0}");
+                        Check(dt > 3.0 && dt < 5.0, $"Yerdən çıxma {dt:0.0} s (hədəf {GameConfig.RiseTime(ZombieGait.Walk):0.0})"); Check(_guest.Gait.Value == ZombieGait.Walk && Mathf.Abs(_hp0 - GameConfig.ZombieHealth(1)) < 1f, $"Raund 1: {_guest.Gait.Value}, can {_hp0:0}");
                         var zm = ArtLibrary.ZombieModels().Select(m => (m.name, h: m.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith("Head")).Select(t => t.position.y - m.transform.position.y).DefaultIfEmpty(0f).Max())).ToArray();
                         Check(zm.All(x => x.h > 1.2f && x.h < 1.68f), "Zombinin baş sümüyü: " + string.Join(", ", zm.Select(x => $"{x.name} {x.h:0.00}")) + " m (oyunçunun kamerası 1.62)");
                         ZombieAI.RiseScale = 0.39f; _r1From = _guest.transform.position; _sub = 4; _mark = T; break;
@@ -191,8 +191,8 @@ namespace BakuQuarantine.EditorGame
                         weap.GrantWeaponRpc(Weapons.Ko9, false);
                         int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
                         while (n < 20 && !_guest.IsDead) { cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
-                        int want = Mathf.CeilToInt(150f / (25f * mul));
-                        Check(_guest.IsDead && n <= want + 1, $"Ko-9 ilə gövdəyə {n} güllə (BO2 {want}, zərər çarpanı {mul:0.0})");
+                        int want = Mathf.CeilToInt(GameConfig.ZombieHealth(1) / (25.3f * mul));
+                        Check(_guest.IsDead && n <= want + 1, $"Ko-9 ilə gövdəyə {n} güllə (cədvəl {want}, zərər çarpanı {mul:0.0})");
                         Next(65);
                     }
                     break;
@@ -263,13 +263,13 @@ namespace BakuQuarantine.EditorGame
                 case 71 when dt > 1.0:
                     Check(weap.CurrentWeaponId == Weapons.Xezer && weap.CurrentUpgraded && weap.CurrentAttach == Attachment.None, "Gücləndirilmiş Xəzər AR, əlavəsiz");
                     _pts = st.Points.Value;
-                    Use(ph, Object.FindFirstObjectByType<PackAPunch>());
+                    Use(ph, Object.FindFirstObjectByType<UpgradeForge>());
                     Check(ws.Pap.Value == PapPhase.Working && ws.PapAttach.Value != 0, $"Təkrar gücləndirmə başladı ({(Attachment)ws.PapAttach.Value})");
                     Check(_pts - st.Points.Value == GameConfig.RepackCost, $"Təkrar gücləndirmə qiyməti ({_pts - st.Points.Value})");
                     Next(72);
                     break;
                 case 72 when dt > GameConfig.UpgradeTime + 0.8:
-                    if (_sub == 0) { Use(ph, Object.FindFirstObjectByType<PackAPunch>()); _sub = 1; break; }
+                    if (_sub == 0) { Use(ph, Object.FindFirstObjectByType<UpgradeForge>()); _sub = 1; break; }
                     if (dt < GameConfig.UpgradeTime + 1.6) break;
                     Check(weap.IsUpgraded(Weapons.Xezer) && weap.AttachOf(Weapons.Xezer) != Attachment.None, $"Silaha əlavə taxıldı ({weap.AttachOf(Weapons.Xezer)})");
                     foreach (var d in Weapons.All) for (int i = 0; i < 4; i++) if (Attachments.Any(d) && Attachments.Pick(d, Attachments.For(d)[0]) == Attachments.For(d)[0]) Check(false, "Əlavə təkrarlandı: " + d.Key);

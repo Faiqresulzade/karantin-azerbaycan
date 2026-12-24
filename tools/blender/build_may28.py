@@ -3,7 +3,7 @@ Baku Quarantine - 28 May xəritəsi (OSM -> Blender -> FBX).
 İstifadə: python build_may28.py data/may28.osm [--no-render]
 Nəticə:  Assets/Models/Maps/May28_MVP.fbx, preview/may28_*.png
 
-Marşrut (BO2 zonaları, Unity GameSetup marşrut faizləri ilə işləyir):
+Marşrut (klassik zonaları, Unity GameSetup marşrut faizləri ilə işləyir):
   zona 1: Azadlıq pr. / Süleyman Rəhimov küç. (Tesla abidəsi) - başlanğıc
   zona 2: 28 May metrosunun girişləri, Vağzal meydanı (2 generator)
   zona 3: dəmiryol vağzalı və perronlar - "Son Qatar" evakuasiyası (qatar perrona gəlir)

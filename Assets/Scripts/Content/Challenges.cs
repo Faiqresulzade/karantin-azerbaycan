@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - xəritə içi tapşırıqlar (BO2 Origins "Challenges"): 1-3 hər oyunçunun özününkü, 4 komandanındır.
+// Karantin Azərbaycan - xəritə içi tapşırıqlar: 1-3 hər oyunçunun özününkü, 4 komandanındır.
 // Tamamlananda mükafat sandığından (RewardBox) götürülür: pulsuz gücləndirmə, limitdən artıq içki, bonuslar, əlavə içki yeri.
 using BakuQuarantine.Player;
 using BakuQuarantine.World;

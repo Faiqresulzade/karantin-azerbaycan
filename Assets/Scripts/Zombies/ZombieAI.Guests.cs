@@ -1,5 +1,5 @@
-// Karantin Azərbaycan - qonaq düşmənlər (BO2): Dəmir Dalğıc (Origins Panzer Soldat - qarmaq + alov), Kabus (Buried ruhu - xal
-// oğurlayır), Cərəyan Adam (TranZit Avogadro - ildırım). Adi zombi hovuzundan götürülür, raundun zombi sayına girmir.
+// Karantin Azərbaycan - qonaq düşmənlər: Dəmir Dalğıc (qarmaq + alov), Kabus (ruh - xal
+// oğurlayır), Cərəyan Adam (ildırım). Adi zombi hovuzundan götürülür, raundun zombi sayına girmir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;

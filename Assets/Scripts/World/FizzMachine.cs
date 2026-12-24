@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - Bəxt Maşını (BO2 Der Wunderfizz): 1500 xala təsadüfi içki. Xəritədə bir neçə yeri var, eyni anda biri
+// Karantin Azərbaycan - Bəxt Maşını: 1500 xala təsadüfi içki. Xəritədə bir neçə yeri var, eyni anda biri
 // işləyir (üstündə ildırım və işıq); bir neçə istifadədən sonra başqa yerə keçir. Vəziyyət WorldState.Fizz-dədir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;

@@ -1,4 +1,4 @@
-// Baku Quarantine - yerdən götürülən obyektlər: power-up-lar (BO2), Kərkəs Şərbəti düşmələri (patron/xal)
+// Baku Quarantine - yerdən götürülən obyektlər: power-up-lar, Kərkəs Şərbəti düşmələri (patron/xal)
 // və Məzar Daşı. Server yaxınlığı yoxlayır; 15 san sonra yanıb-sönür, 26 san sonra yox olur (power-up).
 using System.Collections.Generic;
 using BakuQuarantine.Core;
@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace BakuQuarantine.Gameplay
 {
-    public enum PickupType : byte { PowerUp, VultureAmmo, VulturePoints, Tombstone, VultureGas }
+    public enum PickupType : byte { PowerUp, KerkesAmmo, KerkesPoints, Tombstone, KerkesGas }
 
     public class Pickup : NetworkBehaviour
     {
@@ -36,7 +36,7 @@ namespace BakuQuarantine.Gameplay
         {
             All.Add(this);
             _spawnTime = Time.time;
-            if (_lifetime <= 0f) _lifetime = Type.Value == PickupType.Tombstone ? 9999f : Type.Value == PickupType.PowerUp ? GameConfig.PowerUpLifetime : Type.Value == PickupType.VultureGas ? GameConfig.VultureGasLife : 20f;
+            if (_lifetime <= 0f) _lifetime = Type.Value == PickupType.Tombstone ? 9999f : Type.Value == PickupType.PowerUp ? GameConfig.PowerUpLifetime : Type.Value == PickupType.KerkesGas ? GameConfig.KerkesGasLife : 20f;
             BuildVisual();
             if (Type.Value == PickupType.PowerUp) GameEvents.PowerUpSpawned(Kind.Value, transform.position);
         }
@@ -50,13 +50,13 @@ namespace BakuQuarantine.Gameplay
             _visual = new GameObject("Visual").transform;
             _visual.SetParent(transform, false);
             _visual.localPosition = Vector3.up * 0.9f;
-            if (Type.Value == PickupType.VultureGas) { BuildGas(); return; }
+            if (Type.Value == PickupType.KerkesGas) { BuildGas(); return; }
             Color c; PrimitiveType shape; Vector3 scale;
             switch (Type.Value)
             {
                 case PickupType.PowerUp: c = PowerUps.Colors[(int)Kind.Value]; shape = PrimitiveType.Cube; scale = new Vector3(0.35f, 0.35f, 0.12f); break;
-                case PickupType.VultureAmmo: c = new Color(0.9f, 0.8f, 0.3f); shape = PrimitiveType.Cube; scale = new Vector3(0.18f, 0.12f, 0.1f); break;
-                case PickupType.VulturePoints: c = new Color(0.4f, 1f, 0.5f); shape = PrimitiveType.Sphere; scale = Vector3.one * 0.16f; break;
+                case PickupType.KerkesAmmo: c = new Color(0.9f, 0.8f, 0.3f); shape = PrimitiveType.Cube; scale = new Vector3(0.18f, 0.12f, 0.1f); break;
+                case PickupType.KerkesPoints: c = new Color(0.4f, 1f, 0.5f); shape = PrimitiveType.Sphere; scale = Vector3.one * 0.16f; break;
                 default: c = new Color(0.55f, 0.5f, 0.45f); shape = PrimitiveType.Cube; scale = new Vector3(0.5f, 0.8f, 0.15f); break;
             }
             var a = Resources.Load<GameObject>($"Pickups/{(Type.Value == PickupType.PowerUp ? PowerUps.Keys[(int)Kind.Value] : Type.Value.ToString())}");
@@ -73,7 +73,7 @@ namespace BakuQuarantine.Gameplay
                 if (src) { var m = new Material(src); m.SetColor("_BaseColor", c); if (src == mat) m.SetColor("_EmissionColor", c * 3f); r.sharedMaterial = m; }
             }
             _renderers = _visual.GetComponentsInChildren<Renderer>();
-            if (Type.Value == PickupType.PowerUp) Vfx.Attach("PowerUpGlow", transform, Vector3.up * 0.9f, 0.6f);   // BO2 kimi parıltı (prefab yoxdursa heç nə)
+            if (Type.Value == PickupType.PowerUp) Vfx.Attach("PowerUpGlow", transform, Vector3.up * 0.9f, 0.6f);   // klassik kimi parıltı (prefab yoxdursa heç nə)
             if (Type.Value == PickupType.Tombstone) _visual.localPosition = Vector3.up * 0.4f;
             _light = _visual.gameObject.AddComponent<Light>();
             _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 4f : 2f; _light.intensity = 2.5f;
@@ -91,7 +91,7 @@ namespace BakuQuarantine.Gameplay
             main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.4f); main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.startColor = new Color(0.45f, 0.85f, 0.2f, 0.32f); main.maxParticles = 24; main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission; em.rateOverTime = 7f;
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = GameConfig.VultureGasRadius * 0.7f; sh.rotation = new Vector3(90f, 0f, 0f);
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = GameConfig.KerkesGasRadius * 0.7f; sh.rotation = new Vector3(90f, 0f, 0f);
             var col = ps.colorOverLifetime; col.enabled = true;
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
@@ -105,23 +105,23 @@ namespace BakuQuarantine.Gameplay
             ps.Play();
         }
 
-        /// <summary>BO2: Kərkəs düşmələrini və qazını yalnız bu içkisi olan oyunçu görür.</summary>
+        /// <summary>Kərkəs düşmələrini və qazını yalnız bu içkisi olan oyunçu görür.</summary>
         bool VisibleToLocal()
         {
-            if (Type.Value != PickupType.VultureAmmo && Type.Value != PickupType.VulturePoints && Type.Value != PickupType.VultureGas) return true;
+            if (Type.Value != PickupType.KerkesAmmo && Type.Value != PickupType.KerkesPoints && Type.Value != PickupType.KerkesGas) return true;
             var me = PlayerHealth.Local;
-            return me != null && Perks.Has(me.PerkMask.Value, Perks.Vulture);
+            return me != null && Perks.Has(me.PerkMask.Value, Perks.Kerkes);
         }
 
         void Update()
         {
             float age = Time.time - _spawnTime;
-            if (_visual && Type.Value != PickupType.Tombstone && Type.Value != PickupType.VultureGas)
+            if (_visual && Type.Value != PickupType.Tombstone && Type.Value != PickupType.KerkesGas)
             {
                 _visual.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
                 _visual.localPosition = Vector3.up * (0.9f + Mathf.Sin(Time.time * 2f) * 0.08f);
             }
-            // BO2: 15 san sonra yanıb-sönür
+            // 15 san sonra yanıb-sönür
             bool blink = Type.Value == PickupType.PowerUp && age > GameConfig.PowerUpBlinkAfter;
             bool vis = !blink || Mathf.Repeat(age * (age > GameConfig.PowerUpLifetime - 4f ? 6f : 3f), 1f) < 0.6f;
             vis &= VisibleToLocal();
@@ -130,12 +130,12 @@ namespace BakuQuarantine.Gameplay
 
             if (!IsSpawned || !IsServer) return;
             if (age > _lifetime) { NetworkObject.Despawn(true); return; }
-            if (Type.Value == PickupType.VultureGas)
+            if (Type.Value == PickupType.KerkesGas)
             {
                 foreach (var p in PlayerHealth.All)
-                    if (p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Vulture) &&
-                        (p.transform.position - transform.position).sqrMagnitude < GameConfig.VultureGasRadius * GameConfig.VultureGasRadius)
-                        p.ServerHide(GameConfig.VultureGasLinger);
+                    if (p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Kerkes) &&
+                        (p.transform.position - transform.position).sqrMagnitude < GameConfig.KerkesGasRadius * GameConfig.KerkesGasRadius)
+                        p.ServerHide(GameConfig.KerkesGasLinger);
                 return;
             }
             foreach (var p in PlayerHealth.All)
@@ -154,13 +154,13 @@ namespace BakuQuarantine.Gameplay
                 case PickupType.PowerUp:
                     gs?.ApplyPowerUp(Kind.Value, p.OwnerClientId, transform.position);
                     return true;
-                case PickupType.VultureAmmo:
-                    if (!Perks.Has(p.PerkMask.Value, Perks.Vulture)) return false;
+                case PickupType.KerkesAmmo:
+                    if (!Perks.Has(p.PerkMask.Value, Perks.Kerkes)) return false;
                     var ws = p.GetComponent<WeaponSystem>();
-                    if (ws != null) ws.VultureAmmoRpc();
+                    if (ws != null) ws.KerkesAmmoRpc();
                     return true;
-                case PickupType.VulturePoints:
-                    if (!Perks.Has(p.PerkMask.Value, Perks.Vulture)) return false;
+                case PickupType.KerkesPoints:
+                    if (!Perks.Has(p.PerkMask.Value, Perks.Kerkes)) return false;
                     p.GetComponent<PlayerStats>()?.AddPoints(Random.Range(2, 6) * 10);
                     return true;
                 case PickupType.Tombstone:

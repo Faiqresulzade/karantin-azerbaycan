@@ -212,7 +212,7 @@ namespace BakuQuarantine.EditorGame
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
             var cam = new GameObject("FpCam").AddComponent<Camera>();
             cam.fieldOfView = 70f; cam.nearClipPlane = 0.02f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.32f, 0.34f, 0.38f);
-            // hər silah: belə tutma (65-lik BO2 bucağı) + nişan; doldurma kadrları ayrıca vərəqdə
+            // hər silah: belə tutma (65-lik bucaq) + nişan; doldurma kadrları ayrıca vərəqdə
             var reloadKeys = new[] { "ko9", "xezer", "abseron12", "beshatan", "olimp", "gemiqaya", "sumqayit", "bayil" };
             var tex = new Texture2D(640, 360, TextureFormat.RGB24, false); var rtS = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
             Color32[] Grab(float vfov) { cam.fieldOfView = vfov; cam.targetTexture = rtS; cam.Render(); cam.Render(); RenderTexture.active = rtS; tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); tex.Apply(); RenderTexture.active = null; cam.targetTexture = null; return tex.GetPixels32(); }
@@ -426,7 +426,7 @@ namespace BakuQuarantine.EditorGame
             Near("10_perk", Object.FindObjectsByType<BakuQuarantine.World.PerkMachine>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
             Near("11_box", Object.FindObjectsByType<BakuQuarantine.World.MysteryBoxSpot>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
             Near("14_window", Object.FindObjectsByType<BakuQuarantine.World.BarricadeWindow>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
-            Near("15_pap", Object.FindObjectsByType<BakuQuarantine.World.PackAPunch>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
+            Near("15_pap", Object.FindObjectsByType<BakuQuarantine.World.UpgradeForge>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
             Near("16_wallbuy", Object.FindObjectsByType<BakuQuarantine.World.WallBuy>(FindObjectsSortMode.None).FirstOrDefault()?.transform);
             // tapşırıq obyektləri işlək halda: oyanmış daş şir, yanan məşəl, ocaq, Təbərzin, yanğın tələsinin klapanı
             var lion = Object.FindObjectsByType<BakuQuarantine.World.LionHead>(FindObjectsSortMode.None).OrderBy(x => x.Index).FirstOrDefault();
@@ -514,7 +514,7 @@ namespace BakuQuarantine.EditorGame
                 var dir2 = (bestT.right + bestT.forward * 0.6f).normalized;
                 shots.Add((key, b3.center + dir2 * dist + Vector3.up * h, b3.center));
             }
-            // içəri girilən otaqlar (BO2 daxili zonaları): qapının çölündən içəri baxış
+            // içəri girilən otaqlar (klassik daxili zonaları): qapının çölündən içəri baxış
             for (int k = 0; k < 2; k++)
             {
                 var io = GameObject.Find("Interior_" + k); var il = GameObject.Find("LampLight_int" + k);

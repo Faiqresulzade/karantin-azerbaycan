@@ -1,4 +1,4 @@
-// Baku Quarantine - raund spawner-i (server, BO2): zombi sayı/canı/sürəti düsturla, eyni anda maksimum 24 (zəif cihazda 18),
+// Baku Quarantine - raund spawner-i (server): zombi sayı/canı/sürəti düsturla, eyni anda maksimum 24 (zəif cihazda 18),
 // spawn yalnız aktiv zonalarda (oyunçuların olduğu zona + açıq qapı ilə qonşu zonalar): pəncərələr və yerdən qalxma nöqtələri.
 using System.Collections.Generic;
 using System.Linq;

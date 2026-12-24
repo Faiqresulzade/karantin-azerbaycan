@@ -1,4 +1,4 @@
-// Baku Quarantine - atılan avadanlıq (BO2): qumbara (saxla = bişir, burax = at; 3 san fitil; hər raund +2, maks 4)
+// Baku Quarantine - atılan avadanlıq: qumbara (saxla = bişir, burax = at; 3 san fitil; hər raund +2, maks 4)
 // və sirena (zombiləri özünə çəkir, sonra partlayır; sandıqdan gəlir). Server Throwable obyektini spawn edir.
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
@@ -42,7 +42,7 @@ namespace BakuQuarantine.Player
         }
 
         float _bombReady;
-        /// <summary>Zaman Bombası (BO2 Buried): birinci basış yerə qoyur (o anın surəti), ikincisi həmin raunda qaytarır.</summary>
+        /// <summary>Zaman Bombası: birinci basış yerə qoyur (o anın surəti), ikincisi həmin raunda qaytarır.</summary>
         void UseTimeBomb()
         {
             if (Time.time < _bombReady) return;

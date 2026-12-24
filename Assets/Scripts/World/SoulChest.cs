@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - ruh sandığı (Origins): yaxınında ölən zombilərin ruhu dolur, dolanda sandıq yerə batır.
+// Karantin Azərbaycan - ruh sandığı: yaxınında ölən zombilərin ruhu dolur, dolanda sandıq yerə batır.
 // Vəziyyət WorldState.ChestFill-dədir; dördü də dolanda hər oyunçu mükafat sandığından əlavə içki yeri ala bilər.
 using System.Collections.Generic;
 using BakuQuarantine.Core;

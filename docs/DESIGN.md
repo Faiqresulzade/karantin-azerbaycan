@@ -3,33 +3,33 @@
 Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.md`-dən başlamalıdır.
 
 ## Məqsəd
-- Oyun BO2 Zombies-in eyni mexanikalı kopyasıdır. Fərqli olan yalnız xəritələrdir.
-- Ən vacib şey qrafikadır və ideal olmalıdır. Üslub realistdir, müasir COD-a yaxın.
-- BO2-nin adları, loqoları, səsləri və modelləri istifadə olunmur. Mexanikalar birəbir köçürülür, adlar yerlidir.
+- Zombi rejimli birinci şəxs atıcı oyunu: janrın klassik mexanikaları, yerli xəritələr, adlar və hekayə.
+- Ən vacib şey qrafikadır və ideal olmalıdır. Üslub realistdir, müasir atıcı oyunlara yaxın.
+- Başqa oyunların adı, loqosu, səsi və modeli istifadə olunmur, kodda və mətndə adları çəkilmir. Rəqəmlər öz balansımızdır: `docs/BALANCE.md` (Faig, 2026-12-24).
 - Oyun genişlənəcək, ona görə arxitektura indidən böyük qurulur.
 
 ## Oyun quruluşu
-- Əsas nümunə: BO2 Survival mexanikaları və Origins kimi generatorlar.
+- Əsas: sonsuz raundlu sağ qalma və generatorlar.
 - Raundlar sonsuzdur. Ərazilər xalla alınan qapılarla açılır.
 - Evakuasiya və qələbə yalnız Easter egg-in sonu kimi qalır.
-- İçkilər: BO2-dəki bütün içkilər, yerli adlarla. 4 içki limiti.
+- İçkilər: 12 növ, yerli adlarla. 4 içki limiti.
 - Var: pəncərə barrikadaları, hər xəritənin öz boss-u, hər xəritənin öz möcüzə silahı (universal Plazma Tapançadan əlavə).
 - Rejim: yalnız Survival (1–4 nəfər co-op). Grief və Turned olmayacaq (Faig, 2026-12-22).
 - Bank, silah şkafı, rütbə və daimi üstünlüklər telefonda saxlanır, hesab sistemi yoxdur (Faig, 2026-12-22). Yalnız adi ayarlı oyunda işləyir.
-- Qan və parçalanma BO2 səviyyəsindədir, ayarlarda azaltmaq olar.
-- Personajlar: BO2 kimi hər xəritədə öz danışıqları olan yeni 4 personaj.
+- Qan və parçalanma güclüdür, ayarlarda azaltmaq olar.
+- Personajlar: hər xəritədə öz danışıqları olan yeni 4 personaj.
 
-### BO2 mexanikaları (2026-12-22-də əlavə olundu)
+### Oyun mexanikaları (2026-12-22-də əlavə olundu)
 - Hərəkət və ayarlar: alçaq maneədən aşmaq; oyun ayarları (başlanğıc raundu 1/5/10/15/20, yalnız baş, sandıqsız/içkisiz) - dəyişdirilmiş ayarla rekord və inkişaf yazılmır.
 - Gücləndirici 2.0: gücləndirilmiş silah 2000 xala təkrar qoyulur, təsadüfi əlavə (7 növ), patron dolmur.
 - Xəritə içi: 4 tapşırıq + mükafat sandığı, 4 ruh sandığı (25 ruh), Bəxt Maşını (1500, təsadüfi içki, yer dəyişir), Zombi Qanı, Xal Kisəsi.
 - Qonaq düşmənlər (raund sayına girmir): Dəmir Dalğıc (8-ci raunddan; qarmağı başa atəş buraxdırır), Kabus (xal oğurlayır, öləndə qaytarır), Cərəyan Adam (güllə zəif, bıçaq/EMP güclü; Tam Patron salır). "Xüsusi düşmənlər" ayarı ilə sönür.
 - Daimi inkişaf: bank (1000-1000, çıxarış haqqı 100, hədd 250 000), silah şkafı (1 silah, patron olduğu kimi), 11 daimi üstünlük (`Content/PermaPerks.cs`), 5 rütbə. Menyuda "Döyüş Qeydi".
 - Avadanlıq: qalxan, turbin, avtomat turel, atıcı platforma. Hər biri 3 hissə + dəzgah; hissələr komandanındır, yığılandan sonra dəzgahdan pulsuz götürülür. Oyunçuda bir yuva, düymə: qoy / geri götür / qalxanı qaldır.
-- Faig seçmədi (2026-12-22, əlavə OLUNMUR): Afterlife/ruh rejimi, teleport/nəqliyyat, divara silah çəkmək, qazıntı, köməkçi personaj. Dörd böyük mexanikadan yalnız tapşırıqla açılan silahı seçdi.
+- Faig seçmədi (2026-12-22, əlavə OLUNMUR): ruh rejimi, teleport/nəqliyyat, divara silah çəkmək, qazıntı, köməkçi personaj. Dörd böyük mexanikadan yalnız tapşırıqla açılan silahı seçdi.
 
 ### İkinci mərhələ (2026-12-22, Faig-in seçimləri ilə)
-- **Təbərzin** (tapşırıq silahı, BO2 Hell's Retriever): 3 daş şir, hər birinin 5.5 m yaxınlığında 6 zombi öldür → balta öz yerindən götürülür. Ayrıca düymə, saxla = doldur (0.6 / 1.5 s): zərər 1500 / 3500 / 8000, məsafə 14 / 22 / 32 m, 3 / 6 / 12 hədəf, 4 s gözləmə, geri qayıdır və yolda bonusları gətirir. Ölüm onu itirir. Kod: `WeaponSystem.Axe`, `Throwable.Axe`, `LionHead`, `AxeStand`.
+- **Təbərzin** (tapşırıq silahı): 3 daş şir, hər birinin 5.5 m yaxınlığında 6 zombi öldür → balta öz yerindən götürülür. Ayrıca düymə, saxla = doldur (0.6 / 1.5 s): zərər 1500 / 3500 / 8000, məsafə 14 / 22 / 32 m, 3 / 6 / 12 hədəf, 4 s gözləmə, geri qayıdır və yolda bonusları gətirir. Ölüm onu itirir. Kod: `WeaponSystem.Axe`, `Throwable.Axe`, `LionHead`, `AxeStand`.
 - **Zaman Bombası** (taktiki yuva, sandıqdan, 2-ci raunddan, oyunda bir dənə): birinci basış anı yadda saxlayır, ikinci basış xəritəni və hamının xalını, silahını, içkisini, yerini həmin ana qaytarır; öldürmə sayı, bank və daimi üstünlüklər qayıtmır. Raund yenidən başlayır, Tam Patron yenisini verir. Kod: `GameStateManager.TimeBomb`, `MatchSnapshot`.
 - **Yanğın tələsi**: 1000 xal, elektriksiz, 20 s yanır, 45 s soyuyur. **Dörd məşəl / izolyator**: xəritənin möcüzə silahı ilə nöqtə sırası ilə vur → silah gücləndirilir (atan dərhal, qalanlar gücləndiricidə pulsuz).
 - **Easter egg-in ikinci yolu**: ocaq (İçərişəhər) / paylayıcı lövhə (28 May) → 14 m içində 75 s qal → bütün içkilər və oyun davam edir (evakuasiya əvəzinə). `WorldState.RitualPath` 1 = evakuasiya, 2 = şəhəri qoru.
@@ -43,8 +43,8 @@ Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.
 - Kitabxanalar yalnız açarı olanda APK-ya düşür: `ci/services.id` (AdMob, Play Games), private repoda `google-services.json` (Firebase), `ci/online.id` (Unity Cloud). Java: `tools/android/*.java`, Gradle: `Assets/Editor/Setup/AndroidServices.cs`, C#: `Core/Services.cs`. Kitabxana versiyasını yeniləyəndə `ci/unity.trigger`-də `services_test=1` ilə yığ (o APK heç kimə verilmir).
 - Razılıq: AİƏ, Böyük Britaniya, İsveçrədə reklam üçün Google pəncərəsi; həmin yerlərdə və Türkiyədə statistika yalnız "bəli" deyəndən sonra. Oyundakı məxfilik mətni build-də olan xidmətlərə görə yığılır (`Services.PrivacyText`), saytdakı səhifə ilə uyğun saxlanmalıdır (`docs/store/privacy.html`).
 
-### BO2 standartı ilə ediləcəklər
-Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış, bıçaq, qumbaralar, power-up-lar (Max Ammo, Insta-Kill, Double Points, Nuke, Carpenter, Fire Sale), güllənin bir neçə zombidən keçməsi, ayağı qopan sürünən zombilər, sandığın yer dəyişməsi, yıxılanda tapança ilə son müdafiə, BO2 xal dəyərləri.
+### Əsas mexanikalar
+Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış, bıçaq, qumbaralar, power-up-lar (Tam Sursat, Ani Ölüm, Qoşa Xal, Bomba, Dülgər, Ucuz Bazar), güllənin bir neçə zombidən keçməsi, ayağı qopan sürünən zombilər, sandığın yer dəyişməsi, yıxılanda tapança ilə son müdafiə.
 
 ## Qrafika və performans
 - Hər cihaz öz səviyyəsində işləyir: güclü telefonda Ultra və 60 FPS, zəif telefonda Low/Medium və 30 FPS. Bunun üçün mövcud URP Low/Medium/High/Ultra səviyyələri və `QualityAutoSelector` istifadə olunur.
@@ -57,12 +57,12 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - İşıq: küçə lampaları tam baked. Bake vaxtı kölgəsiz dolğu işıqları qoyulur (`ProjectSetup.BakeFills`), çünki ACES tünd yerləri sıxır və telefonda qapqara görünürdü. Light probe lampaya 2 m-dən yaxın qoyulmur, parlaqlığı `ClampProbes` ilə kəsilir. Ayarlarda "Parlaqlıq" (qamma) var.
 
 ## UI
-- UI Böyük Qayıdış-dan götürülür (Faig, 2026-12-04): eyni düzülüş, ikonlar, silah yuvaları (silah silueti + patron), şriftlər (Big Shoulders Stencil, Barlow Condensed, JetBrains Mono - OFL) və rənglər (mis #e8c872, kağız #f2efe6, təhlükə #ff4b3e). BO2-yə xas elementlər (təbaşir raund sayğacı, xal) bu üslubda qalır.
+- UI Böyük Qayıdış-dan götürülür (Faig, 2026-12-04): eyni düzülüş, ikonlar, silah yuvaları (silah silueti + patron), şriftlər (Big Shoulders Stencil, Barlow Condensed, JetBrains Mono - OFL) və rənglər (mis #e8c872, kağız #f2efe6, təhlükə #ff4b3e). Janra xas elementlər (təbaşir raund sayğacı, xal) bu üslubda qalır.
 - Menyu və oyundan kənar ekranlar (Faig seçdi, 2026-12-04):
-  - Axın BO2 kimi addım-addım: ZOMBİLƏR → Tək oyunçu (xəritə ‹ ›, rejim, personaj, rekord → Oyuna başla) / Onlayn (otaq yarat / kodla qoşul → otaq: 4 oyunçu kartı, hazıram, host başladır) / Ayarlar / Nəzarət / Kreditlər / Çıxış.
+  - Axın addım-addım: ZOMBİLƏR → Tək oyunçu (xəritə ‹ ›, rejim, personaj, rekord → Oyuna başla) / Onlayn (otaq yarat / kodla qoşul → otaq: 4 oyunçu kartı, hazıram, host başladır) / Ayarlar / Nəzarət / Kreditlər / Çıxış.
   - Görünüş BQ: soldan qaralan fon, mono "eyebrow", üç rəngli zolaq, stensil başlıq, `.mbtn` bəndləri, mis `.pbtn` (kəsik künc), `.card` panellər.
   - Fon: xəritənin CI-da ən yüksək keyfiyyətdə çəkilmiş kadrı + canlı effekt (yavaş kamera hərəkəti, sürünən duman, toz, kadrdakı lampaların halosu, xarab lampalar yanıb-sönür). Canlı 3D səhnə seçilmədi (zəif telefon).
-  - Personaj BO2 kimi avtomatik: lobbidəki yerə görə xəritənin 4 nəfərlik heyətindən.
+  - Personaj avtomatik: lobbidəki yerə görə xəritənin 4 nəfərlik heyətindən.
   - Əlavələr: yükləmə ekranında məsləhətlər, hər xəritə üçün ən yaxşı nəticə (raund + xal, telefonda), menyu səsləri və ekranlar arası yumşaq keçidlər. Xəritə kartında tarixi faktlar seçilmədi.
 
 ## Kontrollar və platforma
@@ -73,7 +73,7 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Platforma: əvvəl Android, iOS sonra.
 
 ## Xəritələr
-İki xəritə də BO2-nin "Town" xəritəsi ölçüsündə və əhvalındadır: gecə, yanğın, dağıntı, sıx divarlar, çoxlu dairə. Modellər `tools/blender/town`-dadır.
+İki xəritə də yığcamdır: gecə, yanğın, dağıntı, sıx divarlar, çoxlu dairə. Modellər `tools/blender/town`-dadır.
 - İçərişəhər: Qoşa Qala meydanı → çayxana küçəsi → Qız Qalası meydanı; arxada hamam həyəti və dalan (4-cü zona). Boss: Qala Keşikçisi. Möcüzə silah: Atəşgah. Easter egg: "Üç Möhür" → ritual → helikopterlə evakuasiya.
 - 28 May: metro qabağı meydan → Vağzal küçəsi (dönərxana) → vağzal meydanı, kassa zalı, perron; 4-cü zona yeraltı metro stansiyasıdır (iki pilləkən və küçədən yeraltı keçid). Boss: Maşinist. Easter egg: 3 akkumulyator → dispetçer pultu → "Son Qatar" ilə evakuasiya.
 - Hər xəritədə 5 pullu keçid var. Köhnə OSM əsaslı böyük xəritələr (aşağıdakı bölmə) artıq işlənmir, qurucu skriptlər yalnız arxiv üçün qalır.
@@ -84,11 +84,11 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Abidələr üçün üslub və parametrlər istinad şəkillərinə baxaraq `tools/blender/maps/<xəritə>_specs.json`-da OSM id ilə verilir (`landmark` açarı Unity-də `Landmark_<ad>` markeri və kadr yaradır). İstinad şəkilləri `refs` budağındadır (yalnız baxmaq üçün, oyuna daxil edilmir).
 - Real açıq yerlər OSM-dən: parklar və bağlar (ot, cığırlar, ağaclar - OSM-dəki `natural=tree` nöqtələri dəqiq yerində), meydanlar, arxeoloji qazıntılar, tarixi kompleks hasarları. Küçə kənarında bina yoxdursa, arxada isə ev varsa - həyət divarı (İçərişəhərə xas kor daş divar, taxta darvaza).
 - Teksturalar foto-skan (Poly Haven, CC0, `tools/textures/polyhaven.json`), real ölçü ilə (`Assets/Art/Textures/scales.json`); prosedurallar yalnız boşluqlar üçün (şüşə, ot, yarpaq, ablaq).
-- Oynanan sahə marşrut boyu dəhlizdir (İçərişəhər 36 m, 28 May 40 m): dəhlizin kənarına çıxan küçə və meydanlara metal hasar qoyulur, zombilər o çıxışlardan gəlir (BO2 xəritə sərhədi kimi). Arxadakı real şəhər görünür, amma ora getmək olmur.
+- Oynanan sahə marşrut boyu dəhlizdir (İçərişəhər 36 m, 28 May 40 m): dəhlizin kənarına çıxan küçə və meydanlara metal hasar qoyulur, zombilər o çıxışlardan gəlir. Arxadakı real şəhər görünür, amma ora getmək olmur.
 - İçərişəhərdə dairəvi yollar var (`build_map.py` `LOOP_VIA`): Xan sarayının altındakı qərb küçəsi + köndələn küçə 4-cü zonadır, üç pullu keçidi var (2→4 şimal, 2→4 köndələn, 4→3). Unity yolu `Loop_<yol>_<sıra>_Z<zona>` markerlərindən oxuyur; düzülüşdə 10.xx/20.xx faizləri bu yollardır (`MapMarkers.PathPoint`). 28 May hələ xəttidir.
 - Zona sərhədi: İçərişəhərdə iki zonanı tək başına ayıran ən qısa düz xətt (`zones.line_cut`). 28 May köhnə üsulla: marşrutu kəsən barrikada + əlavə barrikadalar (`_Z12`/`_Z23` teqi ilə eyni qapıya bağlanır). Yoxlama planı: `preview/<xəritə>_layout.png`.
 - Maşın, ağac, lampa, küçə əşyaları - xarici yüksək poliqonlu pulsuz modellər (Poly Haven CC0, Sketchfab CC-BY), `tools/assets/assets.json`.
-- Pəncərələrin arxasında saxta otaqlar (interior mapping), marşruta yaxın bir neçə binanın birinci mərtəbəsinə girmək olur (BO2 daxili zonaları kimi).
+- Pəncərələrin arxasında saxta otaqlar (interior mapping), marşruta yaxın bir neçə binanın birinci mərtəbəsinə girmək olur.
 - Atmosfer: gecə, ay işığı, natrium lampaların halosu və işıq konusu, yerə yayılan duman, havada qor və kül (AirFx; yağış söndürülüb); işıq CI-da bake olunur.
 
 ### Yeni xəritə necə əlavə olunur
@@ -97,8 +97,8 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 3. Markerlər (FBX-də Empty): `Route_NNN`, `PlayerSpawn_N`, `ZombieSpawn_N`, `ZoneBarricade_1to2/2to3` (zona sərhədləri buradan hesablanır), `Generator_N`, `BossSpawn`, `ExtractionZone`, `HelicopterLanding` və ya `ExtractionTrainStart/Stop`, `LampLight_N`, `FireBarrel_N`, `SmokeColumn_N`, `Blood_N`.
 4. Unity: `ProjectSetup.MapSpecs` (səhnə, işıq, duman) + `GameSetup.Layouts` (qapı qiymətləri, divar silahları, içkilər, sandıq yerləri, pəncərələr, Easter egg) + `Maps.All` (MapDef: boss, möcüzə silah, 4 personaj) + `Loc` (`açar@xəritə` əvəzləri).
 
-## Boss və Easter egg (BO2 standartı)
-- Boss (Mob of the Dead-dəki kimi): raund 5–7-də ilk dəfə, sonra hər 4–6 raunddan bir. Kaska başı qoruyur (atəşin 25%-i keçir, kaska qırılır), gövdə zirehi güllənin 35%-ni keçirir. Oyunçu yaxında deyilsə enerjili içki maşınını, sandığı və ya gücləndiricini kilidləyir; açmaq 2000 xal. Öləndə power-up düşür, öldürənə 500 xal.
+## Boss və Easter egg
+- Boss: raund 5–7-də ilk dəfə, sonra hər 4–6 raunddan bir. Kaska başı qoruyur (atəşin 25%-i keçir, kaska qırılır), gövdə zirehi güllənin 35%-ni keçirir. Oyunçu yaxında deyilsə enerjili içki maşınını, sandığı və ya gücləndiricini kilidləyir; açmaq 2000 xal. Öləndə power-up düşür, öldürənə 500 xal.
 - Easter egg: generatorlar → 3 obyekti oyat → hər birinin yanında 12 zombi öldür (ruh/enerji axır) → götür → ritual/pult (60 s müdafiə) → evakuasiya (60 s) → zonada olan varsa qələbə.
 
 ## Asset-lər və lisenziya

@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - yeni üslublu xəritə (BO2 "Town" əhvalı): Blender FBX + JSON -> səhnə.
+// Karantin Azərbaycan - yeni üslublu xəritə: Blender FBX + JSON -> səhnə.
 // Mənbə: tools/blender/town/icheri.py -> export.py -> Assets/Models/Town/<ad>.fbx, <ad>.json (işıqlar, markerlər, avtomat yerləri, zonalar).
 // Obyekt adları: COL_World (yalnız kolliziya), Ground_*, Det_* (xırda detal, uzaqda kəsilir), Prop_*, Bg_* (arxa fon), Bar_<teq> (pullu keçid), qalanı bina.
 using System;
@@ -207,7 +207,7 @@ namespace BakuQuarantine.EditorTools
             }
             sky ??= new Material(Shader.Find("Skybox/Procedural")); sky.name = "SKY_" + spec.Key; AssetDatabase.DeleteAsset(SettingsDir + $"/SKY_{spec.Key}.mat"); AssetDatabase.CreateAsset(sky, SettingsDir + $"/SKY_{spec.Key}.mat"); RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.40f, 0.51f, 0.70f); RenderSettings.ambientEquatorColor = new Color(0.41f, 0.39f, 0.42f); RenderSettings.ambientGroundColor = new Color(0.26f, 0.21f, 0.185f);
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.205f, 0.155f, 0.125f); RenderSettings.fogDensity = 0.024f;      // BO2 "Town": hava dumanlı və narıncı-boz
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = new Color(0.205f, 0.155f, 0.125f); RenderSettings.fogDensity = 0.024f;      // klassik "Town": hava dumanlı və narıncı-boz
 
             var ls = new LightingSettings { name = "LS_" + spec.Key, bakedGI = true, realtimeGI = false, mixedBakeMode = MixedLightingMode.Shadowmask, lightmapper = LightingSettings.Lightmapper.ProgressiveCPU, lightmapResolution = TownTexels, lightmapPadding = 2, lightmapMaxSize = 2048,
                 directSampleCount = 32, indirectSampleCount = 112, environmentSampleCount = 80, maxBounces = 3, directionalityMode = LightmapsMode.CombinedDirectional, lightmapCompression = LightmapCompression.NormalQuality, ao = true, aoMaxDistance = 0.8f, aoExponentIndirect = 1.2f, filteringMode = LightingSettings.FilterMode.Advanced };

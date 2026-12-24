@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - oyunçunun telefonda saxlanan inkişafı (BO2): bank, silah şkafı, daimi üstünlüklər, ümumi statistika, rütbə.
+// Karantin Azərbaycan - oyunçunun telefonda saxlanan inkişafı: bank, silah şkafı, daimi üstünlüklər, ümumi statistika, rütbə.
 // Matçda hesablama server tərəfdədir (PlayerStats.Profile.cs); telefon yalnız saxlayır və matçın əvvəlində göndərir.
 using UnityEngine;
 
@@ -53,7 +53,7 @@ namespace BakuQuarantine.Core
         public static int Today => (int)(System.DateTime.Now.Date - new System.DateTime(2024, 1, 1)).TotalDays;
         public static void Save() => PlayerPrefs.Save();
 
-        // ---- rütbə (BO2: sümük -> kəllə -> qırmalar). Həm ümumi öldürmə, həm ən yaxşı raund lazımdır.
+        // ---- rütbə (sümük -> kəllə -> qırmalar). Həm ümumi öldürmə, həm ən yaxşı raund lazımdır.
         static readonly int[] RankKills = { 0, 500, 2500, 10000, 25000 }, RankRound = { 0, 10, 15, 20, 30 };
         public static int RankOf(int kills, int best)
         {

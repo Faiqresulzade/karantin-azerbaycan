@@ -1,4 +1,4 @@
-// Baku Quarantine - oyun axını (BO2 Survival): sonsuz raundlar, raundlar arası 10 san, hamı yıxılıb/ölüb qalanda oyun bitir.
+// Baku Quarantine - oyun axını: sonsuz raundlar, raundlar arası 10 san, hamı yıxılıb/ölüb qalanda oyun bitir.
 // Power-up düşmə qaydası, vaxtlı power-up-lar (Ani Ölüm, Qoşa Xal, Ucuz Bazar), xəritə boss-u (vaxtaşırı),
 // ölüləri növbəti raundda qaytarma, qumbara əlavəsi, Məzar Daşı, Easter egg sonu kimi evakuasiya (qələbə).
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ namespace BakuQuarantine.Networking
         public readonly NetworkVariable<double> DoublePointsUntil = new NetworkVariable<double>(0);
         public readonly NetworkVariable<double> FireSaleUntil = new NetworkVariable<double>(0);
         public readonly NetworkVariable<bool> BossActive = new NetworkVariable<bool>(false);
-        /// <summary>Sürü raundu (BO2 köpək raundunun bizim variantı): hamısı qaçan, zəif, çox; sonda Tam Sursat.</summary>
+        /// <summary>Sürü raundu (klassik köpək raundunun bizim variantı): hamısı qaçan, zəif, çox; sonda Tam Sursat.</summary>
         public readonly NetworkVariable<bool> SpecialRound = new NetworkVariable<bool>(false);
         int _specialRound; Vector3 _lastKillPos;
         public readonly NetworkVariable<int> EggStage = new NetworkVariable<int>(0);
@@ -206,7 +206,7 @@ namespace BakuQuarantine.Networking
         }
 
         int _hookRound, _hookNow;             // _hookNow: Dalğıc bu raunda çağırılıb (surət raundu əvvəldən başladanda təkrar gəlsin)
-        /// <summary>Qonaq düşmənlər (BO2): Dəmir Dalğıc 8-ci raunddan, sonra hər 3-5 raunddan bir (oyunçu çoxdursa iki);
+        /// <summary>Qonaq düşmənlər: Dəmir Dalğıc 8-ci raunddan, sonra hər 3-5 raunddan bir (oyunçu çoxdursa iki);
         /// Kabus və Cərəyan Adam şansla. Boss və sürü raundlarında gəlmirlər. "Xüsusi düşmənlər" ayarı ilə sönür.</summary>
         void QueueGuests(int r, bool special)
         {
@@ -225,7 +225,7 @@ namespace BakuQuarantine.Networking
 
         void EndRound()
         {
-            if (SpecialRound.Value)                     // BO2: xüsusi raundun sonunda Tam Sursat
+            if (SpecialRound.Value)                     // xüsusi raundun sonunda Tam Sursat
             {
                 SpawnPickup(PickupType.PowerUp, PowerUpKind.MaxAmmo, _lastKillPos, ulong.MaxValue);
                 SpecialRound.Value = false;
@@ -297,16 +297,16 @@ namespace BakuQuarantine.Networking
             if (z.IsGuest)
             {
                 if (z.Special.Value == ZombieAI.SpecialHooker) { SpawnPickup(PickupType.PowerUp, NextPowerUp(), pos, ulong.MaxValue); AnnounceRpc("guest_dead", 0); }
-                else if (z.Special.Value == ZombieAI.SpecialVolt) SpawnPickup(PickupType.PowerUp, PowerUpKind.MaxAmmo, pos, ulong.MaxValue);   // BO2 Avogadro
+                else if (z.Special.Value == ZombieAI.SpecialVolt) SpawnPickup(PickupType.PowerUp, PowerUpKind.MaxAmmo, pos, ulong.MaxValue);   // Cərəyan Adam
                 return;
             }
             if (kind == DamageKind.Nuke) return;
             // Kərkəs Şərbəti: içkisi olan oyunçu varsa kiçik düşmələr
-            bool vulture = PlayerHealth.All.Any(p => p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Vulture));
-            if (vulture && Random.value < GameConfig.VultureGasChance) SpawnPickup(PickupType.VultureGas, PowerUpKind.MaxAmmo, pos, ulong.MaxValue);
-            else if (vulture && Random.value < 0.22f)
-                SpawnPickup(Random.value < 0.5f ? PickupType.VultureAmmo : PickupType.VulturePoints, PowerUpKind.MaxAmmo, pos + Random.insideUnitSphere * 0.5f, ulong.MaxValue);
-            // BO2 power-up düşməsi
+            bool kerkes = PlayerHealth.All.Any(p => p.IsAlive && Perks.Has(p.PerkMask.Value, Perks.Kerkes));
+            if (kerkes && Random.value < GameConfig.KerkesGasChance) SpawnPickup(PickupType.KerkesGas, PowerUpKind.MaxAmmo, pos, ulong.MaxValue);
+            else if (kerkes && Random.value < 0.22f)
+                SpawnPickup(Random.value < 0.5f ? PickupType.KerkesAmmo : PickupType.KerkesPoints, PowerUpKind.MaxAmmo, pos + Random.insideUnitSphere * 0.5f, ulong.MaxValue);
+            // klassik power-up düşməsi
             if (_dropsThisRound >= GameConfig.PowerUpMaxPerRound) return;
             bool random = Random.value < GameConfig.PowerUpRandomChance;
             if (!random && !_dropPending) return;
@@ -383,7 +383,7 @@ namespace BakuQuarantine.Networking
                     }
                     break;
                 case PowerUpKind.FireSale: FireSaleUntil.Value = Now + GameConfig.PowerUpDuration; break;
-                case PowerUpKind.ZombieBlood:                 // yalnız götürən oyunçu (Origins)
+                case PowerUpKind.ZombieBlood:                 // yalnız götürən oyunçu
                 {
                     var ph = PlayerHealth.ForClient(grabber);
                     if (ph != null) { ph.ServerHide(GameConfig.ZombieBloodTime); ph.BloodUntil.Value = Now + GameConfig.ZombieBloodTime; }

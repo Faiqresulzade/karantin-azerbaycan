@@ -1,6 +1,6 @@
-// Baku Quarantine - zombi süni intellekti (BO2). Server avtoritetlidir; client-lərə NetworkTransform + vəziyyət dəyişənləri.
+// Baku Quarantine - zombi süni intellekti. Server avtoritetlidir; client-lərə NetworkTransform + vəziyyət dəyişənləri.
 //  - doğulma: yerdən qalxma (riser) və ya binanın içindən pəncərəyə gəlib taxtaları qoparıb içəri dırmaşma
-//  - sürət: yeriyən / qaçan / sprint (BO1/BO2 düsturu), partlayış ayaqları qopararsa sürünən
+//  - sürət: yeriyən / qaçan / sprint (klassik düsturu), partlayış ayaqları qopararsa sürünən
 //  - hədəf: ən yaxın canlı oyunçu, yaxında sirena varsa ona; uzaqda qalarsa oyunçulara yaxın yerdə yenidən doğulur
 //  - parçalanma: qol qopması, başın partlaması (ayarlarda azaldıla bilər), ayaqlar (sürünən)
 //  - görünüş: import olunan model (Resources/Characters/Zombies, Animator) və ya primitiv model prosedur animasiya ilə
@@ -58,7 +58,7 @@ namespace BakuQuarantine.Zombies
         }
 
         /// <summary>Partlayan: ölüm anında / oyunçuya çatanda partlayır - öz bədəni parçalanır, yaxındakı zombilər də ölür
-        /// (öldürənə xal), oyunçulara məsafəyə görə 70-25 zərər (PhD içkisi qoruyur). Zəncirvari partlayış mümkündür.</summary>
+        /// (öldürənə xal), oyunçulara məsafəyə görə 70-25 zərər (Zərbə Dalğası içkisi qoruyur). Zəncirvari partlayış mümkündür.</summary>
         void ServerBloaterBlast(ulong attacker)
         {
             var pos = transform.position + Vector3.up * 0.9f;
@@ -201,7 +201,7 @@ namespace BakuQuarantine.Zombies
         /// <summary>Yerdən çıxma müddəti (server və görünüş eyni dəyəri işlədir).</summary>
         public float RiseTime => IsBoss ? GameConfig.BossRiseTime : GameConfig.RiseTime(Gait.Value) * RiseScale;
 
-        /// <summary>BO2: raundun sonuncu zombisi qaçmağa başlayır.</summary>
+        /// <summary>raundun sonuncu zombisi qaçmağa başlayır.</summary>
         public void ServerLastRunner()
         {
             if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler || Special.Value != 0 || Gait.Value == ZombieGait.Sprint || Phase.Value != ZombiePhase.Chasing) return;
@@ -264,7 +264,7 @@ namespace BakuQuarantine.Zombies
             return true;
         }
 
-        /// <summary>Partlayışla öldü: cəsəd mərkəzdən uzağa və yuxarı atılır, yaxında olanların əzaları qopur (BO2).</summary>
+        /// <summary>Partlayışla öldü: cəsəd mərkəzdən uzağa və yuxarı atılır, yaxında olanların əzaları qopur.</summary>
         public void ServerExplosionDeath(Vector3 center, float radius)
         {
             if (!IsServer || IsElite) return;
@@ -291,7 +291,7 @@ namespace BakuQuarantine.Zombies
             DeathPush.Value = (forward * 0.55f + Vector3.up).normalized * 13f;
         }
 
-        /// <summary>BO2: partlayış ayaqları qopara bilər (zombi sürünən olur).</summary>
+        /// <summary>partlayış ayaqları qopara bilər (zombi sürünən olur).</summary>
         public void ServerTryCrawler(float dmg)
         {
             if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler) return;
@@ -357,7 +357,7 @@ namespace BakuQuarantine.Zombies
                     if (_window == null) { StartChase(transform.position); return; }
                     FaceTowards(_window.Inside.position);
                     if (stunned) return;
-                    // pəncərədən yaxında duran oyunçunu vurur (BO2)
+                    // pəncərədən yaxında duran oyunçunu vurur
                     if (Time.time >= _attackAt)
                     {
                         foreach (var p in PlayerHealth.All)
@@ -479,7 +479,7 @@ namespace BakuQuarantine.Zombies
         }
 
         /// <summary>Qala Keşikçisi: yaxında oyunçu varsa ona hücum edir, yoxdursa ən yaxın işləyən
-        /// içki maşınını / sandığı / gücləndiricini kilidləməyə gedir (BO2 Mob of the Dead-dəki boss kimi).</summary>
+        /// içki maşınını / sandığı / gücləndiricini kilidləməyə gedir.</summary>
         void BossTick()
         {
             var ws = WorldState.Instance;

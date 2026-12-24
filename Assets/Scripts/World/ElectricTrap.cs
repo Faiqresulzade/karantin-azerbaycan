@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - küçə tələləri (BO2). Divardakı açar 1000 xala işə salınır, xal verilmir, oyunçuya da zərər var.
+// Karantin Azərbaycan - küçə tələləri. Divardakı açar 1000 xala işə salınır, xal verilmir, oyunçuya da zərər var.
 //  Elektrik: generator gücü lazımdır, 25 s küçəni qövslər kəsir - girən zombi dərhal ölür; sonra 50 s soyuyur.
 //  Yanğın (Fire): qaz borusu, cərəyan istəmir, 20 s; girən zombi alışır və 1.4 s sonra ölür, odlu zombiyə təsir etmir; 45 s soyuyur.
 // Vəziyyət WorldState.TrapEnd/TrapReady siyahılarındadır (Index hər iki növ üçün ümumidir); effektlər hər peer-də çəkilir.

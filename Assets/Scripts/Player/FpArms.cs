@@ -1,4 +1,4 @@
-// Baku Quarantine - birinci şəxs qollar (BO2 kimi əllər silahda). Mənbə: oyunçunun öz Mixamo personajı (Resources/Characters/Arms/<açar>).
+// Baku Quarantine - birinci şəxs qollar (klassik kimi əllər silahda). Mənbə: oyunçunun öz Mixamo personajı (Resources/Characters/Arms/<açar>).
 // Qollar klipsizdir: model T-pozada ölçülür, hər kadr çiyin -> dirsək -> bilək kodla qurulur, ovuc silahın tutacağına oturur, barmaqlar onu
 // tutur. Ona görə silah hərəkət edəndə (geri təpmə, qaçış, doldurma) əllər onunla gedir və səkkiz personajda da eyni alınır.
 // Tutma yerləri (Grips) və duruşlar (Styles) hər silahın modelində ölçülüb (docs/DESIGN.md).

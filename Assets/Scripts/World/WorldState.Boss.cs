@@ -1,5 +1,5 @@
 // Baku Quarantine - boss kilidləri (Qala Keşikçisi). Boss oyunçular uzaqda olanda içki maşınını, sandığı və ya
-// gücləndiricini kilidləyir; kilidli obyekt alovlanır və "Kilidi aç [2000]" təklifi çıxır (BO2 Mob of the Dead kimi).
+// gücləndiricini kilidləyir; kilidli obyekt alovlanır və "Kilidi aç [2000]" təklifi çıxır.
 // Kilidlər Interactable ID-ləri ilə NetworkList-də saxlanılır; görünüş hər peer-də siyahı dəyişəndə yenilənir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;

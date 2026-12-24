@@ -1,4 +1,4 @@
-// Karantin Azərbaycan - snayper görünüşü (BO2): dürbün dairəsi, kənarlar qara, nazik cizgilər və ölçü nöqtələri. Tekstura koddandır.
+// Karantin Azərbaycan - snayper görünüşü: dürbün dairəsi, kənarlar qara, nazik cizgilər və ölçü nöqtələri. Tekstura koddandır.
 using BakuQuarantine.Player;
 using UnityEngine;
 using UnityEngine.UI;

@@ -1,8 +1,8 @@
-// Baku Quarantine - İçərişəhər Easter egg-i "Üç Möhür" (BO2 Origins/Mob of the Dead ruh sandıqları kimi):
+// Baku Quarantine - İçərişəhər Easter egg-i "Üç Möhür":
 //  1) bütün generatorlar yanır → möhürlər oyanmağa hazır olur
 //  2) hər möhürü oyat (saxla); yaxınında öldürülən zombilərin ruhu möhürə axır (12 ruh)
 //  3) dolmuş möhürü götür → 4) üç möhürlə Qız Qalasında ritualı başlat və 60 s sağ qal → 5) evakuasiya → qələbə
-//  İkinci yol (BO2 Buried-dəki kimi seçim): möhürləri şəhərin içindəki ocağa apar, 75 s onu qoru → hamıya bütün içkilər, oyun davam edir
+//  İkinci yol: möhürləri şəhərin içindəki ocağa apar, 75 s onu qoru → hamıya bütün içkilər, oyun davam edir
 using BakuQuarantine.Core;
 using BakuQuarantine.Networking;
 using Unity.Netcode;
