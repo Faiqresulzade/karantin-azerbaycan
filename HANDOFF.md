@@ -4,7 +4,7 @@
 
 ## Vəziyyət
 - İki mərhələ bitib: oyun mexanikaları (8 faza) və qalan işlər (8 faza: səhvlər, co-op, tapşırıq silahı və Zaman Bombası, yeni oyunçu, 28 May tam testi, xidmətlər, Google Play hazırlığı, son APK).
-- **Google Play buraxılışı (2026-12-24):** AdMob, Firebase (`karantin-azerbaycan`) və Play Games layihələri açılıb, ID-lər `ci/services.id`-dədir. Play Console-da saxlanıb, yoxlamaya GÖNDƏRİLMƏYİB: 3 dildə mətn, ikon, banner, qapalı test (3 siyahı, Azərbaycan və Türkiyə), Ads, Advertising ID, Data safety. Qalıb: Unity Cloud ID, `google-services.json`, Play Games OAuth ekranı və credential (test SHA-1 + mağazanın SHA-1-i), yeni kadrlar, yaş reytinqi ("oyunçular əlaqə qurur"), yeni məxfilik səhifəsi, imzalı AAB, buraxılış.
+- **Google Play buraxılışı (2026-12-24):** AdMob (razılıq mesajı dərc olunub), Firebase (`karantin-azerbaycan`) və Play Games layihələri açılıb, ID-lər `ci/services.id`-dədir. Play Console-da saxlanıb, yoxlamaya GÖNDƏRİLMƏYİB: 3 dildə mətn, ikon, banner, 8 yeni kadr (telefon, 7 və 10 düym), qapalı test (3 siyahı, Azərbaycan və Türkiyə), Ads, Advertising ID, Data safety (silinmə linki = məxfilik səhifəsi), yaş reytinqi (IARC 16+, PEGI 18, ESRB M; Koreya rədd edib, ora buraxmırıq). Play Games: OAuth ekranı, test SHA-1 ilə Android credential qaralamada, dərc olunmayıb. Məxfilik səhifəsi dərc olunub. İmza açarı private repoda `ci/upload.keystore`. Qalıb: Unity Cloud ID (`ci/online.id`), `google-services.json` (private repo, kök), imzalı AAB (`aab=1`), AAB yüklənəndən sonra mağazanın SHA-1-i ilə ikinci credential, Play Games dərci, Alpha buraxılışı (Faig-in ayrıca təsdiqi ilə).
 - Faig-dən gözlənilən: bax DESIGN "Açıq işlər". ID-lər gələndə: `ci/services.id`, `ci/online.id`, private repoda kökdə `google-services.json`; sonra `services_test=0` ilə adi yığım.
 - İnternet otağında host dəyişməsi (`RelayManager.Watch`, `HostMigration.WaitForRoom`) yazılıb, amma Unity Cloud ID-si olmadığı üçün heç işə salınmayıb: ID gələn kimi iki proseslə yoxla.
 
@@ -19,7 +19,7 @@
 
 ## Yığım və buraxılış
 - APK sabit sınaq açarı ilə imzalanır (private repo `ci/debug.keystore`): yeni APK köhnənin üstünə qurulur. Versiya nömrəsi = workflow-un `run_number`-i.
-- Google Play: `build=1 aab=1`; `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASS` secret-ləri lazımdır (açarı Faig özü yaradır). AAB private reponun `aab` budağına yazılır.
+- Google Play: `build=1 aab=1`; `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASS` secret-ləri, yoxdursa private repodakı `ci/upload.keystore` + `ci/upload.env` işlənir. AAB private reponun `aab` budağına yazılır.
 - Mağaza mətnləri `docs/store/{az,tr,en}.txt`, ikon və banner private repoda `store/` və `Assets/Art/Icon` (yaradan skriptlər `tools/store/`).
 - 400 MiB-dan böyük APK söhbətə iki hissə ilə göndərilir (`.001`, `.002` + `birlesdir.bat`).
 

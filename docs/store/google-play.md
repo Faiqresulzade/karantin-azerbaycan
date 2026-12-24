@@ -44,7 +44,8 @@ Bundan sonra mənə "açar hazırdır" yaz, imzalı AAB-ni yığıram.
 **Yaş reytinqi (IARC), kateqoriya: Game**
 - Zorakılıq: bəli, insana oxşar zombilərə qarşı, real görünüşlü. Qan: bəli. Parçalanma: bəli.
 - Qorxu: bəli. Seksual məzmun, söyüş, narkotik, alkoqol, siqaret, qumar: yox (içkilər enerji içkisidir, sandıq yalnız oyundaxili xalla açılır).
-- Real pulla alış: yox. İstifadəçilər bir-biri ilə əlaqə qurur: bəli (birlikdə oyun, ləqəb və hazır ifadələr). Yer paylaşılır: yox.
+- Real pulla alış: yox. İstifadəçilər bir-biri ilə əlaqə qurur: bəli (birlikdə oyun, ləqəb və hazır ifadələr). Yer paylaşılır: yox. Yalnız dəvətlə (otaq kodu): bəli. Bloklama, şikayət, çat moderasiyası: yox.
+- 2026-12-24-də göndərilib: şərait və reaksiyalar real, yaxından və tez-tez; insanlara qarşı qan orta, zombilərə qarşı yüksək; qorxu tez-tez, davamlı təhlükə hissi var. Nəticə: IARC 16+, PEGI 18, ESRB M, Koreya rədd.
 
 **Hədəf yaş:** 16-17 və 18+. Uşaqlar üçün deyil.
 
