@@ -282,7 +282,7 @@ jobs:
             wait $CLP
             grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_host.log | tail -45; grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_client.log | tail -45
             # internet otağı: ci/online.id doludursa eyni iki proses əsl Unity Relay və Lobby üzərindən qoşulur
-            if [ -f /project/Assets/csc.rsp ] && [ "$BQ_ONLINE_CHECK" != "1" ]; then
+            if [ -f /project/Assets/csc.rsp ] && [ "${BQ_ONLINE_CHECK:-0}" != "1" ]; then
               echo "===== 2k_online"; export BQ_CODE_FILE=/tmp/bq_room_code; rm -f $BQ_CODE_FILE
               ( timeout 16m unity-editor -batchmode -nographics -projectPath /project2 -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunClient -logFile /project/ci-logs/2k_online_client.log; echo "client kod: $?" ) & CLP=$!
               timeout 16m $U -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunHost -logFile /project/ci-logs/2k_online_host.log; echo "host kod: $?"
@@ -373,7 +373,7 @@ jobs:
           # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
           [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore
           export BQ_RUN=${{ github.run_number }}
-          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP \
+          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP -e BQ_ONLINE_CHECK \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks .ci-debug.keystore
 
