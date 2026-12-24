@@ -495,6 +495,9 @@ namespace BakuQuarantine.EditorImport
                 {
                     var cands = texs.Where(t => Path.GetFileNameWithoutExtension(t).ToLowerInvariant().Contains(kind)).ToList();
                     if (cands.Count == 0) return null;
+                    // Mixamo-nun iki teksturalı modelləri: Ch##_1001 - gövdə, Ch##_1002 - ikinci material (saç, "body1"). Əvvəl hamısı 1001-i alırdı: Kamranın geyimi ağ, saçlar ləkəli idi
+                    var low = matName.ToLowerInvariant(); bool second = low.Contains("hair") || low.EndsWith("body1");
+                    var udim = cands.Where(t => Path.GetFileName(t).Contains(second ? "_1002_" : "_1001_")).ToList(); if (udim.Count > 0) return udim[0];
                     bool body = matName.ToLowerInvariant().Contains("body");
                     var pref = cands.Where(t => Path.GetFileName(t).ToLowerInvariant().Contains("body") == body).ToList();
                     return (pref.Count > 0 ? pref : cands)[0];

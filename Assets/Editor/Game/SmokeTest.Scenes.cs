@@ -264,6 +264,7 @@ namespace BakuQuarantine.EditorGame
             if (_scRoot == null) return;
             if (_sc[_sci].fp == 0) foreach (var r in cam.GetComponentsInChildren<Renderer>()) if (r.enabled && !(r is ParticleSystemRenderer)) { r.enabled = false; hidden.Add(r); }
             ScEyes(cam); ScFlash(cam);
+            if (hud) foreach (var c in _hud) if (c) foreach (var rt in c.GetComponentsInChildren<RectTransform>(true)) if (rt.name == "SubtitlePanel") rt.gameObject.SetActive(false);
             if (_dof == null)
             {
                 _dof = new GameObject("BQ_Dof").AddComponent<Volume>(); _dof.isGlobal = true; _dof.priority = 900f; var pr = ScriptableObject.CreateInstance<VolumeProfile>(); var d = pr.Add<DepthOfField>(true);
