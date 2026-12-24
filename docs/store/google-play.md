@@ -16,7 +16,7 @@ Play Games üçün Android credential yaradanda iki SHA-1 lazımdır:
 - sınaq APK-ları: `6D:55:0E:F2:16:1D:18:AB:57:86:40:92:5D:C1:09:57:54:2B:3D:FE`
 - mağaza: Play Console → App integrity → App signing key certificate
 
-## 2. İmza açarı (yalnız sən)
+## 2. İmza açarı
 Açarın faylını və parolunu heç kimə, mənə də göndərmə.
 
 1. Terminalda (Java quraşdırılıb):

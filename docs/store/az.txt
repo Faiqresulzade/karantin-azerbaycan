@@ -17,7 +17,7 @@ Hər xəritənin öz heyəti, öz bossu və öz möcüzə silahı var.
 
 SİLAHLAR VƏ GÜCLƏNMƏ
 • 25 silah: tapançadan pulemyota, Atəşgah və Pantoqraf kimi möcüzə silahlar
-• Sirli sandıq, divardan silah almaq, gücləndirmə və əlavələr
+• Sirli qutu, divardan silah almaq, gücləndirmə və əlavələr
 • 12 enerji içkisi: hər biri yeni güc verir
 • Qalxan, turbin, avtomat turel və atıcı platforma: hissələrini tap və özün yığ
 
@@ -26,14 +26,16 @@ Daş şirləri doyur və Təbərzini götür. Zaman Bombası ilə raundu geri qa
 
 TƏK VƏ YA BİRLİKDƏ
 • Tək oyun internetsiz işləyir və yadda qalır: sonra həmin raunddan davam et
-• Eyni Wi-Fi-da 4 nəfərə qədər birlikdə oyna, hesab lazım deyil
+• İnternetlə və ya eyni Wi-Fi-da 4 nəfərə qədər birlikdə oyna: otaq aç, kodu dostlarına göndər
 • Host çıxsa, oyun qalanlarla davam edir
 
 SƏNƏ UYĞUN
-• Rütbə, bank və daimi üstünlüklər
+• Rütbə, bank, daimi üstünlüklər və liderlər cədvəli
 • Asan çətinlik, avtomatik atəş və nişan köməyi
 • Düymələri istədiyin yerə çək
 • Qrafika telefona görə özü seçilir
 • Azərbaycan, türk və ingilis dilləri
+
+Reklam yalnız istəyinlədir: videoya baxıb bonus al. Oyunu kəsən reklam yoxdur.
 
 Oyunda zorakılıq və qan var, ayarlardan azaltmaq olar.
