@@ -101,7 +101,7 @@ namespace BakuQuarantine.World
         void Update()
         {
             if (Time.unscaledTime >= _nextPick) { _nextPick = Time.unscaledTime + 0.25f; Pick(); }
-            float power = SkyFx.Power; bool powered = Mathf.Abs(power - _power) > 0.01f; _power = power;
+            float power = SkyFx.Power; bool powered = Mathf.Abs(power - _power) > 0.01f || power != _power && (power <= 0f || power >= 1f); if (powered) _power = power;      // xırda addımlar itməsin: lampa yarıyanıq qalırdı
             float step = Time.unscaledDeltaTime / 0.35f;
             int lit = 0;
             for (int i = 0; i < _e.Length; i++)
