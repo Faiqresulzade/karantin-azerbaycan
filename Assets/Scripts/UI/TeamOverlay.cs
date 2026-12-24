@@ -2,6 +2,7 @@
 // ekrandan kənarda olsa kənarda), "bura bax" işarələri və hostun cavab verməməsi xəbərdarlığı. Mətnlər yalnız dəyişəndə yazılır.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using BakuQuarantine.Networking;
 using BakuQuarantine.Player;
 using Unity.Netcode;
@@ -52,6 +53,7 @@ namespace BakuQuarantine.UI
             Stall();
             int before = _used; _used = 0;
             var me = PlayerStats.Local; var cam = Camera.main;
+            if (me != null && cam != null) Pickups(cam);
             if (me != null && cam != null && PlayerStats.All.Count > 1)
             {
                 var pos = cam.transform.position;
@@ -80,6 +82,20 @@ namespace BakuQuarantine.UI
                 }
             }
             for (int i = _used; i < before && i < _marks.Count; i++) _marks[i].Rt.gameObject.SetActive(false);
+        }
+
+        /// <summary>Yerdəki bonusun adı: yalnız yaxında və baxış istiqamətində, yaxınlaşdıqca aydınlaşır.</summary>
+        void Pickups(Camera cam)
+        {
+            const float Far = 6.5f, Near = 4.5f;
+            for (int i = 0; i < Pickup.All.Count; i++)
+            {
+                var p = Pickup.All[i]; string label = p != null ? p.Label : null;
+                if (label == null) continue;
+                float d = Vector3.Distance(cam.transform.position, p.transform.position);
+                if (d > Far || !Project(cam, p.LabelAt, false, out var lp)) continue;
+                Put(Next(), lp, label, "", -1, Color.Lerp(p.LabelColor, Color.white, 0.35f), Mathf.Clamp01((Far - d) / (Far - Near)), 0f);
+            }
         }
 
         /// <param name="clamp">ekrandan kənardadırsa kənara sıxılır (əks halda göstərilmir)</param>

@@ -111,6 +111,21 @@ namespace BakuQuarantine.Gameplay
             return false;
         }
 
+        /// <summary>Effekti zəiflədir: hissəciklərin şəffaflığı k dəfə azalır.</summary>
+        public static GameObject Dim(GameObject go, float k)
+        {
+            if (go == null || k >= 1f) return go;
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
+            {
+                var m = ps.main; var c = m.startColor;
+                Color F(Color x) { x.a *= k; return x; }
+                if (c.mode == ParticleSystemGradientMode.TwoColors) m.startColor = new ParticleSystem.MinMaxGradient(F(c.colorMin), F(c.colorMax));
+                else if (c.mode == ParticleSystemGradientMode.Color) m.startColor = F(c.color);
+                else { var e = ps.emission; e.rateOverTimeMultiplier *= k; }
+            }
+            return go;
+        }
+
         /// <summary>Davamlı (dövrlü) effekt obyektə bağlanır: bonus parıltısı, sandıq. Səs mənbələri susdurulur.</summary>
         public static GameObject Attach(string key, Transform parent, Vector3 localPos, float scale = 1f)
         {

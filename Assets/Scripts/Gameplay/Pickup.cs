@@ -26,6 +26,8 @@ namespace BakuQuarantine.Gameplay
         Transform _visual;
         Renderer[] _renderers;
         Light _light;
+        bool _model;               // öz 3D modeli var (Resources/Pickups), yoxdursa sadə parlayan qutu
+        float _turn;
 
         public void ServerInit(PickupType type, PowerUpKind kind, ulong owner, float lifetime)
         {
@@ -61,7 +63,7 @@ namespace BakuQuarantine.Gameplay
             }
             var a = Resources.Load<GameObject>($"Pickups/{(Type.Value == PickupType.PowerUp ? PowerUps.Keys[(int)Kind.Value] : Type.Value.ToString())}");
             GameObject vis;
-            if (a != null) vis = Instantiate(a, _visual, false);
+            if (a != null) { vis = Instantiate(a, _visual, false); _model = true; }
             else
             {
                 vis = GameObject.CreatePrimitive(shape);
@@ -73,12 +75,38 @@ namespace BakuQuarantine.Gameplay
                 if (src) { var m = new Material(src); m.SetColor("_BaseColor", c); if (src == mat) m.SetColor("_EmissionColor", c * 3f); r.sharedMaterial = m; }
             }
             _renderers = _visual.GetComponentsInChildren<Renderer>();
-            if (Type.Value == PickupType.PowerUp) Vfx.Attach("PowerUpGlow", transform, Vector3.up * 0.9f, 0.6f);   // klassik kimi parıltı (prefab yoxdursa heç nə)
+            // arxasında zəif parıltı: model aydın görünsün (prefab yoxdursa heç nə)
+            if (Type.Value == PickupType.PowerUp) Vfx.Dim(Vfx.Attach("PowerUpGlow", transform, Vector3.up * (_model ? 0.5f : 0.9f), _model ? 0.34f : 0.6f), _model ? 0.35f : 1f);
             if (Type.Value == PickupType.Tombstone) _visual.localPosition = Vector3.up * 0.4f;
             _light = _visual.gameObject.AddComponent<Light>();
-            _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 4f : 2f; _light.intensity = 2.5f;
-            _light.color = Type.Value == PickupType.PowerUp ? new Color(0.4f, 1f, 0.4f) : c; _light.shadows = LightShadows.None;
+            _light.type = LightType.Point; _light.range = Type.Value == PickupType.PowerUp ? 3.4f : 2f; _light.intensity = _model ? 1.1f : 2.5f;
+            _light.color = Type.Value == PickupType.PowerUp ? (_model ? Color.Lerp(c, new Color(1f, 0.9f, 0.7f), 0.6f) : new Color(0.4f, 1f, 0.4f)) : c; _light.shadows = LightShadows.None;
+            _turn = (NetworkObjectId % 8) * 45f;
+            if (_model) Pose(0f);
         }
+
+        /// <summary>Modelin hərəkəti: zombidən sıçrayır, yerə dəyib bir dəfə tullanır, sonra diz hündürlüyünə qalxıb yavaş fırlanır.</summary>
+        void Pose(float t)
+        {
+            bool big = Type.Value == PickupType.PowerUp; float rest = big ? 0.24f : 0.09f, hover = big ? 0.66f : 0.42f, y; Quaternion q = Quaternion.identity;
+            const float A = 0.52f, B = 0.80f, C = 1.45f;                       // uçuş, tullanma, qalxma
+            if (t < A) { float k = t / A; y = Mathf.Lerp(0.95f, rest, k) + Mathf.Sin(k * Mathf.PI) * 0.55f; q = Quaternion.Euler((1f - k) * -300f, 0f, (1f - k) * 70f); }
+            else if (t < B) { float k = (t - A) / (B - A); y = rest + Mathf.Sin(k * Mathf.PI) * 0.13f; }
+            else if (t < C) { float k = Mathf.SmoothStep(0f, 1f, (t - B) / (C - B)); y = Mathf.Lerp(rest, hover, k); }
+            else y = hover + Mathf.Sin((t - C) * 1.8f) * 0.05f;
+            float spin = _turn + 55f * Mathf.Max(0f, t - B);
+            _visual.localPosition = Vector3.up * y;
+            _visual.localRotation = Quaternion.Euler(0f, spin, 0f) * q;
+            _visual.localScale = Vector3.one * Mathf.Lerp(0.45f, 1f, t / 0.25f);
+            if (!_landed && t >= A) { _landed = true; if (t < A + 0.5f && VisibleToLocal()) HitFx.Dust(transform.position + Vector3.up * 0.05f, Vector3.up, big ? 0.4f : 0.18f); }
+        }
+        bool _landed;
+
+        /// <summary>Yaxınlaşanda görünən ad (TeamOverlay); qaz və başqasının məzar daşı üçün null.</summary>
+        public string Label => Type.Value == PickupType.PowerUp ? _label ??= BakuQuarantine.UI.UiKit.Up(PowerUps.Name(Kind.Value)) : null;
+        string _label;
+        public Vector3 LabelAt => (_visual ? _visual.position : transform.position) + Vector3.up * 0.42f;
+        public Color LabelColor => PowerUps.Colors[(int)Kind.Value];
 
         /// <summary>Yaşıl qaz buludu: Kərkəs Şərbəti olan oyunçu içində dayananda zombilər onu görmür.</summary>
         void BuildGas()
@@ -118,8 +146,12 @@ namespace BakuQuarantine.Gameplay
             float age = Time.time - _spawnTime;
             if (_visual && Type.Value != PickupType.Tombstone && Type.Value != PickupType.KerkesGas)
             {
-                _visual.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
-                _visual.localPosition = Vector3.up * (0.9f + Mathf.Sin(Time.time * 2f) * 0.08f);
+                if (_model) Pose(age);
+                else
+                {
+                    _visual.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
+                    _visual.localPosition = Vector3.up * (0.9f + Mathf.Sin(Time.time * 2f) * 0.08f);
+                }
             }
             // 15 san sonra yanıb-sönür
             bool blink = Type.Value == PickupType.PowerUp && age > GameConfig.PowerUpBlinkAfter;

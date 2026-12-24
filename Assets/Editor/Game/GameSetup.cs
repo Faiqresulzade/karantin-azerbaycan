@@ -29,7 +29,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace BakuQuarantine.EditorGame
 {
-    public static class GameSetup
+    public static partial class GameSetup
     {
         const string PrefabDir = "Assets/Prefabs";
         const string MatDir = "Assets/Art/Materials/Game";
@@ -122,6 +122,7 @@ namespace BakuQuarantine.EditorGame
             {
                 Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
                 Log("Materiallar"); BuildMaterials();
+                Log("Bonus modelləri"); BuildPickups();
                 Log("Prefablar"); var prefabs = BuildPrefabs();
                 Log("NetworkManager"); BuildNetworkManager(prefabs);
                 Log("Menyu səhnəsi"); SetupMenuScene(prefabs["LobbyState"]);
@@ -142,7 +143,7 @@ namespace BakuQuarantine.EditorGame
             try
             {
                 Directory.CreateDirectory(PrefabDir); Directory.CreateDirectory(MatDir); Directory.CreateDirectory(ResDir + "/FX");
-                string key = Environment.GetEnvironmentVariable("BQ_TOWNMAP"); BuildMaterials(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts.FirstOrDefault(l => l.Key == key) ?? Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
+                string key = Environment.GetEnvironmentVariable("BQ_TOWNMAP"); BuildMaterials(); BuildPickups(); var prefabs = BuildPrefabs(); SetupMapScene(prefabs["GameState"], Layouts.FirstOrDefault(l => l.Key == key) ?? Layouts[0]); AssetDatabase.SaveAssets(); EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
@@ -262,10 +263,11 @@ namespace BakuQuarantine.EditorGame
         }
 
         /// <summary>Yeni üslublu əşya (Assets/Models/Town/Interact.fbx, tools/blender/town/interact.py): ad üzrə götürülür, hide - gizlədilən primitivlər (kolliziya qalır).</summary>
-        static bool TownModel(Transform t, string obj, Vector3 local, Func<string, Material> map = null, params string[] hide)
+        static bool TownModel(Transform t, string obj, Vector3 local, Func<string, Material> map = null, params string[] hide) => FbxPart("Interact", t, obj, local, map, hide);
+        static bool FbxPart(string fbx, Transform t, string obj, Vector3 local, Func<string, Material> map = null, params string[] hide)
         {
-            var src = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Town/Interact.fbx"); var part = src != null ? src.transform.Find(obj) : null;
-            if (part == null) { if (src != null) Log($"QEYD: Interact.fbx-də {obj} yoxdur"); return false; }
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Town/{fbx}.fbx"); var part = src != null ? src.transform.Find(obj) : null;
+            if (part == null) { if (src != null) Log($"QEYD: {fbx}.fbx-də {obj} yoxdur"); return false; }
             var holder = new GameObject("Model").transform; holder.SetParent(t, false); holder.localPosition = local; holder.localRotation = Quaternion.Euler(0, 180, 0);
             var go = UnityEngine.Object.Instantiate(part.gameObject, holder, false); go.name = obj; go.transform.localPosition = part.localPosition; go.transform.localRotation = part.localRotation; go.transform.localScale = part.localScale;
             foreach (var r in go.GetComponentsInChildren<Renderer>())
