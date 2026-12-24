@@ -681,7 +681,7 @@ namespace BakuQuarantine.EditorGame
                     Check(gs != null && gs.UsedSecondChance && gs.Round.Value == _roundWas, $"Videodan sonra oyun davam edir (raund {(gs != null ? gs.Round.Value : -1)}, gözlənən {_roundWas})");
                     if (gs == null || ph == null || st == null) { Finish("ikinci şans: obyektlər yoxdur"); break; }
                     Check(st.Points.Value == _pts, $"Xal qayıtdı ({st.Points.Value}, gözlənən {_pts})");
-                    ph.PerkMask.Value = 0;
+                    ph.PerkMask.Value = 0; st.Kills.Value += 12;      // matç sonu videosu üçün öldürmə
                     ph.ServerDamage(1e6f);
                     _step = 15; _mark = T;
                     break;

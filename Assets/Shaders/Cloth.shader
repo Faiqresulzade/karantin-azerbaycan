@@ -60,7 +60,7 @@ Shader "BakuQuarantine/Cloth"
             {
                 half3 alb = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
                 // qırışlar: mismardan aşağı açılan bükmələr; yuxarıda sıx, aşağıda yumşaq. Toxunuş dənəsi və ətəkdə kir.
-                float2 q = i.raw; half k = i.sh.w; half fold = sin(q.x * 31.0 + sin(q.y * 7.0 + q.x * 5.0) * 1.7) * 0.6h + sin(q.x * 67.0 - q.y * 13.0) * 0.25h; fold *= lerp(1.0h, 0.45h, k) * _Wrinkle;
+                float2 q = i.raw; half k = i.sh.w; half fold = sin(q.x * 19.0 + sin(q.y * 3.1 + q.x * 7.0) * 2.1) * 0.45h + sin(q.x * 43.0 - q.y * 9.0 + sin(q.x * 11.0) * 1.5) * 0.3h + sin(q.x * 8.0 + q.y * 5.0) * 0.35h; fold *= lerp(1.0h, 0.45h, k) * _Wrinkle;
                 half3 T = normalize(cross(half3(0, 1, 0), i.n.xyz) + half3(0.0001h, 0, 0)); half3 N = normalize(i.n.xyz + T * fold * 0.55h) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
                 half weave = frac(sin(dot(floor(q * 260.0), float2(12.9898, 78.233))) * 43758.5453); alb *= (0.90h + 0.12h * weave) * (1.0h - 0.16h * saturate(-fold)) * lerp(1.0h, 0.72h, k * k);
                 float4 sc = 0;

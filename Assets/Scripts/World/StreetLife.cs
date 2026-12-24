@@ -105,7 +105,7 @@ namespace BakuQuarantine.World
 
         // solğun, yuyulmuş rənglər
         int _dye; static readonly Color[] ShirtColors = { new Color(0.40f, 0.17f, 0.14f), new Color(0.47f, 0.46f, 0.42f), new Color(0.19f, 0.25f, 0.33f), new Color(0.27f, 0.30f, 0.20f), new Color(0.45f, 0.35f, 0.19f) },
-                                  SheetColors = { new Color(0.50f, 0.48f, 0.43f), new Color(0.36f, 0.41f, 0.46f), new Color(0.48f, 0.38f, 0.36f) }, TrouserColors = { new Color(0.17f, 0.21f, 0.29f), new Color(0.24f, 0.21f, 0.17f), new Color(0.14f, 0.15f, 0.15f) };
+                                  SheetColors = { new Color(0.50f, 0.48f, 0.43f), new Color(0.36f, 0.41f, 0.46f), new Color(0.47f, 0.43f, 0.34f) }, TrouserColors = { new Color(0.17f, 0.21f, 0.29f), new Color(0.24f, 0.21f, 0.17f), new Color(0.14f, 0.15f, 0.15f) };
 
         void HangLamp(Vector3 p, float amp)
         {

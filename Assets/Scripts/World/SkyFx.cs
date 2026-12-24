@@ -67,7 +67,7 @@ namespace BakuQuarantine.World
             // göy də dumanın içində itsin: kameranı əhatə edən yarımşəffaf kürə
             if (_dome != null) { bool on = _thick > 0.01f && _cam != null; if (_dome.gameObject.activeSelf != on) _dome.gameObject.SetActive(on); if (on) { _dome.position = _cam.position; fog.a = _thick * 0.93f; _haze.SetColor("_BaseColor", fog); } }
             if (_sky != null && _sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", _sky0 * Mathf.Lerp(1f, 0.5f, _dark) * (1f + fl * 1.1f));
-            if (_ca != null) _ca.postExposure.Override(_post0 - 0.75f * _dark);
+            if (_ca != null) _ca.postExposure.Override(_post0 - 0.5f * _dark);
         }
 
         /// <summary>Küçə elektriki (halo, konus, lampa və lit pəncərə materialları): k 0 sönük, 1 adi. İşıq mənbələrini LightBudget söndürür.</summary>

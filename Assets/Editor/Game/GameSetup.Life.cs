@@ -13,7 +13,7 @@ namespace BakuQuarantine.EditorGame
         static void BuildPickups()
         {
             Mat("PkOlive", new Color(0.24f, 0.29f, 0.15f), 0.42f, 0.2f); Mat("PkBrass", new Color(0.86f, 0.62f, 0.26f), 0.7f, 0.9f); Mat("PkLead", new Color(0.62f, 0.38f, 0.25f), 0.65f, 0.9f);
-            Mat("PkBone", new Color(0.82f, 0.76f, 0.62f), 0.35f); Mat("PkGold", new Color(1f, 0.78f, 0.34f), 0.72f, 0.95f); Mat("PkDarkGold", new Color(0.55f, 0.34f, 0.1f), 0.6f, 0.9f); Mat("PkSteel", new Color(0.62f, 0.63f, 0.66f), 0.68f, 0.9f);
+            Mat("PkBone", new Color(0.50f, 0.45f, 0.34f), 0.3f); Mat("PkGold", new Color(1f, 0.78f, 0.34f), 0.72f, 0.95f); Mat("PkDarkGold", new Color(0.55f, 0.34f, 0.1f), 0.6f, 0.9f); Mat("PkSteel", new Color(0.62f, 0.63f, 0.66f), 0.68f, 0.9f);
             Mat("PkRed", new Color(0.68f, 0.08f, 0.07f), 0.45f); Mat("PkCard", new Color(0.88f, 0.82f, 0.68f), 0.2f); Mat("PkRope", new Color(0.62f, 0.5f, 0.33f), 0.1f); Mat("PkSack", new Color(0.50f, 0.38f, 0.24f), 0.12f); Mat("PkCork", new Color(0.6f, 0.45f, 0.29f), 0.15f);
             Mat("PkStencil", new Color(0.88f, 0.83f, 0.66f), 0.2f); Mat("PkEye", new Color(1f, 0.3f, 0.1f), 0.5f, 0f, new Color(1f, 0.16f, 0.03f) * 4f); Mat("PkBlood", new Color(0.38f, 0.02f, 0.02f), 0.75f, 0f, new Color(0.5f, 0.01f, 0.008f) * 0.9f);
             var gl = Mat("PkGlass", new Color(0.62f, 0.78f, 0.74f, 0.24f), 0.92f); gl.SetFloat("_Surface", 1); gl.SetFloat("_Blend", 0); gl.SetFloat("_ZWrite", 0); gl.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); gl.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -51,7 +51,7 @@ namespace BakuQuarantine.EditorGame
             foreach (var (n, c, sway) in new[] { ("LfSheet", new Color(0.50f, 0.48f, 0.43f), 0.6f), ("LfShirt", new Color(0.46f, 0.44f, 0.40f), 0.5f), ("LfDenim", new Color(0.17f, 0.21f, 0.29f), 0.4f), ("LfRug", new Color(0.80f, 0.76f, 0.72f), 0.14f) })
             {
                 string p = $"{MatDir}/{n}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (m == null) { m = new Material(sh) { name = n }; AssetDatabase.CreateAsset(m, p); }
-                m.shader = sh; m.SetColor("_BaseColor", c); m.SetFloat("_Sway", sway); if (n == "LfRug") { m.SetTexture("_BaseMap", rug); m.SetTextureScale("_BaseMap", Vector2.one * 0.488f); m.SetTextureOffset("_BaseMap", new Vector2(0.506f, 0.006f)); m.SetFloat("_Through", 0.08f); m.SetFloat("_Wrinkle", 0.2f); } EditorUtility.SetDirty(m); M[n] = m;
+                m.shader = sh; m.SetColor("_BaseColor", c); m.SetFloat("_Sway", sway); if (n == "LfRug") { m.SetTexture("_BaseMap", rug); m.SetTextureScale("_BaseMap", Vector2.one * 0.488f); m.SetTextureOffset("_BaseMap", new Vector2(0.506f, 0.006f)); m.SetFloat("_Through", 0.08f); m.SetFloat("_Wrinkle", 0.15f); } else m.SetFloat("_Wrinkle", n == "LfSheet" ? 0.4f : 0.7f); EditorUtility.SetDirty(m); M[n] = m;
             }
 
             string dir = ResDir + "/Life"; Directory.CreateDirectory(dir); int k = 0;
