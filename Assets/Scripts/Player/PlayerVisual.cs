@@ -17,6 +17,7 @@ namespace BakuQuarantine.Player
         Transform _body;
         GameObject _model, _ghostBody;
         Animator _anim;
+        HeldWeapon _held;                         // yoldaşın əlindəki silah
         int _charShown = -1;
         Vector3 _lastPos;
 
@@ -73,13 +74,14 @@ namespace BakuQuarantine.Player
             var c = _health.Character;
             var prefab = ArtLibrary.PlayerCharacter(c);
             if (_model) Destroy(_model);
-            _anim = null;
+            _anim = null; _held = null;
             if (prefab != null)
             {
                 _model = Instantiate(prefab, _body, false);
                 _model.name = "Model";
                 foreach (var col in _model.GetComponentsInChildren<Collider>()) Destroy(col);
                 _anim = _model.GetComponentInChildren<Animator>();
+                if (_anim != null && _anim.isHuman) _held = new HeldWeapon(_anim, _model.transform);
                 foreach (Transform ch in _body) if (ch.gameObject != _model) ch.gameObject.SetActive(false);
             }
             else
@@ -97,6 +99,24 @@ namespace BakuQuarantine.Player
             var mode = owner ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
             foreach (var r in _body.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = mode;
         }
+
+        void LateUpdate()
+        {
+            if (_held == null || _model == null || _weapons == null || _health == null || !_health.IsSpawned) return;
+            int id = _weapons.CurrentWeaponId; bool upg = _weapons.CurrentUpgraded;
+            if (id != _heldId || upg != _heldUpg || _held.Gun == null)
+            {
+                _heldId = id; _heldUpg = upg; _held.Set(Weapons.Get(id), upg);
+                if (_held.Gun != null)
+                {
+                    foreach (var t in _held.Gun.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = _model.layer;
+                    var mode = _health.IsOwner ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+                    foreach (var r in _held.Gun.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = mode;
+                }
+            }
+            _held.Tick();
+        }
+        int _heldId = int.MinValue; bool _heldUpg;
 
         GameObject BuildGhost()
         {

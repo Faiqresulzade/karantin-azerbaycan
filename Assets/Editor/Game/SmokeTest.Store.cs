@@ -50,11 +50,11 @@ namespace BakuQuarantine.EditorGame
         };
 
         const int StoreW = 2880, StoreH = 1620;
-        static bool _store; static float _riseT; static StoreView[] _views; static int _vi; static Canvas[] _hud;
+        static bool _store, _scenes; static float _riseT; static StoreView[] _views; static int _vi; static Canvas[] _hud;
 
         public static void RunStoreShots()
         {
-            _batch = true; _quick = false; _store = true; _vi = 0;
+            _batch = true; _quick = false; _store = true; _vi = 0; _scenes = System.Environment.GetEnvironmentVariable("BQ_STORE") == "2";
             bool may = System.Environment.GetEnvironmentVariable("BQ_STORE_MAP") == "may28";
             _views = may ? StoreMay28 : StoreIcheri; if (System.Environment.GetEnvironmentVariable("BQ_TOWN") == "1") _vi = _views.Length;      // sürətli yoxlama: yalnız canlandırma kadrları (lf_*)
             Directory.CreateDirectory("Shots/store");
@@ -65,11 +65,12 @@ namespace BakuQuarantine.EditorGame
 
         static void TickStore(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws)
         {
-            if (T > 1380) { Finish("ekran şəkilləri: vaxt bitdi"); return; }
+            if (T > (_scenes ? 2580 : 1380)) { Finish("ekran şəkilləri: vaxt bitdi"); return; }
             if (ph == null || gs == null || ws == null || weap == null) return;
             var cam = ph.GetComponent<MobileFPSController>()?.Cam;
             if (cam == null) return;
             if (ph.IsAlive) ph.Hp.Value = ph.MaxHp.Value;
+            if (_step >= 40) { TickScenes(ph, st, weap, gs, ws, cam); return; }
             if (_step >= 30) { TickLifeShots(ph, gs, ws, cam); return; }
             double dt = T - _mark;
             switch (_step)
@@ -87,6 +88,7 @@ namespace BakuQuarantine.EditorGame
                 // hazırlıq: zombilər doğulur, oyunçu yerinə qoyulur
                 case 1:
                 {
+                    if (_scenes) { Next(40); break; }
                     if (_vi >= _views.Length) { _lifeShots = false; Next(30); break; }
                     var v = _views[_vi];
                     GameInput.TouchFire = false;

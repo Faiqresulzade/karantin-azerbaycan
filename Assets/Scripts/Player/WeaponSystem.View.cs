@@ -336,7 +336,7 @@ namespace BakuQuarantine.Player
 
         // ---------------------------------------------------------------- təkmil kamuflyaj
         static Material _camoMat;
-        static void AddCamo(GameObject root)
+        internal static void AddCamo(GameObject root)
         {
             if (_camoMat == null) _camoMat = Resources.Load<Material>("FX/M_UpgradeCamo");
             if (_camoMat == null) return;

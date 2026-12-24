@@ -254,6 +254,8 @@ jobs:
             tu 15m t2_game -executeMethod BakuQuarantine.EditorGame.GameSetup.TownBatch; TC=$?; grep -E "$G" /project/ci-logs/t2_game.log | head -80; [ $TC -eq 0 ] || exit $TC
             if [ "${BQ_SMOKE:-1}" = "1" ]; then ST=RunBatch; [ "$BQ_TOWNMAP" = may28 ] && ST=RunBatchMay28; tu 30m 2c_smoke -executeMethod BakuQuarantine.EditorGame.SmokeTest.$ST; echo "test kod: $?"; grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -80; fi
             if [ "${BQ_TOWNBAKE:-1}" = "1" ]; then export BQ_BAKE_MAP=$BQ_TOWNMAP; xu 90m t3_bake -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; echo "bake kod: $?"; grep -E "\[BQ\] (Bake|Zond)|Exception" /project/ci-logs/t3_bake.log | head; fi
+            # store=2: yalnız mağaza üçün qurulmuş səhnələr (ci/store_scenes.json), adi kadrlar və audit yoxdur
+            if [ "${BQ_STORE:-0}" = "2" ]; then export BQ_STORE_MAP=$BQ_TOWNMAP; xu 50m 2i_store_$BQ_TOWNMAP -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunStoreShots; echo "store kod: $?"; grep -E "\[BQ-SHOT\]|\[BQ-TEST\] Son" /project/ci-logs/2i_store_$BQ_TOWNMAP.log | tail -120; exit 0; fi
             xu 20m t4_shots -executeMethod BakuQuarantine.EditorGame.ShotCapture.TownBatch; TC=$?; grep -E "BQ-SHOT|Exception|Shader error" /project/ci-logs/t4_shots.log | head -40
             if [ "${BQ_STORE:-0}" = "1" ]; then export BQ_STORE_MAP=$BQ_TOWNMAP; xu 25m 2i_store_$BQ_TOWNMAP -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunStoreShots; echo "store kod: $?"; fi
             tu 12m 2f_audit -executeMethod BakuQuarantine.EditorGame.PerfTools.AuditBatch; grep -E "\[BQ-PERF\]" /project/ci-logs/2f_audit.log | sed -E 's/^.*\[BQ-PERF\] //' | head -120; exit $TC
@@ -411,7 +413,7 @@ jobs:
           git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" aab
 
       - name: Ekran şəkillərini "shots" budağına yaz
-        if: always() && (env.BQ_SHOTS == '1' || env.BQ_STORE == '1')
+        if: always() && (env.BQ_SHOTS == '1' || env.BQ_STORE == '1' || env.BQ_STORE == '2')
         run: |
           ls Shots/*.jpg Shots/store/*.jpg >/dev/null 2>&1 || [ -d Shots ] || { echo "şəkil yoxdur"; exit 0; }
           rm -rf /tmp/shb && mkdir -p /tmp/shb && (cp Shots/*.jpg /tmp/shb/ 2>/dev/null || true)
