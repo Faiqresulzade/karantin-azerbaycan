@@ -103,7 +103,10 @@ namespace BakuQuarantine.Core
         };
 
         /// <summary>Altyazı mətni (yoxdursa null).</summary>
-        public static string Pick(string character, string key)
+        public static string Pick(string character, string key) => Pick(character, key, -1);
+
+        /// <summary>index: səslənən faylın nömrəsi (0-dan) - altyazı səslə eyni cümlə olsun; -1 təsadüfi.</summary>
+        public static string Pick(string character, string key, int index)
         {
             if (character == null || !Lines.TryGetValue(character, out var set)) return null;
             if (!set.TryGetValue(key, out var v))
@@ -113,7 +116,7 @@ namespace BakuQuarantine.Core
             }
             var arr = Loc.IsEnglish ? v.Item2 : v.Item1;
             if (arr.Length == 0) return null;
-            var line = arr[Random.Range(0, arr.Length)];
+            var line = arr[index >= 0 && index < arr.Length ? index : Random.Range(0, arr.Length)];
             return Loc.Name(line, line);                                    // türkcə: LocTr.Names, yoxdursa Azərbaycanca
         }
     }

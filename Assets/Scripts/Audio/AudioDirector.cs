@@ -111,14 +111,15 @@ namespace BakuQuarantine.Audio
             var ph = PlayerHealth.ForClient(who);
             var ch = ph != null ? ph.Character : null;
             if (ch == null) return;
-            var clip = ArtLibrary.RandomSound($"Voice/{ch.Key}/{key}");
-            if (clip == null && key.StartsWith("perk_")) clip = ArtLibrary.RandomSound($"Voice/{ch.Key}/perk");
+            // fayllar 0, 1... adlanır (tools/voice/split.py) və VoiceLines-dakı cümlələrin sırası ilədir: altyazı səslə eyni olur
+            var set = ArtLibrary.Sounds($"Voice/{ch.Key}/{key}"); if (set.Length == 0 && key.StartsWith("perk_")) set = ArtLibrary.Sounds($"Voice/{ch.Key}/perk");
+            var clip = set.Length > 0 ? set[Random.Range(0, set.Length)] : null; int idx = clip != null && int.TryParse(clip.name, out int k) ? k : -1;
             if (clip != null)
             {
                 if (ph.IsOwner) { _voice.Stop(); _voice.clip = clip; _voice.Play(); }
                 else AudioSource.PlayClipAtPoint(clip, ph.transform.position + Vector3.up * 1.6f, GameSettings.VoiceVolume);
             }
-            var text = VoiceLines.Pick(ch.Key, key);
+            var text = VoiceLines.Pick(ch.Key, key, idx);
             if (!string.IsNullOrEmpty(text)) GameEvents.Subtitle(ch.Name, ch.Color, text);
         }
     }
