@@ -15,6 +15,6 @@ online_check=0
 # x
 # 2026-12-24 (p): internet otağı üç dəfə, tüstü testi (bişirmə və APK yoxdur)
 online_runs=3
-townmap=icherisheher
+townmap=may28
 # 2026-12-25: mağaza üçün qurulmuş səhnələr
 # 2026-12-25 (b): personaj materialları düzəldi, yeni ildırım
