@@ -24,6 +24,8 @@ namespace BakuQuarantine.World
         public int RatCount => _rats.Count;
         public int PaperCount => _papers.Count;
         public int CrowsFlying { get { int n = 0; foreach (var c in _crows) if (c.State == 1 || c.State == 3) n++; return n; } }
+        /// <summary>Oturan ilk qarğa (test üçün); hamısı uçubsa -1.</summary>
+        public int SittingCrow => _crows.FindIndex(c => c.State == 0 && c.Root.gameObject.activeSelf);
         public Vector3 CrowPos(int i) => _crows[Mathf.Clamp(i, 0, _crows.Count - 1)].Home;
 
         void BuildCritters()

@@ -43,7 +43,8 @@ namespace BakuQuarantine.EditorGame
                     ws.AlarmEnd.Value = 0; ws.HitCar(0, true); var c = life.CarPos(0); Check(ws.AlarmCar == 0, "Partlayış maşının siqnalını işə saldı");
                     Check(ws.AlarmLure(c + Vector3.forward * 8f, out var at) && (at - c).magnitude < 5f && !ws.AlarmLure(c + Vector3.forward * 40f, out _), $"Siqnal yaxındakı zombiləri çəkir ({(at - c).magnitude:0.0} m)");
                     ws.AlarmEnd.Value = 0; Check(ws.AlarmCar == -1, "Siqnal susdu"); ws.HitCar(0, true); Check(ws.AlarmCar == -1, "Eyni raundda ikinci dəfə çalmır");
-                    StreetLife.Noise(life.CrowPos(0), 12f); Check(life.CrowsFlying > 0, $"Atəş səsindən qarğalar qalxdı ({life.CrowsFlying})");
+                    int crow = life.SittingCrow; if (crow >= 0) StreetLife.Noise(life.CrowPos(crow), 12f);      // əvvəlki addımların atəşi yaxındakıları artıq uçurmuş ola bilər
+                    Check(crow < 0 || life.CrowsFlying > 0, $"Atəş səsindən qarğalar qalxdı ({life.CrowsFlying}, oturan {crow})");
                     for (int i = 0; i < RadioNews.Count; i++) if (Loc.Get("radio_news" + i) == "radio_news" + i) Check(false, "Radio xəbəri yoxdur: " + i);
                     // raundun havası: 60 raundda neçə dəfə, nə vaxt
                     var pick = typeof(GameStateManager).GetMethod("PickMood", Priv); var f = typeof(GameStateManager).GetField("_moodRound", Priv); int was = (int)f.GetValue(gs); f.SetValue(gs, 0); var got = new List<(int r, int m)>(); bool boss = gs.BossActive.Value; gs.BossActive.Value = false; var bq = typeof(GameStateManager).GetField("_bossQueued", Priv); bool bqWas = (bool)bq.GetValue(gs); bq.SetValue(gs, false);
