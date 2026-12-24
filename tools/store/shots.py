@@ -7,14 +7,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 PICK = [
-    dict(src="sc_horde_a", pos="bottom-left", t=("BAKI |KARANTİNDƏDİR|", "BAKÜ |KARANTİNADA|", "BAKU IS |QUARANTINED|")),
-    dict(src="sc_team_a", pos="bottom-left", t=("|DOSTLARINLA| ONLAYN OYNA", "|ARKADAŞLARINLA| ONLİNE OYNA", "PLAY ONLINE |WITH FRIENDS|")),
-    dict(src="sc_boss_a", pos="bottom-right", t=("|QALA KEŞİKÇİSİNİ| DAYANDIR", "|KALE BEKÇİSİNİ| DURDUR", "STOP THE |FORTRESS GUARD|")),
-    dict(src="sc_fp_dual_0", pos="top-left", t=("HƏR RAUND |DAHA ÇOX ZOMBİ|", "HER RAUNT |DAHA ÇOK ZOMBİ|", "|MORE ZOMBIES| EVERY ROUND")),
-    dict(src="sc_boom_a", pos="top-left", t=("PARTLAT, QAÇ, |SAĞ QAL|", "PATLAT, KAÇ, |HAYATTA KAL|", "BLAST, RUN, |SURVIVE|")),
-    dict(src="sc_fp_chain_0", pos="top-left", t=("|MÖCÜZƏ SİLAHLARI| TAP", "|MUCİZE SİLAHLARI| BUL", "FIND THE |WONDER WEAPONS|")),
-    dict(src="sc_box_a", pos="bottom-left", t=("|BƏXTİNİ| SANDIQDA SINA", "|ŞANSINI| SANDIKTA DENE", "TRY YOUR LUCK |WITH THE BOX|")),
-    dict(src="sc_fp_metro_0", pos="top-left", t=("İKİNCİ XƏRİTƏ: |28 MAY|", "İKİNCİ HARİTA: |28 MAYIS|", "SECOND MAP: |28 MAY|")),
+    dict(src="sc_horde_c", pos="bottom-left", gain=1.06, t=("BAKI |KARANTİNDƏDİR|", "BAKÜ |KARANTİNADA|", "BAKU IS |QUARANTINED|")),
+    dict(src="sc_team_b", pos="bottom-left", gain=1.04, t=("|DOSTLARINLA| ONLAYN OYNA", "|ARKADAŞLARINLA| ONLINE OYNA", "PLAY ONLINE |WITH FRIENDS|")),
+    dict(src="sc_boss_a", pos="bottom-right", gain=1.08, t=("|QALA KEŞİKÇİSİNİ| DAYANDIR", "|KALE BEKÇİSİNİ| DURDUR", "STOP THE |FORTRESS GUARD|")),
+    dict(src="sc_fp_dual_0", pos="top-left", gain=1.10, t=("HƏR RAUND |DAHA ÇOX ZOMBİ|", "HER RAUNT |DAHA ÇOK ZOMBİ|", "|MORE ZOMBIES| EVERY ROUND")),
+    dict(src="sc_boom_a", pos="bottom-left", gain=1.04, t=("PARTLAT, QAÇ, |SAĞ QAL|", "PATLAT, KAÇ, |HAYATTA KAL|", "BLAST, RUN, |SURVIVE|")),
+    dict(src="sc_fp_metro_0", pos="top-left", gain=1.08, t=("İKİNCİ XƏRİTƏ: |28 MAY|", "İKİNCİ HARİTA: |28 MAYIS|", "SECOND MAP: |28 MAY|")),
+    dict(src="sc_poster_a", pos="bottom-left", gain=1.16, crop=(0.52, 0.56, 1.18), t=("|8 QƏHRƏMANDAN| BİRİNİ SEÇ", "|8 KAHRAMANDAN| BİRİNİ SEÇ", "CHOOSE ONE OF |8 HEROES|")),
+    dict(src="sc_fp_hud_0", pos="top-center", gain=1.12, room=1130, t=("DÜYMƏLƏRİ |ÖZÜNƏ GÖRƏ DÜZ|", "DÜĞMELERİ |KENDİNE GÖRE DİZ|", "SET THE BUTTONS |YOUR WAY|")),
 ]
 W, H = 1920, 1080
 CREAM, GOLD = (244, 240, 230), (255, 190, 70)
@@ -37,12 +37,12 @@ def crop(im, cx=0.5, cy=0.5, zoom=1.0):
     return cv2.resize(im[int(y):int(y + ch), int(x):int(x + cw)], (W, H), interpolation=cv2.INTER_AREA)
 
 
-def caption(im, text, pos, fonts):
+def caption(im, text, pos, fonts, room=W - 230):
     vert, side = pos.split("-"); parts = [(p, i % 2 == 1) for i, p in enumerate(text.split("|")) if p]
     size = 132
     while True:
         f = ImageFont.truetype(os.path.join(fonts, FONT), size); wid = sum(f.getlength(p) for p, _ in parts)
-        if wid <= W - 230 or size < 60: break
+        if wid <= room or size < 60: break
         size -= 4
     asc = f.getbbox("QŞİ"); th = asc[3] - asc[1]; pad = 60
     x = {"left": 96, "right": W - 96 - wid, "center": (W - wid) / 2}[side]; y = 78 if vert == "top" else H - 78 - th
@@ -66,4 +66,4 @@ if __name__ == "__main__":
         if im is None: print("yoxdur:", p["src"]); continue
         im = grade(crop(im, *p.get("crop", (0.5, 0.5, 1.0))), p.get("gain", 1.0), p.get("sat", 1.1)); base = Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
         for k, lang in enumerate(("az", "tr", "en")):
-            os.makedirs(f"{out}/{lang}", exist_ok=True); caption(base, p["t"][k], p["pos"], fonts).save(f"{out}/{lang}/{n}_{p['src'].split('_')[1] if not p['src'].startswith('sc_fp') else p['src'].split('_')[2]}.jpg", quality=92, subsampling=0)
+            os.makedirs(f"{out}/{lang}", exist_ok=True); caption(base, p["t"][k], p["pos"], fonts, p.get("room", W - 230)).save(f"{out}/{lang}/{n}_{p['src'].split('_')[1] if not p['src'].startswith('sc_fp') else p['src'].split('_')[2]}.jpg", quality=92, subsampling=0)

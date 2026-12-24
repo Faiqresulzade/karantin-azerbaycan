@@ -46,6 +46,8 @@ namespace BakuQuarantine.EditorGame
             {
                 case 40:
                     _sc = JsonUtility.FromJson<ScFile>(File.ReadAllText("ci/store_scenes.json")).scenes.Where(s => s.map == (System.Environment.GetEnvironmentVariable("BQ_STORE_MAP") == "may28" ? "may28" : "icherisheher")).ToArray();
+                    var only = File.Exists("ci/unity.trigger") ? File.ReadAllLines("ci/unity.trigger").FirstOrDefault(l => l.StartsWith("store_only=")) : null;      // store_only=ad1,ad2: yalnız bu səhnələr
+                    if (!string.IsNullOrEmpty(only) && only.Length > 11) { var names = only.Substring(11).Split(','); _sc = _sc.Where(s => names.Contains(s.name)).ToArray(); }
                     Debug.Log($"[BQ-SHOT] qurulmuş səhnə: {_sc.Length}"); _sci = 0; gs.Spawner.StopAll(true);
                     if (UniversalRenderPipeline.asset != null) UniversalRenderPipeline.asset.maxAdditionalLightsCount = 8;
                     Next(41); break;

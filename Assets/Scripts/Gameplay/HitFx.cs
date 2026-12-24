@@ -254,6 +254,15 @@ namespace BakuQuarantine.Gameplay
             f.Flash(p + Vector3.up * 0.5f, r * 2.6f, hot, 7f, 0.22f);
         }
 
+        /// <summary>İldırım dəydi: mavi-ağ qığılcımlar, kiçik parıltı və işıq (zəncirvari ildırımın hər nöqtəsi).</summary>
+        public static void Zap(Vector3 p, Vector3 dir)
+        {
+            var f = I; var hot = new Color(0.45f, 0.75f, 1f);
+            for (int i = N(16); i > 0; i--) One(f._spark, p + R * 0.12f, (R * 1.1f + dir * 0.4f + Vector3.up * 0.3f) * F(1.6f, 5f), F(0.008f, 0.02f), F(0.10f, 0.34f), A(Color.Lerp(hot, Color.white, Random.value * 0.7f), 1f));
+            for (int i = N(3); i > 0; i--) One(f._fire, p + R * 0.08f, R * 0.4f, F(0.18f, 0.34f), F(0.10f, 0.20f), A(hot, 0.7f));
+            f.Flash(p, 4.5f, hot, 3.5f, 0.18f);
+        }
+
         /// <summary>Alov püskürməsi (yanan zombinin hücumu).</summary>
         public static void Flame(Vector3 p, Vector3 dir)
         {
