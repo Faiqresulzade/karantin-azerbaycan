@@ -617,7 +617,7 @@ namespace BakuQuarantine.Player
             var lr = _tracers[i];
             if (lr == null) return;
             lr.SetPosition(0, a); lr.SetPosition(1, b);
-            lr.startWidth = wonder ? 0.08f : 0.012f; lr.endWidth = wonder ? 0.05f : 0.03f;       // adi iz lülədə görünmür, uzaqda parlayır
+            lr.startWidth = 0.012f; lr.endWidth = wonder ? 0.05f : 0.03f;       // iz lülədə nazikdir: möcüzə silahda 8 sm enli başlanğıc kameraya yaxın ağ konus kimi görünürdü
             lr.startColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0f); lr.endColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0.7f);
             if (wonder && EmisMat)
             {

@@ -122,3 +122,9 @@
 - Zəif telefonda real test: FPS panelindəki CPU/GPU ms rəqəmləri hansının darboğaz olduğunu göstərir; `PerfTiers` cədvəli ilə dəqiqləşdir.
 - Play Store: AAB + asset paketləri, IL2CPP arm64.
 - Sonra: iOS, yeni xəritələr, 28 May üçün dairəvi yollar (Faig İçərişəhəri bəyənsə).
+
+## 2026-12-25: mağaza şəkilləri və personajlar
+- Mağaza kadrları: `ci/unity.trigger`-də `town=1, store=2, townmap=...` (`[town]` / `[town28]`). Səhnələr `tools/store/scenes.py` -> `ci/store_scenes.json`, Unity tərəfi `SmokeTest.Scenes.cs`, yerli önizləmə `tools/store/scenes_preview.py` (bpy). `store_only=ad1,ad2` yalnız seçilən səhnələri çəkir, `townbake=0` işıq bişirmir (sürətli). Yazı və kəsim: `tools/store/shots.py`.
+- Trigger-də hazırda `townbake=0` və `store_only=fp_chain` qalıb: növbəti çəkilişdən əvvəl silin.
+- Yoldaşın əlində silah: `HeldWeapon.cs` (`PlayerVisual` işlədir). Personaj materialları: Ch##_1002 teksturaları (saç, Kamranın geyimi) private repoda düzəldilib, `AssetPipeline.Pick` də bunu bilir.
+- `Fx.Chain`: nazik şüa + `HitFx.Zap`. Açıq: geniş mavi parıltı (halo) kadrda görünmür, səbəbi tapılmayıb.

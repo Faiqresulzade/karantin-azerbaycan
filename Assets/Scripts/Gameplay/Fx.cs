@@ -55,7 +55,7 @@ namespace BakuQuarantine.Gameplay
         {
             if (pts == null || pts.Length < 2) return;
             var root = new GameObject("FxChain");
-            var core = BoltMat(ref _boltCore, new Color(1.7f, 2.0f, 2.4f, 1f)); var halo = BoltMat(ref _boltHalo, new Color(0.16f, 0.55f, 1.7f, 1f));
+            var core = BoltMat(ref _boltCore, new Color(0.75f, 1.25f, 2.3f, 1f)); var halo = BoltMat(ref _boltHalo, new Color(0.16f, 0.55f, 1.7f, 1f));
             for (int i = 1; i < pts.Length; i++)
             {
                 Vector3 a = pts[i - 1], b = pts[i], ab = b - a; float len = Mathf.Max(0.05f, ab.magnitude);
