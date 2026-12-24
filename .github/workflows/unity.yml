@@ -21,7 +21,8 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: unity
+  # [town] yazılan commit tək xəritənin sürətli yoxlamasıdır: tam yığımla yanaşı gedir, onu gözlətmir və nəticələrini əzmir (logs-town, shots-town)
+  group: unity-${{ contains(github.event.head_commit.message, '[town]') && 'town' || 'full' }}
   cancel-in-progress: false
 jobs:
   unity:
@@ -281,7 +282,7 @@ jobs:
             wait $CLP
             grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_host.log | tail -45; grep -hE "\[BQ-COOP\]" /project/ci-logs/2h_coop_client.log | tail -45
             # internet otağı: ci/online.id doludursa eyni iki proses əsl Unity Relay və Lobby üzərindən qoşulur
-            if [ -f /project/Assets/csc.rsp ] && [ "$BQ_ONLINE_CHECK" != "1" ]; then
+            if [ -f /project/Assets/csc.rsp ] && [ "${BQ_ONLINE_CHECK:-0}" != "1" ]; then
               echo "===== 2k_online"; export BQ_CODE_FILE=/tmp/bq_room_code; rm -f $BQ_CODE_FILE
               ( timeout 16m unity-editor -batchmode -nographics -projectPath /project2 -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunClient -logFile /project/ci-logs/2k_online_client.log; echo "client kod: $?" ) & CLP=$!
               timeout 16m $U -executeMethod BakuQuarantine.EditorGame.CoopOnline.RunHost -logFile /project/ci-logs/2k_online_host.log; echo "host kod: $?"
@@ -372,7 +373,7 @@ jobs:
           # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
           [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore
           export BQ_RUN=${{ github.run_number }}
-          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP \
+          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP -e BQ_ONLINE_CHECK \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks .ci-debug.keystore
 
@@ -389,7 +390,7 @@ jobs:
           git init -q && git checkout -q -b logs
           echo "${{ github.sha }} run ${{ github.run_id }}" > COMMIT
           git add . && git -c user.name=log-bot -c user.email=log-bot@users.noreply.github.com commit -qm "logs @ ${GITHUB_SHA::7}"
-          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" logs || echo "log push alınmadı"
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" logs:logs$([ "${BQ_TOWN:-0}" = "1" ] && echo -town) || echo "log push alınmadı"
 
       # APK/AAB public repoda artifact kimi yüklənmir (hamı yükləyə bilərdi) - APK private repo-nun "apk" budağına yazılır
       - name: AAB (Play Store) - private repoya
@@ -423,7 +424,7 @@ jobs:
           git init -q && git checkout -q -b shots
           echo "${{ github.sha }}" > COMMIT
           git add . && git -c user.name=shot-bot -c user.email=shot-bot@users.noreply.github.com commit -qm "shots @ ${GITHUB_SHA::7}"
-          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" shots   # private: kadrlarda lisenziyalı assetlər
+          git push -f -q "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" shots:shots$([ "${BQ_TOWN:-0}" = "1" ] && echo -town)   # private: kadrlarda lisenziyalı assetlər
           ls
 
       - name: APK-nı "apk" budağına yaz (parçalarla, artifact-a çıxışı olmayanlar üçün)
@@ -448,7 +449,7 @@ jobs:
           df -h /
 
       - name: Yaradılan faylları repoya yaz
-        if: success() && env.BQ_COMPILE == '0'
+        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1'
         run: |
           sudo chown -R "$(id -u):$(id -g)" .
           git config user.name "unity-bot"; git config user.email "unity-bot@users.noreply.github.com"
@@ -474,7 +475,7 @@ jobs:
           exit 1
 
       - name: Yaradılan assetləri private repoya yaz
-        if: success() && env.BQ_COMPILE == '0'
+        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1'
         run: |
           sudo chown -R "$(id -u):$(id -g)" . || true
           bash ci/private.sh push "unity: avtomatik quraşdırma nəticəsi (${GITHUB_SHA::7})"

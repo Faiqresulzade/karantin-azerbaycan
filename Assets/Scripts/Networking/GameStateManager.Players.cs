@@ -242,6 +242,7 @@ namespace BakuQuarantine.Networking
             SecondChance = null;
             if (s == null || !IsServer || !SoloRun) return;
             s.Continues++; MatchJournal.KeepDoubled();
+            SaveSlot.Write(MatchSnapshot.From(s.ToBytes()));       // oyun bitəndə silinmişdi: davamın ilk saniyələrində ölən və ya proqramı bağlayan oyunçu qalan haqqını itirməsin
             PendingResume = s; ExpectedPlayers = 1;
             RelayManager.SelectedMap = Maps.ByKey(s.Map).Id;
             HostRestart();
