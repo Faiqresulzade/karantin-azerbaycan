@@ -4,6 +4,7 @@
 
 ## Vəziyyət
 - İki mərhələ bitib: oyun mexanikaları (8 faza) və qalan işlər (8 faza: səhvlər, co-op, tapşırıq silahı və Zaman Bombası, yeni oyunçu, 28 May tam testi, xidmətlər, Google Play hazırlığı, son APK).
+- **Google Play buraxılışı (2026-12-24):** AdMob, Firebase (`karantin-azerbaycan`) və Play Games layihələri açılıb, ID-lər `ci/services.id`-dədir. Play Console-da saxlanıb, yoxlamaya GÖNDƏRİLMƏYİB: 3 dildə mətn, ikon, banner, qapalı test (3 siyahı, Azərbaycan və Türkiyə), Ads, Advertising ID, Data safety. Qalıb: Unity Cloud ID, `google-services.json`, Play Games OAuth ekranı və credential (test SHA-1 + mağazanın SHA-1-i), yeni kadrlar, yaş reytinqi ("oyunçular əlaqə qurur"), yeni məxfilik səhifəsi, imzalı AAB, buraxılış.
 - Faig-dən gözlənilən: bax DESIGN "Açıq işlər". ID-lər gələndə: `ci/services.id`, `ci/online.id`, private repoda kökdə `google-services.json`; sonra `services_test=0` ilə adi yığım.
 - İnternet otağında host dəyişməsi (`RelayManager.Watch`, `HostMigration.WaitForRoom`) yazılıb, amma Unity Cloud ID-si olmadığı üçün heç işə salınmayıb: ID gələn kimi iki proseslə yoxla.
 
