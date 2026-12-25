@@ -125,6 +125,10 @@
 
 ## 2026-12-25: mağaza şəkilləri və personajlar
 - Mağaza kadrları: `ci/unity.trigger`-də `town=1, store=2, townmap=...` (`[town]` / `[town28]`). Səhnələr `tools/store/scenes.py` -> `ci/store_scenes.json`, Unity tərəfi `SmokeTest.Scenes.cs`, yerli önizləmə `tools/store/scenes_preview.py` (bpy). `store_only=ad1,ad2` yalnız seçilən səhnələri çəkir, `townbake=0` işıq bişirmir (sürətli). Yazı və kəsim: `tools/store/shots.py`.
-- Trigger-də hazırda `townbake=0` və `store_only=fp_chain` qalıb: növbəti çəkilişdən əvvəl silin.
+- Sürətli kadr yığımından sonra trigger-i tam yığıma qaytar: `store_only`, `townbake`, `store`, `town` sətirləri silinsin.
 - Yoldaşın əlində silah: `HeldWeapon.cs` (`PlayerVisual` işlədir). Personaj materialları: Ch##_1002 teksturaları (saç, Kamranın geyimi) private repoda düzəldilib, `AssetPipeline.Pick` də bunu bilir.
-- `Fx.Chain`: nazik şüa + `HitFx.Zap`. Açıq: geniş mavi parıltı (halo) kadrda görünmür, səbəbi tapılmayıb.
+- `Fx.Chain`: əsas şüa heç çəkilmirdi (zərfin son nöqtəsində `Sqrt(sin(pi))` = NaN, LineRenderer bütöv itir), yalnız budaqlar görünürdü. Düzəldi; yumşaqlıq yalnız alfadadır (rəngdə də olanda parıltı saç teli qədər nazilirdi). Möcüzə silahın izi `Fx.BeamMat`.
+- Boss kilidi: `WorldState.NearestLockTarget` yolu NavMesh ilə yoxlayır (bağlı qapı arxasındakı maşın seçilmir), 30 saniyəyə çatmasa başqa obyekt seçir. Testin köhnə uğursuzluğu həm də real vaxtla ölçülməkdən ola bilərdi (yavaş CI): indi oyun vaxtıdır, mətndə hədəf yazılır.
+- Co-op testi yoldaşın əlindəki silahı yoxlayır (`HeldCheck`).
+- **Google Play (25 dekabr):** 1.0.49 (50) qapalı test - Alpha-dadır; mağaza səhifəsi (yeni şəkillər, ad, mətnlər, AI etiketi) təsdiqlənib və yayımlanıb. Play Games dərc olunub: iki cədvəl, üç Android credential (yükləmə açarı, indiki və əvvəlki Play imzası), OAuth ekranı "In production".
+- Növbəti buraxılışın qeydləri: `docs/store/whatsnew.txt` (üç dil, hər biri 500 işarədən az).
