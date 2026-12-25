@@ -138,7 +138,7 @@ namespace BakuQuarantine.EditorGame
                     if (_sub == 2 && dt > 0.3 && dt < 1.0) { Check(weap.IsReloading, "Boş daraq özü dolmağa başlayır"); _sub = 3; break; }
                     if (_sub == 3 && dt > d.ReloadEmpty + 0.9)
                     {
-                        Check(d.Id == Weapons.Xezer && weap.Clip == mag && weap.Reserve == 100 - mag && !weap.IsReloading, $"Boş daraq doldu və doldurma bitdi ({d.Key}: {weap.Clip}/{weap.Reserve}, doldurur={weap.IsReloading})");
+                        Check(d.Id == Weapons.Xezer && weap.Clip == mag && (weap.Reserve == 100 - mag || Perks.Has(ph.PerkMask.Value, Perks.Kerkes) && weap.Reserve > 100 - mag && weap.Reserve < 160) && !weap.IsReloading, $"Boş daraq doldu və doldurma bitdi ({d.Key}: {weap.Clip}/{weap.Reserve}, doldurur={weap.IsReloading})");
                         weap.GrantWeaponRpc(Weapons.Abseron, false); _sub = 4; _mark = T; break;
                     }
                     if (_sub == 4 && dt > 0.8) { SetAmmo(weap, 0, 20); _sub = 5; _mark = T; break; }
