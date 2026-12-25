@@ -41,5 +41,6 @@ if ! alive; then echo "::error::oyun açılışda dayandı"; else
 fi
 alive && echo "NƏTİCƏ: oyun işləyir" || echo "NƏTİCƏ: OYUN DAYANIB"
 sleep 2; kill $LC 2>/dev/null
+alive_end=$(grep -c "has died" "$OUT/logcat_full.txt"); [ "$alive_end" != 0 ] && { tail -n 6000 "$OUT/logcat_full.txt" | gzip > "$OUT/logcat_tail.gz"; adb logcat -b events -d -v time 2>/dev/null | grep -E "wm_|am_" | tail -n 400 > "$OUT/events.txt"; }      # proses ölübsə səbəbi axtarmaq üçün
 trim "$OUT/logcat_full.txt" "$OUT/logcat.txt"
 adb emu kill >/dev/null 2>&1; wait $EMU 2>/dev/null; true

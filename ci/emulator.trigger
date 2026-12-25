@@ -10,4 +10,4 @@ h=576
 play=150
 tier=0
 map=icherisheher
-n=23
+n=24
