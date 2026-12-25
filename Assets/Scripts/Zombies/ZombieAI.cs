@@ -111,8 +111,8 @@ namespace BakuQuarantine.Zombies
         Vector3 _climbFrom, _climbTo;
         int _round;
         // boss
-        float _helmetHp, _nextLockAt;
-        Interactable _lockTarget;
+        float _helmetHp, _nextLockAt, _lockGiveUp;
+        Interactable _lockTarget; int _lockSkip = -1;
 
         void Awake()
         {
@@ -173,7 +173,7 @@ namespace BakuQuarantine.Zombies
             {
                 _helmetHp = _maxHp * GameConfig.BossHelmetFrac;
                 Helmet.Value = true;
-                _lockTarget = null;
+                _lockTarget = null; _lockSkip = -1;
                 _nextLockAt = Time.time + 10f;
             }
             _speedMul = Random.Range(0.92f, 1.08f);
@@ -504,7 +504,12 @@ namespace BakuQuarantine.Zombies
                 _target = NearestPlayer();
                 float pd = _target != null ? Vector3.Distance(_target.transform.position, transform.position) : float.MaxValue;
                 if (pd < GameConfig.BossAggroRange) _lockTarget = null;
-                else if (_lockTarget == null && Time.time >= _nextLockAt && ws != null) _lockTarget = ws.NearestLockTarget(transform.position, 70f);
+                else if (_lockTarget == null && Time.time >= _nextLockAt && ws != null)
+                {
+                    _lockTarget = ws.NearestLockTarget(transform.position, 70f, _lockSkip); _lockSkip = -1; _lockGiveUp = Time.time + GameConfig.BossLockGiveUp;
+                    if (_lockTarget == null) _nextLockAt = Time.time + 3f;                                   // hazırda çata biləcəyi obyekt yoxdur: oyunçuya gedir
+                }
+                if (_lockTarget != null && Time.time >= _lockGiveUp) { _lockSkip = _lockTarget.Id; _lockTarget = null; }      // yolda ilişib: növbəti dəfə başqa obyekt
                 if (_lockTarget != null && (_lockTarget.IsLocked || !_lockTarget.BossTargetable(ws))) _lockTarget = null;
                 Vector3 dest = _lockTarget != null ? _lockTarget.transform.position : _target != null ? _target.transform.position : transform.position;
                 _agent.SetDestination(dest);
@@ -533,6 +538,9 @@ namespace BakuQuarantine.Zombies
                 BossSlam();
             }
         }
+
+        /// <summary>Test jurnalı: hara gedir.</summary>
+        public string LockTargetName => _lockTarget != null ? $"{_lockTarget.name} {_lockTarget.transform.position}" : "yoxdur";
 
         /// <summary>Test: bossu dərhal ən yaxın kilidlənə bilən obyektə göndərir (server).</summary>
         public void ServerForceLockRun() { if (IsServer && IsBoss) _nextLockAt = 0f; }

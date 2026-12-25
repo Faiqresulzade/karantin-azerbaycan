@@ -66,6 +66,17 @@ namespace BakuQuarantine.EditorGame
             Combat.ServerNuke();
         }
 
+        /// <summary>Yoldaşın əlində silah görünür: model var, əlin yanındadır, ölçüsü normaldır.</summary>
+        static void HeldCheck(PlayerHealth other, string side)
+        {
+            if (other == null || ArtLibrary.PlayerCharacter(other.Character) == null) return;                       // personaj modeli yığımda yoxdur
+            var g = other.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.StartsWith("Held_"));
+            if (g == null) { Check(false, $"{side} yoldaşın əlində silah görür (model yoxdur)"); return; }
+            var rs = g.GetComponentsInChildren<Renderer>(); var b = rs.Length > 0 ? rs[0].bounds : default; foreach (var r in rs) b.Encapsulate(r.bounds);
+            float d = Vector3.Distance(b.center, other.transform.position + Vector3.up * 1.1f), size = b.size.magnitude;
+            Check(rs.Length > 0 && d < 1.1f && size > 0.12f && size < 2f && rs.All(r => r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly), $"{side} yoldaşın əlində silah görür ({g.name}, bədəndən {d:0.00} m, ölçü {size:0.00} m)");
+        }
+
         static void Check(bool ok, string what) { Debug.Log($"{Tag} {(ok ? "OK  " : "FAIL")} {what}"); if (!ok) Fails.Add(what); }
         static void Next(int s) { _step = s; _mark = T; _sub = 0; }
         static void Finish(string why)
@@ -132,7 +143,7 @@ namespace BakuQuarantine.EditorGame
                     Check(true, $"Client divardan silah aldı, hissə tapdı, banka xal qoydu (xal {cl.GetComponent<PlayerStats>().Points.Value})"); Next(5); break;
                 case 4 when dt > 60:
                     Check(false, $"Client alışları: silah {cl?.GetComponent<WeaponSystem>().Slot1.Value}, hissə {WorldState.Instance.PartMask.Value}, bank {cl?.GetComponent<PlayerStats>().Bank.Value}"); Next(5); break;
-                case 5 when cl != null && cl.GetComponent<PlayerStats>().Kills.Value > 0: Check(true, "Client zombi öldürdü"); Next(7); break;
+                case 5 when cl != null && cl.GetComponent<PlayerStats>().Kills.Value > 0: Check(true, "Client zombi öldürdü"); HeldCheck(cl, "Host"); Next(7); break;
                 case 5 when dt > 60: Check(false, "Client zombi öldürə bilmədi"); Next(7); break;
                 // client yıxılır, host dirildir
                 case 7 when _sub == 0: cl.StealthUntil.Value = 0; cl.ServerDamage(9999f, false); _sub = 1; _mark = T; break;
@@ -208,6 +219,7 @@ namespace BakuQuarantine.EditorGame
                 case 3 when me.GetComponent<PlayerStats>().Points.Value > 5000 && (me.GetComponent<PlayerStats>().ProfileOn.Value || dt > 8) && ZombieAI.Active.Any(z => z != null && !z.IsDead):
                     Check(true, $"Zombilər client-də görünür ({ZombieAI.Active.Count(z => z != null && !z.IsDead)})");
                     Check(me.GetComponent<PlayerStats>().ProfileOn.Value, "Client-in daimi inkişafı işləyir");
+                    HeldCheck(ho, "Client");
                     _pts = me.GetComponent<PlayerStats>().Points.Value; Next(4); break;
                 case 3 when dt > 60: Check(false, "Client zombi/xal görmədi"); Finish("sinxron deyil"); break;
                 case 4:

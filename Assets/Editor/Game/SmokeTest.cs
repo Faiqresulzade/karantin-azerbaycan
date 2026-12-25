@@ -395,7 +395,7 @@ namespace BakuQuarantine.EditorGame
 
                 case 24 when ws.Locked.Count > 0 || T - _mark > 25 && (Time.time - _bossAt > 20f || T - _mark > 60):
                 {
-                    Check(ws.Locked.Count > 0, $"Boss obyekt kilidlədi ({ws.Locked.Count})" + (ws.Locked.Count > 0 || _boss == null ? "" : $" mövqe {_boss.transform.position}, mərhələ {_boss.Phase.Value}, oyunçuya {Vector3.Distance(_boss.transform.position, ph.transform.position):0.0} m, oyun vaxtı {Time.time - _bossAt:0.0} s"));
+                    Check(ws.Locked.Count > 0, $"Boss obyekt kilidlədi ({ws.Locked.Count})" + (ws.Locked.Count > 0 || _boss == null ? "" : $" mövqe {_boss.transform.position}, mərhələ {_boss.Phase.Value}, hədəf {_boss.LockTargetName}, oyunçuya {Vector3.Distance(_boss.transform.position, ph.transform.position):0.0} m, oyun vaxtı {Time.time - _bossAt:0.0} s"));
                     if (ws.Locked.Count > 0)
                     {
                         var it = Interactable.ById(ws.Locked[0]);

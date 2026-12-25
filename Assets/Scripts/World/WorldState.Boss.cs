@@ -7,6 +7,7 @@ using BakuQuarantine.Networking;
 using BakuQuarantine.Player;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace BakuQuarantine.World
 {
@@ -39,19 +40,36 @@ namespace BakuQuarantine.World
             return true;
         }
 
-        /// <summary>Boss üçün ən yaxın kilidlənə bilən obyekt (işləyən, hələ kilidli olmayan).</summary>
-        public Interactable NearestLockTarget(Vector3 from, float maxDistance)
+        readonly List<Interactable> _lockPool = new List<Interactable>();
+        NavMeshPath _lockPath;
+
+        /// <summary>Boss üçün ən yaxın kilidlənə bilən obyekt (işləyən, hələ kilidli olmayan, yolu açıq). Bağlı qapının arxasındakı
+        /// maşın düz xətlə yaxın olsa da seçilmir: boss qapıya dirənib qalırdı. skip: bu dəfə çatmadığı obyekt.</summary>
+        public Interactable NearestLockTarget(Vector3 from, float maxDistance, int skip = -1)
         {
-            Interactable best = null;
-            float bd = maxDistance * maxDistance;
+            _lockPool.Clear();
             foreach (var it in Interactable.All)
             {
-                if (it == null || !it.isActiveAndEnabled || !it.Lockable || IsLocked(it.Id) || !it.BossTargetable(this)) continue;
-                float d = (it.transform.position - from).sqrMagnitude;
-                if (d < bd) { bd = d; best = it; }
+                if (it == null || !it.isActiveAndEnabled || !it.Lockable || it.Id == skip || IsLocked(it.Id) || !it.BossTargetable(this)) continue;
+                if ((it.transform.position - from).sqrMagnitude < maxDistance * maxDistance) _lockPool.Add(it);
             }
-            return best;
+            _lockPool.Sort((a, b) => (a.transform.position - from).sqrMagnitude.CompareTo((b.transform.position - from).sqrMagnitude));
+            foreach (var it in _lockPool) if (LockReachable(from, it)) return it;
+            return null;
         }
+
+        bool LockReachable(Vector3 from, Interactable it)
+        {
+            var to = it.transform.position;
+            if (Flat(to - from) <= GameConfig.BossLockReach) return true;
+            if (!NavMesh.SamplePosition(to, out var hit, GameConfig.BossLockReach + 1f, NavMesh.AllAreas)) return false;
+            if (_lockPath == null) _lockPath = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, _lockPath) || _lockPath.status == NavMeshPathStatus.PathInvalid) return false;
+            var c = _lockPath.corners;
+            return c.Length > 0 && Flat(to - c[c.Length - 1]) <= GameConfig.BossLockReach;
+        }
+
+        static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
 
         // ---------------------------------------------------------------- görünüş (hər peer)
         void OnLockedChanged(NetworkListEvent<int> e) => RefreshLockVisuals();

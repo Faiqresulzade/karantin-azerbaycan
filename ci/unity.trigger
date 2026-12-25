@@ -1,23 +1,16 @@
-build=0
+build=1
 backend=il2cpp
-bake=0
-shots=0
+bake=1
+shots=1
 video=0
 compile=0
-coop=0
-may28=0
-smoke=0
-town=1
-store=2
+coop=1
+may28=1
+smoke=1
+town=0
+store=0
 aab=0
 services_test=0
 online_check=0
-# x
-# 2026-12-24 (p): internet otağı üç dəfə, tüstü testi (bişirmə və APK yoxdur)
-online_runs=3
-townmap=may28
-townbake=0
-# 2026-12-25: mağaza üçün qurulmuş səhnələr
-# 2026-12-25 (b): personaj materialları düzəldi, yeni ildırım
-# 2026-12-25 (c): ildırımın yeni görünüşü (bişirməsiz, yalnız fp_chain)
-store_only=fp_chain
+online_runs=2
+# 2026-12-25 (d): növbəti versiya, tam yığım və testlər (canlandırma, yoldaşın silahı, personaj materialları, boss yolu, ildırım parıltısı)

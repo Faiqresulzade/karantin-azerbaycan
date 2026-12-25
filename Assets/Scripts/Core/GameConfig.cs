@@ -252,7 +252,7 @@ namespace BakuQuarantine.Core
         // içki maşınlarını / sandığı / gücləndiricini kilidləyir - açmaq 2000 xal.
         public const int BossUnlockCost = 2000;
         public const float BossHelmetFrac = 0.22f, BossHelmetPassThrough = 0.25f, BossBodyArmor = 0.35f;
-        public const float BossSpeed = 3.2f, BossAggroRange = 7f, BossLockReach = 2.4f, BossLockTime = 1.8f, BossLockCooldown = 20f;
+        public const float BossSpeed = 3.2f, BossAggroRange = 7f, BossLockReach = 2.4f, BossLockTime = 1.8f, BossLockCooldown = 20f, BossLockGiveUp = 30f;
         public const float BossSlamRadius = 3.2f, BossSlamDamage = 70f;
 
         // ================================================================ Easter egg (İçərişəhər: Üç Möhür)

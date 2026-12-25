@@ -27,20 +27,20 @@ namespace BakuQuarantine.Gameplay
             ProcAudio.PlayAt(sc != null ? sc : ProcAudio.Hitmarker(), pos, 1f, 30f);
         }
 
-        static Texture2D _boltTex; static Material _boltCore, _boltHalo;
-        /// <summary>Eninə yumşaq kənarlı zolaq (uzununa sabit): ildırım xəttinin teksturası.</summary>
-        static Texture2D BoltTex()
+        static Material _boltCore, _boltHalo;
+        /// <summary>Eninə yumşaq kənarlı zolaq (uzununa sabit): ildırım xəttinin teksturası. Rəng ağ qalır, yumşaqlıq yalnız alfadadır:
+        /// hər ikisində olanda sRGB açılışı ilə birlikdə kənar (1-d)^7.7 olurdu və geniş parıltı saç teli qədər nazik görünürdü.</summary>
+        static Texture2D BoltTex(float power)
         {
-            if (_boltTex != null) return _boltTex;
-            const int h = 32; _boltTex = new Texture2D(1, h, TextureFormat.RGBA32, false) { name = "Bolt", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
-            var px = new Color32[h]; for (int i = 0; i < h; i++) { float d = Mathf.Abs((i + 0.5f) / h * 2f - 1f); byte v = (byte)(255f * Mathf.Pow(Mathf.Clamp01(1f - d), 2.4f)); px[i] = new Color32(v, v, v, v); }
-            _boltTex.SetPixels32(px); _boltTex.Apply(); return _boltTex;
+            const int h = 32; var t = new Texture2D(1, h, TextureFormat.RGBA32, false) { name = "Bolt", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var px = new Color32[h]; for (int i = 0; i < h; i++) { float d = Mathf.Abs((i + 0.5f) / h * 2f - 1f); px[i] = new Color32(255, 255, 255, (byte)(255f * Mathf.Pow(Mathf.Clamp01(1f - d), power))); }
+            t.SetPixels32(px); t.Apply(false, true); return t;
         }
-        static Material BoltMat(ref Material m, Color c)
+        static Material BoltMat(ref Material m, Color c, float power)
         {
             if (m != null) return m;
             var src = Resources.Load<Material>("FX/M_FireAdd"); if (src == null) return null;
-            m = new Material(src) { name = "Bolt", hideFlags = HideFlags.HideAndDontSave }; m.SetTexture("_BaseMap", BoltTex()); m.SetColor("_BaseColor", c); return m;
+            m = new Material(src) { name = "Bolt", hideFlags = HideFlags.HideAndDontSave }; m.SetTexture("_BaseMap", BoltTex(power)); m.SetColor("_BaseColor", c); return m;
         }
 
         static void Bolt(Transform root, Vector3[] p, float width, Material m, Color c)
@@ -55,7 +55,7 @@ namespace BakuQuarantine.Gameplay
         {
             if (pts == null || pts.Length < 2) return;
             var root = new GameObject("FxChain");
-            var core = BoltMat(ref _boltCore, new Color(0.75f, 1.25f, 2.3f, 1f)); var halo = BoltMat(ref _boltHalo, new Color(0.16f, 0.55f, 1.7f, 1f));
+            var core = BoltMat(ref _boltCore, new Color(0.75f, 1.25f, 2.3f, 1f), 3f); var halo = BoltMat(ref _boltHalo, new Color(0.05f, 0.2f, 0.75f, 1f), 2.2f);
             for (int i = 1; i < pts.Length; i++)
             {
                 Vector3 a = pts[i - 1], b = pts[i], ab = b - a; float len = Mathf.Max(0.05f, ab.magnitude);
@@ -68,12 +68,12 @@ namespace BakuQuarantine.Gameplay
                     ox = Mathf.Lerp(ox, Random.Range(-1f, 1f), 0.75f); oy = Mathf.Lerp(oy, Random.Range(-1f, 1f), 0.75f);
                     p[k] = Vector3.Lerp(a, b, t) + (side * ox + up * oy) * (amp * Mathf.Sqrt(env));
                 }
-                Bolt(root.transform, p, 0.26f, halo, Color.white); Bolt(root.transform, p, 0.05f, core, Color.white);
+                Bolt(root.transform, p, 0.34f, halo, Color.white); Bolt(root.transform, p, 0.032f, core, Color.white);
                 for (int q = 0; q < 2 && n > 6; q++)                                   // yan budaq
                 {
                     int s = Random.Range(1, n - 3); var dir = ((p[s + 1] - p[s]).normalized + side * Random.Range(-1f, 1f) + up * Random.Range(-0.7f, 0.7f)).normalized; var br = new Vector3[5]; br[0] = p[s];
                     for (int k = 1; k < 5; k++) br[k] = br[k - 1] + (dir + Random.insideUnitSphere * 0.7f).normalized * Random.Range(0.07f, 0.16f);
-                    Bolt(root.transform, br, 0.022f, core, new Color(1f, 1f, 1f, 0.8f));
+                    Bolt(root.transform, br, 0.014f, core, new Color(1f, 1f, 1f, 0.8f));
                 }
             }
             Object.Destroy(root, 0.30f);
