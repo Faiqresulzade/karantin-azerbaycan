@@ -106,11 +106,9 @@ namespace BakuQuarantine.UI
             _cur.Img.transform.SetAsLastSibling();
             _cur.GlowRoot.SetAsLastSibling();
             // duman/toz/kölgələr həmişə üstdə qalsın
-            for (int i = 0; i < _root.childCount; i++)
-            {
-                var c = _root.GetChild(i);
-                if (c.name.StartsWith("Fog") || c.name == "Dust" || c.name.StartsWith("Shade") || c.name == "Vignette") c.SetAsLastSibling();
-            }
+            // (əvvəl siyahı götürülür: dövrdə yerini dəyişmək hər ikincini buraxırdı, sol kölgə şəklin altında qalır, yazılar işıqlı pəncərədə itirdi)
+            var top = new System.Collections.Generic.List<Transform>(); foreach (Transform c in _root) if (c.name.StartsWith("Fog") || c.name == "Dust" || c.name.StartsWith("Shade") || c.name == "Vignette") top.Add(c);
+            foreach (var c in top) c.SetAsLastSibling();
             _cur.Tex = tex; _cur.Info = info;
             _cur.Img.texture = tex;
             BuildGlows(_cur);
