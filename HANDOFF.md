@@ -132,3 +132,6 @@
 - Co-op testi yoldaşın əlindəki silahı yoxlayır (`HeldCheck`).
 - **Google Play (25 dekabr):** 1.0.49 (50) qapalı test - Alpha-dadır; mağaza səhifəsi (yeni şəkillər, ad, mətnlər, AI etiketi) təsdiqlənib və yayımlanıb. Play Games dərc olunub: iki cədvəl, üç Android credential (yükləmə açarı, indiki və əvvəlki Play imzası), OAuth ekranı "In production".
 - Növbəti buraxılışın qeydləri: `docs/store/whatsnew.txt` (üç dil, hər biri 500 işarədən az).
+- **Növbəti versiya 1.0.64 (64), commit 13c94c7, CI 51744293262:** mağaza faylı hazırdır (private `aab` budağı). Testlər: İçərişəhər 259, 28 May 261, co-op 24+24, internet otağı 8+7, uğursuz 0. AAB yoxlanıb: yükləmə açarı ilə imza, targetSdk 36, 16 KB səhifə, icazələr 1.0.49 ilə eyni, ikon yerində; ondan alınan universal APK emulatorda açılır. Play-ə yükləməni Faig özü edir (Alpha). Protocol 5: 1.0.49 ilə birlikdə oynamaq olmur.
+- Emulatorda ilk açılışda (1.0.60) oyun menyuda bir dəfə sistem tərəfindən bağlandı (PAUSE, SAVE_STATE, DESTROY, səhv jurnalı yoxdur); sonrakı üç cəhddə təkrarlanmadı. Səbəb dəqiq bilinmir; proses öləndə `events.txt` saxlanır.
+- Hələ real telefonda yoxlanmayıb: reklam, liderlər cədvəli, Firebase, sürət.
