@@ -617,15 +617,14 @@ namespace BakuQuarantine.Player
             var lr = _tracers[i];
             if (lr == null) return;
             lr.SetPosition(0, a); lr.SetPosition(1, b);
-            lr.startWidth = 0.012f; lr.endWidth = wonder ? 0.05f : 0.03f;       // iz lülədə nazikdir: möcüzə silahda 8 sm enli başlanğıc kameraya yaxın ağ konus kimi görünürdü
+            lr.startWidth = wonder ? 0.02f : 0.012f; lr.endWidth = wonder ? 0.12f : 0.03f;       // iz lülədə nazikdir: möcüzə silahda 8 sm enli başlanğıc kameraya yaxın ağ konus kimi görünürdü
             lr.startColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0f); lr.endColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0.7f);
-            if (wonder && EmisMat)
+            if (wonder)
             {
                 int key = ((int)(wonderTint.r * 255) << 16) | ((int)(wonderTint.g * 255) << 8) | (int)(wonderTint.b * 255);
                 if (!_wonderMats.TryGetValue(key, out var m) || m == null)
                 {
-                    m = new Material(EmisMat) { name = "TracerWonder" };
-                    m.SetColor("_BaseColor", wonderTint); m.SetColor("_EmissionColor", wonderTint * 6f);
+                    m = BakuQuarantine.Gameplay.Fx.BeamMat(wonderTint); if (m == null) m = _tracerMat;
                     _wonderMats[key] = m;
                 }
                 lr.sharedMaterial = m;

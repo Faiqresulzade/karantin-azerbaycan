@@ -1,0 +1,27 @@
+<az-AZ>
+• Canlı küçələr: qarğalar, siçovullar, küləkdə yellənən paltarlar, uzaqda helikopter
+• Güllə ilə sınan küp, yeşik və şüşələr; vurulan maşının siqnalı zombiləri çəkir
+• Qaranlıq və duman raundları, şimşəkli göy
+• Bonuslar 3D modeldir, yaxınlaşanda adı görünür
+• Birlikdə oyunda yoldaşın əlindəki silah görünür
+• Metro yeraltısında əks-səda, küçədə köhnə radio
+• Düzəlişlər: boss bağlı qapıda ilişmir, personaj geyimləri, ildırım effekti
+</az-AZ>
+<tr-TR>
+• Canlı sokaklar: kargalar, sıçanlar, rüzgarda sallanan çamaşırlar, uzakta helikopter
+• Mermiyle kırılan küpler, kasalar ve camlar; vurulan arabanın alarmı zombileri çeker
+• Karanlık ve sis raundları, şimşekli gökyüzü
+• Bonuslar artık 3D model, yaklaşınca adı görünür
+• Birlikte oyunda arkadaşının elindeki silah görünür
+• Metroda yankı, sokakta eski radyo
+• Düzeltmeler: boss kapalı kapıda takılmıyor, karakter kıyafetleri, yıldırım efekti
+</tr-TR>
+<en-US>
+• Living streets: crows, rats, laundry moving in the wind, a distant helicopter
+• Jars, crates and glass break when shot; the alarm of a car you hit lures zombies
+• Darkness and fog rounds, lightning in the sky
+• Bonuses are 3D models and show their name up close
+• In co-op you can see the weapon your teammate holds
+• Echo in the metro, an old radio on the street
+• Fixes: boss no longer gets stuck at closed doors, character outfits, lightning effect
+</en-US>

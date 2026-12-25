@@ -21,4 +21,4 @@ townbake=0
 # 2026-12-25 (b): personaj materialları düzəldi, yeni ildırım
 # 2026-12-25 (c): ildırımın yeni görünüşü (bişirməsiz, yalnız fp_chain)
 store_only=fp_chain
-# 2026-12-25 (e): ildırım parıltısı, yalnız fp_chain
+# 2026-12-25 (f): ildırımın əsas şüası (NaN düzəldi), möcüzə silahın izi

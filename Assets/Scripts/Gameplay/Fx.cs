@@ -43,10 +43,16 @@ namespace BakuQuarantine.Gameplay
             m = new Material(src) { name = "Bolt", hideFlags = HideFlags.HideAndDontSave }; m.SetTexture("_BaseMap", BoltTex(power)); m.SetColor("_BaseColor", c); return m;
         }
 
+        /// <summary>Möcüzə silahın izi: yumşaq kənarlı, rəngli, işıq kimi toplanan zolaq (əvvəl ağ, sərt kənarlı çubuq idi).</summary>
+        public static Material BeamMat(Color tint) { Material m = null; return BoltMat(ref m, new Color(0.25f + tint.r * 1.6f, 0.25f + tint.g * 1.6f, 0.25f + tint.b * 1.6f, 1f), 2.4f); }
+
+        /// <summary>Kameraya yaxın ucda xətt nazilir: enli parıltı ekranı örtməsin.</summary>
+        static float Near(Vector3 p, float width) { var c = Camera.main; return c == null ? width : Mathf.Min(width, 0.004f + 0.07f * Vector3.Distance(c.transform.position, p)); }
+
         static void Bolt(Transform root, Vector3[] p, float width, Material m, Color c)
         {
             var go = new GameObject("Bolt"); go.transform.SetParent(root, false); var lr = go.AddComponent<LineRenderer>();
-            lr.positionCount = p.Length; lr.SetPositions(p); lr.widthMultiplier = width; lr.numCornerVertices = 1; lr.textureMode = LineTextureMode.Stretch; lr.startColor = lr.endColor = c;
+            lr.positionCount = p.Length; lr.SetPositions(p); lr.startWidth = Near(p[0], width); lr.endWidth = Near(p[p.Length - 1], width); lr.numCornerVertices = 1; lr.textureMode = LineTextureMode.Stretch; lr.startColor = lr.endColor = c;
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows = false; if (m) lr.sharedMaterial = m;
         }
 
@@ -55,7 +61,7 @@ namespace BakuQuarantine.Gameplay
         {
             if (pts == null || pts.Length < 2) return;
             var root = new GameObject("FxChain");
-            var core = BoltMat(ref _boltCore, new Color(0.75f, 1.25f, 2.3f, 1f), 3f); var halo = BoltMat(ref _boltHalo, new Color(0.05f, 0.2f, 0.75f, 1f), 2.2f);
+            var core = BoltMat(ref _boltCore, new Color(0.75f, 1.25f, 2.3f, 1f), 3f); var halo = BoltMat(ref _boltHalo, new Color(0.10f, 0.32f, 1f, 1f), 2.2f);
             for (int i = 1; i < pts.Length; i++)
             {
                 Vector3 a = pts[i - 1], b = pts[i], ab = b - a; float len = Mathf.Max(0.05f, ab.magnitude);
@@ -64,7 +70,7 @@ namespace BakuQuarantine.Gameplay
                 var p = new Vector3[n]; float ox = 0f, oy = 0f;
                 for (int k = 0; k < n; k++)
                 {
-                    float t = k / (float)(n - 1), env = Mathf.Sin(t * Mathf.PI);
+                    float t = k / (float)(n - 1), env = Mathf.Max(0f, Mathf.Sin(t * Mathf.PI));      // sin(pi) bir az mənfidir: Sqrt NaN verirdi və əsas şüa heç çəkilmirdi, yalnız budaqlar görünürdü
                     ox = Mathf.Lerp(ox, Random.Range(-1f, 1f), 0.75f); oy = Mathf.Lerp(oy, Random.Range(-1f, 1f), 0.75f);
                     p[k] = Vector3.Lerp(a, b, t) + (side * ox + up * oy) * (amp * Mathf.Sqrt(env));
                 }
