@@ -412,9 +412,9 @@ POSTER = {
     "tibb": (WHITE, .7, .5, [("TİBB", .12, .37, PLATE), ("MƏNTƏQƏSİ", .085, .24, PLATE)], 0, PLATE), "su": (PLATE, .55, .4, [("İÇMƏLİ SU", .075, .22, WHITE)], 0, WHITE), "qazi": (BREAD, .45, .6, [("ELAN", .1, .49, BLACK)], 5, None), "evde": (WHITE, .55, .75, [("EVDƏ", .12, .62, PLATE), ("QALIN!", .12, .48, PLATE)], 4, PLATE)}
 
 
-def poster(b, f, u, v, kind, r, torn=True):
+def poster(b, f, u, v, kind, r, torn=True, off=.035):
     """Divar elanı: kağız, haşiyə, başlıq, sətirlər; küncü qopub sallanır. v - alt kənar."""
-    pap, w, h, T, rows, edge = POSTER[kind]; o = .035; a = r.uniform(-.035, .035); g = Frame(f.at(u - w / 2, 0)[:2], f.at(u + w / 2, 0)[:2]); P = lambda x, y, d=0.0: g.at(x - (y - h / 2) * a, v + y + (x - w / 2) * a, o + d); c = (0, r.uniform(0, .3), 1, 0); e = r.uniform(.1, .18) if torn else 0
+    pap, w, h, T, rows, edge = POSTER[kind]; o = off; a = r.uniform(-.035, .035); g = Frame(f.at(u - w / 2, 0)[:2], f.at(u + w / 2, 0)[:2]); P = lambda x, y, d=0.0: g.at(x - (y - h / 2) * a, v + y + (x - w / 2) * a, o + d); c = (0, r.uniform(0, .3), 1, 0); e = r.uniform(.1, .18) if torn else 0
     b.poly([P(0, 0), P(w - e, 0), P(w, e), P(w, h), P(0, h)], pap, c)
     if e: two(b, [P(w - e, 0), P(w - e * .3, e * .25, .05), P(w, e)], pap, c)
     if edge:
@@ -679,10 +679,8 @@ def tiles(b, x, y, rot, n, r, s=.3):
 
 
 def grate(b, x, y, rot, w=.9, d=.42):
-    """Yağış suyu barmaqlığı."""
-    z = floor(x, y) + .016; c, s = math.cos(rot), math.sin(rot); P = lambda u, v, e=0: (x + u * c - v * s, y + u * s + v * c, z + e); b.poly([P(-w / 2, -d / 2), P(w / 2, -d / 2), P(w / 2, d / 2), P(-w / 2, d / 2)], DARK); n = int(w / .07)
-    for i in range(n + 1): u = -w / 2 + w * i / n; beam(b, P(u, -d / 2, .008), P(u, d / 2, .008), .026, .014, IRON)
-    for v in (-d / 2, d / 2): beam(b, P(-w / 2 - .02, v, .008), P(w / 2 + .02, v, .008), .04, .018, IRON)
+    """Yağış suyu quyusunun qapağı (skan): nazik mil barmaqlıq lightmap-də qapqara dördbucaq olurdu."""
+    pr("water_manhole_cover", x, y, rot, .9, z=floor(x, y) - .035, solid_=False)
 
 
 def bottles(b, x, y, n, r, z=None):
@@ -767,13 +765,23 @@ def seek(f, w, h, v, r, u0=None, u1=None, step=.17, used=None):
     return None
 
 
+def proud(f, u0, u1, v0, v1):
+    """Divarın bu yerdə ən çıxıq daşından 1 sm qabaq: elan daşın içinə girməsin."""
+    best = .02
+    for i in range(13):
+        for j in range(13):
+            h = VIS[0].ray_cast(f.at(u0 + (u1 - u0) * i / 12, v0 + (v1 - v0) * j / 12, .4), -f.n, .5)
+            if h[0] is not None: best = max(best, .4 - h[3])
+    return best + .012
+
+
 def posters(g, frames, kinds, r, v=(1.15, 1.6)):
     used = []; n = 0
     for i, kd in enumerate(kinds):
         w, h = POSTER[kd][1:3]
         for t in range(len(frames)):
             f = frames[(i + t) % len(frames)]; z = r.uniform(*v); u = seek(f, w + .04, h + .04, z, r, used=used)
-            if u is not None: poster(grp("Det_D2_" + g), f, u, z, kd, r); n += 1; break
+            if u is not None: poster(grp("Det_D2_" + g), f, u, z, kd, r, off=proud(f, u - w / 2, u + w / 2, z, z + h)); n += 1; break
     DECO.append(f'elan {g} {n}/{len(kinds)}'); return n
 
 
@@ -1149,7 +1157,7 @@ def may28(asset):
     d = grp("Det_D2_Z2"); banner("Z2", (-3.95, 1.9, 5.6), (4.95, 2.2, 5.7), "KARANTİN ZONASI", r, 4.6, .8); banner("Z2", (-3.95, 12.9, 5.3), (4.95, 12.5, 5.4), "MASKASIZ KEÇİD QADAĞANDIR", r, 5.0, .75, YEL, BLACK); posters("Z2", [WS, ES], ["karantin", "itkin", "evde", "konsert", "itkin", "su", "qazi"], r)
     for x, y, a, c, n in ((-3.4, -6.2, .4, .6, 16), (-3.3, 6.6, .5, 1.2, 26), (4.4, -4.4, .5, 1.6, 30), (4.4, 11.0, .5, 1.4, 26), (1.6, 6.2, 1.9, 2.6, 50), (.5, 5, 4, 11, 80)): leaves(d, x, y, a, c, n, r)
     papers(d, .5, 5, 4, 11, 40, r); papers(d, -3.0, .4, .8, 1.4, 8, r); bottles(d, 4.0, 1.9, 4, r); bottles(d, -3.3, 12.8, 3, r); tiles(d, -3.0, 2.8, 0, 3, r, .27); tiles(d, 4.0, -5.0, .1, 3, r, .27); grate(d, -1.7, -5.0, 1.57); grate(d, 2.7, 8.8, 1.57); grate(d, -1.7, 11.4, 1.57)
-    PT, RT, YT = (PLATE, WHITE), (NAR, WHITE), (YEL, BLACK); signs("Z2", [(WS, 5.6, "ÇAY EVİ", (BOARD, "M_TownText")), (WS, 13.9, "FOTO", RT), (WS, 19.8, "BƏRBƏR", PT), (ES, 4.0, "SAAT USTASI", (BOARD, "M_TownText")), (ES, 11.1, "TELEFON", YT), (ES, 17.6, "VALYUTA", (GREEN, WHITE))], r, 2.75); signs("Z1", [(E1, 5.9, "APTEK", (GREEN, WHITE)), (E1, 11.0, "OPTİKA", PT), (S1, 5.6, "ÇİLİNGƏR", (BOARD, "M_TownText"))], r, 2.75); signs("Z3", [(B2, 4.2, "MEHMANXANA", RT), (DE, 9.0, "ANBAR", YT), (B1, 7.8, "NOTARİUS", PT)], r, 2.75)
+    PT, RT, YT = (PLATE, WHITE), (NAR, WHITE), (YEL, BLACK); signs("Z2", [(WS, 13.9, "FOTO", RT), (WS, 19.8, "BƏRBƏR", PT), (ES, 4.0, "SAAT USTASI", (BOARD, "M_TownText")), (ES, 11.1, "TELEFON", YT), (ES, 17.6, "VALYUTA", (GREEN, WHITE))], r, 2.75); signs("Z1", [(E1, 5.9, "APTEK", (GREEN, WHITE)), (E1, 11.0, "OPTİKA", PT), (S1, 5.6, "ÇİLİNGƏR", (BOARD, "M_TownText"))], r, 2.75); signs("Z3", [(B2, 4.2, "MEHMANXANA", RT), (DE, 9.0, "ANBAR", YT), (B1, 7.8, "NOTARİUS", PT)], r, 2.75)
     wires("Z2", WS, 4.0, r); wires("Z2", ES, 3.75, r); gas("Z2", WS, 3.7, r); gas("Z2", ES, 4.05, r); boxes_("Z2", WS, 3, r, (5.2, 9)); boxes_("Z2", ES, 2, r, (5.2, 8)); boxes_("Z2", WS, 1, r, (9, 12.4), "dish"); nameplate(d, WS, "21", 5.7, 2.6); nameplate(d, ES, "18", 19.3, 2.6)
     # ---- zona 3: vağzal meydanı
     put("Z3", m_kvass(r), 8.1, 32.0, .3, name="kvas"); put("Z3", m_flood(r), 3.75, 22.9, -2.5, name="projektor"); put("Z3", m_flood(r, 1), 5.6, 23.55, 2.7, name="projektor"); put("Z3", m_genset(r), 4.75, 23.7, .2, name="generator"); put("Z3", m_desk(r), 3.35, 25.6, .08, name="masa"); put("Z3", m_signpost(r, [("VAĞZAL", 1.4), ("METRO", 3.0), ("28 MAY MEYDANI", -1.6)]), -2.55, 20.35, 0, name="yol göstərən"); put("Z3", m_bodybag(r), *on(B2, 5.7, 1.15), name="torbalar"); put("Z3", m_boxes(r, 7), *on(DE, 16.2, .8), name="yardım"); put("Z3", m_dumpster(r), *on(MN, 16.0, .66), name="konteyner"); put("Z3", m_luggage(r, 5), -3.95, 30.3, .5, name="çamadan")

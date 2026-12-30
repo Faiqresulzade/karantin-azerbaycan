@@ -556,7 +556,9 @@ namespace BakuQuarantine.EditorTools
                 m.SetTexture("_BumpMap", nrm); m.SetFloat("_BumpScale", 1f); Kw(m, "_NORMALMAP", nrm != null);
                 var ms = T(a.ms);
                 m.SetTexture("_MetallicGlossMap", ms); Kw(m, "_METALLICSPECGLOSSMAP", ms != null);
-                m.SetFloat("_Metallic", ms != null ? 1f : a.metallic);
+                // avtomobil boyası bəzi modellərdə "metal" yazılıb: ağ Jiquli gecə qapqara görünürdü (metal yalnız əksi göstərir)
+                bool paint = ms == null && a.metallic > 0.6f && a.smoothness < 0.95f && c.linear.grayscale > 0.75f;
+                m.SetFloat("_Metallic", ms != null ? 1f : paint ? 0f : a.metallic);
                 m.SetFloat("_Smoothness", ms != null ? 1f : a.smoothness);
                 m.SetFloat("_SmoothnessTextureChannel", 0f);
                 var ao = T(a.ao);

@@ -1474,19 +1474,38 @@ namespace BakuQuarantine.EditorGame
             return g;
         }
 
+        /// <summary>Çəlləkdən çıxan alov: bir neçə şaquli lövhə, 8x8 flipbook.</summary>
+        static void BarrelFlame(Transform root, Vector3 pos, Material mat)
+        {
+            var go = new GameObject("Fire"); go.transform.SetParent(root, false); go.transform.position = pos + Vector3.down * 0.06f; var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main; m.duration = 3f; m.loop = true; m.prewarm = true; m.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.2f); m.startSpeed = 0f; m.startSize = new ParticleSystem.MinMaxCurve(0.75f, 1.25f); m.maxParticles = 12;
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 1f, 1f, 0.8f), new Color(1f, 0.85f, 0.7f, 0.5f)); m.simulationSpace = ParticleSystemSimulationSpace.World;
+            var e = ps.emission; e.rateOverTime = 3.4f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.26f, 0.03f, 0.26f);
+            var ts = ps.textureSheetAnimation; ts.enabled = true; ts.numTilesX = ts.numTilesY = 8; ts.cycleCount = 1; ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.99f); ts.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) }); col.color = g;
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.VerticalBillboard; r.pivot = new Vector3(0f, 0.46f, 0f); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.maxParticleSize = 3f;
+            r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend });
+        }
+
         static void AddRuinFx(Transform fx)
         {
             var fireMat = ParticleMat("M_FireAdd", new Color(1f, 0.55f, 0.18f), true);
             var smokeMat = ParticleMat("M_Smoke", new Color(0.32f, 0.31f, 0.3f), false);
             var dustMat = ParticleMat("M_Dust", new Color(0.8f, 0.78f, 0.72f), false);
 
-            // yanan çəlləklər
+            // yanan çəlləklər: yumşaq dairələr bulanıq qırmızı ləkə kimi görünürdü, indi xəritənin öz alov flipbook-udur (TownKit.FireMat)
+            var flameMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Town/Materials/M_TownFlame.mat");
             int fires = 0;
             foreach (var m in MapMarkers.Find("FireBarrel_"))
             {
                 var root = new GameObject(m.name + "_FX").transform; root.SetParent(fx, false); root.position = m.position;
-                Particles(root, "Fire", m.position, fireMat, new Vector2(0.5f, 0.9f), new Vector2(1.0f, 2.0f), new Vector2(0.35f, 0.7f),
-                          28f, Grad(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.25f, 0.05f), 0f, 1f, 0f), 0.3f, 12f, 0.22f, 60);
+                if (flameMat != null) BarrelFlame(root, m.position, flameMat);
+                else
+                    Particles(root, "Fire", m.position, fireMat, new Vector2(0.5f, 0.9f), new Vector2(1.0f, 2.0f), new Vector2(0.35f, 0.7f),
+                              28f, Grad(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.25f, 0.05f), 0f, 1f, 0f), 0.3f, 12f, 0.22f, 60);
+                Particles(root, "Sparks", m.position + Vector3.up * 0.2f, fireMat, new Vector2(0.6f, 1.3f), new Vector2(1.0f, 2.2f), new Vector2(0.012f, 0.028f),
+                          7f, Grad(new Color(1f, 0.8f, 0.45f), new Color(1f, 0.35f, 0.1f), 1f, 1f, 0f), 0.5f, 16f, 0.16f, 14, -0.05f);
                 Particles(root, "Smoke", m.position + Vector3.up * 0.6f, smokeMat, new Vector2(3.5f, 5.5f), new Vector2(0.6f, 1.3f), new Vector2(0.5f, 0.9f),
                           5f, Grad(new Color(0.25f, 0.24f, 0.23f), new Color(0.4f, 0.4f, 0.4f), 0f, 0.55f, 0f), 4f, 8f, 0.2f, 40, -0.02f);
                 var l = new GameObject("FireLight").AddComponent<Light>();
