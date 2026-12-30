@@ -239,15 +239,15 @@ namespace BakuQuarantine.EditorTools
         {
             public string Name; public bool Shadows; public int Cascades; public float ShadowDist;
             public int ShadowRes; public bool Soft; public int SoftQ; public int Msaa; public bool Hdr; public bool Ssao; public bool Decals;
-            public int AddLights; public bool AddShadows; public float LodBias; public int MaxLod; public int TexLimit; public bool DepthTex; public bool Fsr;
+            public int AddLights; public bool AddShadows; public float LodBias, MeshLod; public int MaxLod; public int TexLimit; public bool DepthTex; public bool Fsr;
         }
 
         static readonly Tier[] Tiers =
         {
-            new Tier { Name = "Low",    Shadows = false, Cascades = 1, ShadowDist = 20, ShadowRes = 512,  Soft = false, SoftQ = 1, Msaa = 1, Hdr = false, Ssao = false, Decals = false, AddLights = 2, AddShadows = false, LodBias = 0.5f, MaxLod = 1, TexLimit = 1, DepthTex = false, Fsr = false },
-            new Tier { Name = "Medium", Shadows = true,  Cascades = 1, ShadowDist = 24, ShadowRes = 1024, Soft = false, SoftQ = 1, Msaa = 1, Hdr = true,  Ssao = false, Decals = false, AddLights = 4, AddShadows = false, LodBias = 0.75f, MaxLod = 0, TexLimit = 0, DepthTex = false, Fsr = false },
-            new Tier { Name = "High",   Shadows = true,  Cascades = 1, ShadowDist = 32, ShadowRes = 2048, Soft = true,  SoftQ = 1, Msaa = 1, Hdr = true,  Ssao = false, Decals = true,  AddLights = 6, AddShadows = false, LodBias = 1.0f, MaxLod = 0, TexLimit = 0, DepthTex = true,  Fsr = true },
-            new Tier { Name = "Ultra",  Shadows = true,  Cascades = 2, ShadowDist = 45, ShadowRes = 2048, Soft = true,  SoftQ = 2, Msaa = 2, Hdr = true,  Ssao = true,  Decals = true,  AddLights = 8, AddShadows = true,  LodBias = 1.4f, MaxLod = 0, TexLimit = 0, DepthTex = true,  Fsr = true },
+            new Tier { Name = "Low",    Shadows = false, Cascades = 1, ShadowDist = 20, ShadowRes = 512,  Soft = false, SoftQ = 1, Msaa = 1, Hdr = false, Ssao = false, Decals = false, AddLights = 2, AddShadows = false, LodBias = 0.5f, MeshLod = 2.5f, MaxLod = 1, TexLimit = 1, DepthTex = false, Fsr = false },
+            new Tier { Name = "Medium", Shadows = true,  Cascades = 1, ShadowDist = 24, ShadowRes = 1024, Soft = false, SoftQ = 1, Msaa = 1, Hdr = true,  Ssao = false, Decals = false, AddLights = 4, AddShadows = false, LodBias = 0.75f, MeshLod = 2f, MaxLod = 0, TexLimit = 0, DepthTex = false, Fsr = false },
+            new Tier { Name = "High",   Shadows = true,  Cascades = 1, ShadowDist = 32, ShadowRes = 2048, Soft = true,  SoftQ = 1, Msaa = 1, Hdr = true,  Ssao = false, Decals = true,  AddLights = 6, AddShadows = false, LodBias = 1.0f, MeshLod = 1.25f, MaxLod = 0, TexLimit = 0, DepthTex = true,  Fsr = true },
+            new Tier { Name = "Ultra",  Shadows = true,  Cascades = 2, ShadowDist = 45, ShadowRes = 2048, Soft = true,  SoftQ = 2, Msaa = 2, Hdr = true,  Ssao = true,  Decals = true,  AddLights = 8, AddShadows = true,  LodBias = 1.4f, MeshLod = 1f, MaxLod = 0, TexLimit = 0, DepthTex = true,  Fsr = true },
         };
 
         static void SetupRenderPipelines()
@@ -334,7 +334,7 @@ namespace BakuQuarantine.EditorTools
                 var t = Tiers[i]; var e = arr.GetArrayElementAtIndex(i);
                 SetRel(e, "name", t.Name);
                 SetRel(e, "customRenderPipeline", assets[i]);
-                SetRel(e, "lodBias", t.LodBias);
+                SetRel(e, "lodBias", t.LodBias); SetRel(e, "meshLodThreshold", t.MeshLod);        // uzaq əşyada icazə verilən xəta, piksel (MeshLods.cs)
                 SetRel(e, "maximumLODLevel", t.MaxLod);
                 SetRel(e, "globalTextureMipmapLimit", t.TexLimit);
                 SetRel(e, "anisotropicTextures", i >= 3 ? 2 : i == 0 ? 0 : 1);   // Low: söndürülüb (4x süzgəc zəif GPU-da hər pikselə baha başa gəlir)

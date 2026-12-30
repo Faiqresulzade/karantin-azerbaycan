@@ -103,12 +103,14 @@ namespace BakuQuarantine.EditorTools
                 else if (n.StartsWith("SignText")) { scale = 0.3f; r.shadowCastingMode = ShadowCastingMode.Off; }
                 else if (n.StartsWith("Prop_"))
                 {
-                    probe = r.bounds.size.magnitude < 3.6f; scale = 0.6f; go.layer = L_Props; props++; propList.Add(r); if (r.bounds.size.magnitude < 0.8f) { go.layer = L_Decor; r.shadowCastingMode = ShadowCastingMode.Off; }
+                    mf.sharedMesh = MeshLods.Of(mf.sharedMesh, spec.Key); probe = r.bounds.size.magnitude < 3.6f; scale = 0.6f; go.layer = L_Props; props++; propList.Add(r); if (r.bounds.size.magnitude < 0.8f) { go.layer = L_Decor; r.shadowCastingMode = ShadowCastingMode.Off; }
                 }
                 // xırda obyekt kölgə bake-ində iştirak edir, amma başqasını gizlətmir
                 GameObjectUtility.SetStaticEditorFlags(go, probe || n.StartsWith("Det_") || n.StartsWith("Dress2_") ? TownStatic & ~StaticEditorFlags.OccluderStatic : TownStatic);
                 r.receiveGI = probe ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = scale;
             }
+
+            MeshLods.Report("küçə əşyaları");
 
             // ---- generatorlar
             var genPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Town/Interact.fbx")?.transform.Find("TI_Generator")?.gameObject;

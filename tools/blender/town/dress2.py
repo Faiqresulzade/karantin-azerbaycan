@@ -810,9 +810,10 @@ def to_palette(b):
     for i, f in enumerate(b.f):
         n = b.mats[b.m[i]]
         if n not in SW: continue
-        k = K_.index(n); x, y = k % PN, k // PN; j0 = f[0]; o = (i * .618) % 1.0
+        k = K_.index(n); x, y = k % PN, k // PN
         for j in f:
-            c = b.c[j]; u = b.uv[j][0] * .9 + b.uv[j][1] * .5 + o; u = abs(u % 2 - 1); d = clamp(c[1] * .8 + (1 - c[2]) * .5 + (c[3] if len(c) > 3 else 0) * .8); b.uv[j] = ((x + .14 + .72 * u) / PN, 1 - (y + .06 + .88 * d) / 4)
+            c = b.c[j]; p = b.v[j]; u = p[0] * .37 + p[1] * .29 + p[2] * .61 + k * .37; u = abs(u % 2 - 1);      # ləkə yerə görədir: qonşu üzlərdə kəsilmir (yumru əşya yamaqlı görünmür)
+            d = clamp(c[1] * .8 + (1 - c[2]) * .5 + (c[3] if len(c) > 3 else 0) * .8); b.uv[j] = ((x + .14 + .72 * u) / PN, 1 - (y + .06 + .88 * d) / 4)
         b.m[i] = b.mi(PAL)
     use = sorted(set(b.m)); b.m = [use.index(q) for q in b.m]; b.mats = [b.mats[q] for q in use]
 

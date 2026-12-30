@@ -7,7 +7,7 @@ compile=0
 coop=1
 may28=1
 smoke=1
-town=1
+town=0
 store=0
 aab=0
 services_test=0
@@ -18,7 +18,6 @@ online_runs=1
 # 2026-12-30 (performans budağı): ölçü və sürət işi - əvvəl kompilyasiya, sonra tam yığım (bake=1 məcburidir)
 # 2026-12-30: 1.0.66 APK testlərdən keçdi (28 May-da bir təsadüfi patron düşməsi); pəncərə düzəlişi və sıxılmış kölgə maskası ilə mağaza faylı
 # təkrar: kompilyasiya səhvi düzəldi
-townmap=may28
-townbake=1
 private_ref=keyfiyyet
 # 2026-12-30 (keyfiyyet budağı): yeni zombilər, binalar, küçə əşyaları, səth, effektlər - əvvəl hər xəritənin sürətli yoxlaması, sonra tam yığım
+# sürətli yoxlamalar keçdi (pəncərə: 23/23 və 39/39 açıq); tam yığım: yeni zombilərin importu, bütün testlər, APK
