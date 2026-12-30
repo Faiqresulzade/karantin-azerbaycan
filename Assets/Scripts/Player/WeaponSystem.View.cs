@@ -32,7 +32,11 @@ namespace BakuQuarantine.Player
         void EnsureViewmodel()
         {
             int id = CurrentWeaponId; bool upg = CurrentUpgraded;
-            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewKastet == HasKastet.Value) { _holstering = false; return; }
+            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewKastet == HasKastet.Value)
+            {
+                if (_holstering) { _holstering = false; _drawAt = Time.time; }           // fikrini dəyişdi: əvvəlki silah yenidən qalxır
+                return;
+            }
             if (_view != null)
             {
                 // əldəki iş (bıçaq, atış) bitsin, sonra köhnə silah enir, yalnız ondan sonra yenisi qurulub qalxır

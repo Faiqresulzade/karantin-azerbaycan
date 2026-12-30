@@ -34,7 +34,7 @@ namespace BakuQuarantine.Player
             }
             else if (kind == ThrowableKind.Axe) Gadgets.BuildAxe(t).localScale = Vector3.one * 0.9f;
             else if (kind == ThrowableKind.TimeBomb) Gadgets.BuildTimeBomb(t).localScale = Vector3.one * 0.42f;
-            else Throwable.BuildModel(kind, t);
+            else { Throwable.BuildModel(kind, t); if (kind == ThrowableKind.Frag) t.localRotation = Quaternion.Euler(180f, 0f, 0f); }
             foreach (var c in _prop.GetComponentsInChildren<Collider>()) Object.Destroy(c);
             foreach (var x in _prop.GetComponentsInChildren<Transform>(true)) x.gameObject.layer = _root.gameObject.layer;
         }

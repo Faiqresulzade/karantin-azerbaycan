@@ -297,7 +297,7 @@ namespace BakuQuarantine.EditorGame
                     {
                         Check(weap.Lethal.Value == 1 && !mo.PropShown && Throwable.All.Any(t => t != null && t.Kind.Value == ThrowableKind.Frag), $"Qumbara əldən çıxdı (qalan {weap.Lethal.Value}, havada {Throwable.All.Count})"); _sub = 5; _mark = T; break;
                     }
-                    if (_sub == 5 && dt > 1.0) { Check(mo.Act == ViewAct.None && !weap.IsThrowing && fa.Miss < 0.03f, $"Əllər silaha qayıtdı ({mo.Act}, {fa.Miss * 100f:0.0} sm)"); Next(65); }
+                    if (_sub == 5 && dt > 1.0) { if (_guest != null && _guest.IsSpawned && !_guest.IsDead) _guest.ServerScaleHealth(1f / 50f); Check(mo.Act == ViewAct.None && !weap.IsThrowing && fa.Miss < 0.03f, $"Əllər silaha qayıtdı ({mo.Act}, {fa.Miss * 100f:0.0} sm)"); Next(65); }
                     break;
                 }
 

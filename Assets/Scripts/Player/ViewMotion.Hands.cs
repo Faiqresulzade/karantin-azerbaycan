@@ -30,9 +30,11 @@ namespace BakuQuarantine.Player
         }
 
         // əşyaların əl çərçivəsində yeri: bıçağın dəstəyi, qumbaranın gövdəsi, kastetin halqaları ovucdadır
-        public static readonly Vector3 FragAt = new Vector3(-0.030f, -0.050f, 0.004f), KastetAt = new Vector3(0f, 0f, 0.035f);
+        public static readonly Vector3 KastetAt = new Vector3(0f, 0f, 0.035f);
         public const float KnifeTilt = 32f;
-        public static readonly Quaternion KnifeRot = Quaternion.Euler(KnifeTilt - 90f, 0f, 0f), FragRot = Quaternion.Euler(0f, 150f, 0f), KastetRot = Quaternion.LookRotation(Vector3.up, Vector3.right);
+        public static readonly Quaternion KnifeRot = Quaternion.Euler(KnifeTilt - 90f, 0f, 0f), FragRot = Quaternion.Euler(0f, 150f, 0f) * Quaternion.Euler(180f, 0f, 0f), KastetRot = Quaternion.LookRotation(Vector3.up, Vector3.right);
+        /// <summary>Weapons/Equip/frag prefabı başıaşağıdır və mərkəzi 5.75 sm-dədir (AssetPipeline.AutoOrient): burada düzəlir.</summary>
+        public static readonly Vector3 FragAt = new Vector3(-0.030f, -0.050f, 0.004f) - FragRot * new Vector3(0f, 0.0575f, 0.0047f);
         public static readonly Vector3 KnifeAt = KnifeRot * new Vector3(0f, 0f, 0.100f);
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);

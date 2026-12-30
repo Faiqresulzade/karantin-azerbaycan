@@ -23,3 +23,4 @@ private_ref=keyfiyyet
 # sürətli yoxlamalar keçdi (pəncərə: 23/23 və 39/39 açıq); tam yığım: yeni zombilərin importu, bütün testlər, APK
 # kompilyasiya təkrar
 # əl hərəkətləri: kompilyasiya düzəldi
+# əl hərəkətləri sürətli yoxlamadan keçdi (1 yeni tapıntı: qumbara başıaşağı idi - düzəldi); tam yığım

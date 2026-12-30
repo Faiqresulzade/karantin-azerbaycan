@@ -5,7 +5,7 @@ public static class P { public static void Main(string[] a){ string key=a[0]; St
   var pivot=new GameObject("Pivot").transform; var view=new GameObject("View").transform; view.SetParent(pivot,false); Stage.Model(key,view);
   var ls=FpArms.MakeGrips(view,d,out var gr,out var gl); var arms=FpArms.Rig(Stage.Arms(),pivot);
   var rig=new WeaponRig(view,d,false,gl,gr); var m=new ViewMotion(pivot); m.Bind(d,view,null,arms,rig,gr,gl,ls); arms.GripR=gr; arms.GripL=gl; arms.StyleL=ls;
-  Transform Prop(string k,Vector3 p,Quaternion q){ var t=new GameObject(k+"P").transform; t.SetParent(pivot,false); var g=Stage.Model(k,t); g.transform.localPosition=p; g.transform.localRotation=q; t.gameObject.SetActive(false); return t; }
+  Transform Prop(string k,Vector3 p,Quaternion q){ var t=new GameObject(k+"P").transform; t.SetParent(pivot,false); var h=new GameObject("Prefab").transform; h.SetParent(t,false); h.localPosition=p; h.localRotation=q; var g=Stage.Model(k,h); if(k=="frag"){ g.transform.localPosition=new Vector3(0,0.0575f,0.0047f); g.transform.localRotation=Quaternion.Euler(180,0,0); } t.gameObject.SetActive(false); return t; }
   var knife=Prop("knife",ViewMotion.KnifeAt,ViewMotion.KnifeRot); var frag=Prop("frag",ViewMotion.FragAt,ViewMotion.FragRot); var knuck=Prop("knuckles",ViewMotion.KastetAt,ViewMotion.KastetRot);
   var i=new ViewMotion.Input{Reload=-1,Seg=-1,Clip=5}; float rStart=-9,rDur=1,rAdd=1,adsT=0; bool rEmpty=false; float stowAt=-9; int ci=0; bool seg=false; float speed=0; Vector3 kt=Vector3.zero,kn=Vector3.zero; float bobA=0; void Pun(float x,float y){kt.x+=x;kt.y+=y;} float relAt=-9,hitAt=-9;
   for(float t=0;t<total;t+=1/fps){ Stage.Tick(1/fps); string lab=$"{t:0.00}";
