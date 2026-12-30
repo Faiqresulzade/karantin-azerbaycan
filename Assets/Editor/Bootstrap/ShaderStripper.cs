@@ -49,7 +49,7 @@ namespace BakuQuarantine.EditorTools
             if (on("_LIGHT_COOKIES") || !on("FOG_EXP2")) return true;     // işıq naxışı yoxdur; bütün xəritələr dumanlıdır
             bool main = on("_MAIN_LIGHT_SHADOWS"), cascade = on("_MAIN_LIGHT_SHADOWS_CASCADE"), soft = on("_SHADOWS_SOFT");
             bool lamp = on("_ADDITIONAL_LIGHT_SHADOWS"), mix = on("LIGHTMAP_SHADOW_MIXING"), mask = on("SHADOWS_SHADOWMASK");
-            if (!mask) return mix || (cascade && !soft) || (main && lamp);   // bişirilməmiş səhnə (ehtiyat): yalnız səviyyələrin özü. Adi yığımda Unity bunları onsuz da vermir
+            if (!mask) return true;                                       // xəritələr həmişə bake olunur (işıqsız yığımda hər şey atılır - LitLost)
             if (cascade) return !soft || mix;                             // Ultra
             if (main) return lamp || !mix;                                // Medium, High
             return false;

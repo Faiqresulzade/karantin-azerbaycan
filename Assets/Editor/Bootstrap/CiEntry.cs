@@ -61,7 +61,7 @@ namespace BakuQuarantine.EditorTools
             // bişirilmiş işıq yoxdursa yığma: lampalar telefonda canlı hesablanır, ShaderStripper də o variantları atıb (1.0.64 belə çıxmışdı)
             foreach (var p in scenes.Where(x => x.Contains("_Map_")))
             {
-                if (!Regex.IsMatch(File.ReadAllText(p), @"m_LightingDataAsset: \{fileID: 0\}")) continue;
+                if (Regex.IsMatch(File.ReadAllText(p), @"m_LightingDataAsset: \{fileID: 112000000, guid: (?!0000)[0-9a-f]{32}")) continue;   // 0 və ya Unity-nin daxili standart faylı = bişirilməyib
                 Debug.LogError("[BQ-CI] Səhnədə bişirilmiş işıq yoxdur: " + p + " - ci/unity.trigger-də bake=1 olmalıdır");
                 EditorApplication.Exit(1);
                 return;
