@@ -17,3 +17,4 @@ online_runs=1
 # (h): menyunun sol kölgəsi düzəldi, kadrlar yenidən
 # 2026-12-30 (performans budağı): ölçü və sürət işi - əvvəl kompilyasiya, sonra tam yığım (bake=1 məcburidir)
 # 2026-12-30: 1.0.66 APK testlərdən keçdi (28 May-da bir təsadüfi patron düşməsi); pəncərə düzəlişi və sıxılmış kölgə maskası ilə mağaza faylı
+# təkrar: kompilyasiya səhvi düzəldi

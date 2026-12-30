@@ -1,10 +1,9 @@
 // Karantin Azərbaycan - zombi pəncərələrinin kolliziyası.
 // Blender-dən gələn COL_World divarı bütöv qutudur: görünüşdə açıqlıq var idi, güllə isə görünməz divara dəyirdi və pəncərədəki zombini
 // öldürmək olmurdu (Faig, 2026-12-30). Burada hər I_Win_* yerində divar kolliziyası kəsilir, arxasına qaranlıq otağın divarları qoyulur.
-// Oyunçu içəri girməsin deyə açıqlıqda IgnoreRaycast qatında qutu var: güllə, nişan və partlayış yoxlamaları onu görmür.
+// Oyunçu içəri girməsin deyə açıqlıqda IgnoreRaycast qatında (2; bu modul oyun kodunu görmür) qutu var: güllə, nişan və partlayış yoxlamaları onu görmür.
 using System.Collections.Generic;
 using System.IO;
-using BakuQuarantine.Core;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEngine;
@@ -64,7 +63,7 @@ namespace BakuQuarantine.EditorTools
         /// <summary>Oyunçunun pəncərədən içəri girməsinə mane olan qutu.</summary>
         public static void Block(Transform parent, Vector3 pos, Quaternion rot)
         {
-            var g = new GameObject(BlockName) { layer = Layers.IgnoreRaycast }; g.transform.SetParent(parent, false); g.transform.SetPositionAndRotation(pos, rot);
+            var g = new GameObject(BlockName) { layer = 2 }; g.transform.SetParent(parent, false); g.transform.SetPositionAndRotation(pos, rot);
             var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0f, (Y0 + Y1) * 0.5f, -Out - Wall * 0.5f); c.size = new Vector3(HalfW * 2f, Y1 - Y0, Wall);
             g.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
         }
