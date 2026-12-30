@@ -91,16 +91,24 @@ def turn(b, o, ax, prof, mat, n=10, col=I0, cap0=False, cap1=False, sweep_=1.0):
 
 def rod(b, p, q, r, mat=IRON, n=6, col=I0, caps=False): d = V(q) - V(p); turn(b, p, d, [(r, 0), (r, d.length)], mat, n, col, caps, caps)
 def lat(b, x, y, z, prof, mat, n=10, col=W0, cap1=False): turn(b, (x, y, z), (0, 0, 1), prof, mat, n, col, False, cap1)
-def two(b, q, mat, col=W0, uv=None): b.poly(q, mat, col, uv=uv); b.poly(q[::-1], mat, (col[0], clamp(col[1] + .15), .7, col[3] if len(col) > 3 else 0), uv=uv[::-1] if uv else None)
+def two(b, q, mat, col=W0, uv=None):
+    """İki üzlü nazik parça. Arxa üz 4 mm aralıdır: eyni nöqtələrdəki iki üzü Buf.build birləşdirəndə biri itir."""
+    q = [V(p) for p in q]; n = V((0, 0, 0))
+    for i in range(1, len(q) - 1): n += (q[i] - q[0]).cross(q[i + 1] - q[0])
+    n = n.normalized() * .004 if n.length > 1e-9 else n; b.poly(q, mat, col, uv=uv); h = [q[0]] + q[:0:-1]; b.poly([p - n for p in h], mat, (col[0], clamp(col[1] + .15), .7, col[3] if len(col) > 3 else 0), uv=[uv[0]] + list(uv)[:0:-1] if uv else None)
 
 
 def sheet(b, P, nu, nv, mat, col=W0, w=1.0, h=1.0, back=True, uv=None):
     """Parça / kağız: P(s, t) -> nöqtə, s, t = 0..1. Qalınlığı yoxdur, iki üzlüdür."""
-    G = [[V(P(i / nu, j / nv)) for j in range(nv + 1)] for i in range(nu + 1)]; T = uv or (lambda s, t: (s * w, t * h))
+    G = [[V(P(i / nu, j / nv)) for j in range(nv + 1)] for i in range(nu + 1)]; T = uv or (lambda s, t: (s * w, t * h)); N = {}; c2 = (col[0], clamp(col[1] + .15), .7, col[3] if len(col) > 3 else 0)
+    if back:                                                                 # arxa üz 4 mm geridə (hamar normallarla)
+        for i in range(nu + 1):
+            for j in range(nv + 1): n = (G[min(i + 1, nu)][j] - G[max(i - 1, 0)][j]).cross(G[i][min(j + 1, nv)] - G[i][max(j - 1, 0)]); N[i, j] = G[i][j] - (n.normalized() * .004 if n.length > 1e-9 else n)
     for i in range(nu):
         for j in range(nv):
             q = [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]]; t = [T(a / nu, c / nv) for a, c in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
-            two(b, q, mat, col, t) if back else b.poly(q, mat, col, uv=t)
+            b.poly(q, mat, col, uv=t)
+            if back: b.poly([N[a] for a in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))], mat, c2, uv=[t[0], t[3], t[2], t[1]])      # eyni küncdən başlayır: diaqonal üst-üstə düşsün
 
 
 _T = {}
@@ -188,12 +196,12 @@ def m_stall(r, wares="nar", w=2.5, stripe=(CLOTH, SACK), sign=None):
         for i in range(c):
             for j in range(2): slat_crate(d, -w / 2 + .35 + .6 * i, -D / 2 + .22 + .44 * j, .765 + .085 * j, .56, .4, .15, r.uniform(-.04, .04), r, F[(i * 2 + j) % 6] if r.random() > .12 else None, .19)
         for i in range(c): x = -w / 2 + .35 + .6 * i + .1; box(d, (x, -D / 2 - .02, .97), (.13, .008, .09), WHITE, W0, r.uniform(-.2, .2), -.3)
-        lat(d, w / 2 - .3, .36, .93, [(.1, 0), (.1, .03), (.03, .06), (.03, .22), (.0, .22)], RAILM, 8); lat(d, w / 2 - .3, .36, 1.15, [(.02, 0), (.15, .03), (.16, .045)], COP, 10)                   # tərəzi
+        lat(d, w / 2 - .3, .36, .93, [(.1, 0), (.1, .03), (.03, .06), (.03, .22), (.0, .22)], RAILM, 8); lat(d, w / 2 - .3, .36, 1.15, [(.02, 0), (.15, .03), (.16, .045), (.15, .042), (.002, .012)], COP, 10)                   # tərəzi
         for i in range(5): x = -w / 2 + .3 + i * .42 + r.uniform(-.1, .1); L = r.uniform(.25, .4); [turn(d, (x + r.uniform(-.03, .03), D / 2 - .1, h1 - .16 - L * j / 5), (0, 0, 1), [(.022, -.03), (.035, 0), (.012, .035)], NAR if i % 2 else BREAD, 5) for j in range(6)]      # ipə düzülmüş bibər, sarımsaq
     elif wares == "copper":
-        S = ([(.07, 0), (.12, .05), (.13, .13), (.06, .2), (.035, .29), (.06, .33)], [(.06, 0), (.17, .05), (.18, .07)], [(.05, 0), (.1, .08), (.08, .18), (.03, .22), (.028, .32), (.05, .36)], [(.09, 0), (.13, .04), (.13, .15), (.12, .16)])
+        S = ([(.07, 0), (.12, .05), (.13, .13), (.06, .2), (.035, .29), (.06, .33)], [(.06, 0), (.17, .05), (.18, .07), (.168, .065), (.05, .012), (.002, .012)], [(.05, 0), (.1, .08), (.08, .18), (.03, .22), (.028, .32), (.05, .36)], [(.09, 0), (.13, .04), (.13, .15), (.12, .16), (.115, .06), (.002, .02)])
         for i in range(9): lat(d, -w / 2 + .24 + .25 * i, r.uniform(-.38, -.2), .81, S[i % 4], COP, 9); lat(d, -w / 2 + .2 + .26 * i, r.uniform(.1, .3), .9, S[(i * 3 + 1) % 4], COP, 9)
-        for i in range(4): p = V((-w / 2 + .4 + .58 * i, D / 2 - .06, 1.72)); turn(d, p, (0, -1, .1), [(.02, .03), (.14, .02), (.2, .0), (.205, .02)], COP, 12); beam(d, p, p + V((0, 0, .5)), .006, .006, BLACK)
+        for i in range(4): p = V((-w / 2 + .4 + .58 * i, D / 2 - .06, 1.72)); turn(d, p, (0, -1, .1), [(.002, -.012), (.19, -.01), (.205, .015), (.195, .016), (.14, .0), (.002, .004)], COP, 12); beam(d, p, p + V((0, 0, .5)), .006, .006, BLACK)
     elif wares == "books":
         for i in range(26): x = -w / 2 + .14 + (i % 13) * .185; j = i // 13; t = r.uniform(.03, .09); box(d, (x, -D / 2 + .22 + .42 * j, .79 + .08 * j + t / 2), (.15, .21, t), (NAR, PLATE, WHITE, BOARD, "CREAM", "MINT", "OLIVE")[r.randrange(7)], W0, r.uniform(-.15, .15), .19)
     if sign: beam(b, (-w * .38, -D / 2 - .1, h0 + .2), (w * .38, -D / 2 - .1, h0 + .2), .03, .3, BOARD); txt(d, sign, front(w, -D / 2 - .12), w / 2, h0 + .2, .004, .19, "M_TownText")
@@ -206,8 +214,8 @@ def m_teatable(r, stools=3, nerd=True):
     for a in (0, 1.571, 3.142, 4.712): beam(b, (.36 * math.cos(a + .785), .36 * math.sin(a + .785), -.03), (.22 * math.cos(a + .785), .22 * math.sin(a + .785), H - .03), .045, .045)
     import baku; baku.samovar(d, .02, .2, H, .8, -1.2)
     for a in (3.6, 4.9, 5.9, .2)[:stools + 1]:
-        x, y = .32 * math.cos(a), .32 * math.sin(a); lat(d, x, y, H, [(.01, .004), (.055, .006), (.062, .014)], WHITE, 9); lat(d, x, y, H + .006, [(.018, 0), (.03, .025), (.02, .055), (.03, .09)], GLASS, 7); lat(d, x, y, H + .008, [(.016, 0), (.026, .024), (.018, .05), (.02, .06)], NAR, 6, W0, True)
-    lat(d, -.12, -.12, H, [(.03, 0), (.07, .04), (.075, .05)], COP, 9); [box(d, (-.12 + r.uniform(-.03, .03), -.12 + r.uniform(-.03, .03), H + .045), (.018, .018, .018), WHITE, W0, r.uniform(0, 3)) for _ in range(5)]
+        x, y = .32 * math.cos(a), .32 * math.sin(a); lat(d, x, y, H, [(.03, 0), (.062, .014), (.055, .01), (.002, .005)], WHITE, 9); lat(d, x, y, H + .006, [(.018, 0), (.03, .025), (.02, .055), (.03, .09)], GLASS, 7); lat(d, x, y, H + .008, [(.016, 0), (.026, .024), (.018, .05), (.02, .06)], NAR, 6, W0, True)
+    lat(d, -.12, -.12, H, [(.03, 0), (.07, .04), (.075, .05), (.066, .046), (.002, .02)], COP, 9); [box(d, (-.12 + r.uniform(-.03, .03), -.12 + r.uniform(-.03, .03), H + .045), (.018, .018, .018), WHITE, W0, r.uniform(0, 3)) for _ in range(5)]
     if nerd:
         x, y, a = .1, -.16, .4; c, s = math.cos(a), math.sin(a); box(d, (x, y, H + .012), (.36, .3, .024), BOARD, W0, a); P = lambda u, v: (x + u * c - v * s, y + u * s + v * c, H + .0255)
         for i in range(12): u = -.155 + .0245 * i + (.03 if i > 5 else 0); m = WHITE if i % 2 else BREAD; d.poly([P(u - .011, -.135), P(u + .011, -.135), P(u, -.03)], m); d.poly([P(u + .011, .135), P(u - .011, .135), P(u, .03)], m)
@@ -308,7 +316,7 @@ def m_trellis(r, w=3.6, dp=2.4, h=2.35):
         beam(k, (x, -dp / 2 - .15, h + .04), (x, dp / 2 + .15, h + .04), .08, .09)
     for i in range(6): y = -dp / 2 + dp * i / 5; beam(k, (-w / 2 - .15, y, h + .1), (w / 2 + .15, y, h + .1), .045, .05)
     tube(k, [(-w / 2 + .1, dp / 2 - .1, -.05), (-w / 2 + .16, dp / 2 - .14, .7), (-w / 2 + .05, dp / 2 - .1, 1.5), (-w / 2 + .2, dp / 2 - .3, h + .1), (0, .2, h + .2), (w / 2 - .3, -.4, h + .18)], .035, WOOD, 6, (0, .7, 1, 0))
-    for i in range(340):
+    for i in range(460):
         x, y = r.uniform(-w / 2 - .2, w / 2 + .2), r.uniform(-dp / 2 - .2, dp / 2 + .2)
         if fbm(x * .9, y * .9, 5) < -.12: continue
         leaf(d, x, y, h + .16 + r.uniform(-.16, .12), r.uniform(.08, .14), r, ("LEAF1", "OLIVE", "LEAF1", "LEAF2", "LEAF3")[r.randrange(5)], 1.1)
@@ -321,7 +329,7 @@ def m_trellis(r, w=3.6, dp=2.4, h=2.35):
 def leaf(b, x, y, z, s, r, mat, tilt=.35):
     """Yarpaq: qatlanmış iki üçbucaq."""
     a = r.uniform(0, 6.3); M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(r.uniform(-tilt, tilt), 4, 'X') @ Matrix.Rotation(r.uniform(-tilt, tilt), 4, 'Y'); g = (0, r.uniform(0, .8), 1, 0); t = s * .18
-    P = [M @ V(p) for p in ((0, -s, 0), (s * .62, -s * .1, t), (0, s, t * .5), (-s * .62, -s * .1, t))]; b.poly([P[0], P[1], P[2]], mat, g); b.poly([P[0], P[2], P[3]], mat, g)
+    P = [M @ V(p) for p in ((0, -s, 0), (s * .62, -s * .1, t), (0, s, t * .5), (-s * .62, -s * .1, t))]; P = P[::-1] if tilt > 1 and r.random() < .5 else P; b.poly([P[0], P[1], P[2]], mat, g); b.poly([P[0], P[2], P[3]], mat, g)
 
 
 def m_dumpster(r, open_=True, mat=GREEN):
@@ -343,7 +351,7 @@ def m_watertank(r):
         for sy in (-1, 1): beam(k, (sx * .52, sy * .42, -.03), (sx * .46, sy * .36, H), .06, .06, IRON)
         beam(k, (sx * .5, -.4, .4), (sx * .48, .38, 1.0), .03, .04, IRON); beam(k, (sx * .5, .4, .4), (sx * .48, -.38, 1.0), .03, .04, IRON); beam(k, (sx * .47, -.42, H), (sx * .47, .42, H), .07, .07, IRON)
     turn(k, (-.85, 0, H + .5), (1, 0, 0), [(.02, -.02), (.3, .0), (.46, .06), (.47, .3), (.475, .31), (.475, .34), (.47, .35), (.47, 1.3), (.475, 1.31), (.475, 1.34), (.47, 1.35), (.46, 1.64), (.3, 1.7), (.02, 1.72)], "M_TownTrainC", 16, (0, .6, 1, .1)); lat(k, 0, 0, H + .94, [(.16, 0), (.16, .07), (.18, .08), (.02, .1)], IRON, 10)
-    tube(k, [(.6, -.1, H + .1), (.6, -.1, H - .1), (.6, -.3, H - .1), (.6, -.3, .75)], .02, IRON, 5); turn(k, (.6, -.3, .78), (0, -1, 0), [(.025, 0), (.025, .1)], COP, 6, I0, False, True); box(k, (.6, -.37, .84), (.09, .015, .015), COP); lat(k.d, .6, -.42, 0, [(.13, 0), (.17, .26), (.175, .27), (.16, .26), (.13, .1)], TIN, 10); return k.solid(-.86, -.5, .88, .5, 2.2)
+    tube(k, [(.6, -.1, H + .1), (.6, -.1, H - .1), (.6, -.3, H - .1), (.6, -.3, .75)], .02, IRON, 5); turn(k, (.6, -.3, .78), (0, -1, 0), [(.025, 0), (.025, .1)], COP, 6, I0, False, True); box(k, (.6, -.37, .84), (.09, .015, .015), COP); lat(k.d, .6, -.42, 0, [(.13, 0), (.17, .26), (.175, .27), (.16, .26), (.13, .1), (.002, .1)], TIN, 10); return k.solid(-.86, -.5, .88, .5, 2.2)
 
 
 def m_bench(r, mat=PAINT):
@@ -580,8 +588,8 @@ def m_kvass(r, label="KVAS"):
     k = K(); b, d = k, k.d; z = 1.12; R = .62; turn(b, (-1.0, 0, z), (1, 0, 0), [(.02, -.12), (.35, -.09), (.56, -.02), (R, .1), (R, .55), (R + .02, .56), (R + .02, .62), (R, .63), (R, 1.37), (R + .02, 1.38), (R + .02, 1.44), (R, 1.45), (R, 1.9), (.56, 2.02), (.35, 2.09), (.02, 2.12)], YEL, 18, (0, .3, 1, 0)); lat(b, -.1, 0, z + R - .04, [(.2, 0), (.2, .1), (.23, .11), (.23, .14), (.02, .18)], YEL, 12)
     for s in (-1, 1): beam(b, (-1.1, s * .34, .52), (1.05, s * .34, .52), .07, .1, BLACK); wheel(b, (.05, s * .62, .31), (0, 1, 0), .31, BLACK, YEL, .17, 14, 0, True); sheet(b, lambda a, t: (.05 + .42 * math.cos(math.pi * (.08 + .84 * a)), s * (.52 + .22 * t), .33 + .42 * math.sin(math.pi * (.08 + .84 * a))), 6, 1, YEL)
     [beam(b, (1.0, s * .34, .52), (1.95, 0, .5), .06, .08, BLACK) for s in (-1, 1)]; rod(b, (1.85, 0, .5), (1.85, 0, 0), .03, IRON, 6); [beam(b, (x, s * .34, .5), (x, s * .45, z - .4), .06, .06, BLACK) for x in (-.75, .75) for s in (-1, 1)]
-    for s, f in ((-1, front(2.2)), (1, back_(2.2))): txt(d, label, f, 1.1, z, R + .022, .46, NAR, bend=R); beam(b, (-1.0, s * (R * .87), z - .33), (1.0, s * (R * .87), z - .33), .01, .03, NAR); beam(b, (-1.0, s * (R * .87), z + .33), (1.0, s * (R * .87), z + .33), .01, .03, NAR)
-    box(b, (-1.38, 0, .9), (.42, .9, .035), RAILM, W0, 0, 0, 0, True); [beam(b, (-1.52, s * .4, .88), (-1.15, s * .3, .56), .03, .03, IRON) for s in (-1, 1)]; [tube(d, [(-1.1, y, z - .1), (-1.25, y, z - .1), (-1.27, y, z - .17)], .015, COP, 5) for y in (-.15, .15)]; [lat(d, -1.4 + r.uniform(-.1, .1), -.35 + .14 * i, .918, [(.03, 0), (.038, .13)], GLASS, 7) for i in range(6) if i not in (2, 3)]
+    for s, f in ((-1, front(2.2)), (1, back_(2.2))): txt(d, label, f, 1.1, z, R + .03, .46, NAR, bend=R); beam(b, (-1.0, s * (R * .87), z - .33), (1.0, s * (R * .87), z - .33), .01, .03, NAR); beam(b, (-1.0, s * (R * .87), z + .33), (1.0, s * (R * .87), z + .33), .01, .03, NAR)
+    box(b, (-1.38, 0, .9), (.42, .9, .035), RAILM, W0, 0, 0, 0, True); [beam(b, (-1.52, s * .4, .88), (-1.15, s * .3, .56), .03, .03, IRON) for s in (-1, 1)]; [tube(d, [(-1.1, y, z - .1), (-1.25, y, z - .1), (-1.27, y, z - .17)], .015, COP, 5) for y in (-.15, .15)]; [lat(d, -1.4 + r.uniform(-.1, .1), -.35 + .14 * i, .918, [(.03, 0), (.038, .13), (.033, .13), (.026, .01)], GLASS, 7) for i in range(6) if i not in (2, 3)]
     return k.solid(-1.6, -.72, 1.1, .72, 1.75).solid(1.1, -.3, 1.95, .3, .6)
 
 
@@ -640,8 +648,8 @@ def m_scooter(r, col=NAR):
     k = K(); b = k; A, B = V((-.58, 0, .24)), V((.62, 0, .24)); [wheel(b, p, (0, 1, 0), .24, BLACK, RAILM, .09, 12, 0, True) for p in (A, B)]
     S = [(-.8, .34, .62, .05), (-.62, .42, .74, .15), (-.3, .3, .72, .17), (-.02, .24, .5, .15), (.1, .2, .3, .16), (.38, .22, .31, .16), (.45, .3, .8, .2), (.52, .5, 1.0, .12)]
     R = [[V((x, -w, z0)), V((x, w, z0)), V((x, w * .8, z1)), V((x, -w * .8, z1))] for x, z0, z1, w in S]
-    for P, Q in zip(R, R[1:]): [b.poly([P[i], Q[i], Q[(i + 1) % 4], P[(i + 1) % 4]][::-1], col, (0, .3, 1, 0)) for i in range(4)]
-    b.poly(R[0], col); b.poly(R[-1][::-1], col); block(b, (-.42, 0, .79), (.66, .26, .12), 0, BLACK, .04, 0, r); sheet(b, lambda s, t: (.62 + .33 * math.cos(2.7 - 1.9 * s), -.08 + .16 * t, .24 + .33 * math.sin(2.7 - 1.9 * s)), 5, 1, col); rod(b, B, (.46, 0, 1.0), .03, RAILM, 6); tube(b, [(.36, -.32, 1.08), (.44, -.2, 1.05), (.46, 0, 1.03), (.44, .2, 1.05), (.36, .32, 1.08)], .016, BLACK, 5); turn(b, (.5, 0, .98), (1, 0, -.1), [(.09, 0), (.09, .05), (.07, .07)], RAILM, 10, I0, False, True); box(b, (-.82, 0, .98), (.36, .4, .34), PLATE, W0, 0, 0, 0, True); return k.solid(-1.0, -.26, .9, .26, 1.05)
+    for P, Q in zip(R, R[1:]): [(two if P[0].x > .3 else b.poly.__func__)(b, [P[i], Q[i], Q[(i + 1) % 4], P[(i + 1) % 4]][::-1], col, (0, .3, 1, 0)) for i in range(4)]
+    b.poly(R[0][::-1], col); b.poly(R[-1], col); block(b, (-.42, 0, .79), (.66, .26, .12), 0, BLACK, .04, 0, r); sheet(b, lambda s, t: (.62 + .33 * math.cos(2.7 - 1.9 * s), -.08 + .16 * t, .24 + .33 * math.sin(2.7 - 1.9 * s)), 5, 1, col); rod(b, B, (.46, 0, 1.0), .03, RAILM, 6); tube(b, [(.36, -.32, 1.08), (.44, -.2, 1.05), (.46, 0, 1.03), (.44, .2, 1.05), (.36, .32, 1.08)], .016, BLACK, 5); turn(b, (.5, 0, .98), (1, 0, -.1), [(.09, 0), (.09, .05), (.07, .07)], RAILM, 10, I0, False, True); box(b, (-.82, 0, .98), (.36, .4, .34), PLATE, W0, 0, 0, 0, True); return k.solid(-1.0, -.26, .9, .26, 1.05)
 
 
 # ================================================================ yer örtüyü: yarpaq, kağız, sınıq daş, lyuk
@@ -920,6 +928,59 @@ def hang_sign(b, f, u, v, body, r, mat=BOARD, tm="M_TownText"):
     p0, p1 = f.at(u, 0, o), f.at(u, 0, o + w); g = Frame(p0[:2], p1[:2]); q = Buf("q"); box(q, (0, 0, 0), (w, .035, .36), mat, (0, .35, 1, 0), 0, 0, 0, True); [box(q, (0, 0, z), (w + .03, .05, .025), WOOD, W0, 0, 0, 0, True) for z in (-.18, .18)]; [txt(q, body, F, w / 2, 0, .02, .15, tm) for F in (front(w), back_(w))]; copy(b, q, Matrix.Translation(g.at(w / 2, v, 0)) @ Matrix.Rotation(g.rot, 4, 'Z') @ Matrix.Rotation(a, 4, 'Y')); [beam(b, g.at(x, v + .17), g.at(x, v + .36), .008, .008, IRON) for x in (.1, w - .1)]
 
 
+def m_screen(r, n=3):
+    """Tibbi pərdə (qatlanan arakəsmə)."""
+    k = K(); x = -.8 * n / 2; y = 0
+    for i in range(n):
+        a = .28 * (1 if i % 2 else -1); x1, y1 = x + .8 * math.cos(a), y + .8 * math.sin(a); rod(k, (x, y, 0), (x, y, 1.75), .014, RAILM, 5); rod(k, (x, y, 1.72), (x1, y1, 1.72), .012, RAILM, 4); rod(k, (x, y, .3), (x1, y1, .3), .012, RAILM, 4); sheet(k, lambda s, t, x=x, y=y, x1=x1, y1=y1: (x + (x1 - x) * s, y + (y1 - y) * s + .02 * math.sin(s * 19) * (1 - t), .34 + 1.36 * t), 6, 1, WHITE, (0, .35, 1, 0)); x, y = x1, y1
+    rod(k, (x, y, 0), (x, y, 1.75), .014, RAILM, 5); return k.solid(-.8 * n / 2, -.25, .8 * n / 2 - .06 * n, .1, 1.75)
+
+
+def m_drip(r):
+    k = K(); lat(k, 0, 0, 0, [(.22, 0), (.2, .025), (.02, .05)], RAILM, 5); rod(k, (0, 0, .04), (0, 0, 1.8), .013, RAILM, 5); rod(k, (-.12, 0, 1.8), (.12, 0, 1.8), .008, RAILM, 4); box(k, (.1, 0, 1.64), (.11, .035, .2), "MINT"); tube(k, [(.1, 0, 1.54), (.14, .05, 1.2), (.3, .1, .85), (.45, .1, .72)], .005, WHITE, 3); return k.solid(-.1, -.1, .1, .1, 1.8)
+
+
+def m_desk(r, title="SƏNƏD YOXLANIŞI"):
+    """Yoxlama məntəqəsi masası: kağız, möhür, termos, qabağında yazı, yıxılmış kətil."""
+    k = K(); b, d = k, k.d; box(b, (0, 0, .74), (1.5, .7, .03), "OLIVE", W0, 0, 0, 0, True); [tube(b, [(x, -.3, 0), (x, .3, .73)], .014, RAILM, 4) or tube(b, [(x, .3, 0), (x, -.3, .73)], .014, RAILM, 4) for x in (-.65, .65)]; f = front(1.5, -.36); panel(b, f, .05, 1.45, .36, .72, .0, WHITE); b.poly([f.at(1.45, .36, -.002), f.at(.05, .36, -.002), f.at(.05, .72, -.002), f.at(1.45, .72, -.002)], WHITE); txt(d, title, f, .75, .54, .004, .125, NAR)
+    [box(d, (r.uniform(-.6, .4), r.uniform(-.22, .22), .757 + .002 * i), (.21, .3, .003), WHITE, (0, r.uniform(0, .5), 1, 0), r.uniform(0, 3)) for i in range(7)]; lat(d, .55, .12, .755, [(.045, 0), (.045, .2), (.03, .23), (.035, .25), (.035, .29), (.01, .3)], PLATE, 8); box(d, (.2, .15, .79), (.24, .17, .07), GREEN); box(d, (-.55, .2, .8), (.3, .1, .09), BLACK, W0, .3)
+    q = Buf("q"); box(q, (0, 0, .43), (.36, .36, .03), WOOD, W0, 0, 0, 0, True); [beam(q, (sx * .16, sy * .16, 0), (sx * .14, sy * .14, .42), .03, .03) for sx in (-1, 1) for sy in (-1, 1)]; copy(b, q, Matrix.Translation((-.2, .72, .17)) @ Matrix.Rotation(.5, 4, 'Z') @ Matrix.Rotation(1.57, 4, 'X')); return k.solid(-.76, -.38, .76, .38, .8).solid(-.5, .4, .1, .95, .4)
+
+
+def clothes(g, p, q, items, r, sag=.18):
+    """Paltar ipi: köynək, şalvar, mələfə (nazik parça)."""
+    b = grp("Det_D2_" + g); p, q = V(p), V(q); L = (q - p).length; d = (q - p) / L; n = 12; at = lambda t: p.lerp(q, t) - V((0, 0, sag * 4 * t * (1 - t))); tube(b, [at(i / n) for i in range(n + 1)], .006, WHITE, 3); s = V((-d.y, d.x, 0)); x = .5
+    for kd, m in items:
+        w = dict(kofta=.62, salvar=.42, melefe=1.3, desmal=.45)[kd]; h = dict(kofta=.68, salvar=.95, melefe=1.15, desmal=.7)[kd]; ph = r.uniform(0, 6)
+        if x + w > L - .3: break
+        def P(u, t, x0=x, w0=w, h0=h, sw=.05): c = at((x0 + w0 * u) / L); return c - V((0, 0, .01 + h0 * t)) + s * sw * math.sin(u * 8 + ph) * t
+        if kd == "salvar": [sheet(b, lambda u, t, o=o: P(o + u * .44 + (.03 * t if o else -.03 * t), t), 2, 3, m, (0, .3, 1, 0)) for o in (0, .54)]; sheet(b, lambda u, t: P(u, t * .3) + s * .004, 3, 1, m, (0, .3, 1, 0))
+        elif kd == "kofta": sheet(b, lambda u, t: P(.18 + .64 * u, t), 4, 3, m, (0, .3, 1, 0)); [sheet(b, lambda u, t, o=o: P(o + (u * .2 - .02 if o < .5 else u * .2 + .02), .02 + .5 * t + (.1 * (1 - u) if o < .5 else .1 * u)), 1, 2, m, (0, .4, 1, 0)) for o in (0, .8)]
+        else: sheet(b, P, 6, 3, m, (0, .25, 1, 0))
+        [beam(b, at((x + w * u) / L) - V((0, 0, .05)), at((x + w * u) / L) + V((0, 0, .02)), .012, .02, WOOD) for u in (.15, .85)]; x += w + r.uniform(.1, .3)
+
+
+def kiosk_press(g, x, y, rot, r):
+    """Köhnə mətbuat köşkünün pəncərələrinə yapışdırılmış qəzet və jurnallar."""
+    b = grp("Det_D2_" + g); c, s = math.cos(rot), math.sin(rot); P = lambda a, q: (x + a * c - q * s, y + a * s + q * c); C = [P(-1.5, -1.1), P(1.5, -1.1), P(1.5, 1.1), P(-1.5, 1.1)]
+    for i in (1, 2, 3):
+        f = Frame(C[i], C[(i + 1) % 4]); n = 3 if f.L > 2.5 else 2
+        for k in range(n):
+            u0, u1 = f.L * k / n + .1, f.L * (k + 1) / n - .1; u = u0 + .13
+            while u < u1 - .08:
+                for v in (1.18, 1.55, 1.92):
+                    if r.random() < .3: continue
+                    w, h = r.uniform(.18, .24), r.uniform(.26, .32); a = r.uniform(-.06, .06); q = lambda p, t, o=0: f.at(u + p * w - t * h * a, v + t * h + p * w * a, .012 + o); m = r.choice((WHITE, WHITE, NAR, "SKY", "CREAM", YEL, "PINK")); b.poly([q(-.5, -.5), q(.5, -.5), q(.5, .5), q(-.5, .5)], m, (0, r.uniform(.1, .6), 1, 0)); ink = BLACK if m in (WHITE, "CREAM", YEL) else WHITE; b.poly([q(-.42, .28, .002), q(.42, .28, .002), q(.42, .42, .002), q(-.42, .42, .002)], NAR if m == WHITE else ink)
+                    b.poly([q(-.42, -.1, .002), q(.0, -.1, .002), q(.0, .2, .002), q(-.42, .2, .002)], "M_TownSeat"); [b.poly([q(.06, .14 - .09 * j, .002), q(.42, .14 - .09 * j, .002), q(.42, .17 - .09 * j, .002), q(.06, .17 - .09 * j, .002)], ink) for j in range(5)]; b.poly([q(-.42, -.4, .002), q(.4, -.4, .002), q(.4, -.16, .002), q(-.42, -.16, .002)], "STEEL")
+                u += .29
+
+
+def drop_prop(nm, x, y):
+    """Köhnə props-u kolliziyası ilə birlikdə silir."""
+    for o in list(bpy.data.objects):
+        if o.name.startswith("Prop_" + nm) and abs(o.location.x - x) < .15 and abs(o.location.y - y) < .15: bpy.data.objects.remove(o); assert move_colp(x, y, 0, 0, True), nm; print("silindi:", nm); return
+
+
 def lantern(g, x, y, z, r, e=74):
     """Asılan fənər: dəmir papaq, şüşə, közərən ampul (işığı bake olunur)."""
     b = grp("Dress2_" + g); rod(b, (x, y, z), (x, y, z - .16), .006, BLACK, 3); lat(b, x, y, z - .22, [(.1, 0), (.03, .05), (.02, .07)], IRON, 8); lat(b, x, y, z - .44, [(.05, 0), (.07, .02), (.07, .03)], IRON, 8); [rod(b, (x + .065 * math.cos(a), y + .065 * math.sin(a), z - .42), (x + .085 * math.cos(a), y + .085 * math.sin(a), z - .21), .005, IRON, 3) for a in (0, 1.57, 3.14, 4.71)]; lat(b, x, y, z - .41, [(.03, 0), (.045, .06), (.03, .13)], "M_TownBulb", 7, W0, True); lamp((x, y, z - .5), e)
@@ -955,13 +1016,15 @@ ASSETS = []
 def cut(b, nf, nv): del b.f[nf:], b.m[nf:], b.v[nv:], b.uv[nv:], b.c[nv:]
 
 
-def move_colp(x, y, dx, dy):
-    """Köhnə props kolliziyasını sürüşdürür: ortası (x, y)-də olan qutu (cbox ardıcıl 6 üz yazır)."""
+def move_colp(x, y, dx, dy, kill=False):
+    """Köhnə props kolliziyasını sürüşdürür: ortası (x, y)-də olan qutu (cbox ardıcıl 6 üz yazır); kill - silir."""
     for i in range(len(COLP.f) - 5):
         q = [j for f in COLP.f[i:i + 6] for j in f]
         if len(q) != 24 or q[-1] - q[0] != 23: continue
         c = sum((COLP.v[j] for j in q), V((0, 0, 0))) / 24
         if math.hypot(c.x - x, c.y - y) > .06: continue
+        if kill:                                                                # hər üzün öz nöqtələri var: v, uv, c eyni sıradadır
+            a = q[0]; del COLP.f[i:i + 6], COLP.m[i:i + 6], COLP.v[a:a + 24], COLP.uv[a:a + 24], COLP.c[a:a + 24]; COLP.f[i:] = [[j - 24 for j in f] for f in COLP.f[i:]]; return 1
         for j in q: COLP.v[j] = COLP.v[j] + V((dx, dy, 0))
         return 1
     return 0
@@ -995,13 +1058,14 @@ def icheri():
     BT = (BOARD, "M_TownText"); PT = (PLATE, WHITE); signs("Z2", [(L1, 3.5, "BƏRBƏR", PT), (R1, 12.9, "QƏHVƏ", BT), (L2, 1.9, "DƏRZİ", BT), (R4f, 5.6, "MİSGƏR", BT), (R3k, 7.0, "ZƏRGƏR", PT), (R5, 7.0, "DULUSÇU", BT)], r); signs("Z1", [(NR, 3.4, "MEHMANXANA", BT), (E1, 7.8, "BAQQAL", PT)], r); signs("Z4", [(KN, 4.4, "NALBƏND", BT)], r)
     import baku; [baku.carpet(d, f, u, v, w, h, k, .07, r) for f, u, v, w, h, k in ((L1, 13.2, 3.4, 1.0, 1.0, 1), (R5, 8.2, 3.3, .8, 1.1, 2), (R4k, 5.15, 3.25, .9, 1.0, 3)) if flat(f, u - w / 2, u + w / 2, v - h, v, .09)]
     # ---- zona 4: hamam həyəti
-    put("Z4", m_trellis(r), -17.2, 7.35, .04, name="talvar"); put("Z4", m_teatable(r), -17.3, 7.4, .5, name="çay süfrəsi"); lantern("Z4", -17.0, 7.5, 2.42, r); k = m_treering(r, .95); k.solid(-.6, -.6, .6, .6, 2.2); put("Z4", k, -16.5, 18.4, .3, name="ağac dibi"); asset_("tree_broad", 0, -16.5, 18.4, 2.1, .15); put("Z4", m_watertank(r), *on(KN, 4.8, .62), name="su çəni"); put("Z4", m_firewood(r, 1.4, .9), *on(S4, 8.65, .38), name="odun")
+    put("Z4", m_trellis(r), -17.2, 7.35, .04, name="talvar"); put("Z4", m_teatable(r), -17.3, 7.4, .5, name="çay süfrəsi"); lantern("Z4", -17.0, 7.5, 2.42, r); k = m_treering(r, .95); k.solid(-.6, -.6, .6, .6, 2.2); put("Z4", k, -16.35, 18.4, .3, name="ağac dibi"); asset_("tree_broad", 0, -16.35, 18.4, 2.1, .15); put("Z4", m_watertank(r), *on(KN, 4.8, .62), name="su çəni"); put("Z4", m_firewood(r, 1.4, .9), *on(S4, 8.65, .38), name="odun")
     put("Z4", m_bench(r), *on(HW, 6.6, .45), name="skamya"); put("Z4", m_jars(r, 2), *on(HW, 13.95, .5), name="küp"); put("Z4", m_bench(r, WOOD), *on(RW, 4.5, .42), name="skamya"); put("Z4", m_bicycle(r, NAR), *on(RW, 8.95, .32), s=.94, tx=-.12, name="velosiped")
     put("Z4", m_carpetrack(r, (1, 2)), *on(KN, 7.55, .55), name="xalça dirəyi"); d = grp("Det_D2_Z4"); posters("Z4", [S4, KN, HW, RW], ["karantin", "itkin", "su", "itkin"], r); gas("Z4", S4, 3.15, r); wires("Z4", KN, 3.75, r, 3.5); boxes_("Z4", S4, 1, r, (4.4, 6.0)); boxes_("Z4", S4, 1, r, (4.6, 6.2), "dish")
     for x, y, a, c, n in ((-16.5, 18.4, 3.0, 2.6, 110), (-17.2, 7.4, 2.2, 1.6, 60), (-25.2, 22.8, .9, .9, 30), (-12.8, 4.2, .8, 1.0, 26), (-18, 13, 7, 8, 60)): leaves(d, x, y, a, c, n, r, ("LEAF1", "LEAF1", "LEAF2", "OLIVE") if x == -16.5 else LV)
     papers(d, -18, 13, 6, 8, 14, r); tiles(d, -20.6, 10.6, .2, 4, r, .33); grate(d, -18.6, 13.4, 1.57)
     # ---- dalan
     put("Z4L", m_dumpster(r, True, GREEN), *on(LE, 1.98, .62), s=.94, name="konteyner"); put("Z4L", m_firewood(r, 1.3, .8), *on(LE, 9.8, .38), name="odun"); put("Z4L", m_sacks(r, 5), *on(LE, 12.5, .35), name="kisə"); put("Z4L", m_jars(r, 2), *on(LE, 14.95, .5), name="küp"); put("Z4L", m_crates(r, ((0, 0, 0), (.02, .02, .25))), *on(LW, 10.6, .36), name="yeşik")
+    clothes("Z4L", (-14.95, 37.0, 4.3), (-8.05, 36.4, 4.35), (("melefe", WHITE), ("kofta", "SKY"), ("salvar", BOARD), ("kofta", NAR), ("melefe", "CREAM"), ("desmal", "MINT")), r)
     d = grp("Det_D2_Z4L"); posters("Z4L", [LW, LE], ["karantin", "itkin", "evde", "qazi", "itkin"], r); gas("Z4L", LW, 3.1, r); wires("Z4L", LE, 3.7, r); wires("Z4L", LW, 3.95, r); boxes_("Z4L", LE, 2, r, (3.9, 6.6)); boxes_("Z4L", LW, 1, r, (4.6, 6.6), "dish")
     for x, y, a, c, n in ((-14.4, 24.9, .5, .7, 26), (-8.6, 39.0, .5, .9, 24), (-8.7, 24.6, .6, 1.4, 30), (-11.6, 32, 2.8, 7, 50)): leaves(d, x, y, a, c, n, r)
     papers(d, -11.6, 32, 2.8, 7, 20, r); bottles(d, -9.2, 36.4, 5, r); tiles(d, -12.9, 27.0, .2, 3, r); grate(d, -11.5, 29.0, 0)
@@ -1061,7 +1125,7 @@ UG = -5.4
 
 def may28(asset):
     """asset: may28.asset - hazır model markeri (nömrəni cars_preview() verir)."""
-    fix_window("May28"); start("May28"); r = random.Random(2805); u = RU[0]; F = Frame
+    fix_window("May28"); drop_prop("flood_lights", 3.4, 22.6); start("May28"); r = random.Random(2805); u = RU[0]; F = Frame
     for uu, w in ((8.5, 1.8), (12.4, 3.2)): u.passage(5, 17 - uu, -1, 0, w, -2.2, 2.4)                         # dönərxana girişləri
     for x, w in ((1.5, 3.4), (-3.7, 2.2), (6.7, 2.2)): u.passage(x, 37, 0, -1, w, -3.2, 2.6); u.passage(x, 50.5, 0, 1, w, -2.4, 2.6)      # vağzal tağları
     MF, E1, NL, NR, S1 = F((-12, -27), (-12, -7)), F((13, -7), (13, -27)), F((-12, -7), (-3.5, -7)), F((4.5, -7), (13, -7)), F((13, -27), (2, -27)); WS, ES = F((-4, -7), (-4, 17)), F((5, 17), (5, -7)); B1, B2, MN, DE, ST = F((-4, 17), (-14, 17)), F((17, 17), (5, 17)), F((-14, 17), (-14, 37)), F((17, 37), (17, 17)), F((-14, 37), (17, 37))
@@ -1072,16 +1136,17 @@ def may28(asset):
     put("Z1", m_planter(r), 2.75, -13.6, .2, name="gül qabı"); put("Z1", m_planter(r), 8.2, -12.0, .9, name="gül qabı") ; put("Z1", m_luggage(r, 5), 3.9, -20.35, .4, name="çamadan"); d = grp("Dress2_Z1"); cwire(d, (-11.7, -27.3, 1.05), (1.7, -27.3, 1.05), .26, .008, 44); [put("Z1", m_hedgehog(r), x, y, 0, z=0, col=False) for x, y in ((-10.6, -28.4), (.4, -28.2))]
     d = grp("Det_D2_Z1"); tape(d, (-4.2, -25.85, 1.0), (-4.12, -26.0, 1.0), r); tape(d, (10.0, -11.7, .85), (12.6, -12.3, 1.0), r) ; posters("Z1", [E1, S1, MF, NL, NR], ["karantin", "itkin", "evde", "konsert", "itkin", "karantin", "su", "qazi", "itkin"], r)
     for x, y, a, c, n in ((-11.0, -26.0, .9, .8, 30), (12.2, -26.2, .8, .7, 26), (5.4, -11.4, 1.7, .7, 44), (12.2, -18.0, .6, 1.4, 34), (-4.4, -12.2, 1.4, 1.3, 40), (4.6, -17.2, 2.4, 2.0, 40), (.5, -17, 11, 9, 80)): leaves(d, x, y, a, c, n, r)
-    papers(d, .5, -17, 11, 9, 40, r); papers(d, 4.6, -18.9, 1.8, .8, 12, r); papers(d, -5, -25, 3, 1.2, 10, r); bottles(d, 6.4, -10.4, 4, r); bottles(d, -10.8, -23.6, 3, r); tiles(d, 8.6, -17.8, .2, 4, r); tiles(d, -9.2, -14.6, 0, 3, r); grate(d, -2.6, -18.0, 1.57); grate(d, 3.2, -15.6, 1.57); grate(d, 7.0, -21.0, 0)
+    papers(d, .5, -17, 11, 9, 40, r); papers(d, 4.6, -18.9, 1.8, .8, 12, r); papers(d, -5, -25, 3, 1.2, 10, r); bottles(d, 6.4, -10.4, 4, r); bottles(d, -10.8, -23.6, 3, r); tiles(d, 8.6, -17.8, .2, 4, r); tiles(d, -9.2, -14.6, 0, 3, r); grate(d, -2.6, -18.0, 1.57); grate(d, 3.2, -15.6, 1.57); grate(d, 7.0, -21.0, 0); kiosk_press("Z1", 4.6, -17.2, .25, r)
     wires("Z1", E1, 4.5, r); wires("Z1", S1, 3.6, r); gas("Z1", S1, 3.75, r); gas("Z1", E1, 3.7, r); boxes_("Z1", E1, 2, r, (5.6, 9)); boxes_("Z1", S1, 1, r, (5.4, 9)); boxes_("Z1", NR, 1, r, (5.4, 7.4)); boxes_("Z1", E1, 1, r, (9, 13), "dish"); nameplate(d, E1, "14", 7.7, 2.7); nameplate(d, S1, "9", 5.4, 2.6)
     # ---- zona 2: Vağzal küçəsi (dar: yerdə yalnız nazik zibil)
+    clothes("Z2", (-3.95, 7.4, 5.0), (4.95, 7.0, 5.1), (("kofta", "CREAM"), ("melefe", "SKY"), ("salvar", BLACK), ("kofta", WHITE), ("desmal", "PINK"), ("melefe", WHITE)), r)
     d = grp("Det_D2_Z2"); banner("Z2", (-3.95, 1.9, 5.6), (4.95, 2.2, 5.7), "KARANTİN ZONASI", r, 4.6, .8); banner("Z2", (-3.95, 12.9, 5.3), (4.95, 12.5, 5.4), "MASKASIZ KEÇİD QADAĞANDIR", r, 5.0, .75, YEL, BLACK); posters("Z2", [WS, ES], ["karantin", "itkin", "evde", "konsert", "itkin", "su", "qazi"], r)
     for x, y, a, c, n in ((-3.4, -6.2, .4, .6, 16), (-3.3, 6.6, .5, 1.2, 26), (4.4, -4.4, .5, 1.6, 30), (4.4, 11.0, .5, 1.4, 26), (1.6, 6.2, 1.9, 2.6, 50), (.5, 5, 4, 11, 80)): leaves(d, x, y, a, c, n, r)
     papers(d, .5, 5, 4, 11, 40, r); papers(d, -3.0, .4, .8, 1.4, 8, r); bottles(d, 4.0, 1.9, 4, r); bottles(d, -3.3, 12.8, 3, r); tiles(d, -3.0, 2.8, 0, 3, r, .27); tiles(d, 4.0, -5.0, .1, 3, r, .27); grate(d, -1.7, -5.0, 1.57); grate(d, 2.7, 8.8, 1.57); grate(d, -1.7, 11.4, 1.57)
     PT, RT, YT = (PLATE, WHITE), (NAR, WHITE), (YEL, BLACK); signs("Z2", [(WS, 5.6, "ÇAY EVİ", (BOARD, "M_TownText")), (WS, 13.9, "FOTO", RT), (WS, 19.8, "BƏRBƏR", PT), (ES, 4.0, "SAAT USTASI", (BOARD, "M_TownText")), (ES, 11.1, "TELEFON", YT), (ES, 17.6, "VALYUTA", (GREEN, WHITE))], r, 2.75); signs("Z1", [(E1, 5.9, "APTEK", (GREEN, WHITE)), (E1, 11.0, "OPTİKA", PT), (S1, 5.6, "ÇİLİNGƏR", (BOARD, "M_TownText"))], r, 2.75); signs("Z3", [(B2, 4.2, "MEHMANXANA", RT), (DE, 9.0, "ANBAR", YT), (B1, 7.8, "NOTARİUS", PT)], r, 2.75)
     wires("Z2", WS, 4.0, r); wires("Z2", ES, 3.75, r); gas("Z2", WS, 3.7, r); gas("Z2", ES, 4.05, r); boxes_("Z2", WS, 3, r, (5.2, 9)); boxes_("Z2", ES, 2, r, (5.2, 8)); boxes_("Z2", WS, 1, r, (9, 12.4), "dish"); nameplate(d, WS, "21", 5.7, 2.6); nameplate(d, ES, "18", 19.3, 2.6)
     # ---- zona 3: vağzal meydanı
-    put("Z3", m_kvass(r), 8.1, 32.0, .3, name="kvas"); put("Z3", m_signpost(r, [("VAĞZAL", 1.4), ("METRO", 3.0), ("28 MAY MEYDANI", -1.6)]), -2.55, 20.35, 0, name="yol göstərən"); put("Z3", m_bodybag(r), *on(B2, 5.7, 1.15), name="torbalar"); put("Z3", m_boxes(r, 7), *on(DE, 16.2, .8), name="yardım"); put("Z3", m_dumpster(r), *on(MN, 16.0, .66), name="konteyner"); put("Z3", m_luggage(r, 5), -3.95, 30.3, .5, name="çamadan")
+    put("Z3", m_kvass(r), 8.1, 32.0, .3, name="kvas"); put("Z3", m_flood(r), 3.75, 22.9, -2.5, name="projektor"); put("Z3", m_flood(r, 1), 5.6, 23.55, 2.7, name="projektor"); put("Z3", m_genset(r), 4.75, 23.7, .2, name="generator"); put("Z3", m_desk(r), 3.35, 25.6, .08, name="masa"); put("Z3", m_signpost(r, [("VAĞZAL", 1.4), ("METRO", 3.0), ("28 MAY MEYDANI", -1.6)]), -2.55, 20.35, 0, name="yol göstərən"); put("Z3", m_bodybag(r), *on(B2, 5.7, 1.15), name="torbalar"); put("Z3", m_boxes(r, 7), *on(DE, 16.2, .8), name="yardım"); put("Z3", m_dumpster(r), *on(MN, 16.0, .66), name="konteyner"); put("Z3", m_luggage(r, 5), -3.95, 30.3, .5, name="çamadan")
     put("Z3", m_planter(r), *on(DE, 5.3, .6), name="gül qabı"); put("Z3", m_planter(r), *on(DE, 7.95, .6), name="gül qabı"); put("Z3", m_barrier(r, "KEÇİD YOXDUR"), -3.6, 33.6, .1, name="sədd"); put("Z3", m_barrier(r), 3.55, 31.55, 1.45, name="sədd"); put("Z3", m_bench(r), -9.4, 25.75, math.pi + .05, name="skamya"); put("Z3", m_treering(r, .62), -10.45, 26.85, .3, name="ağac dibi")
     asset("tree_pine", 0, -10.45, 26.85, .7, .12); asset("tree_cypress", 0, .15, -32.6, .3, 0); asset("tree_cypress", 1, -10.2, -33.4, 1.2, 0)
     d = grp("Det_D2_Z3"); posters("Z3", [B1, B2, MN, DE, ST], ["tibb", "karantin", "itkin", "evde", "itkin", "konsert", "qazi", "su", "itkin"], r); pr("cardboard_box_01", *on(DE, 15.3, .45)[:2], .4, g="Z3"); pr("cardboard_box_01", *on(DE, 15.15, .98)[:2], 1.9, g="Z3")
@@ -1089,13 +1154,14 @@ def may28(asset):
     papers(d, 1.5, 27, 14, 9, 44, r); papers(d, 12.6, 21.4, 2.2, 1.6, 12, r); bottles(d, 14.0, 29.6, 4, r); bottles(d, -12.6, 31.4, 3, r); tiles(d, -4.0, 25.4, .2, 4, r); tiles(d, 10.6, 30.0, .1, 4, r); grate(d, 3.8, 26.6, 0); grate(d, -11.0, 21.8, 0); tube(d, [(x, 22.9 + .15 * math.sin(x), gz_(x, 22.9) + .016) for x in (3.9, 5.0, 6.2, 7.4)] + [(8.6, 21.9, .016), (10.4, 20.9, .016), (11.8, 20.6, .016)], .013, BLACK, 4)
     wires("Z3", MN, 4.4, r); wires("Z3", DE, 3.95, r); gas("Z3", B2, 3.7, r); gas("Z3", DE, 3.6, r); boxes_("Z3", DE, 2, r, (6, 10)); boxes_("Z3", B2, 1, r, (5.4, 9)); boxes_("Z3", DE, 1, r, (9, 12.6), "dish"); nameplate(d, B2, "2", 7.6, 2.6)
     # ---- zal və perron
-    put("H", m_ticket(r), *on(HN, 7.05, .32), name="bilet avtomatı"); put("H", m_ticket(r, "KART"), *on(HN, 8.05, .32), name="bilet avtomatı"); [put("H", m_post(r), x, y, name="dirək") for x, y in ((-5.75, 38.75), (-5.5, 40.4))]; k = m_mattress(r); k.solid(-.95, -.42, .95, .42, .3); put("H", k, 10.85, 45.7, .05, name="döşək"); k = m_mattress(r, PLATE); k.solid(-.95, -.42, .95, .42, .3); put("H", k, 10.9, 44.45, math.pi - .06, name="döşək"); put("H", m_luggage(r, 3), 8.05, 45.4, 1.3, name="çamadan"); put("H", m_luggage(r, 5), -1.4, 47.4, .5, name="çamadan")
+    [put("H", m_stretcher(r, i != 1), x, 43.95, 1.571 + .03 * i, name="çarpayı") for i, x in enumerate((-4.45, -3.5, -2.55))]; put("H", m_drip(r), -4.0, 45.25, 2.0, name="damcı"); put("H", m_drip(r), -3.05, 45.2, 1.2, name="damcı"); put("H", m_screen(r), -4.2, 42.35, .06, name="pərdə"); put("H", m_desk(r, "QEYDİYYAT"), -1.45, 40.75, .1, name="masa"); [pr("plastic_monobloc_chair_01", x, y, a, tris=900, tilt=t, g="H") for x, y, a, t in ((5.0, 47.9, 1.1, (0, 0)), (4.15, 48.75, 2.4, (1.45, 0)), (-7.9, 38.8, .4, (0, 0)))]; put("H", m_ticket(r), *on(HN, 7.05, .32), name="bilet avtomatı"); put("H", m_ticket(r, "KART"), *on(HN, 8.05, .32), name="bilet avtomatı"); [put("H", m_post(r), x, y, name="dirək") for x, y in ((-5.75, 38.75), (-5.5, 40.4))]; k = m_mattress(r); k.solid(-.95, -.42, .95, .42, .3); put("H", k, 10.85, 45.7, .05, name="döşək"); k = m_mattress(r, PLATE); k.solid(-.95, -.42, .95, .42, .3); put("H", k, 10.9, 44.45, math.pi - .06, name="döşək"); put("H", m_luggage(r, 3), 8.05, 45.4, 1.3, name="çamadan"); put("H", m_luggage(r, 5), -1.4, 47.4, .5, name="çamadan")
     d = grp("Det_D2_H"); tape(d, (-5.75, 38.75, .98), (-5.5, 40.4, .98), r, .12); posters("H", [HE, HN, HS, F((-9, 38), (-9, 50))], ["karantin", "itkin", "evde", "itkin", "itkin"], r); papers(d, 1.5, 44, 9, 5, 34, r, 0); papers(d, -6.6, 42, 1.0, 3, 12, r, 0); bottles(d, 9.8, 44.9, 4, r, 0); leaves(d, 1.5, 38.8, 3, .7, 30, r, LV, 0)
-    put("P", m_stall(r, "books", 2.4, (PAINT, SACK), "QƏZET-JURNAL"), *on(PB, 12.75, .82), name="qəzet"); put("P", m_ticket(r), *on(PB, 18.62, .32), name="bilet avtomatı"); put("P", m_luggage(r, 5), -7.05, 57.6, 3.0, name="çamadan"); put("P", m_boxes(r, 7, "POÇT"), 13.5, 57.45, .1, name="poçt"); put("P", m_dumpster(r, False), *on(PE, 1.0, .66), name="konteyner"); put("P", m_bench(r), *on(PW, 6.35, .45), name="skamya"); put("P", m_stretcher(r, True), 4.6, 57.35, .08, name="xərək")
+    put("P", m_stall(r, "books", 2.4, (PAINT, SACK), "QƏZET-JURNAL"), *on(PB, 12.75, .82), name="qəzet"); put("P", m_ticket(r), *on(PB, 18.62, .32), name="bilet avtomatı"); put("P", m_luggage(r, 5), -7.05, 57.6, 3.0, name="çamadan"); put("P", m_boxes(r, 7, "POÇT"), 13.5, 57.45, .1, name="poçt"); put("P", m_dumpster(r, False), *on(PE, 1.0, .66), name="konteyner"); put("P", m_bench(r), *on(PW, 6.35, .45), name="skamya"); put("P", m_stretcher(r, True), 4.6, 57.35, .08, name="xərək"); banner("P", (-12.4, 51.05, 4.25), (-12.4, 58.3, 4.1), "SON QATAR GETDİ", r, 3.6, .7); banner("P", (9.9, 51.05, 4.25), (9.9, 58.3, 4.1), "PERRON BAĞLIDIR", r, 3.6, .7, YEL, BLACK)
     d = grp("Det_D2_P"); posters("P", [PB, PW, PE], ["karantin", "itkin", "konsert", "evde", "itkin", "su"], r); papers(d, 1.5, 54.6, 20, 3.4, 44, r, 0); leaves(d, 1.5, 58.0, 20, .4, 60, r, LV, 0); leaves(d, -18.8, 57.6, .9, .7, 26, r, LV, 0); bottles(d, 10.2, 53.6, 4, r, 0)
     # ---- metro: gizlənənlərin düşərgəsi
     put("M", m_pup(r), -34.75, -4.15, 1.5, name="çadır"); put("M", m_pup(r, PLATE), -34.8, 4.85, 1.62, name="çadır"); put("M", m_boxes(r, 6, "SU"), -34.85, -.55, 1.5, name="su qutuları"); k = m_mattress(r); k.solid(-.95, -.42, .95, .42, .3); put("M", k, -34.95, 1.2, 1.52, name="döşək") ; k = m_mattress(r, PAINT); k.solid(-.95, -.42, .95, .42, .3); put("M", k, -35.3, -13.4, 1.6, name="döşək"); k = m_mattress(r, CLOTH); k.solid(-.95, -.42, .95, .42, .3); put("M", k, -34.3, -13.75, 1.5, name="döşək"); put("M", m_luggage(r, 5), -34.95, -7.6, 1.4, name="çamadan"); put("M", m_luggage(r, 3), -34.7, 18.9, 1.7, name="çamadan")
-    d = grp("Det_D2_M"); [poster(d, F((-33.62, y - .5), (-33.62, y + .5), UG), .5, 1.25 + .1 * (i % 2), kd, r) for i, (y, kd) in enumerate(((-15.4, "karantin"), (-10.9, "itkin"), (-1.9, "su"), (2.6, "evde"), (11.6, "itkin"), (16.1, "karantin")))]; papers(d, -31.5, 3, 4, 20, 50, r, UG); bottles(d, -33.6, -5.6, 4, r, UG); bottles(d, -33.9, 1.0, 5, r, UG); bottles(d, -34.4, -15.4 + 1.2, 3, r, UG); lamp((-34.4, -2.3, UG + .6), 40); lat(d, -34.4, -2.3, UG, [(.07, 0), (.08, .02), (.04, .05), (.04, .07)], RAILM, 8, W0); lat(d, -34.4, -2.3, UG + .07, [(.05, 0), (.055, .1), (.03, .13)], "M_TownBulb", 8, W0, True); tube(d, [(-34.4 + .06 * math.cos(a), -2.3, UG + .2 + .06 * math.sin(a)) for a in (0, .8, 1.57, 2.3, 3.14)], .004, RAILM, 3)
+    clothes("M", (-34.0, -10.45, UG + 2.25), (-34.0, -6.85, UG + 2.25), (("kofta", "SKY"), ("salvar", "OLIVE"), ("desmal", WHITE), ("kofta", "PINK")), r); clothes("M", (-34.0, -1.45, UG + 2.3), (-34.0, 2.15, UG + 2.3), (("melefe", "CREAM"), ("kofta", NAR), ("salvar", PLATE)), r)
+    d = grp("Det_D2_M"); [poster(d, F((-33.62, y - .5), (-33.62, y + .5), UG), .5, 1.25 + .1 * (i % 2), kd, r) for i, (y, kd) in enumerate(((-15.4, "karantin"), (-10.9, "itkin"), (-1.9, "su"), (2.6, "evde"), (11.6, "itkin"), (16.1, "karantin")))]; papers(d, -31.5, 3, 4, 20, 50, r, UG); bottles(d, -33.6, -5.6, 4, r, UG); bottles(d, -33.9, 1.0, 5, r, UG); bottles(d, -34.4, -14.2, 3, r, UG); lamp((-34.4, -2.3, UG + .6), 40); lat(d, -34.4, -2.3, UG, [(.07, 0), (.08, .02), (.04, .05), (.04, .07)], RAILM, 8, W0); lat(d, -34.4, -2.3, UG + .07, [(.05, 0), (.055, .1), (.03, .13)], "M_TownBulb", 8, W0, True); tube(d, [(-34.4 + .06 * math.cos(a), -2.3, UG + .2 + .06 * math.sin(a)) for a in (0, .8, 1.57, 2.3, 3.14)], .004, RAILM, 3)
     finish()
 
 
