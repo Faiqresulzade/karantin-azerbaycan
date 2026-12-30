@@ -88,6 +88,10 @@ namespace BakuQuarantine.EditorTools
                 {
                     go.transform.SetParent(bars[n.Substring(4).Split('.')[0]], true); go.layer = L_Barricade; r.receiveGI = ReceiveGI.LightProbes; continue;     // alınanda yox olur - statik deyil
                 }
+                if (n.StartsWith("Bg_Far"))                                                    // üfüqdəki qüllələr: statik olsa occlusion sahəsi 3-4 dəfə böyüyərdi, lightmap-də də yer tutardı
+                {
+                    r.receiveGI = ReceiveGI.LightProbes; r.lightProbeUsage = LightProbeUsage.Off; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; continue;
+                }
                 if (n.StartsWith("Ground_")) { go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; r.shadowCastingMode = ShadowCastingMode.Off; scale = 0.8f; }
                 else if (n.StartsWith("Bg_") || n.StartsWith("Catenary") || n.StartsWith("Lid")) scale = 0.12f;
                 else if (n.StartsWith("Tracks") || n.StartsWith("Wagon_") || n.StartsWith("Metro_Train") || n.StartsWith("Metro_Track")) scale = 0.35f;
