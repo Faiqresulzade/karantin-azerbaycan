@@ -2,8 +2,9 @@
 // təkrarlanan tekstura hiss olunmur, çünki qatların sərhədini nöqtə rəngi (Blender: tools/blender/town/kit.py) və daşın hündürlüyü verir.
 //   Nöqtə rəngi: R suvaq payı, G çirk, B AO, A his.   Tekstura alfası: hündürlük.
 //   _TWO_LAYER söndürüləndə bir qatdır (daş haşiyə, taxta, dəmir): bir albedo + bir normal oxunuşu.
-//   _BQ_SURF_HQ (qlobal, yalnız High və Ultra, World/TownSurface.cs qoyur): +2 tekstura oxunuşu, Low/Medium-da heç biri yoxdur və yaddaşa da yüklənmir:
-//     _BQDetail - yaxından görünən dənə (qum, məsamə, çınqıl...), _BQStone - hörgü xəritəsi: hər daşın öz çaları, parıltısı və azca əyilməsi olur.
+//   Low və Medium: _BQDetail (yaxından görünən dənə: qum, məsamə, çınqıl...) yalnız kameraya yaxın pikseldə oxunur - budaq məsafəyə görədir (_BQNear), ayrıca
+//     variant yoxdur. Dənənin hündürlüyü suvağın kənarını da qırır, yoxsa sıxılmış hündürlüyün kvadratları pilləkən kimi görünürdü.
+//   _BQ_SURF_HQ (qlobal, yalnız High və Ultra, World/TownSurface.cs qoyur): dənə hər yerdə, üstəlik _BQStone - hörgü xəritəsi: hər daşın öz çaları, parıltısı və azca əyilməsi olur.
 //     Hörgü sıraları təkrar-təkrar sürüşdürülür (_Rows), suvağın kənarı milimetrlik qırıqdır, yağış izi, gölməçə, lightmap-dan lampa parıltısı.
 Shader "BakuQuarantine/TownWall"
 {
@@ -48,12 +49,24 @@ Shader "BakuQuarantine/TownWall"
             half _Bump, _Smooth, _Metal, _Two, _Cull, _DetK, _StoneK, _Wet;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
-        TEXTURE2D(_MapB); TEXTURE2D(_BumpB);
+        TEXTURE2D(_MapB); TEXTURE2D(_BumpB); TEXTURE2D_ARRAY(_BQDetail); SAMPLER(sampler_BQDetail);
+        float4 _BQNear;                                                    // Low/Medium: x - dənənin söndüyü məsafə (m, 0 = söndürülüb), y - 1 / keçidin eni, z - teksturanın GPU-dakı ölçüsü, w - güc
 
         struct TownS { half3 alb, nt; half h, k, gloss, occ, wet; };       // wet: gölməçənin payı
 
-        // böyük ləkələr: 3-9 m dalğa, nöqtədə hesablanır (piksel başına bir vurma)
-        half TownMacro(float3 p) { return (half)(sin(p.x * 0.83 + p.y * 0.61 + 1.7 * sin(p.z * 0.57)) * sin(p.z * 0.74 - p.y * 0.38 + 1.3 * sin(p.x * 0.49 + 2.1))); }
+        // böyük ləkələr: 3-9 m dalğa + 1.5-2 m-lik sahələr, nöqtədə hesablanır (piksel başına bir vurma)
+        half TownMacro(float3 p)
+        {
+            float a = sin(p.x * 0.83 + p.y * 0.61 + 1.7 * sin(p.z * 0.57)) * sin(p.z * 0.74 - p.y * 0.38 + 1.3 * sin(p.x * 0.49 + 2.1));
+            return (half)(a + 0.40 * sin(p.x * 3.7 + p.y * 2.9 + p.z * 1.3) * sin(p.z * 3.9 - p.y * 3.3 + p.x * 1.1 + 0.7));
+        }
+
+        // Low / Medium: dənə, w: yaxınlıq payı, z: kameradan dərinlik. LOD əl ilədir: budağın içində törəmə olmaz, bir oxunuş bir oxunuş qalır.
+        half4 TownGrain(float2 uv, float z, float kind, half w)
+        {
+            float lod = log2(z) + log2(1.4 * _BQNear.z * _ScaleD / (abs(UNITY_MATRIX_P._m11) * _ScaledScreenParams.y)) + _GlobalMipBias.x * 0.5;      // piksel neçə tekseldir; 0.7: az çözünürlükdə iri dənə
+            return (SAMPLE_TEXTURE2D_ARRAY_LOD(_BQDetail, sampler_BQDetail, uv * (_ScaleD * 0.7), kind, lod) * 2.0h - 1.0h) * (max(_DetK, 0.95h) * (half)_BQNear.w * w);
+        }
 
         half3 TownDirt(half3 c, half4 vc, half h, half macro)
         {
@@ -62,22 +75,39 @@ Shader "BakuQuarantine/TownWall"
             return lerp(c, half3(0.020h, 0.017h, 0.015h), saturate(vc.a * 0.86h));
         }
 
-        // k: suvaq payı 0..1 (normal qarışığı üçün də), h: hündürlük
-        half3 TownAlbedo(float2 uv, half4 vc, half macro, out half k, out half h)
+        // k: suvaq payı 0..1 (normal qarışığı üçün də), h: hündürlük, d: dənə (uzaqda və lightmap keçidində 0)
+        half3 TownAlbedo(float2 uv, half4 vc, half macro, float z, bool grain, out half k, out half h, out half4 d)
         {
-            half4 a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv * _ScaleA); half3 c = a.rgb * _BaseColor.rgb; h = a.a; k = 0;
+            half4 a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv * _ScaleA); k = 0; d = 0;
             #if defined(_TWO_LAYER)
-                half4 b = SAMPLE_TEXTURE2D(_MapB, sampler_BaseMap, uv * _ScaleB);
-                half f = vc.r - (a.a - 0.5h) * 0.55h + (b.a - 0.5h) * 0.4h;          // suvaq əvvəl çıxıntılı daşdan qopur
-                k = saturate((f - 0.47h) * 18.0h);
-                half edge = (1.0h - abs(k * 2.0h - 1.0h)) * 0.55h;                    // suvağın qalınlığı: kənarda nazik kölgə
+                half4 b = SAMPLE_TEXTURE2D(_MapB, sampler_BaseMap, uv * _ScaleB); half s = 18.0h;
+                half f = vc.r - (a.a - 0.5h) * 0.38h + (b.a - 0.5h) * 0.24h - 0.495h;          // suvaq əvvəl çıxıntılı daşdan qopur
+            #endif
+            if (grain)                                                                       // sabitdir: lightmap keçidində bu hissə kompilyasiyada silinir
+            {
+                half n = (half)saturate((_BQNear.x - z) * _BQNear.y);                        // 1: yaxın, 0: uzaq. Hər şey n-ə vurulur - budağın sərhədi görünmür
+                UNITY_BRANCH if (n > 0)
+                {
+                    #if defined(_TWO_LAYER)
+                        d = TownGrain(uv, z, f > 0 ? _DetB : _DetA, n); f += d.a * 0.042h; s += 26.0h * n;                 // kənar dənə boyu qırılır və kəskinləşir
+                        half u = saturate(1.0h + f * 15.0h); a.rgb *= 1.0h - u * u * 0.42h * n;                             // suvağın qalınlığı daşın üstünə kölgə salır
+                        b.rgb *= 1.0h + d.b + (b.a - 0.45h) * 0.18h * n; b.a += d.a * 0.16h;
+                    #else
+                        d = TownGrain(uv, z, _DetA, n);
+                    #endif
+                    a.rgb *= 1.0h + d.b + (a.a - 0.45h) * 0.18h * n; a.a += d.a * 0.16h;
+                }
+            }
+            half3 c = a.rgb * _BaseColor.rgb; h = a.a;
+            #if defined(_TWO_LAYER)
+                k = saturate(f * s + 0.5h); half edge = (1.0h - abs(k * 2.0h - 1.0h)) * 0.55h;    // suvağın qalınlığı: kənarda nazik kölgə
                 c = lerp(c, b.rgb * _ColorB.rgb, k) * (1.0h - edge); h = lerp(a.a, b.a, k);
             #endif
             return TownDirt(c, vc, h, macro);
         }
 
         #if defined(_BQ_SURF_HQ)
-        TEXTURE2D_ARRAY(_BQDetail); SAMPLER(sampler_BQDetail); TEXTURE2D_ARRAY(_BQStone); SAMPLER(sampler_BQStone);
+        TEXTURE2D_ARRAY(_BQStone); SAMPLER(sampler_BQStone);
 
         // Hörgüsü olmayan səth (suvaq, asfalt, beton) əyri sahələrə bölünür, hər sahə teksturanın başqa yerini göstərir - təkrar itir.
         // Yalnız sahələrin sərhədində (pikselin ~1/4-i) ikinci oxunuş var, keçid hündürlüyə görədir. t: 0 = tək oxunuş, 0.5 = sərhəd
@@ -191,14 +221,14 @@ Shader "BakuQuarantine/TownWall"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; float2 staticLightmapUV : TEXCOORD1; half4 color : COLOR; };
             struct Varyings
             {
-                float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; half4 normalWS : TEXCOORD2; half4 tangentWS : TEXCOORD3; half4 color : COLOR;
+                float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; float4 positionWS : TEXCOORD1; half4 normalWS : TEXCOORD2; half4 tangentWS : TEXCOORD3; half4 color : COLOR;
                 DECLARE_LIGHTMAP_OR_SH(staticLightmapUV, vertexSH, 4);
             };
 
             Varyings vert(Attributes v)
             {
                 Varyings o = (Varyings)0; VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz); VertexNormalInputs n = GetVertexNormalInputs(v.normalOS, v.tangentOS);
-                o.positionCS = p.positionCS; o.positionWS = p.positionWS; o.uv = float3(v.uv, TownMacro(p.positionWS)); o.color = v.color;
+                o.positionCS = p.positionCS; o.positionWS = float4(p.positionWS, p.positionCS.w); o.uv = float3(v.uv, TownMacro(p.positionWS)); o.color = v.color;
                 o.normalWS = half4(n.normalWS, ComputeFogFactor(p.positionCS.z)); o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 OUTPUT_LIGHTMAP_UV(v.staticLightmapUV, unity_LightmapST, o.staticLightmapUV);
                 #if !defined(LIGHTMAP_ON)
@@ -210,19 +240,20 @@ Shader "BakuQuarantine/TownWall"
             half4 frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 #if defined(_BQ_SURF_HQ)
-                    TownS q = TownFine(i.uv.xy, i.color, i.uv.z, i.positionWS, saturate(i.normalWS.y * 4.0h - 3.0h)); half3 nt = q.nt;
+                    TownS q = TownFine(i.uv.xy, i.color, i.uv.z, i.positionWS.xyz, saturate(i.normalWS.y * 4.0h - 3.0h)); half3 nt = q.nt;
                 #else
-                    half k, h; half3 alb = TownAlbedo(i.uv.xy, i.color, i.uv.z, k, h);
+                    half k, h; half4 g; half3 alb = TownAlbedo(i.uv.xy, i.color, i.uv.z, i.positionWS.w, true, k, h, g);
                     half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv.xy * _ScaleA), _Bump);
                     #if defined(_TWO_LAYER)
                         nt = lerp(nt, UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpB, sampler_BumpMap, i.uv.xy * _ScaleB), _Bump), k);
                     #endif
+                    nt.xy += g.rg;
                 #endif
                 half3 N = i.normalWS.xyz * (IS_FRONT_VFACE(face, 1.0h, -1.0h)), B = i.tangentWS.w * cross(N, i.tangentWS.xyz);
-                InputData d = (InputData)0; d.positionWS = i.positionWS; d.positionCS = i.positionCS; d.normalWS = normalize(nt.x * i.tangentWS.xyz + nt.y * B + nt.z * N);
-                d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS); d.fogCoord = InitializeInputDataFog(float4(i.positionWS, 1), i.normalWS.w);
+                InputData d = (InputData)0; d.positionWS = i.positionWS.xyz; d.positionCS = i.positionCS; d.normalWS = normalize(nt.x * i.tangentWS.xyz + nt.y * B + nt.z * N);
+                d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS.xyz); d.fogCoord = InitializeInputDataFog(float4(i.positionWS.xyz, 1), i.normalWS.w);
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-                    d.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                    d.shadowCoord = TransformWorldToShadowCoord(i.positionWS.xyz);
                 #endif
                 d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 d.bakedGI = SAMPLE_GI(i.staticLightmapUV, i.vertexSH, d.normalWS); d.shadowMask = SAMPLE_SHADOWMASK(i.staticLightmapUV);
@@ -312,7 +343,7 @@ Shader "BakuQuarantine/TownWall"
             struct A { float4 p : POSITION; float2 uv : TEXCOORD0; float2 uv1 : TEXCOORD1; float2 uv2 : TEXCOORD2; half4 c : COLOR; };
             struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; half4 c : COLOR; };
             V vert(A v) { V o; o.p = UnityMetaVertexPosition(v.p.xyz, v.uv1, v.uv2); o.uv = v.uv; o.c = v.c; return o; }
-            half4 frag(V i) : SV_Target { half k, h; MetaInput m = (MetaInput)0; m.Albedo = TownAlbedo(i.uv, i.c, 0, k, h); return UnityMetaFragment(m); }
+            half4 frag(V i) : SV_Target { half k, h; half4 g; MetaInput m = (MetaInput)0; m.Albedo = TownAlbedo(i.uv, i.c, 0, 1, false, k, h, g); return UnityMetaFragment(m); }
             ENDHLSL
         }
     }

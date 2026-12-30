@@ -102,7 +102,7 @@ namespace BakuQuarantine.EditorTools
         }
 
         /// <summary>Şəhər səthinin yaxın planı (tools/textures/town_surface.py): yan-yana 8 kvadrat -> 512 px-lik Texture2DArray, xətti rəng.
-        /// Yalnız High/Ultra yükləyir (World/TownSurface.cs). ASTC 5x5: dənə 1.8 MB, hörgü xəritəsi 1.8 MB.</summary>
+        /// Dənəni bütün səviyyələr yükləyir (Low-da mip həddinə görə 256 px, 0.45 MB), hörgü xəritəsini yalnız High/Ultra (World/TownSurface.cs). ASTC 5x5: hərəsi 1.8 MB.</summary>
         void SurfaceArray()
         {
             var ti = (TextureImporter)assetImporter; var s = new TextureImporterSettings(); ti.ReadTextureSettings(s);
