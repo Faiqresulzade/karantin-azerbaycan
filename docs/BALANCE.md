@@ -37,16 +37,17 @@ Hər silahın baş, boyun, gövdə və qol-ayaq çarpanı var. Məsafə artdıqc
 
 ## Zombi
 
-- Can: 140, hər raundda +105 (9-cu raunda qədər), 10-cu raunddan hər dəfə x1.09. Raund 9-da 980, raund 20-də 2529, raund 30-da 5987.
-- Zərbə 55. Oyunçunun canı 100, Zireh İçkisi ilə 240: ikinci, Zireh ilə beşinci zərbədə yıxılır.
-- Sürət: yeriş 0.75, qaçış 3.0, sprint 4.7 m/s. Raund 1-də hamı yeriyir, raund artdıqca qaçan və sprint edənlərin payı artır.
-  "Asan" çətinlikdə sprint yoxdur. 4-cü raunddan raundun sonuncu zombisi qaçmağa başlayır.
+- Can: 100, hər raundda +45 (10-da 505), sonra x1.15; 24-cü raunddan 980 × 1.09^(n-9). Raund 20-də 2043, raund 30-da 5987.
+- Zərbə 21-dən 26-ya (raund 1-10), sonra hər raundda +4.1, 17-dən 55. Oyunçunun canı 100, Zireh İçkisi ilə 240: 1-7-də beş, 8-11-də dörd, 12-15-də üç, 16-dan iki zərbəyə (Zireh ilə 17-dən beş) yıxılır. İki zərbənin arası 1.4 s, 14-dən 1 s.
+- Sürət: yeriş 0.75, qaçış 3.0 (6-10-da 2.55), sprint 4.7 m/s. 1-5 hamı yeriyir, 6-10 hər 5-10 zombidən biri qaçır, 11-dən qaçan, 13-dən sprint edən payı artır (`GameConfig.GaitShare`).
+  "Asan" çətinlikdə 10-a qədər hamı yeriyir, sprint yoxdur. Raundun sonuncu zombisi 6-dan qaçır, 11-dən sprint edir. Boss, sürü, qonaq və xüsusi düşmənlər 10-cu raunddan sonra.
+- Say (tək): 6, 8, 10, 12, 15, 17, 19, 21, 23, 25, sonra 26, 29, 33, 37, 41, 46 (16-dan əvvəlki düstur). Eyni anda 5-dən 14-ə, 13-dən tam sürü. İki zombinin arası 3.2 s-dən 2.0 s-ə (raund 10), 15-dən əvvəlki əyri.
 - Yerdən çıxma 3.6 / 2.6 / 1.8 s, pəncərədən aşma 2.3 / 1.6 / 0.9 s (yeriş / qaçış / sprint).
 - İnsan kimi səhvlər (`ZombieAI.Moves.cs`; yalnız adi yeriyən/qaçan, pəncərədə və zərbə vaxtı yoxdur): təqibdən əvvəl 0.5-1.2 s ətrafa baxma (yeriyən 45%, qaçan 20%),
   10-28 s-dən bir 1.05 s büdrəmə (oyunçuya 4.5 m-dən uzaqda), ayağa güllədə 3-25% və ölümcül olmayan partlayışda 20-60% yıxılma (0.85 s yıxılır, 1.55 s qalxır, 9 s təkrar yoxdur).
   İtən yol ×1.15 sürətlə qaytarılır (ən çoxu 8 s), ona görə orta sürət dəyişmir. Yıxılan zombi vurulur, ölsə yerdə qalır.
 - Boy: kişi zombi 1.76 m, qadın 1.64-1.72 m, boss 2.35 m. Oyunçu 1.80 m, kamera 1.62 m. Miqyas private repodakı `bindings.json`-dadır.
-- Raund 1-də Ko-9 ilə gövdəyə 6, başa 2 güllə; bıçaqla 1 zərbə. Qolun arxasında gövdə varsa zərər gövdəyə sayılır.
+- Raund 1-də Ko-9 ilə gövdəyə 4, başa 2 güllə; bıçaqla 1 zərbə (raund 1-2). Qolun arxasında gövdə varsa zərər gövdəyə sayılır.
 
 ## Xal və qiymətlər
 

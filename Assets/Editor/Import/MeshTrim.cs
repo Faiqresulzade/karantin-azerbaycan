@@ -30,11 +30,11 @@ namespace BakuQuarantine.EditorImport
                 if (t == null) { Debug.LogWarning($"[BQ-IMPORT] {key}: qol sümüyü yoxdur, əllər bütöv qaldı"); return; }
                 foreach (var c in t.GetComponentsInChildren<Transform>(true)) arm.Add(c);
             }
-            int v0 = 0, v1 = 0, t0 = 0, t1 = 0, hidden = 0; float sleeve = Sleeve(anim, arm);
+            int v0 = 0, v1 = 0, t0 = 0, t1 = 0, hidden = 0; float sleeve = Sleeve(anim, arm), elbow = Mathf.Abs(anim.transform.InverseTransformPoint(anim.GetBoneTransform(HumanBodyBones.LeftLowerArm).position).x) * anim.transform.lossyScale.x;
             foreach (var r in anim.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var m = r.sharedMesh; if (m == null) continue;
-                bool skin = sleeve > 0f && r.name.EndsWith("_Body"); var at = skin ? Reach(r, anim) : null;
+                bool skin = sleeve > 0f && r.name.EndsWith("_Body"); var at = Reach(r, anim); var gear = Gear(m, at, elbow);
                 var bones = r.bones; var isArm = bones.Select(b => b != null && arm.Contains(b)).ToArray();
                 // təpənin qol sümüklərinə bağlılığı
                 var on = new bool[m.vertexCount];
@@ -43,15 +43,18 @@ namespace BakuQuarantine.EditorImport
                 {
                     float sum = 0f;
                     for (int j = 0; j < per[i]; j++, k++) if (w[k].boneIndex < isArm.Length && isArm[w[k].boneIndex]) sum += w[k].weight;
-                    on[i] = sum > 0.05f;
+                    on[i] = sum > 0.6f;                    // yelək qayışı, çiyin yastığı kimi yarı-yarıya gövdəyə bağlı hissələr qol tərpənəndə lentə çevrilib ekranda dartılırdı
                 }
                 var subs = new List<int[]>(); v0 += m.vertexCount;
                 for (int s = 0; s < m.subMeshCount; s++)
                 {
                     var idx = m.GetIndices(s); var keep = new List<int>(); t0 += idx.Length / 3;
                     for (int i = 0; i + 2 < idx.Length; i += 3)
-                        if (skin && Mathf.Max(at[idx[i]], Mathf.Max(at[idx[i + 1]], at[idx[i + 2]])) < sleeve - 0.03f) { hidden++; continue; }
-                        else if (on[idx[i]] || on[idx[i + 1]] || on[idx[i + 2]]) { keep.Add(idx[i]); keep.Add(idx[i + 1]); keep.Add(idx[i + 2]); }
+                    {
+                        int a = idx[i], b = idx[i + 1], c = idx[i + 2]; if (!on[a] || !on[b] || !on[c]) continue;
+                        if (gear[a] || skin && Mathf.Max(at[a], Mathf.Max(at[b], at[c])) < sleeve - 0.03f) { hidden++; continue; }
+                        keep.Add(a); keep.Add(b); keep.Add(c);
+                    }
                     subs.Add(keep.ToArray()); t1 += keep.Count / 3;
                 }
                 if (subs.All(s => s.Length == 0)) { r.sharedMesh = null; r.sharedMaterials = new Material[0]; r.enabled = false; continue; }
@@ -60,6 +63,18 @@ namespace BakuQuarantine.EditorImport
                 r.sharedMesh = Save(n); r.sharedMaterials = mats;
             }
             Debug.Log($"[BQ-IMPORT] Əllər {key}: təpə {v0} -> {v1}, üçbucaq {t0} -> {t1}, qol ağzı {sleeve:0.00} m, altda qalan {hidden}");
+        }
+
+        /// <summary>Yuxarı qolda ayrıca duran ləvazimat (yastıq, kisə, qayış): biləyə çatmayan adacıqlar. Kameraya yapışıq olduğu üçün ekranda
+        /// qoldan qopmuş qara çubuq kimi görünürdü.</summary>
+        static bool[] Gear(Mesh m, float[] at, float elbow)
+        {
+            var v = m.vertices; var weld = new Dictionary<Vector3Int, int>(); var par = new int[v.Length]; float unit = Mathf.Max(1e-6f, m.bounds.size.magnitude) * 4e-5f;
+            int Find(int x) { while (par[x] != x) x = par[x] = par[par[x]]; return x; }
+            for (int i = 0; i < v.Length; i++) { var k = Vector3Int.RoundToInt(v[i] / unit); if (!weld.TryGetValue(k, out int f)) weld[k] = f = i; par[i] = f; }
+            for (int s = 0; s < m.subMeshCount; s++) { var t = m.GetIndices(s); for (int i = 0; i + 2 < t.Length; i += 3) { int a = Find(t[i]); par[Find(t[i + 1])] = a; par[Find(t[i + 2])] = a; } }
+            var far = new float[v.Length]; for (int i = 0; i < v.Length; i++) { int r = Find(i); far[r] = Mathf.Max(far[r], at[i]); }
+            var o = new bool[v.Length]; for (int i = 0; i < o.Length; i++) o[i] = far[Find(i)] < elbow + 0.10f; return o;
         }
 
         /// <summary>Hər təpənin bədənin ortasından yana məsafəsi (T-poza, metr).</summary>

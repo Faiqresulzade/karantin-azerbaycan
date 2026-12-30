@@ -139,5 +139,13 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 ### Birinci şəxs əllər (2026-12-24)
 `FpArms.cs` animasiya klipi işlətmir: personaj modelinin sümükləri T-pozada ölçülür, hər kadr çiyin → dirsək → bilək kodla qurulur, ovuc silahın tutacağına oturur, barmaqlar bükülür. Tutma nöqtələri `Grips` cədvəlindədir (t: lülədən qundağa, h: dibdən yuxarı, 0..1), əlin duruşları `Styles`-da (tutacaq, dəstək əli, qundaq altı, ön dəstək, daraq, barmaq ucu, şüşə). Doldurmada duruşu `WeaponRig.HandStyle` seçir.
 
+### Birinci şəxs hərəkətləri (Faig, 2026-12-31: "ən çox da bomba və bıçaq")
+- Hamısı koddur, klip yoxdur. `ViewMotion.cs`: silahın pozası = bel/nişan + yeriş, qaçış, baxış və bədən ətaləti + atəş və zərbə yayları (`Spring`) + silah dəyişmə. `ViewMotion.Hands.cs`: bıçaq (soldan sağa, sağdan sola, sancma), kastet, qumbara (halqa çəkilir → bişirmə → atış), Semtex/sirena/EMP, mina və Zaman Bombası, balta; yollar açar nöqtələrdən keçən `Track` əyriləridir.
+- Oyun məntiqi hərəkətə bağlıdır: bıçaq 0.11 s sonra vurur (`KnifeHit`), qumbara halqa çəkilməmiş atılmır (`FragReady` 0.36 s) və düymə buraxılandan 0.15 s sonra əldən çıxır (`ThrowOut`), mina 0.34 s-də yerə qoyulur. Fitil düymə basılandan sayılır.
+- Doldurma (`WeaponRig`): sol əl darağı aparıb yenisini gətirir, zatvoru SAĞ əl çəkir (ekranı örtmür), tapançada boş daraq düşür və sürgü özü çırpılır; daraq yuvası hər silahda ekrana gətirilir (`Bring`). Kəsiləndə silah və əl yerinə hamar qayıdır.
+- Silah dəyişəndə köhnəsi 0.16 s-ə enir, yenisi 0.36 s-ə qalxır (atəş 0.30 s-dən).
+- Qollar personajın öz əli və geyimidir (`AssetPipeline.ArmsMaterial`), dərinin paltar altında qalan hissəsi və yuxarı qoldakı ləvazimat atılır (`MeshTrim.Arms`). Co-op-da yoldaşın eyni hərəkətləri `RemoteHands`-dədir.
+- Yoxlama: `tools/anim` (Unity-siz, saniyələr), CI kadrı `Shots/fp_motion.jpg`, test addımı 73.
+
 ### Əks zondları
 Bake-dən sonra `ProjectSetup.FixReflections` hər `ReflectionProbe-*.exr` faylını yoxlayır: zond öz-özünü əks etdirəndə yazılan ~65000 parlaqlıq (oyunda ağ döşəmə kvadratı) təmizlənir. Loqda "Əks zondu … pozuq piksel" sətirləri.

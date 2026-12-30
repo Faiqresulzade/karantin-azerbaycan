@@ -30,7 +30,7 @@ namespace BakuQuarantine.Player
         {
             new Style(new Vector3(0.004f, 0f, -0.012f), new Vector3(-0.18f, -0.12f, 1f), new Vector3(-1f, 0f, 0.1f), 0.75f, new[] { 8f, 14f, 10f, 55f, 75f, 40f, 60f, 78f, 40f, 62f, 80f, 40f }, new[] { new Vector3(0.6f, 0.5f, 0.7f), new Vector3(0.85f, 0.5f, 0.2f), new Vector3(0.95f, 0.3f, 0f) }),   // Grip
             new Style(new Vector3(-0.016f, -0.01f, 0.022f), new Vector3(0.35f, -0.35f, 1f), new Vector3(1f, 0.1f, -0.1f), 0.75f, new[] { 50f, 60f, 30f, 55f, 62f, 30f, 58f, 64f, 30f, 60f, 66f, 30f }, new[] { new Vector3(0.6f, 0.35f, 0.7f), new Vector3(0.9f, 0.3f, 0.3f), new Vector3(1f, 0.1f, 0.1f) }),   // Support
-            new Style(new Vector3(-0.005f, -0.005f, 0f), new Vector3(0.75f, 0.1f, 0.65f), new Vector3(-0.25f, 1f, 0f), 0.75f, new[] { 45f, 45f, 25f, 50f, 50f, 25f, 52f, 52f, 25f, 55f, 55f, 25f }, new[] { new Vector3(0.15f, 0.55f, 0.9f), new Vector3(0f, 0.45f, 0.95f), new Vector3(-0.05f, 0.35f, 1f) }),   // Under
+            new Style(new Vector3(0.010f, -0.002f, 0f), new Vector3(0.75f, 0.1f, 0.65f), new Vector3(-0.25f, 1f, 0f), 0.75f, new[] { 45f, 45f, 25f, 50f, 50f, 25f, 52f, 52f, 25f, 55f, 55f, 25f }, new[] { new Vector3(0.28f, 0.80f, 0.42f), new Vector3(0.55f, 0.82f, 0.12f), new Vector3(0.88f, 0.45f, 0.05f) }),   // Under
             new Style(new Vector3(-0.006f, 0f, -0.01f), new Vector3(0.2f, 0f, 1f), new Vector3(1f, 0f, 0.1f), 0.75f, new[] { 55f, 75f, 40f, 58f, 78f, 40f, 60f, 80f, 40f, 62f, 82f, 40f }, new[] { new Vector3(0.6f, 0.5f, 0.7f), new Vector3(0.85f, 0.5f, 0.2f), new Vector3(0.95f, 0.3f, 0f) }),   // Fore
             new Style(new Vector3(0f, 0f, 0f), new Vector3(0.35f, 0.55f, 0.75f), new Vector3(1f, -0.25f, -0.2f), 0.75f, new[] { 35f, 45f, 25f, 38f, 48f, 25f, 40f, 50f, 25f, 42f, 52f, 25f }, new[] { new Vector3(0.5f, 0.5f, 0.7f), new Vector3(0.7f, 0.6f, 0.3f), new Vector3(0.75f, 0.6f, 0.1f) }),   // Mag
             new Style(new Vector3(0f, 0f, 0f), new Vector3(0.45f, 0.45f, 0.75f), new Vector3(0.9f, -0.35f, -0.1f), 1.45f, new[] { 30f, 38f, 20f, 34f, 40f, 20f, 45f, 45f, 25f, 50f, 50f, 25f }, new[] { new Vector3(0.7f, 0.55f, 0.4f), new Vector3(0.8f, 0.65f, 0.1f), new Vector3(0.75f, 0.65f, -0.1f) }),   // Pinch
@@ -100,7 +100,7 @@ namespace BakuQuarantine.Player
             if (d > max) { a += (t - a) * (1f - max / d); s.Up.position = a; d = max; }                          // uzaq tutacaq: çiyin irəli verilir (kadrdan kənardadır)
             d = Mathf.Max(d, Mathf.Abs(lab - lcb) + 0.02f);
             var dir = (t - a).normalized; float x = (lab * lab - lcb * lcb + d * d) / (2f * d), h = Mathf.Sqrt(Mathf.Max(0f, lab * lab - x * x));
-            var pole = _pivot.TransformDirection(new Vector3(0.75f * s.Sg, -1f, -0.1f)); pole = (pole - dir * Vector3.Dot(pole, dir)).normalized;
+            var pole = _pivot.TransformDirection(new Vector3(0.35f * s.Sg, -1f, -0.1f)); pole = (pole - dir * Vector3.Dot(pole, dir)).normalized;
             var elbow = a + dir * x + pole * h;
             s.Up.rotation = Quaternion.FromToRotation(s.Mid.position - a, elbow - a) * s.Up.rotation;
             s.Mid.rotation = Quaternion.FromToRotation(s.End.position - s.Mid.position, t - s.Mid.position) * s.Mid.rotation;

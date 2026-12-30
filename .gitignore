@@ -52,3 +52,14 @@ Shots/
 # CI: üç oyunçulu testin layihə nüsxələri
 /.p2/
 /.p3/
+
+# tools/anim: lisenziyalı modellərin surəti və yığılmış fayllar
+/tools/anim/npz/
+/tools/anim/tex/
+/tools/anim/priv
+/tools/anim/*.so
+/tools/anim/*.dll
+/tools/anim/*.json
+/tools/anim/*.jpg
+/tools/anim/*.mp4
+/tools/anim/dur.txt
