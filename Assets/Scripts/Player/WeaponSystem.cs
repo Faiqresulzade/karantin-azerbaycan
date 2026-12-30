@@ -456,7 +456,7 @@ namespace BakuQuarantine.Player
                     var h = all[hi];
                     if (h.collider.gameObject.layer == Layers.Barricade)              // güllə taxtalardan keçir, qıymıq qopur
                     {
-                        if (!planks) { planks = true; HitFx.BulletWorld(h.point, h.normal, BakuQuarantine.World.Surface.Wood, dir); }
+                        if (!planks) { planks = true; HitFx.Planks(h.point, h.normal); }
                         continue;
                     }
                     var hb = h.collider.GetComponent<HitBox>();
@@ -486,7 +486,8 @@ namespace BakuQuarantine.Player
                         if (!hadImpact) { impact = h.point; hadImpact = true; }
                         if (pierced == 1)
                         {
-                            BakuQuarantine.Gameplay.HitFx.BulletFlesh(h.point, -dir, zone == HitZone.Head);
+                            HitFx.BulletFlesh(h.point, -dir, zone == HitZone.Head);
+                            if (p == 0 && (upg || d.IsWonder) && !d.Ballistic) HitFx.Charge(h.point, -dir, d.IsWonder ? d.Tint : (Color?)null);
                             if (z.Visual != null) z.Visual.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
                         }
                         if (pierced >= maxPierce) { end = h.point; break; }
@@ -499,6 +500,7 @@ namespace BakuQuarantine.Player
                     ImpactFx(h.point, h.normal, HoleSize(surf));
                     WorldImpactSound(h.point);
                     HitFx.BulletWorld(h.point + h.normal * 0.02f, h.normal, surf, dir);
+                    if (p == 0 && (upg || d.IsWonder) && !d.Ballistic) HitFx.Charge(h.point + h.normal * 0.02f, h.normal, d.IsWonder ? d.Tint : (Color?)null);
                     break;
                 }
                 lastEnd = end; if (_endN < _ends.Length) _ends[_endN++] = end;

@@ -37,7 +37,7 @@ namespace BakuQuarantine.Gameplay
         internal static Material FireAtlas(out bool sheet)
         {
             var t = Art("T_FxMuzzle"); sheet = t != null;
-            if (_fireAtlas == null) _fireAtlas = FxMat("Fire", t != null ? t : GlowTex, t != null, 1f, Color.white, t != null ? 1.7f : 1.2f, 0f, 0.06f, 0.10f, 3012);
+            if (_fireAtlas == null) _fireAtlas = FxMat("Fire", t != null ? t : GlowTex, t != null, 1f, Color.white, t != null ? 1.35f : 1.0f, 0f, 0.06f, 0.10f, 3012);
             return _fireAtlas;
         }
         internal static Material BloodAtlas(out bool sheet)
@@ -115,7 +115,8 @@ namespace BakuQuarantine.Gameplay
             if (book || bit)
             {
                 var ts = ps.textureSheetAnimation; ts.enabled = true; ts.mode = ParticleSystemAnimationMode.Grid; ts.numTilesX = 8; ts.numTilesY = 8; ts.cycleCount = 1;
-                if (book) { ts.animation = ParticleSystemAnimationType.WholeSheet; ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.03f); ts.frameOverTime = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.01f, 1.5f, 1.5f), new Keyframe(1f, 0.96f, 0.7f, 0.7f))); }
+                // od yavaş başlayır ki, tüstüyə tez keçməsin; toz isə dərhal açılır
+                if (book) { ts.animation = ParticleSystemAnimationType.WholeSheet; ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.03f); ts.frameOverTime = new ParticleSystem.MinMaxCurve(1f, n == "Boom" ? new AnimationCurve(new Keyframe(0f, 0.02f, 0.75f, 0.75f), new Keyframe(1f, 0.97f, 1.1f, 1.1f)) : new AnimationCurve(new Keyframe(0f, 0.02f, 1.4f, 1.4f), new Keyframe(1f, 0.96f, 0.7f, 0.7f))); }
                 else { ts.animation = ParticleSystemAnimationType.SingleRow; ts.rowMode = ParticleSystemAnimationRowMode.Custom; ts.rowIndex = sheet; ts.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.999f); ts.frameOverTime = new ParticleSystem.MinMaxCurve(0f); }
             }
             var r = go.GetComponent<ParticleSystemRenderer>();
@@ -251,7 +252,7 @@ namespace BakuQuarantine.Gameplay
         {
             if (Art("T_FxMuzzle") != null)
             {
-                var a = FxMat("MuzzleQuad", Art("T_FxMuzzle"), true, 1f, FireCol * c, 2.6f, 0f, 0f, 0.01f, 3012);
+                var a = FxMat("MuzzleQuad", Art("T_FxMuzzle"), true, 1f, FireCol * c, 1.8f, 0f, 0f, 0.01f, 3012);
                 if (a != null && a.HasProperty("_Gain")) { a.SetTextureScale("_BaseMap", new Vector2(0.25f, 0.25f)); a.SetTextureOffset("_BaseMap", new Vector2(0.25f * Random.Range(0, 4), 0.75f)); return a; }
             }
             if (_flashTex == null) _flashTex = Tex("MuzzleStar", 128, Star(128)); return Mat("Muzzle", "FX/M_FireAdd", _flashTex, c);

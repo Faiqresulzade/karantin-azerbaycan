@@ -62,6 +62,10 @@ TextureImporter:
 src, dst = sys.argv[1:3]; os.makedirs(dst, exist_ok=True); tot = 0
 for name, f, fmt in (('T_FxBoom', 'boom', 50), ('T_FxPuff', 'puff', 51), ('T_FxMuzzle', 'mz', 50), ('T_FxBlood', 'blood', 50), ('T_FxBits', 'bits', 50)):
     s = np.load(f'{src}/{f}.npy')
+    if f == 'puff':                                                        # toz açıq görünsün; seyrəlmə yavaş getsin (solmanı hissəciyin öz alfası verir, kadrlar yalnız parçalanmanı)
+        s[..., 0] = np.clip(s[..., 0] * 1.22, 0, 1)
+        for i in range(64):
+            c = s[i // 8 * 128:i // 8 * 128 + 128, i % 8 * 128:i % 8 * 128 + 128, 2]; k = np.interp(i, [0, 10, 40, 63], [0.80, 0.86, 0.72, 0.34]) / max(0.02, np.percentile(c, 99.5)); c[:] = np.clip(c * min(k, 6), 0, 1)
     if s.ndim == 2: im = np.repeat(srgb(s)[..., None], 3, -1)
     elif f == 'boom': im = np.dstack([srgb(s[..., 0]), srgb(s[..., 1]), 0 * s[..., 0], np.clip(s[..., 2], 0, 1)])
     else: g = srgb(s[..., 0]); im = np.dstack([g, g, g, np.clip(s[..., 2], 0, 1)])

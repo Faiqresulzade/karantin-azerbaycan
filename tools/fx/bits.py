@@ -22,7 +22,7 @@ def make(r, c):
     if r in (0, 6):
         p = rot(poly(rng, rng.integers(6, 9), 0.42 if r == 0 else 0.25, 1, rng.uniform(0.6, 0.95)), rng.uniform(0, 6)); l, a = facets(p, rng.uniform(-0.22, 0.22, 2), rng, 0.24, 0.95); return l * (1 + 0.10 * n2 + 0.08 * n1), a
     if r == 1:
-        L = 0.92; w = rng.uniform(0.08, 0.20); k = 7; xs = np.linspace(-L, L, k); top = [(x, -w * (1 - abs(x / L) ** 3) * rng.uniform(0.35, 1.1)) for x in xs]; bot = [(x, w * (1 - abs(x / L) ** 3) * rng.uniform(0.35, 1.1)) for x in xs[::-1]]
+        L = 0.92; w = rng.uniform(0.13, 0.30); k = 7; xs = np.linspace(-L, L, k); top = [(x, -w * (1 - abs(x / L) ** 3) * rng.uniform(0.35, 1.1)) for x in xs]; bot = [(x, w * (1 - abs(x / L) ** 3) * rng.uniform(0.35, 1.1)) for x in xs[::-1]]
         p = rot(np.array(top + bot[1:-1]), rng.uniform(-0.25, 0.25)); l, a = facets(p, np.array([0.0, 0.0]), rng, 0.45, 0.85); s = field(S, 1.2, 26, rng); return np.clip(0.62 + 0.20 * s + 0.12 * n2 + (l - 0.6) * 0.35, 0.08, 1), a
     if r in (2, 5):
         m = 9 if r == 2 else 3; ax, ay = rng.uniform(-0.34, 0.34, m) * (1 if r == 2 else 0.3), rng.uniform(-0.30, 0.30, m) * (1 if r == 2 else 0.3); bx, by = (ax + rng.uniform(-0.2, 0.2, m), ay + rng.uniform(-0.2, 0.2, m)) if r == 2 else (ax, ay)

@@ -13,7 +13,7 @@ namespace BakuQuarantine.Gameplay
         static HitFx _i;
 
         static readonly Color BloodDark = new Color(0.30f, 0.018f, 0.016f), BloodLit = new Color(0.44f, 0.035f, 0.03f), BloodWet = new Color(0.62f, 0.10f, 0.085f), Flesh = new Color(0.55f, 0.13f, 0.11f), Rag = new Color(0.30f, 0.28f, 0.27f);
-        static readonly Color DustCol = new Color(0.62f, 0.58f, 0.51f), Soot = new Color(0.20f, 0.185f, 0.175f), Stone = new Color(0.60f, 0.56f, 0.49f), Soil = new Color(0.50f, 0.41f, 0.31f), Timber = new Color(0.62f, 0.45f, 0.29f), Sand = new Color(0.66f, 0.57f, 0.42f);
+        static readonly Color DustCol = new Color(0.86f, 0.81f, 0.72f), Soot = new Color(0.20f, 0.185f, 0.175f), Stone = new Color(0.80f, 0.75f, 0.66f), Soil = new Color(0.62f, 0.51f, 0.39f), Timber = new Color(0.92f, 0.73f, 0.50f), Sand = new Color(0.84f, 0.73f, 0.54f);
         /// <summary>Barıt alovunun rəngi (nüvəsini şeyder ağardır); gücləndirilmiş silahda bənövşəyi.</summary>
         static readonly Color FireCol = new Color(1f, 0.62f, 0.29f), UpgCol = new Color(0.74f, 0.42f, 1f), SparkCol = new Color(1f, 0.74f, 0.40f);
 
@@ -25,7 +25,7 @@ namespace BakuQuarantine.Gameplay
         }
         static void One(ParticleSystem ps, Vector3 p, Vector3 v, float size, float life, Color c) => Put(ps, p, v, size, life, c, Random.Range(0f, 360f));
         /// <summary>Tüstü/toz topası. Kadrlarda işıq yuxarıdandır, ona görə yalnız bir az əyilir.</summary>
-        static void Smoke(Vector3 p, Vector3 v, float size, float life, Color c, float a) => Put(I._puff, p, v, size * 1.3f, life, A(c, a), Random.Range(-28f, 28f));
+        static void Smoke(Vector3 p, Vector3 v, float size, float life, Color c, float a) => Put(I._puff, p, v, size * 1.3f, life, A(c, a * 0.82f), Random.Range(-28f, 28f));
 
         static Vector3 R => Random.insideUnitSphere;
         static float F(float a, float b) => Random.Range(a, b);
@@ -39,13 +39,16 @@ namespace BakuQuarantine.Gameplay
         static Vector3 ToCam(Vector3 p, float d) { var c = Cam; return c == null ? Vector3.zero : (c.position - p).normalized * d; }
         static float DistSq(Vector3 p) { var c = Cam; return c == null ? 0f : (c.position - p).sqrMagnitude; }
 
-        static readonly Vector3[] _up = { Vector3.up }; static readonly Color[] _amb = new Color[1];
+        static readonly Vector3[] _up = { Vector3.up }; static readonly Color[] _amb = new Color[1]; static Vector3 _litP; static float _litAt = -9f, _litL;
         /// <summary>Yerin işığı (bişmiş zondlar): hissəciklər işıq almır, ona görə rəngləri özümüz tündləşdiririk.</summary>
         static Color Lit(Color c, Vector3 p, float min)
         {
-            LightProbes.GetInterpolatedProbe(p, null, out var sh); sh.Evaluate(_up, _amb);
-            float l = Mathf.LinearToGammaSpace(Mathf.Max(0f, _amb[0].r * 0.3f + _amb[0].g * 0.59f + _amb[0].b * 0.11f));
-            float k = Mathf.Clamp(0.25f + l * 1.4f, min, 1f);
+            if ((p - _litP).sqrMagnitude > 0.5f || Time.time - _litAt > 0.3f)                     // bir zərbənin bütün hissələri eyni zonddan (axtarış ucuz deyil)
+            {
+                LightProbes.GetInterpolatedProbe(p, null, out var sh); sh.Evaluate(_up, _amb); _litP = p; _litAt = Time.time;
+                _litL = Mathf.LinearToGammaSpace(Mathf.Max(0f, _amb[0].r * 0.3f + _amb[0].g * 0.59f + _amb[0].b * 0.11f));
+            }
+            float k = Mathf.Clamp(0.25f + _litL * 1.4f, min, 1f);
             return new Color(c.r * k, c.g * k, c.b * k, c.a);
         }
 
@@ -63,7 +66,7 @@ namespace BakuQuarantine.Gameplay
 
         static void Sparks(Vector3 p, Vector3 n, float k, float speed, float spread, Color c)
         {
-            var f = I; for (int i = M(k); i > 0; i--) One(f._spark, p + n * 0.02f, (n + R * spread) * F(0.35f, 1f) * speed, F(0.008f, 0.02f), F(0.10f, 0.42f), A(Color.Lerp(c, Color.white, Random.value * 0.4f), 0.95f));
+            var f = I; for (int i = M(k); i > 0; i--) One(f._spark, p + n * 0.02f, (n + R * spread) * F(0.35f, 1f) * speed, F(0.014f, 0.032f), F(0.12f, 0.5f), A(Color.Lerp(c, Color.white, Random.value * 0.4f), 0.95f));
         }
 
         // ================================================================ atəş
@@ -74,12 +77,12 @@ namespace BakuQuarantine.Gameplay
             var f = I; var cam = Cam; if (cam == null || d == null || d.Ballistic) return;
             float far = mine ? 0f : Vector3.Distance(cam.position, p); if (far > 75f) return;
             var cls = d.SoundAs; bool wonder = d.IsWonder, gun = cls == WeaponClass.Shotgun, sniper = cls == WeaponClass.Sniper, big = gun || sniper || cls == WeaponClass.Launcher;
-            float k = cls switch { WeaponClass.Pistol => 0.26f, WeaponClass.Smg => 0.30f, WeaponClass.Rifle => 0.40f, WeaponClass.Lmg => 0.46f, WeaponClass.Shotgun => 0.62f, WeaponClass.Sniper => 0.56f, WeaponClass.Launcher => 0.50f, _ => 0.42f };
+            float k = cls switch { WeaponClass.Pistol => 0.26f, WeaponClass.Smg => 0.30f, WeaponClass.Rifle => 0.40f, WeaponClass.Lmg => 0.46f, WeaponClass.Shotgun => 0.54f, WeaponClass.Sniper => 0.56f, WeaponClass.Launcher => 0.50f, _ => 0.42f };
             var c = wonder ? d.Tint : upg ? UpgCol : FireCol; var tie = mine ? muzzle : null;
             if (!mine) { k *= 1.25f; ads = 0f; }
             float vis = Mathf.Lerp(1f, 0.40f, ads), s = k * F(0.85f, 1.2f) * Mathf.Lerp(1f, 0.55f, ads), life = big ? 0.075f : 0.052f; Vector3 up = cam.up, right = cam.right, o = p + dir * 0.03f - up * (0.04f * ads);
             var q = QuadFx.Fire;
-            q.Face(QuadFx.Glow, o, Vector3.zero, s * 2.4f, s * 3.0f, life * 1.35f, c, (_t.FxLight ? 0.13f : 0.22f) * vis, 0f, tie);            // aşağı səviyyədə işığı bu əvəz edir
+            q.Face(QuadFx.Glow, o, Vector3.zero, s * (_tl == 0 ? 1.7f : 2.4f), s * (_tl == 0 ? 2.1f : 3.0f), life * 1.35f, c, (_t.FxLight ? 0.13f : 0.22f) * vis, 0f, tie);            // aşağı səviyyədə işığı bu əvəz edir
             q.Face(wonder ? QuadFx.Arc + Random.Range(0, 2) : gun ? QuadFx.Blast + Random.Range(0, 2) : QuadFx.Star + Random.Range(0, 4), o, Vector3.zero, s, s * 1.3f, life, c, vis, F(0f, 360f), tie);
             q.Face(QuadFx.Hot, o, Vector3.zero, s * 0.46f, s * 0.30f, life * 0.85f, Color.Lerp(c, Color.white, 0.35f), 0.85f * vis, F(0f, 360f), tie);
             // yan dillər: tüfəngdə alovsöndürənin yarıqları, snayperdə geri baxan əyləc
@@ -122,14 +125,15 @@ namespace BakuQuarantine.Gameplay
         public static void ShellWisp(Vector3 p) { _ = I; if (_tl >= 2) Smoke(p, R * 0.08f + Vector3.up * 0.1f, F(0.02f, 0.035f), F(0.25f, 0.5f), Lit(new Color(0.62f, 0.60f, 0.57f), p, 0.4f), 0.20f); }
 
         // ================================================================ güllə zombiyə dəydi
-        static Vector3 _fleshP, _fleshN; static bool _fleshHead; static float _fleshAt = -9f;
+        static Vector3 _fleshP, _fleshN; static bool _fleshHead; static float _fleshAt = -9f, _bloodAt = -9f, _plankAt = -9f;
 
         /// <summary>Güllə zombiyə dəydi: qan atıcıya tərəf püskürür, arxadan çıxır, divara və yerə səpilir. Başda daha güclü. mine - yerli oyunçunun gülləsi.</summary>
         public static void BulletFlesh(Vector3 p, Vector3 toShooter, bool head, bool mine = true)
         {
             if (mine) { _fleshP = p; _fleshN = toShooter; _fleshHead = head; _fleshAt = Time.time; }
             if (!Shot()) return;
-            Blood(p, toShooter, head ? 1.6f : 1f, true);
+            bool rapid = Time.time - _bloodAt < 0.14f; _bloodAt = Time.time;                 // avtomat atəşdə sıçrantılar üst-üstə yığılıb hədəfi örtməsin
+            Blood(p, toShooter, head ? 1.6f : rapid ? 0.7f : 1f, true);
             if (GameSettings.GoreEnabled) BloodOn(p, -toShooter, head);
         }
 
@@ -149,16 +153,16 @@ namespace BakuQuarantine.Gameplay
         {
             var f = I; if (!GameSettings.GoreEnabled) { Dust(p, n, 0.16f); return; }
             var q = QuadFx.Blood; float s = Mathf.Sqrt(Mathf.Max(0.2f, k)), det = Detail(p); Color wet = Lit(BloodWet, p, 0.55f), lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f); var near = ToCam(p, 0.12f);
-            q.Splash(false, p + near, n, n * 0.5f, 0.40f * s, F(0.72f, 0.95f) * s, F(0.28f, 0.38f), wet, 1f);                                      // atıcıya tərəf
-            if (_tl > 0) q.Splash(true, p + near * 0.6f, (n * 0.3f + Vector3.up * F(-0.15f, 0.6f) + R * 0.9f).normalized, Vector3.zero, 0.36f * s, F(0.7f, 1f) * s, F(0.26f, 0.36f), wet, 1f);
-            if (exit) q.Splash(true, p - n * 0.14f, (-n + R * 0.4f + Vector3.up * 0.18f).normalized, Vector3.zero, 0.5f * s, F(1.0f, 1.35f) * s, F(0.28f, 0.38f), wet, 1f);      // arxadan çıxan şırnaq
-            for (int i = N(2.4f * k); i > 0; i--) Smoke(p + R * 0.05f, (n * 0.6f + R * 0.8f) * F(0.4f, 1.4f), F(0.2f, 0.36f) * s, F(0.45f, 0.9f), Color.Lerp(dark, lit, Random.value), 0.46f);
-            for (int i = M(10f * k * det); i > 0; i--) One(f._drop, p + near * 0.5f, (n * 1.1f + Vector3.up * 0.9f + R) * F(1.1f, 2.8f) * s, F(0.014f, 0.034f), F(0.45f, 0.9f), A(wet, 1f));
-            for (int i = M((k > 1.3f ? 3f : 0.8f) * k * det); i > 0; i--) One(f._meat, p, (Vector3.up * 1.2f + R * 1.1f - n * (exit ? 0.9f : -0.4f)) * F(1.1f, 2.7f), F(0.02f, 0.048f), F(0.6f, 1.1f), A(Lit(Flesh, p, 0.5f), 1f));
+            q.Splash(false, p + near, n, n * 0.5f, 0.46f * s, F(0.95f, 1.25f) * s, F(0.36f, 0.48f), wet, 1f);                                      // atıcıya tərəf
+            if (_tl > 0 && k > 0.8f) q.Splash(true, p + near * 0.6f, (n * 0.3f + Vector3.up * F(-0.15f, 0.6f) + R * 0.9f).normalized, Vector3.zero, 0.42f * s, F(0.9f, 1.25f) * s, F(0.32f, 0.44f), wet, 1f);
+            if (exit) q.Splash(true, p - n * 0.14f, (-n + R * 0.4f + Vector3.up * 0.18f).normalized, Vector3.zero, 0.6f * s, F(1.3f, 1.75f) * s, F(0.34f, 0.46f), wet, 1f);      // arxadan çıxan şırnaq
+            for (int i = N(2.4f * k); i > 0; i--) Smoke(p + R * 0.05f, (n * 0.6f + R * 0.8f) * F(0.4f, 1.4f), F(0.3f, 0.5f) * s, F(0.6f, 1.2f), Color.Lerp(dark, lit, Random.value), 0.55f);
+            for (int i = M(10f * k * det); i > 0; i--) One(f._drop, p + near * 0.5f, (n * 1.1f + Vector3.up * 0.9f + R) * F(1.1f, 3.0f) * s, F(0.02f, 0.05f), F(0.5f, 1.0f), A(wet, 1f));
+            for (int i = M((k > 1.3f ? 3f : 0.8f) * k * det); i > 0; i--) One(f._meat, p, (Vector3.up * 1.2f + R * 1.1f - n * (exit ? 0.9f : -0.4f)) * F(1.1f, 2.7f), F(0.03f, 0.065f), F(0.6f, 1.1f), A(Lit(Flesh, p, 0.5f), 1f));
             if (!exit) return;
-            for (int i = M(1.8f * k); i > 0; i--) Smoke(p - n * 0.16f, -n * F(1.4f, 3.2f) + R * 0.5f, F(0.2f, 0.42f) * s, F(0.4f, 0.85f), Color.Lerp(dark, lit, Random.value), 0.4f);
-            for (int i = M(8f * k * det); i > 0; i--) One(f._drop, p - n * 0.12f, -n * F(2.2f, 5.5f) + R * 1.1f + Vector3.up * F(0.2f, 1.5f), F(0.012f, 0.03f), F(0.4f, 0.85f), A(wet, 1f));
-            for (int i = M(0.9f * det); i > 0; i--) One(f._cloth, p, (n + R) * F(0.6f, 1.6f), F(0.02f, 0.045f), F(0.6f, 1.2f), A(Lit(Rag, p, 0.45f), 1f));
+            for (int i = M(1.8f * k); i > 0; i--) Smoke(p - n * 0.16f, -n * F(1.4f, 3.2f) + R * 0.5f, F(0.3f, 0.55f) * s, F(0.6f, 1.1f), Color.Lerp(dark, lit, Random.value), 0.4f);
+            for (int i = M(8f * k * det); i > 0; i--) One(f._drop, p - n * 0.12f, -n * F(2.2f, 5.5f) + R * 1.1f + Vector3.up * F(0.2f, 1.5f), F(0.018f, 0.042f), F(0.45f, 0.9f), A(wet, 1f));
+            for (int i = M(0.9f * det); i > 0; i--) One(f._cloth, p, (n + R) * F(0.6f, 1.6f), F(0.03f, 0.06f), F(0.6f, 1.2f), A(Lit(Rag, p, 0.45f), 1f));
         }
 
         static void BloodOn(Vector3 p, Vector3 dir, bool head)
@@ -177,8 +181,8 @@ namespace BakuQuarantine.Gameplay
         {
             var f = I; if (!GameSettings.GoreEnabled) { Dust(p, Vector3.up, 0.3f); return; }
             float s = Mathf.Sqrt(k), det = Detail(p); Color wet = Lit(BloodWet, p, 0.55f), lit = Lit(BloodLit, p, 0.6f), dark = Lit(BloodDark, p, 0.6f); var q = QuadFx.Blood; var near = ToCam(p, 0.15f);
-            q.Splash(false, p + near, Vector3.up, Vector3.up * 0.4f, 0.6f * s, 1.45f * s, 0.42f, wet, 1f);
-            for (int i = N(2.2f); i > 0; i--) q.Splash(true, p + near * 0.5f, (Vector3.up * F(0.5f, 1.4f) + dir * F(-0.2f, 0.9f) + R * 0.8f).normalized, Vector3.zero, 0.5f * s, F(1.0f, 1.6f) * s, F(0.34f, 0.46f), wet, 1f);
+            q.Splash(false, p + near, Vector3.up, Vector3.up * 0.4f, 0.7f * s, 1.7f * s, 0.5f, wet, 1f);
+            for (int i = N(2.2f); i > 0; i--) q.Splash(true, p + near * 0.5f, (Vector3.up * F(0.5f, 1.4f) + dir * F(-0.2f, 0.9f) + R * 0.8f).normalized, Vector3.zero, 0.6f * s, F(1.2f, 1.9f) * s, F(0.38f, 0.52f), wet, 1f);
             for (int i = N(5f * k); i > 0; i--) Smoke(p + R * 0.08f, R * 1.4f + dir * 0.8f + Vector3.up * F(0.2f, 1.6f), F(0.32f, 0.7f) * s, F(0.6f, 1.3f), Color.Lerp(dark, lit, Random.value), 0.5f);
             for (int i = N(28f * k * Mathf.Max(0.3f, det)); i > 0; i--) One(f._drop, p, R * 2.4f + dir * 1.2f + Vector3.up * F(1f, 4f), F(0.016f, 0.05f), F(0.5f, 1.1f), A(wet, 1f));
             for (int i = M(9f * k * det); i > 0; i--) One(f._meat, p, R * 2f + dir * F(0.2f, 1.6f) + Vector3.up * F(1f, 3.4f), F(0.03f, 0.075f), F(0.7f, 1.3f), A(Lit(Flesh, p, 0.5f), 1f));
@@ -196,33 +200,33 @@ namespace BakuQuarantine.Gameplay
             switch (s)
             {
                 case Surface.Metal:
-                    Sparks(p, o, 15f * Mathf.Max(0.3f, det), 8.5f, 0.55f, SparkCol);
-                    QuadFx.Fire.Face(Random.value < 0.4f ? QuadFx.Rays : QuadFx.Hot, p + n * 0.03f, Vector3.zero, F(0.16f, 0.26f), 0.08f, 0.07f, FireCol, 0.9f, F(0f, 360f));
-                    QuadFx.Fire.Flat(QuadFx.Hot, p + n * 0.008f, n, 0.075f, 0.05f, F(0.4f, 0.7f), new Color(1f, 0.45f, 0.14f), 0.7f);            // qızmış deşik soyuyur
-                    Smoke(p, n * F(0.5f, 1f) + Vector3.up * 0.2f, F(0.10f, 0.16f), F(0.6f, 1.1f), Lit(new Color(0.6f, 0.58f, 0.55f), at, 0.4f), 0.24f);
+                    Sparks(p, o, 24f * Mathf.Max(0.3f, det), 8.5f, 0.6f, SparkCol);
+                    QuadFx.Fire.Face(Random.value < 0.4f ? QuadFx.Rays : QuadFx.Hot, p + n * 0.03f, Vector3.zero, F(0.28f, 0.44f), 0.14f, 0.09f, FireCol, 0.9f, F(0f, 360f));
+                    QuadFx.Fire.Flat(QuadFx.Hot, p + n * 0.008f, n, 0.11f, 0.07f, F(0.5f, 0.9f), new Color(1f, 0.45f, 0.14f), 0.8f);            // qızmış deşik soyuyur
+                    Smoke(p, n * F(0.5f, 1f) + Vector3.up * 0.2f, F(0.18f, 0.28f), F(0.7f, 1.3f), Lit(new Color(0.6f, 0.58f, 0.55f), at, 0.4f), 0.3f);
                     break;
                 case Surface.Wood:
-                    Splint(p, n, 7f * det, 1f); Smoke(p, n * F(0.6f, 1.3f), F(0.16f, 0.26f), F(0.5f, 1f), Lit(Timber, at, 0.4f), 0.36f);
+                    Splint(p, n, 11f * det, 1.15f); Smoke(p, n * F(0.8f, 1.6f), F(0.3f, 0.45f), F(0.7f, 1.2f), Lit(Timber, at, 0.4f), 0.48f); if (M(0.7f) > 0) Smoke(p, n * 0.4f + R * 0.2f, F(0.35f, 0.5f), F(1f, 1.7f), Lit(DustCol, at, 0.4f), 0.24f);
                     break;
                 case Surface.Glass:
                     Shards(p, o, 9f * Mathf.Max(0.35f, det)); Sparks(p, o, 2f, 4f, 0.8f, Color.white); Smoke(p, n * 0.5f, F(0.12f, 0.2f), 0.5f, Lit(new Color(0.75f, 0.78f, 0.8f), at, 0.4f), 0.2f);
                     break;
                 case Surface.Sand:
-                    Puffs(p, n, 0.36f, 3f, Sand, 0.46f, at); Bits(f._clod, p, n, 6f * det, 1.6f, 0.010f, 0.022f, Lit(Sand, at, 0.4f));
+                    Puffs(p, n, 0.5f, 3f, Sand, 0.5f, at); Bits(f._clod, p, n, 9f * det, 2.2f, 0.014f, 0.034f, Lit(Sand, at, 0.4f));
                     break;
                 case Surface.Soft:
-                    Smoke(p, n * F(0.5f, 1f), F(0.14f, 0.24f), F(0.5f, 0.9f), Lit(DustCol, at, 0.4f), 0.28f);
-                    for (int i = M(4f * det); i > 0; i--) One(f._cloth, p, (o + R * 0.8f) * F(0.8f, 2.4f), F(0.018f, 0.04f), F(0.6f, 1.3f), A(Lit(Rag, at, 0.45f), 1f));
+                    Smoke(p, n * F(0.5f, 1f), F(0.25f, 0.4f), F(0.6f, 1.1f), Lit(DustCol, at, 0.4f), 0.34f);
+                    for (int i = M(4f * det); i > 0; i--) One(f._cloth, p, (o + R * 0.8f) * F(0.8f, 2.4f), F(0.03f, 0.06f), F(0.6f, 1.3f), A(Lit(Rag, at, 0.45f), 1f));
                     break;
                 case Surface.Ground:
                     // yerə dəyən güllə tozu şaquli atır
-                    Smoke(p, n * F(1.6f, 2.6f) + off * 0.5f, F(0.26f, 0.38f), F(0.6f, 1.0f), Lit(DustCol, at, 0.4f), 0.44f); Puffs(p, n, 0.30f, 1.6f, DustCol, 0.34f, at);
-                    Bits(f._stone, p, o, 5f * det, 2.6f, 0.012f, 0.03f, Lit(Stone, at, 0.4f)); Sparks(p, o, 1.5f, 5f, 0.6f, SparkCol);
+                    Smoke(p, n * F(2.2f, 3.4f) + off * 0.5f, F(0.42f, 0.6f), F(0.7f, 1.2f), Lit(DustCol, at, 0.45f), 0.55f); Puffs(p, n, 0.46f, 1.6f, DustCol, 0.42f, at);
+                    Bits(f._stone, p, o, 9f * det, 3.4f, 0.022f, 0.055f, Lit(Stone, at, 0.6f)); Sparks(p, o, 3f, 5.5f, 0.6f, SparkCol);
                     break;
                 default:
-                    Smoke(p, o * F(1.3f, 2.3f), F(0.22f, 0.34f), F(0.5f, 0.9f), Lit(DustCol, at, 0.4f), 0.5f); Puffs(p, n, 0.32f, 1.6f, DustCol, 0.36f, at);
-                    if (M(0.8f) > 0) Smoke(p + n * 0.06f, n * F(0.25f, 0.55f) + R * 0.12f, F(0.34f, 0.52f), F(1.4f, 2.4f), Lit(DustCol, at, 0.4f), 0.2f);      // divarda bir az asılı qalan toz
-                    Bits(f._stone, p, o, 7f * det, 3.0f, 0.012f, 0.036f, Lit(Stone, at, 0.4f)); Sparks(p, o, 3f, 6f, 0.6f, SparkCol);
+                    Smoke(p, o * F(1.8f, 3.0f), F(0.38f, 0.56f), F(0.6f, 1.1f), Lit(DustCol, at, 0.45f), 0.55f); Puffs(p, n, 0.44f, 1.6f, DustCol, 0.36f, at);
+                    if (M(0.8f) > 0) Smoke(p + n * 0.06f, n * F(0.25f, 0.55f) + R * 0.12f, F(0.55f, 0.8f), F(1.6f, 2.8f), Lit(DustCol, at, 0.4f), 0.17f);      // divarda bir az asılı qalan toz
+                    Bits(f._stone, p, o, 12f * det, 3.8f, 0.022f, 0.062f, Lit(Stone, at, 0.6f)); Sparks(p, o, 7f, 6.5f, 0.7f, SparkCol);
                     break;
             }
         }
@@ -237,13 +241,20 @@ namespace BakuQuarantine.Gameplay
         }
         static void Splint(Vector3 p, Vector3 n, float count, float k)
         {
-            var f = I; var c = Lit(Timber, p + n * 0.15f, 0.45f);
-            for (int i = M(count); i > 0; i--) One(f._wood, p + R * 0.05f * k, (n * 1.1f + R + Vector3.up * 0.5f) * F(1.1f, 3.0f), F(0.035f, 0.09f) * k, F(0.6f, 1.2f), A(c * F(0.65f, 1.15f), 1f));
+            var f = I; var c = Lit(Timber, p + n * 0.15f, 0.6f);
+            for (int i = M(count); i > 0; i--) One(f._wood, p + R * 0.05f * k, (n * 1.1f + R + Vector3.up * 0.5f) * F(1.1f, 3.4f), F(0.06f, 0.15f) * k, F(0.6f, 1.2f), A(c * F(0.65f, 1.15f), 1f));
         }
         static void Shards(Vector3 p, Vector3 n, float count) { var f = I; for (int i = M(count); i > 0; i--) One(f._glass, p + R * 0.06f, (n + R + Vector3.up * 0.4f) * F(0.9f, 2.8f), F(0.015f, 0.05f), F(0.6f, 1.2f), A(Lit(new Color(0.75f, 0.85f, 0.88f), p, 0.5f), 0.9f)); }
 
         /// <summary>Şüşə / küp qırıldı: qırıntı, parıltı, toz.</summary>
         public static void Glass(Vector3 p, Vector3 n) { Shards(p, n, 22f * Mathf.Max(0.3f, Detail(p))); Sparks(p, n, 4f, 3f, 1f, Color.white); Dust(p, n, 0.25f); }
+
+        /// <summary>Güllə pəncərənin / səngərin taxtasından keçdi: yalnız qıymıq, az toz - arxadakı zombini örtməsin.</summary>
+        public static void Planks(Vector3 p, Vector3 n)
+        {
+            _ = I; if (Mathf.Abs(Time.time - _plankAt) < 0.11f) return; _plankAt = Time.time;
+            Splint(p, n, 6f * Detail(p), 1f); if (Random.value < 0.4f) Smoke(p, n * F(0.8f, 1.5f), F(0.16f, 0.26f), F(0.4f, 0.7f), Lit(Timber, p + n * 0.15f, 0.4f), 0.26f);
+        }
 
         /// <summary>Taxta sınır: qıymıqlar və toz.</summary>
         public static void Splinters(Vector3 p, Vector3 n)
@@ -270,8 +281,15 @@ namespace BakuQuarantine.Gameplay
         /// <summary>Sərt səthə zərbə: toz, qəlpə, qığılcım.</summary>
         public static void Impact(Vector3 p, Vector3 n)
         {
-            Dust(p, n, 0.36f); Sparks(p, n, 14f, 7.5f, 0.8f, SparkCol); QuadFx.Fire.Face(QuadFx.Rays, p + n * 0.05f, Vector3.zero, 0.34f, 0.2f, 0.09f, FireCol, 0.8f, F(0f, 360f));
+            Dust(p, n, 0.36f); Sparks(p, n, 20f, 7.5f, 0.8f, SparkCol); QuadFx.Fire.Face(QuadFx.Rays, p + n * 0.05f, Vector3.zero, 0.42f, 0.2f, 0.09f, FireCol, 0.8f, F(0f, 360f));
             var c = Lit(DustCol, p + n * 0.2f, 0.4f); if (M(1f) > 0) Smoke(p + n * 0.05f, n * F(0.25f, 0.6f) + R * 0.12f, F(0.35f, 0.55f), F(1.2f, 2f), c, 0.22f);
+        }
+
+        /// <summary>Gücləndirilmiş və ya möcüzə güllənin dəydiyi yer: rəngli qığılcım və kiçik şimşək (adi zərbənin üstünə).</summary>
+        public static void Charge(Vector3 p, Vector3 n, Color? tint = null)
+        {
+            var c = tint ?? UpgCol; Sparks(p, n, 7f * Mathf.Max(0.3f, Detail(p)), 5f, 0.9f, c); var o = p + ToCam(p, 0.08f);
+            QuadFx.Fire.Face(QuadFx.Glow, o, Vector3.zero, 0.35f, 0.6f, 0.14f, c, 0.45f, 0f); if (_tl > 0) QuadFx.Fire.Face(QuadFx.Arc + Random.Range(0, 2), o, Vector3.zero, 0.22f, 0.5f, 0.11f, c, 0.8f, F(0f, 360f));
         }
 
         // ================================================================ partlayış
@@ -280,19 +298,18 @@ namespace BakuQuarantine.Gameplay
         public static void Explosion(Vector3 p, float radius, Color? tint = null)
         {
             var f = I; float r = Mathf.Clamp(radius * 0.62f, 1.1f, 3.8f), d2 = DistSq(p); var hot = tint ?? FireCol; if (d2 > 110f * 110f) return;      // zərər radiusu görünən oddan böyükdür
-            float det = Mathf.Clamp01(1.4f - Mathf.Sqrt(d2) / (_t.FxDist * 1.6f)); bool low = _tl == 0; var q = QuadFx.Fire; p += Vector3.up * 0.15f;
+            float det = Mathf.Clamp01(1.4f - Mathf.Sqrt(d2) / (_t.FxDist * 1.6f)); var q = QuadFx.Fire; p += Vector3.up * 0.15f;
             float w = Mathf.Clamp01((Time.time - _blastAt) / 0.55f); _blastAt = Time.time;                 // ardıcıl partlayışlar (partlayıcı güllə saniyədə 16 dəfə): üst-üstə düşən tüstü azalır
             // parıltı və zərbə dalğası
             q.Face(QuadFx.Glow, p + Vector3.up * 0.3f, Vector3.zero, r * 1.9f, r * 2.4f, 0.13f, hot, 0.55f, 0f); q.Face(QuadFx.Rays, p + Vector3.up * 0.3f, Vector3.zero, r * 0.9f, r * 1.9f, 0.10f, hot, 0.8f, F(0f, 360f));
             bool floor = Physics.Raycast(p + Vector3.up * 0.4f, Vector3.down, out var g, 2.6f, Layers.EnvMask, QueryTriggerInteraction.Ignore); var gp = floor ? g.point : p; var gn = floor ? g.normal : Vector3.up;
-            q.Flat(QuadFx.Ring, gp + gn * 0.06f, gn, r * 0.4f, r * 2.7f, 0.30f, Color.Lerp(hot, Color.white, 0.5f), 0.45f);
-            if (!low) q.Face(QuadFx.Ring, p + Vector3.up * 0.4f, Vector3.zero, r * 0.3f, r * 2.2f, 0.22f, Color.Lerp(hot, Color.white, 0.6f), 0.22f, 0f);
+            q.Flat(QuadFx.Ring, gp + gn * 0.06f, gn, r * 0.4f, r * 2.7f, 0.30f, Color.Lerp(hot, Color.white, 0.3f), 0.24f);
             // od topası: bir böyük, ətrafında kiçiklər; kadrlar özü qara tüstüyə keçir
-            Put(f._boom, p + Vector3.up * r * 0.20f, Vector3.up * r * 0.25f, r * Mathf.Lerp(1.0f, 1.75f, w), F(1.5f, 1.9f) * Mathf.Lerp(0.6f, 1f, w), A(hot, 0.95f), F(-20f, 20f));
-            for (int i = Mathf.Min(6, M(3.4f * w)); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) * 0.9f + 0.1f; Put(f._boom, p + d * r * 0.28f, d * r * F(0.7f, 1.4f), r * F(0.75f, 1.2f), F(1.0f, 1.7f), A(hot, 0.9f), F(-40f, 40f)); }
+            Put(f._boom, p + Vector3.up * r * 0.20f, Vector3.up * r * 0.25f, r * Mathf.Lerp(1.0f, 1.75f, w), F(2.0f, 2.5f) * Mathf.Lerp(0.5f, 1f, w), A(hot, 0.95f), F(-20f, 20f));
+            for (int i = Mathf.Min(6, M(3.4f * w)); i > 0; i--) { var d = R; d.y = Mathf.Abs(d.y) * 0.9f + 0.1f; Put(f._boom, p + d * r * 0.28f, d * r * F(0.7f, 1.4f), r * F(0.75f, 1.2f), F(1.3f, 2.2f) * Mathf.Lerp(0.6f, 1f, w), A(hot, 0.9f), F(-40f, 40f)); }
             // asılı qalan tüstü və yer boyu qaçan toz halqası
             var soot = Lit(tint.HasValue ? Color.Lerp(Soot, hot, 0.22f) : Soot, p, 0.5f); var dust = Lit(DustCol, p, 0.45f);
-            for (int i = M(3f * w); i > 0; i--) { var d = R; Smoke(p + new Vector3(d.x, Mathf.Abs(d.y) + 0.4f, d.z) * r * 0.3f, d * r * 0.25f + Vector3.up * r * F(0.25f, 0.5f), r * F(0.55f, 0.85f), F(2.4f, 4.2f), soot, 0.42f); }
+            for (int i = M(3f * w); i > 0; i--) { var d = R; Smoke(p + new Vector3(d.x, Mathf.Abs(d.y) + 0.4f, d.z) * r * 0.3f, d * r * 0.25f + Vector3.up * r * F(0.25f, 0.5f), r * F(0.55f, 0.85f), F(2.4f, 4.2f), soot, 0.36f); }
             int ring = M(9f * w); for (int i = 0; i < ring; i++) { float a = (i + Random.value * 0.7f) / ring * 6.283f; var d = new Vector3(Mathf.Cos(a), 0.10f, Mathf.Sin(a)); Smoke(gp + d * r * 0.15f + Vector3.up * 0.1f, d * r * F(2.4f, 3.6f), r * F(0.30f, 0.48f), F(0.9f, 1.7f), dust, 0.36f); }
             // qəlpə, qığılcım, közərti
             for (int i = M(16f * w); i > 0; i--) Ember(p + R * r * 0.25f);
@@ -326,7 +343,7 @@ namespace BakuQuarantine.Gameplay
         {
             var f = I; var q = QuadFx.Fire;
             for (int i = 0; i < (_tl == 0 ? 1 : 2); i++) q.Along(QuadFx.Tongue + Random.Range(0, 4), p, (dir + R * 0.16f).normalized, 0.7f, F(1.5f, 2.1f), 0.6f, F(0.22f, 0.32f), FireCol, 0.9f);
-            for (int i = N(3.5f); i > 0; i--) Put(f._boom, p + dir * F(0.2f, 0.9f) + R * 0.1f, (dir + R * 0.22f) * F(2.4f, 4.4f), F(0.45f, 0.8f), F(0.5f, 0.85f), A(FireCol, 0.9f), F(-60f, 60f));
+            for (int i = N(3.5f); i > 0; i--) Put(f._boom, p + dir * F(0.2f, 0.9f) + R * 0.1f, (dir + R * 0.22f) * F(2.4f, 4.4f), F(0.5f, 0.9f), F(0.7f, 1.1f), A(FireCol, 0.9f), F(-60f, 60f));
             for (int i = N(6f); i > 0; i--) One(f._ember, p + dir * F(0.2f, 1f) + R * 0.15f, dir * F(1f, 3f) + R + Vector3.up, F(0.012f, 0.028f), F(0.5f, 1.1f), new Color(1f, F(0.38f, 0.66f), 0.14f, 1f));
             f.Flash(p + dir * 0.6f, 5f, new Color(1f, 0.55f, 0.2f), 3f, 0.3f);
         }
@@ -401,22 +418,23 @@ namespace BakuQuarantine.Gameplay
 
         void Flash(Vector3 p, float range, Color c, float power, float life)
         {
-            _flash.transform.position = p; _flash.range = range; _flash.color = c; _flash.intensity = power; _flash.enabled = true; _flashT = 0f; _flashLife = life; _flashPower = power; enabled = true;
+            _flash.transform.position = p; _flash.range = range; _flash.color = c; _flash.intensity = power; _flash.enabled = true; _flashT = Time.time; _flashLife = life; _flashPower = power; enabled = true;
         }
         void Shine(Vector3 p, float range, Color c, float power, float life, bool mine)
         {
-            _shot.transform.position = p; _shot.range = range; _shot.color = c; _shot.intensity = power; _shot.enabled = true; _shotT = 0f; _shotLife = life; _shotPower = power; _shotMine = mine; enabled = true;
+            _shot.transform.position = p; _shot.range = range; _shot.color = c; _shot.intensity = power; _shot.enabled = true; _shotT = Time.time; _shotLife = life; _shotPower = power; _shotMine = mine; enabled = true;
         }
 
         void Update()
         {
-            bool a = Fade(_flash, ref _flashT, _flashLife, _flashPower), b = Fade(_shot, ref _shotT, _shotLife, _shotPower);
+            bool a = Fade(_flash, _flashT, _flashLife, _flashPower), b = Fade(_shot, _shotT, _shotLife, _shotPower);
             if (!a && !b) enabled = false;
         }
-        static bool Fade(Light l, ref float t, float life, float power)
+        /// <summary>Yandığı kadrda tam parlaq qalır, sonra vaxta görə sönür (kadr tezliyindən asılı deyil).</summary>
+        static bool Fade(Light l, float from, float life, float power)
         {
             if (!l.enabled) return false;
-            t += Time.deltaTime; float k = 1f - t / life; if (k <= 0f) { l.enabled = false; return false; }
+            float k = 1f - (Time.time - from) / life; if (k <= 0f || k > 1f) { l.enabled = false; return false; }
             l.intensity = power * k * k; return true;
         }
     }
