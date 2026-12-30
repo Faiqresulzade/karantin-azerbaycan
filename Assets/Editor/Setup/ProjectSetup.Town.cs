@@ -184,6 +184,20 @@ namespace BakuQuarantine.EditorTools
                 y0 = -9f; var p = h.position; free.Add(p + Vector3.up * 1.1f);
                 foreach (var y in p.y < -0.6f ? new[] { 0.8f, 2.4f } : new[] { 0.8f, 2.4f, 5.2f }) { var q = p + Vector3.up * y; if (!TownKit.Inside(q) && !Physics.CheckSphere(q, 0.2f)) pts.Add(q); }
             }
+            // damaltı yerlər: 1.25 m-lik sıx şəbəkə - seyrək olanda otaqdakı stul çöldəki ay işığı ilə qarışıb mavi görünürdü
+            int street = pts.Count;
+            foreach (var d in data.dry ?? new TZone[0])
+                for (float x = d.x0 + 0.5f; x < d.x1; x += 1.25f) for (float z = d.z0 + 0.5f; z < d.z1; z += 1.25f) for (float y0 = 0.1f; y0 > -6f; y0 -= 0.9f)
+                {
+                    if (!NavMesh.SamplePosition(new Vector3(x, y0, z), out var h, 0.6f, NavMesh.AllAreas) || h.position.y > 1.2f) continue;
+                    y0 = -9f;
+                    foreach (var y in new[] { 0.45f, 1.3f, 2.2f })
+                    {
+                        var q = h.position + Vector3.up * y;
+                        if (!pts.Any(p => (p - q).sqrMagnitude < 0.3f) && Physics.Raycast(q, Vector3.up, 9f) && !TownKit.Inside(q) && !Physics.CheckSphere(q, 0.15f)) pts.Add(q);
+                    }
+                }
+            Debug.Log($"[BQ] İşıq zondu: küçə {street}, damaltı +{pts.Count - street}");
             new GameObject("LightProbes").AddComponent<LightProbeGroup>().probePositions = pts.ToArray();
             foreach (var c in solid) UnityEngine.Object.DestroyImmediate(c); Physics.queriesHitBackfaces = false;
             // divara söykənən əşyanın mərkəzi divarın içində qala bilər: işığı ən yaxın boş nöqtədən götürsün

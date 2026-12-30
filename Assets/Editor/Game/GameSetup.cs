@@ -1009,6 +1009,7 @@ namespace BakuQuarantine.EditorGame
             for (int s = -1; s <= 1; s += 2) Part(jaw, "FangLow" + s, PrimitiveType.Cube, new Vector3(0.05f * s, 0.015f, 0.21f), new Vector3(0.02f, 0.045f, 0.02f), M["Bone"]);
             if (TownModel(t, "TI_LionRim", Vector3.zero, null, "Rim", "Plate") && TownModel(head, "TI_LionHead", new Vector3(0, 0, 0.12f), null, "Mane", "Skull", "Brow", "Snout", "Nose", "Mouth", "Ear", "Fang"))
             {
+                head.Find("Model").localRotation = Quaternion.identity;          // modelin üzü arxaya baxırdı: şir divara, arxası isə küçəyə tərəf idi (2026-12-30)
                 foreach (var mr in jaw.GetComponentsInChildren<MeshRenderer>()) mr.enabled = false;
                 int ei = 0; foreach (Transform e in eyes) { e.localPosition = new Vector3(ei++ == 0 ? -0.082f : 0.082f, 0.136f, 0.235f); e.localScale = Vector3.one * 0.036f; }
             }
