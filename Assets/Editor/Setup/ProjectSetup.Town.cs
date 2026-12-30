@@ -76,10 +76,12 @@ namespace BakuQuarantine.EditorTools
                 var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, b.h * 0.5f, 0); bc.size = new Vector3(b.w, b.h + 0.6f, 0.6f);
                 var ob = g.AddComponent<NavMeshObstacle>(); ob.shape = NavMeshObstacleShape.Box; ob.center = bc.center; ob.size = bc.size; ob.carving = true; bars[b.tag] = g.transform;
             }
+            var wins = data.places.Where(p => p.name.StartsWith("I_Win_")).Select(p => (new Vector3(p.x, p.y, p.z), Face(p.fx, p.fz))).ToList();
+            var blocks = new GameObject("WindowBlocks").transform; foreach (var (wp, wr) in wins) WindowCut.Block(blocks, wp, wr);
             foreach (var mf in map.GetComponentsInChildren<MeshFilter>(true))
             {
                 var go = mf.gameObject; string n = go.name; var r = go.GetComponent<MeshRenderer>(); go.layer = L_Environment;
-                if (n.StartsWith("COL_")) { go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; if (n.StartsWith("COL_Props")) { go.layer = L_Props; var nm = go.AddComponent<NavMeshModifier>(); nm.overrideArea = true; nm.area = 1; } UnityEngine.Object.DestroyImmediate(r); UnityEngine.Object.DestroyImmediate(mf); continue; }
+                if (n.StartsWith("COL_")) { go.AddComponent<MeshCollider>().sharedMesh = n.StartsWith("COL_World") && wins.Count > 0 ? WindowCut.Cut(mf.sharedMesh, go.transform.localToWorldMatrix, wins, $"{n}_{spec.Key}") : mf.sharedMesh; if (n.StartsWith("COL_Props")) { go.layer = L_Props; var nm = go.AddComponent<NavMeshModifier>(); nm.overrideArea = true; nm.area = 1; } UnityEngine.Object.DestroyImmediate(r); UnityEngine.Object.DestroyImmediate(mf); continue; }
                 r.sharedMaterials = r.sharedMaterials.Select(m => { string k = m ? m.name.Replace(" (Instance)", "") : "?"; if (mats.TryGetValue(k, out var q)) return q; miss.Add(k); return m; }).ToArray();
                 tris += (int)Enumerable.Range(0, mf.sharedMesh.subMeshCount).Sum(k => (long)mf.sharedMesh.GetIndexCount(k)) / 3; float scale = 1f; bool probe = false; r.shadowCastingMode = ShadowCastingMode.On;
                 if (n.StartsWith("Bar_"))

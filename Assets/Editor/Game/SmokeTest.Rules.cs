@@ -253,7 +253,47 @@ namespace BakuQuarantine.EditorGame
                     gs.RulesPacked.Value = rules0;
                     var r = MatchRules.Unpack(new MatchRules { StartRound = 15, HeadshotsOnly = true, Magic = false }.Pack());
                     Check(r.StartRound == 15 && r.HeadshotsOnly && !r.Magic && MatchRules.Default.IsDefault, "Oyun ayarları düzgün ötürülür");
-                    Next(70);
+                    Next(68);
+                    break;
+                }
+
+                // ================================================= pəncərədən gələn zombi: güllə açıqlıqdan keçir, oyunçu içəri girə bilmir
+                case 68:
+                {
+                    if (_sub == 0)
+                    {
+                        Physics.SyncTransforms(); var shut = new List<string>(); var open = new List<string>();
+                        foreach (var bw in BarricadeWindow.All)
+                        {
+                            var n = bw.transform.forward; var a = bw.transform.position + n * 0.35f + Vector3.up * 1.5f; var b = bw.Outside.position + n * 0.05f + Vector3.up * 1.2f;
+                            if (Physics.Linecast(a, b, out var bh, Layers.EnvMask, QueryTriggerInteraction.Ignore)) shut.Add($"{bw.Index} ({bh.collider.name})");
+                            var m = bw.transform.position - n * 0.27f; if (!Physics.CheckCapsule(m + Vector3.up * 0.7f, m + Vector3.up * 1.4f, 0.2f, 1 << Layers.IgnoreRaycast)) open.Add(bw.Index.ToString());
+                        }
+                        Check(shut.Count == 0, $"Güllə pəncərələrdən keçir ({BarricadeWindow.All.Count - shut.Count}/{BarricadeWindow.All.Count}{(shut.Count > 0 ? ", bağlı: " + string.Join(", ", shut) : "")})");
+                        Check(open.Count == 0, $"Oyunçu pəncərədən içəri girə bilmir{(open.Count > 0 ? ", açıq: " + string.Join(", ", open) : "")}");
+                        if (AnyZombie() == null) gs.Spawner.StartRound(1, 4, false);
+                        _sub = 1; _mark = T; break;
+                    }
+                    if (_sub == 1)
+                    {
+                        var z = AnyZombie(); if (z == null) { if (dt > 20) { Check(false, "Pəncərə testi: zombi gəlmədi"); Next(70); } break; }
+                        // qarşısı boş olan pəncərə: oyunçu 2 m qabaqda, üzü pəncərəyə
+                        var bw = BarricadeWindow.All.FirstOrDefault(w => w.Zone == 1 && !Physics.Linecast(w.transform.position + w.transform.forward * 2f + Vector3.up * 1.6f, w.transform.position + w.transform.forward * 0.1f + Vector3.up * 1.2f, Layers.EnvMask, QueryTriggerInteraction.Ignore)) ?? BarricadeWindow.All[0];
+                        TeleportLocal(ph, bw.Inside.position + bw.transform.forward * 0.9f + Vector3.up * 0.1f); FaceDir(ph, -bw.transform.forward);
+                        z.ServerRelocate(bw.Outside.position, bw); z.ServerScaleHealth(1f); _guest = z; _sub = 2; _mark = T; break;
+                    }
+                    if (dt < 0.6) break;
+                    {
+                        var ph0 = _guest != null && _guest.IsSpawned ? _guest.Phase.Value : ZombiePhase.Dead; var cam = ph.GetComponent<MobileFPSController>()?.Cam;
+                        bool inWin = ph0 == ZombiePhase.ToWindow || ph0 == ZombiePhase.Tearing || ph0 == ZombiePhase.Climbing; int n = 0;
+                        if (inWin && cam != null)
+                        {
+                            var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var blend = typeof(WeaponSystem).GetField("_adsBlend", Priv); weap.GrantWeaponRpc(Weapons.Ko9, false);
+                            while (n < 40 && !_guest.IsDead) { blend?.SetValue(weap, 1f); cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { Weapons.Get(Weapons.Ko9), false, 0 }); n++; }
+                        }
+                        Check(inWin && _guest.IsDead, $"Pəncərədəki zombi ({ph0}) {n} güllə ilə öldü");
+                        Next(70);
+                    }
                     break;
                 }
 

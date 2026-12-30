@@ -1363,7 +1363,10 @@ namespace BakuQuarantine.EditorGame
                              Quaternion.Euler(0, 0, (i % 2 == 0 ? 1 : -1) * (4f + i * 1.5f)));
                 boards.Add(b.transform);
             }
-            var outside = Pivot(t, "Outside", new Vector3(0, 0f, -0.9f));
+            // otaq dayazdırsa (arxada başqa evin divarı) zombi bir az qabaqda durur - kürəyi o biri küçəyə çıxmasın
+            float back = Physics.Raycast(t.TransformPoint(new Vector3(0.1f, 1.2f, -0.1f)), -n, out var bh, 2.4f, Layers.EnvMask, QueryTriggerInteraction.Ignore) ? bh.distance + 0.1f : 2.4f;
+            if (exact && back < 0.7f) Debug.LogError($"[BQ] Pəncərə {index}: açıqlıq divarla bağlıdır ({back:0.00} m) - zombini vurmaq olmaz");
+            var outside = Pivot(t, "Outside", new Vector3(0, 0f, exact ? -Mathf.Clamp(back - 0.32f, 0.6f, 0.9f) : -0.9f));
             var inside = Pivot(t, "Inside", new Vector3(0, 0f, 1.3f));
             var ip = inside.position;
             if (NavMesh.SamplePosition(ip, out var hit, 2.5f, NavMesh.AllAreas)) inside.position = hit.position;
