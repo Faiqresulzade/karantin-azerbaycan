@@ -405,6 +405,7 @@ namespace BakuQuarantine.Player
 
         // atəşin müvəqqəti yaddaşı: hər atəşdə massiv/lüğət yaranmır (avtomatda GC ilişməsi)
         static RaycastHit[] _ray = new RaycastHit[64];
+        static readonly Vector3[] _ends = new Vector3[16]; static int _endN;       // saçmaların çatdığı yerlər (izlər üçün)
         static ZombieAI[] _hz = new ZombieAI[32]; static HitAcc[] _ha = new HitAcc[32]; static int _hn;
 
         /// <summary>Şüanın bütün zərbələri məsafəyə görə düzülmüş (_ray); sayını qaytarır.</summary>
@@ -442,7 +443,7 @@ namespace BakuQuarantine.Player
             spread *= 1f + _motor.MoveAmount * (1f - _adsBlend) * 0.6f;
             _hn = 0;
             Vector3 lastEnd = cam.position + cam.forward * d.Range;
-            Vector3 impact = lastEnd; bool hadImpact = false;
+            Vector3 impact = lastEnd; bool hadImpact = false, planks = false; _endN = 0;
             for (int p = 0, pellets = Weapons.PelletsFor(d, upg); p < pellets; p++)
             {
                 var dir = Quaternion.Euler(Random.Range(-spread, spread) * 0.5f, Random.Range(-spread, spread) * 0.5f, 0) * Vector3.forward;
@@ -453,7 +454,11 @@ namespace BakuQuarantine.Player
                 for (int hi = 0; hi < count; hi++)
                 {
                     var h = all[hi];
-                    if (h.collider.gameObject.layer == Layers.Barricade) continue;    // güllə taxtalardan keçir
+                    if (h.collider.gameObject.layer == Layers.Barricade)              // güllə taxtalardan keçir, qıymıq qopur
+                    {
+                        if (!planks) { planks = true; HitFx.Planks(h.point, h.normal); }
+                        continue;
+                    }
                     var hb = h.collider.GetComponent<HitBox>();
                     var z = hb != null ? hb.Owner : h.collider.GetComponentInParent<ZombieAI>();
                     if (z != null)
@@ -481,7 +486,8 @@ namespace BakuQuarantine.Player
                         if (!hadImpact) { impact = h.point; hadImpact = true; }
                         if (pierced == 1)
                         {
-                            BakuQuarantine.Gameplay.HitFx.BulletFlesh(h.point, -dir, zone == HitZone.Head);
+                            HitFx.BulletFlesh(h.point, -dir, zone == HitZone.Head);
+                            if (p == 0 && (upg || d.IsWonder) && !d.Ballistic) HitFx.Charge(h.point, -dir, d.IsWonder ? d.Tint : (Color?)null);
                             if (z.Visual != null) z.Visual.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
                         }
                         if (pierced >= maxPierce) { end = h.point; break; }
@@ -490,12 +496,14 @@ namespace BakuQuarantine.Player
                     end = h.point;
                     if (!hadImpact) { impact = h.point; hadImpact = true; }
                     BakuQuarantine.World.StreetLife.Impact(h.point);
-                    ImpactFx(h.point, h.normal);
+                    var surf = BakuQuarantine.World.SurfaceMap.Of(h.collider, h.point, h.normal);
+                    ImpactFx(h.point, h.normal, HoleSize(surf));
                     WorldImpactSound(h.point);
-                    BakuQuarantine.Gameplay.HitFx.BulletWorld(h.point + h.normal * 0.02f, h.normal);
+                    HitFx.BulletWorld(h.point + h.normal * 0.02f, h.normal, surf, dir);
+                    if (p == 0 && (upg || d.IsWonder) && !d.Ballistic) HitFx.Charge(h.point + h.normal * 0.02f, h.normal, d.IsWonder ? d.Tint : (Color?)null);
                     break;
                 }
-                lastEnd = end;
+                lastEnd = end; if (_endN < _ends.Length) _ends[_endN++] = end;
                 BakuQuarantine.World.StreetLife.Bullet(cam.position, dir, Vector3.Distance(cam.position, end) + 0.15f);      // küp, yeşik, şüşə: güllə sındırıb keçir
             }
             BakuQuarantine.World.StreetLife.Noise(cam.position, 16f);
@@ -520,15 +528,16 @@ namespace BakuQuarantine.Player
             // qoşa tapança: növbə ilə sol/sağ - alov, geri təpmə və iz həmin lülədən
             bool leftShot = false;
             if (_viewL != null) { _fireLeft = !_fireLeft; leftShot = _fireLeft; }
-            if (leftShot) { _flashUntilL = Time.time + 0.05f; _kickL = Mathf.Min(1f, _kickL + 0.5f); }
-            else { _flashUntil = Time.time + 0.05f; _kick = Mathf.Min(1f, _kick + 0.5f); }
+            _flashUntil = Time.time + 0.05f; if (leftShot) _kickL = Mathf.Min(1f, _kickL + 0.5f); else _kick = Mathf.Min(1f, _kick + 0.5f);
             float rec = d.Recoil * Attachments.Recoil(att) * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
             _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
             var mzl = leftShot && _muzzleL != null ? _muzzleL : _muzzle;
             var src = mzl ? mzl.position : cam.position;
-            if (!d.Ballistic) BakuQuarantine.Gameplay.HitFx.Muzzle(src, cam.forward, d.Class == WeaponClass.Shotgun || d.Class == WeaponClass.Sniper || d.SoundAs == WeaponClass.Shotgun, d.IsWonder);
+            HitFx.Fire(mzl, src, cam.forward, d, upg, _adsBlend, true);
             _heat = Mathf.Min(1.4f, _heat + (d.IsWonder || d.Ballistic ? 0f : d.Class == WeaponClass.Shotgun ? 0.35f : 0.09f));
-            if (d.Ballistic) BladeFx(src, lastEnd); else Tracer(src, lastEnd, d.IsWonder, d.Tint);
+            if (d.Ballistic) BladeFx(src, lastEnd);
+            else if (d.IsWonder) Tracer(src, lastEnd, true, d.Tint);
+            else for (int i = Mathf.Min(_endN, PerfTiers.Current.FxTracers) - 1; i >= 0; i--) Tracer(src, _ends[_endN - 1 - i], false, d.Tint, upg, Mathf.Lerp(1f, 0.55f, _adsBlend));      // nişanda iz mərkəzi örtməsin
             if (d.Ballistic && upg) TryReviveShot(cam);
             FireFxRpc(cam.position, lastEnd, d.Id);
         }
@@ -662,13 +671,25 @@ namespace BakuQuarantine.Player
             Combat.ServerShock(transform.position + Vector3.up, r, dmg, OwnerClientId);
         }
 
+        /// <summary>Yoldaşın gülləsi nəyə dəydi: bir qısa şüa, yalnız kameraya 35 m-dən yaxında.</summary>
+        static void RemoteImpact(Vector3 to, Vector3 dir)
+        {
+            var cam = HitFx.Cam; if (cam == null || (cam.position - to).sqrMagnitude > 35f * 35f) return;
+            if (!Physics.Raycast(to - dir * 0.7f, dir, out var h, 1.1f, Layers.EnvMask | (1 << Layers.Zombie), QueryTriggerInteraction.Ignore)) return;
+            if (h.collider.gameObject.layer == Layers.Zombie) { HitFx.BulletFlesh(h.point, -dir, h.collider.CompareTag("Head"), false); return; }
+            var s = BakuQuarantine.World.SurfaceMap.Of(h.collider, h.point, h.normal); ImpactFx(h.point, h.normal, HoleSize(s)); HitFx.BulletWorld(h.point + h.normal * 0.02f, h.normal, s, dir);
+        }
+
         [Rpc(SendTo.NotOwner)]
         void FireFxRpc(Vector3 from, Vector3 to, int weaponId)
         {
             var d = Weapons.Get(weaponId);
             if (d.Ballistic) { ProcAudio.PlayAt(ProcAudio.BladeLaunch(), from, 0.8f, 30f); BladeFx(from + (to - from).normalized * 0.8f, to); return; }
             { var fc = ArtLibrary.WeaponSound(d, "Fire3p"); ProcAudio.PlayAt(fc != null ? fc : ProcAudio.Gunshot(d.SoundAs), from, 0.8f, 70f); }
-            Tracer(from + (to - from).normalized * 0.8f, to, d.IsWonder, d.Tint);
+            // yoldaşın atəşi: eyni alov, iz və zərbə, məsafəyə görə ucuz (HitFx özü azaldır)
+            var dir = (to - from).normalized; var mz = from + dir * 0.8f + Vector3.Cross(Vector3.up, dir).normalized * 0.1f + Vector3.down * 0.12f; bool upg = IsUpgraded(weaponId);
+            HitFx.Fire(null, mz, dir, d, upg, 0f, false); Tracer(mz, to, d.IsWonder, d.Tint, upg);
+            RemoteImpact(to, dir);
             BakuQuarantine.World.StreetLife.Noise(from, 16f);
         }
     }

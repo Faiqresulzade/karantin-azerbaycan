@@ -96,7 +96,7 @@ namespace BakuQuarantine.World
                 {
                     _slam[i] = false;
                     ProcAudio.PlayAt(ArtLibrary.RandomSound("World/WoodHammer") ?? ProcAudio.BoardSlam(), b.position, 0.8f, 22f);
-                    BakuQuarantine.Gameplay.HitFx.Dust(b.position, transform.forward, 0.3f);
+                    BakuQuarantine.Gameplay.HitFx.Dust(b.position, transform.forward, 0.3f); BakuQuarantine.Gameplay.HitFx.Shower(b.position + transform.forward * 0.04f, transform.forward, 3f, 2.6f, new Color(1f, 0.74f, 0.4f));      // mismar
                 }
             }
         }

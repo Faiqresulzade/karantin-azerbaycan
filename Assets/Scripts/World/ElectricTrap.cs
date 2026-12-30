@@ -131,6 +131,12 @@ namespace BakuQuarantine.World
             }
             if (!on) return;
             if (_flash) _flash.intensity = 2.6f + Mathf.PerlinNoise(Time.time * 9f, Index) * 2.2f;
+            if (Time.time >= _sparkAt && PostA != null && PostB != null)
+            {
+                // alov xətti boyunca közərti və arabir qara tüstü
+                _sparkAt = Time.time + (PerfTiers.Level == 0 ? 0.12f : 0.05f); var at = Vector3.Lerp(PostA.position, PostB.position, Random.value); if (!HitFx.Near(at, 26f)) return;
+                HitFx.Ember(at + Vector3.up * 0.3f); if (Random.value < 0.12f) HitFx.Exhaust(at + Vector3.up * 1.1f, Vector3.up, 0.6f, 0.3f);
+            }
         }
 
         void BuildFlames()
@@ -194,6 +200,12 @@ namespace BakuQuarantine.World
                 _sparkAt = Time.time + Random.Range(0.25f, 0.5f);
                 var post = Random.value < 0.5f ? PostA : PostB;
                 Vfx.Spawn("Zap", post.position + Vector3.up * 2.25f, Quaternion.identity, 0.6f, 0.7f);
+                for (int i = 0; i < 2; i++)
+                {
+                    var side = i == 0 ? PostA : PostB; var sp = side.position + Vector3.up * (0.5f + Random.Range(0, _arcs.Length) * 0.7f); if (!HitFx.Near(sp, 26f)) continue;
+                    HitFx.Shower(sp, ((i == 0 ? PostB : PostA).position - side.position).normalized * 0.6f + Random.insideUnitSphere * 0.5f, 9f, 4f, new Color(0.5f, 0.78f, 1f));
+                    QuadFx.Fire.Face(QuadFx.Arc + Random.Range(0, 2), sp, Vector3.zero, 0.4f, 0.75f, 0.12f, new Color(0.5f, 0.78f, 1f), 0.9f, Random.Range(0f, 360f));
+                }
             }
         }
 
