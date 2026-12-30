@@ -1,7 +1,10 @@
 """Küçə əşyaları 2: hər iki xəritəyə ikinci qat əşya - köşk, piştaxta, qaz borusu, elan, çadır, karantin qalıqları, zibil, yarpaq.
    Xəritənin öz quruluşu dəyişmir: icheri.py / may28.py build() sonunda `import dress2; dress2.icheri()` / `dress2.may28(asset)` çağırır (COLP.build-dən əvvəl).
    Qaydalar (Rules) markerlərdən hesablanır: yol zolağı, pəncərə qabağı, avtomat qabağı, doğulma nöqtəsi - kolliziyalı əşya ora düşsə yığım dayanır (check()).
-   Obyekt adları: Dress2_* (iri), Det_D2* (xırda, uzaqda kəsilir), Prop_* (skan edilmiş), Asset_* markeri (LOD-lu hazır model)."""
+   Obyekt adları: Dress2_* (iri), Det_D2* (xırda, uzaqda kəsilir), Prop_* (skan edilmiş), Asset_* markeri (LOD-lu hazır model).
+   python3 dress2.py --check yeni.blend köhnə.blend Icheri|May28   yoxlama: markerlər eynidir, qaydalar, pəncərə qabağı, çatılan yerlər (yanlarında _play.json olmalıdır)
+   python3 dress2.py --palette <Assets>                              TP_d2pal teksturaları və Models/Town/props.json yazısı (export.py-dən sonra bir dəfə)
+   DRESS2=soft (qayda pozuntusunda dayanma), -v (obyekt siyahısı), preview (İçərişəhər hazır modellərinin önizləməsi)"""
 import os, math, random, json
 import bpy
 from mathutils import Vector as V, Matrix
@@ -648,7 +651,7 @@ def m_scooter(r, col=NAR):
     k = K(); b = k; A, B = V((-.58, 0, .24)), V((.62, 0, .24)); [wheel(b, p, (0, 1, 0), .24, BLACK, RAILM, .09, 12, 0, True) for p in (A, B)]
     S = [(-.8, .34, .62, .05), (-.62, .42, .74, .15), (-.3, .3, .72, .17), (-.02, .24, .5, .15), (.1, .2, .3, .16), (.38, .22, .31, .16), (.45, .3, .8, .2), (.52, .5, 1.0, .12)]
     R = [[V((x, -w, z0)), V((x, w, z0)), V((x, w * .8, z1)), V((x, -w * .8, z1))] for x, z0, z1, w in S]
-    for P, Q in zip(R, R[1:]): [(two if P[0].x > .3 else b.poly.__func__)(b, [P[i], Q[i], Q[(i + 1) % 4], P[(i + 1) % 4]][::-1], col, (0, .3, 1, 0)) for i in range(4)]
+    for P, Q in zip(R, R[1:]): [two(b, q, col) if P[0].x > .3 else b.poly(q, col, W0) for q in ([P[i], Q[i], Q[(i + 1) % 4], P[(i + 1) % 4]][::-1] for i in range(4))]
     b.poly(R[0][::-1], col); b.poly(R[-1], col); block(b, (-.42, 0, .79), (.66, .26, .12), 0, BLACK, .04, 0, r); sheet(b, lambda s, t: (.62 + .33 * math.cos(2.7 - 1.9 * s), -.08 + .16 * t, .24 + .33 * math.sin(2.7 - 1.9 * s)), 5, 1, col); rod(b, B, (.46, 0, 1.0), .03, RAILM, 6); tube(b, [(.36, -.32, 1.08), (.44, -.2, 1.05), (.46, 0, 1.03), (.44, .2, 1.05), (.36, .32, 1.08)], .016, BLACK, 5); turn(b, (.5, 0, .98), (1, 0, -.1), [(.09, 0), (.09, .05), (.07, .07)], RAILM, 10, I0, False, True); box(b, (-.82, 0, .98), (.36, .4, .34), PLATE, W0, 0, 0, 0, True); return k.solid(-1.0, -.26, .9, .26, 1.05)
 
 
@@ -701,7 +704,7 @@ def solid(c, name, z0, z1):
         for j in range(n + 1):
             p = c[0] + a * i / m + d * j / n; w = RU[0].why(p.x, p.y)
             if w: bad[w] = bad.get(w, 0) + 1
-    if bad: ERR.append((name, round((c[0].x + c[2].x) / 2, 2), round((c[0].y + c[2].y) / 2, 2), bad))
+    (ERR if any(not w.startswith("əşya canlı") for w in bad) else DECO).append((name, round((c[0].x + c[2].x) / 2, 2), round((c[0].y + c[2].y) / 2, 2), bad)) if bad else None      # sınan əşyaların yeri (Life_*.json) sonradan yenidən seçilə bilər: yalnız xəbərdarlıq
     NEW.append((name, [tuple(p[:2]) for p in c], z0, z1)); f = Frame(c[0][:2], c[1][:2]); cbox(f, 0, f.L, z0, z1, 0, d.length, COLP)
 
 
@@ -820,9 +823,20 @@ def pal_material():
     q = nt.nodes.new("ShaderNodeTexImage"); q.image = bpy.data.images.load(d + "/TP_d2pal_M.png"); q.image.colorspace_settings.name = "Non-Color"; sp = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(q.outputs[0], sp.inputs[0]); nt.links.new(sp.outputs[0], bs.inputs["Metallic"]); v = nt.nodes.new("ShaderNodeMath"); v.operation = 'SUBTRACT'; v.inputs[0].default_value = 1; nt.links.new(q.outputs[1], v.inputs[1]); nt.links.new(v.outputs[0], bs.inputs["Roughness"])
 
 
+def split(n, L=30.0):
+    """30 m-dən uzun qrupu ortadan iki obyektə bölür: məsafə və görünmə kəsilməsi işləsin."""
+    b = G[n]
+    if not b.f: return
+    lo, hi = [min(p[i] for p in b.v) for i in (0, 1)], [max(p[i] for p in b.v) for i in (0, 1)]; k = 0 if hi[0] - lo[0] > hi[1] - lo[1] else 1
+    if hi[k] - lo[k] < L: return
+    m = (lo[k] + hi[k]) / 2; A, B = Buf(n + "_1"), Buf(n + "_2")
+    for f, q in zip(b.f, b.m): (A if sum(b.v[i][k] for i in f) / len(f) < m else B).poly([b.v[i] for i in f], b.mats[q], [b.c[i] for i in f], [b.uv[i] for i in f])
+    del G[n]; G[A.name], G[B.name] = A, B
+
+
 def finish():
     """Qrupları obyektə çevirir, skan propsları birləşdirir, yoxlayır."""
-    T = 0; soft(); [to_palette(b) for b in G.values()]; pal_material(); obs = [b.build() for b in G.values() if b.f]
+    T = 0; soft(); [split(n) for n in list(G)]; [to_palette(b) for b in G.values()]; pal_material(); obs = [b.build() for b in G.values() if b.f]
     for n, l in SCAN.items():
         for i, o in enumerate(l):
             o.data = o.data.copy(); o.data.transform(Matrix.LocRotScale(o.location, o.rotation_euler, o.scale)); o.matrix_world = Matrix.Identity(4)
@@ -832,7 +846,7 @@ def finish():
     obs += OBJ; mt = 0
     for o in obs: o.data.calc_loop_triangles(); T += len(o.data.loop_triangles); mt += len(o.data.materials)
     print("DRESS2", KEY, "üçbucaq", T, "obyekt", len(obs), "çəkiliş", mt, "kolliziya", len(NEW)); [print("   ", o.name, len(o.data.loop_triangles), len(o.data.materials)) for o in obs if "-v" in os.environ.get("DRESS2", "")]
-    print("  divar:", ", ".join(DECO))
+    print("  divar:", ", ".join(map(str, DECO)))
     for e in ERR: print("  QAYDA POZULUB:", e)
     assert not ERR or "soft" in os.environ.get("DRESS2", ""), ERR[:6]
     assert T < 90000 and len(obs) <= 45, (T, len(obs))
@@ -994,15 +1008,6 @@ def signs(g, items, r, v=2.62):
             q = u + (k + 1) // 2 * .15 * (1 if k % 2 else -1)
             if .2 < q < f.L - .2 and flat(f, q - .06, q + .06, v + .05, v + .45, .09) and all(VIS[0].ray_cast(f.at(q, v + z, .25), f.n, 1.5)[0] is None for z in (-.15, .2)): hang_sign(grp("Det_D2_" + g), f, q, v, body, r, *m); n += 1; break
     DECO.append(f"asma lövhə {g} {n}/{len(items)}")
-
-
-def windowbox(g, f, us, v, r):
-    """Pəncərə altlığında taxta dibçək, qurumuş gül."""
-    b = grp("Det_D2_" + g)
-    for u in us:
-        q = Buf("q"); box(q, (0, 0, .09), (.86, .2, .17), PAINT, (0, .6, 1, 0)); q.poly([(-.41, -.08, .15), (.41, -.08, .15), (.41, .08, .15), (-.41, .08, .15)], DARK)
-        for i in range(9): x = -.38 + .095 * i; e = V((r.uniform(-.1, .1), r.uniform(-.16, .06), r.uniform(.12, .34))); tube(q, [(x, 0, .15), V((x, 0, .15)) + e], .005, "LEAF2", 3); [leaf(q, *(V((x, 0, .15)) + e * r.uniform(.4, 1)), r.uniform(.035, .06), r, r.choice(LV), 1.2) for _ in range(3)]
-        copy(b, q, Matrix.Translation(f.at(u, v, .17)) @ Matrix.Rotation(f.rot, 4, 'Z'))
 
 
 def asset_(kind, k, x, y, rot, z=None):
@@ -1199,7 +1204,7 @@ def check(new, old, key):
         c = sum(q, V((0, 0, 0))) / len(q)
         for v in q + [c] + [(a + b) / 2 for a, b in zip(q, q[1:] + q[:1])]:
             w = RUL.why(v.x, v.y, -.02)
-            if w: bad.append((w, round(v.x, 2), round(v.y, 2)))
+            if w and not w.startswith("əşya canlı"): bad.append((w, round(v.x, 2), round(v.y, 2)))
     assert not bad, sorted(set(bad))[:12]; win = []
     for n, p in J["places"].items():
         if not n.startswith("I_Win"): continue
