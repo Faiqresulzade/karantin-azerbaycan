@@ -13,7 +13,6 @@ namespace BakuQuarantine.Player
         public readonly NetworkVariable<bool> HasAxe = new NetworkVariable<bool>(false, AllR, OwnerW);
 
         bool _axeWas, _axeCharging, _axeOut; float _axeFrom, _axeReady, _axeOutAt; int _axeLevel;
-        Transform _axeModel;
 
         public bool AxeCharging => _axeCharging;
         public bool AxeUsable => HasAxe.Value && !_axeOut && Time.time >= _axeReady;
@@ -32,13 +31,14 @@ namespace BakuQuarantine.Player
             if (held && !_axeWas && canThrow && AxeUsable && !_axeCharging)
             {
                 _axeCharging = true; _axeFrom = Time.time; _axeLevel = 0; _reloadEnd = 0; _burstLeft = 0;
+                _mo?.Begin(ViewAct.Axe, HeldModel(ThrowableKind.Axe));
                 ProcAudio.PlayUi(ProcAudio.Charge(0), 0.6f);
             }
             if (_axeCharging)
             {
                 int l = AxeLevelNow;
                 if (l != _axeLevel) { _axeLevel = l; ProcAudio.PlayUi(ProcAudio.Charge(l), 0.8f); }
-                if (!canThrow) _axeCharging = false;
+                if (!canThrow) { _axeCharging = false; _mo?.Cancel(); }
                 else if (!held) ThrowAxe(l);
             }
             _axeWas = held;
@@ -47,13 +47,14 @@ namespace BakuQuarantine.Player
         void ThrowAxe(int level)
         {
             _axeCharging = false; _axeOut = true; _axeOutAt = Time.time;
-            _throwUntil = Time.time + 0.45f; _throwAxe = true;
-            OnThrowAnim();
-            ProcAudio.PlayUi(ProcAudio.Swipe(), 1f);
-            var cam = _ctrl.Cam.transform;
-            AxeRpc(cam.position + cam.forward * 0.5f + cam.right * 0.2f, cam.forward, (byte)level);
+            Schedule(ThrowableKind.Axe, Mathf.Max(Time.time, _axeFrom + 0.2f), ViewMotion.ThrowOut, 0f, level);
         }
-        bool _throwAxe;                     // son atılan balta idi: əldə qumbara göstərilməsin
+
+        void LaunchAxe(int level)
+        {
+            var cam = _ctrl.Cam.transform;
+            AxeRpc(cam.position + cam.forward * 0.55f + cam.right * 0.05f, cam.forward, (byte)level);
+        }
 
         [Rpc(SendTo.Server)]
         void AxeRpc(Vector3 origin, Vector3 dir, byte level) { if (ServerThrowAxe(origin, dir, level) == null) AxeBackRpc(false); }
@@ -77,26 +78,7 @@ namespace BakuQuarantine.Player
         {
             _axeOut = false;
             _axeReady = Time.time + (caught ? GameConfig.AxeCooldown : 0.5f);
-            if (caught) ProcAudio.PlayUi(ProcAudio.Catch(), 0.9f);
-        }
-
-        // ---------------------------------------------------------------- əldə görünüş: doldurulanda balta çiynin üstünə qalxır
-        void UpdateAxeView(ref Vector3 gunPos)
-        {
-            if (_axeModel == null)
-            {
-                if (!_axeCharging || _viewPivot == null) return;
-                _axeModel = Gadgets.BuildAxe(_viewPivot);
-                foreach (var r in _axeModel.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            if (_axeModel.gameObject.activeSelf != _axeCharging) _axeModel.gameObject.SetActive(_axeCharging);
-            if (!_axeCharging) return;
-            float k = Mathf.Clamp01((Time.time - _axeFrom) / 0.25f), full = AxeFill;
-            float shake = full >= 1f ? 0.004f : full * 0.0015f;
-            _axeModel.localPosition = Vector3.Lerp(new Vector3(0.3f, -0.45f, 0.45f), new Vector3(0.24f, -0.02f, 0.5f), Mathf.SmoothStep(0f, 1f, k)) + Random.insideUnitSphere * shake;
-            _axeModel.localRotation = Quaternion.Euler(-20f - 25f * full, 65f, 8f);
-            _axeModel.localScale = Vector3.one * 0.62f;
-            gunPos += new Vector3(0.02f, -0.22f * k, 0f);
+            if (caught) { ProcAudio.PlayUi(ProcAudio.Catch(), 0.9f); _mo?.Jolt(new Vector3(0.008f, -0.018f, -0.022f), new Vector3(3f, 3f, -5f)); }
         }
     }
 }

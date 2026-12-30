@@ -101,7 +101,7 @@ namespace BakuQuarantine.Player
         void ReloadSound(string kind, float vol)
         {
             var c = ArtLibrary.WeaponSound(CurrentDef, kind) ?? ArtLibrary.RandomSound("Weapons/_Common/" + kind);
-            if (c == null) c = kind == "Dry" ? ProcAudio.Tick() : ProcAudio.Reload();
+            if (c == null) c = kind == "Dry" || kind == "Pin" ? ProcAudio.Tick() : ProcAudio.Reload();
             ProcAudio.PlayUi(c, vol);
         }
     }

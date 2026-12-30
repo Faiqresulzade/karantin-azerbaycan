@@ -1,5 +1,5 @@
 // Baku Quarantine - bıçaq: yaxın zərbə, yaxındakı zombiyə "lunge", doldurmanı ləğv edir (reload cancel).
-// Zərər: bıçaq 150, Xəncər (divardan alınır) 1000. Öldürmə xalı 130.
+// Zərər: bıçaq 150, Xəncər (divardan alınır) 1000. Öldürmə xalı 130. Sol əl çalır (ViewMotion); zərbə tiyə çatanda sayılır (KnifeHit).
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
 using BakuQuarantine.Zombies;
@@ -10,16 +10,14 @@ namespace BakuQuarantine.Player
 {
     public partial class WeaponSystem
     {
-        float _knifeUntil, _knifeReady, _knifeAnimStart = -9f;
-
-        public float KnifeAnim => Mathf.Clamp01((Time.time - _knifeAnimStart) / 0.35f);
+        float _knifeUntil, _knifeReady, _knifeHitAt = -1f; int _knifeN;
+        ZombieAI _knifeTarget; HitZone _knifeZone;
 
         void TryKnife()
         {
             if (Time.time < _knifeReady || IsSwitching || IsThrowing || _motor.IsDiving) return;
             _knifeReady = Time.time + GameConfig.KnifeCooldown;
             _knifeUntil = Time.time + 0.4f;
-            _knifeAnimStart = Time.time;
             _reloadEnd = 0;                     // bıçaq doldurmanı ləğv edir
             _burstLeft = 0;
             ProcAudio.PlayUi(ProcAudio.Swipe(), 0.8f);
@@ -46,13 +44,27 @@ namespace BakuQuarantine.Player
                     target = z; dist = d; zone = HitZone.Torso;
                 }
             }
-            if (target == null) { BakuQuarantine.World.StreetLife.Swing(cam.position, cam.forward); return; }
+            // boşa: kəsmələr növbələşir; hədəfdə hər üçüncüsü sancma
+            var act = HasKastet.Value ? ViewAct.Punch : target != null && _knifeN % 3 == 1 ? ViewAct.Stab : _knifeN % 2 == 0 ? ViewAct.Slash : ViewAct.Chop; _knifeN++;
+            _mo?.Begin(act, _knifeModel);
+            _knifeTarget = target; _knifeZone = zone; _knifeHitAt = Time.time + ViewMotion.KnifeHit;
+            _ctrl.ViewPunch(act == ViewAct.Slash ? new Vector3(0.2f, 1.1f, -0.9f) : act == ViewAct.Chop ? new Vector3(0.5f, -1.1f, 0.9f) : new Vector3(-0.6f, 0.4f, 0.4f));
+            if (target == null) return;
             if (dist > GameConfig.KnifeRange)
             {
                 var dir = target.transform.position - transform.position; dir.y = 0;
                 _motor.Lunge(dir.normalized, Mathf.Max(0f, dir.magnitude - 1.1f));
             }
-            MeleeRpc(target.NetworkObject, zone);
+        }
+
+        /// <summary>Tiyə hədəfə çatdı (düymədən 0.11 s sonra).</summary>
+        void KnifeLand()
+        {
+            _knifeHitAt = -1f; var cam = _ctrl.Cam.transform; var z = _knifeTarget; _knifeTarget = null;
+            if (z == null || !z.IsSpawned) { BakuQuarantine.World.StreetLife.Swing(cam.position, cam.forward); return; }
+            if (z.IsDead) return;
+            MeleeRpc(z.NetworkObject, _knifeZone);
+            _mo?.Jolt(new Vector3(0f, 0f, -0.006f), new Vector3(-1f, 0f, 2f)); _ctrl.ViewPunch(new Vector3(0.8f, 0f, 0.5f));
         }
 
         [Rpc(SendTo.Server)]

@@ -23,7 +23,7 @@ Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.
 - Hərəkət və ayarlar: alçaq maneədən aşmaq; oyun ayarları (başlanğıc raundu 1/5/10/15/20, yalnız baş, sandıqsız/içkisiz) - dəyişdirilmiş ayarla rekord və inkişaf yazılmır.
 - Gücləndirici 2.0: gücləndirilmiş silah 2000 xala təkrar qoyulur, təsadüfi əlavə (7 növ), patron dolmur.
 - Xəritə içi: 4 tapşırıq + mükafat sandığı, 4 ruh sandığı (25 ruh), Bəxt Maşını (1500, təsadüfi içki, yer dəyişir), Zombi Qanı, Xal Kisəsi.
-- Qonaq düşmənlər (raund sayına girmir): Dəmir Dalğıc (8-ci raunddan; qarmağı başa atəş buraxdırır), Kabus (xal oğurlayır, öləndə qaytarır), Cərəyan Adam (güllə zəif, bıçaq/EMP güclü; Tam Patron salır). "Xüsusi düşmənlər" ayarı ilə sönür.
+- Qonaq düşmənlər (raund sayına girmir): Dəmir Dalğıc (12-ci raunddan; qarmağı başa atəş buraxdırır), Kabus (11-dən; xal oğurlayır, öləndə qaytarır), Cərəyan Adam (13-dən; güllə zəif, bıçaq/EMP güclü; Tam Patron salır). "Xüsusi düşmənlər" ayarı ilə sönür.
 - Daimi inkişaf: bank (1000-1000, çıxarış haqqı 100, hədd 250 000), silah şkafı (1 silah, patron olduğu kimi), 11 daimi üstünlük (`Content/PermaPerks.cs`), 5 rütbə. Menyuda "Döyüş Qeydi".
 - Avadanlıq: qalxan, turbin, avtomat turel, atıcı platforma. Hər biri 3 hissə + dəzgah; hissələr komandanındır, yığılandan sonra dəzgahdan pulsuz götürülür. Oyunçuda bir yuva, düymə: qoy / geri götür / qalxanı qaldır.
 - Faig seçmədi (2026-12-22, əlavə OLUNMUR): ruh rejimi, teleport/nəqliyyat, divara silah çəkmək, qazıntı, köməkçi personaj. Dörd böyük mexanikadan yalnız tapşırıqla açılan silahı seçdi.
@@ -33,7 +33,7 @@ Son yenilənmə: 2026-12-22. Növbəti sessiyalar işə bu fayldan və `HANDOFF.
 - **Zaman Bombası** (taktiki yuva, sandıqdan, 2-ci raunddan, oyunda bir dənə): birinci basış anı yadda saxlayır, ikinci basış xəritəni və hamının xalını, silahını, içkisini, yerini həmin ana qaytarır; öldürmə sayı, bank və daimi üstünlüklər qayıtmır. Raund yenidən başlayır, Tam Patron yenisini verir. Kod: `GameStateManager.TimeBomb`, `MatchSnapshot`.
 - **Yanğın tələsi**: 1000 xal, elektriksiz, 20 s yanır, 45 s soyuyur. **Dörd məşəl / izolyator**: xəritənin möcüzə silahı ilə nöqtə sırası ilə vur → silah gücləndirilir (atan dərhal, qalanlar gücləndiricidə pulsuz).
 - **Easter egg-in ikinci yolu**: ocaq (İçərişəhər) / paylayıcı lövhə (28 May) → 14 m içində 75 s qal → bütün içkilər və oyun davam edir (evakuasiya əvəzinə). `WorldState.RitualPath` 1 = evakuasiya, 2 = şəhəri qoru.
-- Kiçiklər: qalxanı yerə sancmaq (düyməni saxla), snayperdə nəfəs (4 s sabit), 3 gizli nar → gizli musiqi, "Asan" çətinlik (zombi canı ×0.7, sayı ×0.75, sürət 3 raund gec, oyunçu +50; rekord yazılmır), daimi üstünlüklər 14-dür (Snayper Xalı, Tapançaçı, Usta Dülgər əlavə olundu).
+- Kiçiklər: qalxanı yerə sancmaq (düyməni saxla), snayperdə nəfəs (4 s sabit), 3 gizli nar → gizli musiqi, "Asan" çətinlik (zombi canı ×0.7, sayı ×0.75, 10-cu raunda qədər hamı yeriyir, sprint heç vaxt, oyunçu +50; rekord yazılmır), daimi üstünlüklər 14-dür (Snayper Xalı, Tapançaçı, Usta Dülgər əlavə olundu).
 - **Tək oyun yadda qalır** (`SaveSlot`): hər raundun əvvəlində və çıxanda. Oyun bitəndə silinir.
 - **Co-op**: oyunun ortasında qoşulmaq (növbəti raunda qədər gözləyir), çıxıb qayıtmaq (xal və silah yerində), host çıxanda davam (`HostMigration`), zəngdən qayıdanın öz otağına qoşulması (`RelayManager.AfterPause`), ləqəb, işarə və 7 ifadə, otağa qayıdıb xəritəni dəyişmək. Protokol versiyası `RelayManager.Protocol`: RPC və ya şəbəkə dəyişəni dəyişəndə artır.
 - **Yeni oyunçu**: `Coach` (17 oyun içi məsləhət), titrəmə, üç dil (`LocTr` - yeni açar oraya da yazılmalıdır, tüstü testi yoxlayır).
@@ -102,8 +102,13 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 3. Markerlər (FBX-də Empty): `Route_NNN`, `PlayerSpawn_N`, `ZombieSpawn_N`, `ZoneBarricade_1to2/2to3` (zona sərhədləri buradan hesablanır), `Generator_N`, `BossSpawn`, `ExtractionZone`, `HelicopterLanding` və ya `ExtractionTrainStart/Stop`, `LampLight_N`, `FireBarrel_N`, `SmokeColumn_N`, `Blood_N`.
 4. Unity: `ProjectSetup.MapSpecs` (səhnə, işıq, duman) + `GameSetup.Layouts` (qapı qiymətləri, divar silahları, içkilər, sandıq yerləri, pəncərələr, Easter egg) + `Maps.All` (MapDef: boss, möcüzə silah, 4 personaj) + `Loc` (`açar@xəritə` əvəzləri).
 
+## Raund çətinliyi (Faig, 2026-12-31: "ilk 10 raund çətin olmamalıdır")
+- **1–5:** hamı yeriyir. **6–10:** 5–10 zombidən biri yüngül qaçır, sprint yoxdur. **11-dən** qaçan, **13-dən** sprint edən payı hər raundda 10% artır (21-də onda doqquzu sprint).
+- Say (tək): 6, 8, 10, 12, 15, 17, 19, 21, 23, 25; eyni anda 5-dən 14-ə. Can: 100, hər raundda +45 (10-da 505), sonra ×1.15; 24-cü raunddan köhnə əyri. Zərbə: 1–7 beş, 8–11 dörd, 12-dən üç, 16-dan iki zərbəyə yıxılır; iki zərbənin arası 1.4 s, 14-dən 1 s.
+- Boss, sürü raundu, qonaq və xüsusi düşmənlər yalnız 10-cu raunddan sonra. Rəqəmlərin hamısı `GameConfig`-dədir (`EasyRounds`, `ZombieHit`, `GaitShare`, `AliveCap`).
+
 ## Boss və Easter egg
-- Boss: raund 5–7-də ilk dəfə, sonra hər 4–6 raunddan bir. Kaska başı qoruyur (atəşin 25%-i keçir, kaska qırılır), gövdə zirehi güllənin 35%-ni keçirir. Oyunçu yaxında deyilsə enerjili içki maşınını, sandığı və ya gücləndiricini kilidləyir; açmaq 2000 xal. Öləndə power-up düşür, öldürənə 500 xal.
+- Boss: raund 11–13-də ilk dəfə, sonra hər 4–6 raunddan bir. Kaska başı qoruyur (atəşin 25%-i keçir, kaska qırılır), gövdə zirehi güllənin 35%-ni keçirir. Oyunçu yaxında deyilsə enerjili içki maşınını, sandığı və ya gücləndiricini kilidləyir; açmaq 2000 xal. Öləndə power-up düşür, öldürənə 500 xal.
 - Easter egg: generatorlar → 3 obyekti oyat → hər birinin yanında 12 zombi öldür (ruh/enerji axır) → götür → ritual/pult (60 s müdafiə) → evakuasiya (60 s) → zonada olan varsa qələbə.
 
 ## Asset-lər və lisenziya

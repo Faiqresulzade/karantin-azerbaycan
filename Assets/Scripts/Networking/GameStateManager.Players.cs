@@ -226,7 +226,9 @@ namespace BakuQuarantine.Networking
             ResumedMatch.Value = true;
             ContinuesUsed = s.Continues;
             Round.Value = Mathf.Max(0, s.Round - 1);
-            _bossRound = s.BossRound; _specialRound = s.SpecialRound; _hookRound = s.HookRound;
+            // köhnə versiyanın yaddaşında boss və sürü 5-8-ci raunda yazılıb: yüngül raundlara düşməsin
+            _bossRound = Mathf.Max(s.BossRound, GameConfig.EasyRounds + 1); _specialRound = Mathf.Max(s.SpecialRound, GameConfig.EasyRounds + 2);
+            _hookRound = s.HookRound == 0 ? 0 : Mathf.Max(s.HookRound, GameConfig.HookFirstRound);
             _dropIncrement = s.DropInc; _scoreToDrop = s.DropAt;
             foreach (var p in s.Players) _parts[p.Pid] = p;
             // tək oyunun yaddaşı başqa kodla yazılıbsa (oyun silinib yenidən qurulub) - yenə eyni oyunçudur

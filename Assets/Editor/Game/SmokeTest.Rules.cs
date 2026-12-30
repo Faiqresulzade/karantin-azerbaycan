@@ -53,6 +53,7 @@ namespace BakuQuarantine.EditorGame
             a.GetType().GetField("clip", F).SetValue(a, clip); a.GetType().GetField("reserve", F).SetValue(a, reserve);
         }
 
+        static int _handN; static float _handMiss;
         static ZombieAI AnyZombie() => ZombieAI.Active.FirstOrDefault(z => z != null && !z.IsDead && !z.IsBoss && z.Special.Value == 0);
 
         static void TickRules(PlayerHealth ph, PlayerStats st, WeaponSystem weap, GameStateManager gs, WorldState ws, NetworkManager nm)
@@ -123,7 +124,7 @@ namespace BakuQuarantine.EditorGame
                 {
                     if (_sub == 0)
                     {
-                        int[] rounds = { 1, 5, 9, 10, 20, 30 }; float[] hp = { 140f, 560f, 980f, 1068f, 2529f, 5987f };
+                        int[] rounds = { 1, 5, 10, 11, 20, 24, 30 }; float[] hp = { 100f, 280f, 505f, 581f, 2043f, 3570f, 5987f };
                         for (int i = 0; i < rounds.Length; i++) Check(Mathf.Abs(GameConfig.ZombieHealth(rounds[i]) - hp[i]) < hp[i] * 0.003f, $"Zombi canı raund {rounds[i]}: {GameConfig.ZombieHealth(rounds[i]):0} (cədvəl {hp[i]:0})");
                         foreach (var (id, up, zone, want) in new[] { (Weapons.Ko9, false, HitZone.Head, 70.4f), (Weapons.Ko9, false, HitZone.Torso, 25.3f), (Weapons.Qala14, false, HitZone.Head, 300f), (Weapons.Simsek, false, HitZone.Head, 380f),
                             (Weapons.Simsek, true, HitZone.Head, 650f), (Weapons.Baki74, false, HitZone.Torso, 130f), (Weapons.Xezer, false, HitZone.Head, 560f), (Weapons.Bayil, true, HitZone.Head, 680f), (Weapons.Susa, false, HitZone.Head, 6350f), (Weapons.Neft, true, HitZone.Head, 8685f) })
@@ -157,14 +158,33 @@ namespace BakuQuarantine.EditorGame
                     break;
                 }
 
-                // ================================================= 1-ci raund: hamı yeriyir, yerdən ağır çıxır, tapança 6 güllə
+                // ================================================= 1-ci raund: hamı yeriyir, yerdən ağır çıxır, tapança 4 güllə
                 case 64:
                 {
                     if (_sub == 0)
                     {
-                        int w1 = 0, s2 = 0, w10 = 0, e3 = 0;
-                        for (int i = 0; i < 600; i++) { if (GameConfig.RollGait(1) == ZombieGait.Walk) w1++; if (GameConfig.RollGait(2) == ZombieGait.Sprint) s2++; if (GameConfig.RollGait(10) == ZombieGait.Walk) w10++; if (GameConfig.RollGait(1, true) == ZombieGait.Walk && GameConfig.RollGait(25, true) != ZombieGait.Sprint) e3++; }
-                        Check(w1 == 600 && s2 == 0 && w10 == 0 && e3 == 600, $"Sürət seçimi: raund 1 yeriyən {w1}/600, raund 2 sprint {s2}, raund 10 yeriyən {w10}, asan {e3}/600");
+                        // yüngül raundlar: 1-5 hamı yeriyir, 6-10 hər 5-10 zombidən biri qaçır və heç kim sprint etmir; "Asan" heç vaxt sprint etmir
+                        int run5 = 0, spr10 = 0, run8 = 0, spr22 = 0, easy = 0;
+                        for (int i = 0; i < 600; i++)
+                        {
+                            if (GameConfig.RollGait(1 + i % 5) != ZombieGait.Walk) run5++;
+                            var g = GameConfig.RollGait(6 + i % 5); if (g == ZombieGait.Sprint) spr10++; if (g == ZombieGait.Run) run8++;
+                            if (GameConfig.RollGait(22) == ZombieGait.Sprint) spr22++;
+                            if (GameConfig.RollGait(1 + i % 10, true) != ZombieGait.Walk || GameConfig.RollGait(25, true) == ZombieGait.Sprint) easy++;
+                        }
+                        Check(run5 == 0 && spr10 == 0 && run8 > 40 && run8 < 150 && spr22 > 520 && easy == 0, $"Sürət seçimi: 1-5 qaçan {run5}/600, 6-10 qaçan {run8}/600 və sprint {spr10}, 22-də sprint {spr22}/600, asan {easy}");
+                        int Hits(int rd) => Mathf.CeilToInt(GameConfig.PlayerBaseHp / GameConfig.ZombieHit(rd) - 0.001f);
+                        Check(Hits(1) == 5 && Hits(5) == 5 && Hits(10) == 4 && Hits(12) == 3 && Hits(17) == 2, $"Oyunçu neçə zərbəyə yıxılır: raund 1 - {Hits(1)}, 5 - {Hits(5)}, 10 - {Hits(10)}, 12 - {Hits(12)}, 17 - {Hits(17)}");
+                        bool up = true; string line = "";
+                        for (int i = 1; i <= 30; i++)
+                        {
+                            up &= GameConfig.ZombiesForRound(i + 1, 1) >= GameConfig.ZombiesForRound(i, 1) && GameConfig.ZombiesForRound(i, 2) >= GameConfig.ZombiesForRound(i, 1) && GameConfig.ZombieHealth(i + 1) > GameConfig.ZombieHealth(i)
+                                && GameConfig.ZombieHit(i + 1) >= GameConfig.ZombieHit(i) && GameConfig.SpawnDelay(i + 1) <= GameConfig.SpawnDelay(i) + 1e-4f && GameConfig.AliveCap(i + 1, 1) > GameConfig.AliveCap(i, 1);
+                            if (i <= 6 || i % 2 == 0 && i <= 20) line += $" {i}:{GameConfig.ZombiesForRound(i, 1)}/{GameConfig.AliveCap(i, 1)}/{GameConfig.ZombieHealth(i):0}/{GameConfig.ZombieHit(i):0}/{GameConfig.SpawnDelay(i):0.0}";
+                        }
+                        Check(up && GameConfig.ZombiesForRound(1, 1) == 6 && GameConfig.ZombiesForRound(10, 1) == 25, "Raundlar pillə-pillə çətinləşir (sayı/eyni anda/can/zərbə/ara):" + line);
+                        var br = typeof(GameStateManager).GetField("_bossRound", Priv); var sr = typeof(GameStateManager).GetField("_specialRound", Priv);
+                        Check((int)br.GetValue(gs) > GameConfig.EasyRounds && (int)sr.GetValue(gs) > GameConfig.EasyRounds, $"Boss {br.GetValue(gs)}, sürü {sr.GetValue(gs)}-ci raundda (ilk {GameConfig.EasyRounds} raundda yox)");
                         gs.Spawner.StopAll(true); _sub = 1; _mark = T; break;
                     }
                     if (_sub == 1 && dt > 3.0) { gs.Spawner.StartRound(1, 6, false); _sub = 2; _mark = T; break; }
@@ -239,11 +259,48 @@ namespace BakuQuarantine.EditorGame
                         Check(_guest.ServerKnockDown(false), "Zombi arxası üstə yıxıldı"); _sub = 5; _mark = T; break;
                     }
                     if (_sub == 5 && dt > ZombieAI.FallTime + 0.1f) { Combat.DamageZombie(_guest, 1e8f, ph.OwnerClientId, HitZone.Torso, DamageKind.Bullet); _sub = 6; _mark = T; break; }
-                    if (_sub == 6 && dt > 0.7) { Check(_guest.IsDead && act == GuestAct.LieBack && headY < 0.6f && !In("Death"), $"Yerdə ölən zombi yerdə qalır: {act}, baş {headY:0.00} m"); Next(65); }
+                    if (_sub == 6 && dt > 0.7) { Check(_guest.IsDead && act == GuestAct.LieBack && headY < 0.6f && !In("Death"), $"Yerdə ölən zombi yerdə qalır: {act}, baş {headY:0.00} m"); Next(73); }
                     break;
                 }
 
                 // ================================================= faza 2: maneədən aşmaq, oyun ayarları
+                // ================================================= əl işləri: bıçaq və qumbara həqiqətən əldədir, zərbə və atış vaxtında
+                case 73:
+                {
+                    var mo = typeof(WeaponSystem).GetField("_mo", Priv)?.GetValue(weap) as ViewMotion; var fa = ph.GetComponentInChildren<FpArms>();
+                    if (_sub == 0)
+                    {
+                        var z = AnyZombie(); if (z == null) { gs.Spawner.StartRound(1, 4, false); _sub = 9; _mark = T; break; }
+                        var dir = StandOnRoute(ph, 0.12f); FaceDir(ph, dir); z.ServerRelocate(ph.transform.position + dir * 1.3f, null); z.ServerScaleHealth(50f); _guest = z; _sub = 1; _mark = T; _handN = 0; _handMiss = 0f; break;
+                    }
+                    if (_sub == 9) { if (AnyZombie() != null) { _sub = 0; _mark = T; } else if (dt > 20) { Check(false, "Bıçaq testi: zombi gəlmədi"); Next(65); } break; }
+                    if (mo == null || fa == null) { Check(false, "Əl hərəkətləri qurulmayıb (ViewMotion)"); Next(65); break; }
+                    if (mo.Act != ViewAct.None && mo.PropShown) { _handN++; _handMiss = Mathf.Max(_handMiss, fa.Miss); }
+                    if (_sub == 1 && dt > 0.6)
+                    {
+                        if (_guest == null || !_guest.IsSpawned) { Check(false, "Bıçaq testi: zombi itdi"); Next(65); break; }
+                        var to = _guest.transform.position - ph.transform.position; to.y = 0f; FaceDir(ph, to.normalized); _hp0 = _guest.Health;
+                        typeof(WeaponSystem).GetMethod("TryKnife", Priv).Invoke(weap, null); Check(mo.Act != ViewAct.None && Mathf.Approximately(_guest.Health, _hp0), $"Bıçaq başladı ({mo.Act}), zərbə tiyə çatanda sayılacaq"); _handN = 0; _handMiss = 0f; _sub = 2; _mark = T; break;
+                    }
+                    if (_sub == 2 && dt > 0.9)
+                    {
+                        Check(_handN > 0 && _handMiss < 0.03f && mo.Act == ViewAct.None, $"Bıçaq əldə göründü ({_handN} kadr, əl {_handMiss * 100f:0.0} sm yayınır), hərəkət bitdi ({mo.Act})");
+                        Check(_guest == null || _guest.IsDead || _guest.Health < _hp0, $"Bıçaq vurdu (can {_hp0:0} -> {(_guest != null ? _guest.Health : 0f):0})");
+                        weap.LethalKind.Value = 0; weap.Lethal.Value = 2; GameInput.TouchGrenade = true; _handN = 0; _handMiss = 0f; _sub = 3; _mark = T; break;
+                    }
+                    if (_sub == 3 && dt > 0.8)
+                    {
+                        Check(mo.Act == ViewAct.Frag && mo.PropShown && _handN > 0 && _handMiss < 0.03f && weap.CookProgress > 0.1f && weap.Lethal.Value == 2, $"Qumbara əldədir, halqa çəkilib, fitil yanır ({mo.Act}, {_handN} kadr, əl {_handMiss * 100f:0.0} sm yayınır, fitil {weap.CookProgress:0.00})");
+                        GameInput.TouchGrenade = false; _sub = 4; _mark = T; break;
+                    }
+                    if (_sub == 4 && dt > 0.45)
+                    {
+                        Check(weap.Lethal.Value == 1 && !mo.PropShown && Throwable.All.Any(t => t != null && t.Kind.Value == ThrowableKind.Frag), $"Qumbara əldən çıxdı (qalan {weap.Lethal.Value}, havada {Throwable.All.Count})"); _sub = 5; _mark = T; break;
+                    }
+                    if (_sub == 5 && dt > 1.0) { Check(mo.Act == ViewAct.None && !weap.IsThrowing && fa.Miss < 0.03f, $"Əllər silaha qayıtdı ({mo.Act}, {fa.Miss * 100f:0.0} sm)"); Next(65); }
+                    break;
+                }
+
                 case 65:
                 {
                     var p = MapMarkers.RoutePoint(0.10f); var dir = MapMarkers.RoutePoint(0.13f) - p; dir.y = 0f; dir.Normalize();

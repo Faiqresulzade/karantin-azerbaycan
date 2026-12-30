@@ -70,7 +70,7 @@ namespace BakuQuarantine.Player
             HasBowie.Value = (a[12] & FlagBowie) != 0; HasKastet.Value = (a[12] & FlagKastet) != 0; HasClaymore.Value = (a[12] & FlagClaymore) != 0; _ownsTactical = (a[12] & FlagTactical) != 0;
             HasAxe.Value = (a[12] & FlagAxe) != 0; _axeOut = false; _axeCharging = false;
             Lethal.Value = a[13]; LethalKind.Value = (byte)a[14]; Tactical.Value = a[15]; TacticalKind.Value = (byte)a[16]; Mines.Value = a[17];
-            _reloadEnd = 0; _cooking = false; _switchUntil = Time.time + 0.45f;
+            _reloadEnd = 0; DropHands(); _switchUntil = Time.time + 0.45f;
         }
 
         /// <summary>Surətdəki boş yuvaya silah əlavə edir (gücləndiricidə qalmış silah), patronu dolu sayılır.</summary>

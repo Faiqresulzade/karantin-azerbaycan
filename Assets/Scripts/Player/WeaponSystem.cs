@@ -85,7 +85,7 @@ namespace BakuQuarantine.Player
         PlayerGadget _gadget;
         /// <summary>Əllər məşğuldur (bərpa, diriltmə, qaldırılmış qalxan): silah aşağıdadır.</summary>
         bool HandsBusy => _ctrl.IsInteractBusy || (_gadget != null && _gadget.ShieldUp);
-        float _nextFire, _reloadEnd, _reloadDur, _adsBlend, _kick, _switchUntil, _cherryReady;
+        float _nextFire, _reloadEnd, _reloadDur, _adsBlend, _switchUntil, _cherryReady;
         int _burstLeft;
         bool _fireWasHeld, _lastStandUpgraded, _adsToggleState;
         int _shotMask;
@@ -249,7 +249,7 @@ namespace BakuQuarantine.Player
             if (soloQuickRevive) _ammo.Remove(Weapons.StartPistol);
             var ls = Ammo(LastStandWeapon());
             if (ls.clip + ls.reserve == 0) Refill(LastStandWeapon(), false);
-            _reloadEnd = 0; _cooking = false; _axeCharging = false;
+            _reloadEnd = 0; DropHands();
         }
 
         [Rpc(SendTo.Owner)]
@@ -271,7 +271,7 @@ namespace BakuQuarantine.Player
                 Lethal.Value = GameConfig.StartGrenades; Tactical.Value = 0; _ownsTactical = false; HasBowie.Value = false; HasKastet.Value = false; HasAxe.Value = false; _axeOut = false;
                 LethalKind.Value = 0; TacticalKind.Value = 0; HasClaymore.Value = false; Mines.Value = 0;
             }
-            _reloadEnd = 0; _cooking = false;
+            _reloadEnd = 0; DropHands();
         }
 
         [Rpc(SendTo.Owner)]
@@ -327,7 +327,7 @@ namespace BakuQuarantine.Player
             EnsureViewmodel();
             if (_view) _view.gameObject.SetActive(_health.Life.Value != LifeState.Dead);
             if (_health.Life.Value == LifeState.Dead || (gs != null && gs.State.Value == GameState.MatchEnded))
-            { IsFiring = false; IsAds = false; _cooking = false; _axeCharging = false; UpdateViewmodel(); return; }
+            { IsFiring = false; IsAds = false; DropHands(); UpdateViewmodel(); return; }
 
             // Dəvə Yükü söndürülübsə (EMP) 3-cü yuva müvəqqəti əlçatmazdır
             if (Active.Value >= SlotCount) Active.Value = 0;
@@ -337,14 +337,14 @@ namespace BakuQuarantine.Player
             var a = Ammo(id);
             int perks = _health.PerkMask.Value;
 
-            DetectPerkDrink();
+            DetectPerkDrink(); TickHands();
             if (!blocked && !IsDrinking)
             {
                 if (!LastStand && GameInput.ConsumeSwap()) CycleWeapon();
                 if (GameInput.ConsumeKnife()) TryKnife();
                 UpdateThrowables(perks);
             }
-            else { if (GameInput.ConsumeSwap() && _gadget != null) _gadget.Lower(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); _axeCharging = false; }
+            else { if (GameInput.ConsumeSwap() && _gadget != null) _gadget.Lower(); GameInput.ConsumeKnife(); GameInput.ConsumeTactical(); if (_axeCharging) DropHands(); }
 
             bool busy = IsSwitching || IsKnifing || IsThrowing || IsDrinking || blocked || _motor.IsMantling;
 
@@ -528,7 +528,7 @@ namespace BakuQuarantine.Player
             // qoşa tapança: növbə ilə sol/sağ - alov, geri təpmə və iz həmin lülədən
             bool leftShot = false;
             if (_viewL != null) { _fireLeft = !_fireLeft; leftShot = _fireLeft; }
-            _flashUntil = Time.time + 0.05f; if (leftShot) _kickL = Mathf.Min(1f, _kickL + 0.5f); else _kick = Mathf.Min(1f, _kick + 0.5f);
+            _flashUntil = Time.time + 0.05f; _mo?.Fired(leftShot);
             float rec = d.Recoil * Attachments.Recoil(att) * (IsAds ? 0.6f : 1f) * (_motor.Stance == Stance.Prone ? 0.5f : 1f);
             _ctrl.AddRecoil(rec * 0.6f, Random.Range(-rec, rec) * 0.15f);
             var mzl = leftShot && _muzzleL != null ? _muzzleL : _muzzle;

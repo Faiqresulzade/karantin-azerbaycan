@@ -35,7 +35,7 @@ namespace BakuQuarantine.Player
         };
 
         public static Sight SightOf(WeaponDef d) => Sights.TryGetValue(d.Key, out var s) ? s : S(0.7f, 0f, 0.11f, 0.11f, 0.6f, 0.1f, 0.3f);
-        static bool Short(WeaponDef d) => d.Class == WeaponClass.Pistol || d.Key.StartsWith("plazma");
+        internal static bool Short(WeaponDef d) => d.Class == WeaponClass.Pistol || d.Key.StartsWith("plazma");
 
         /// <summary>Belə tutma: bütün silahların üst xətti ekranda eyni yerə düşür (modelin mərkəzi hər silahda başqadır).</summary>
         public static Vector3 Hip(WeaponDef d)
@@ -57,8 +57,8 @@ namespace BakuQuarantine.Player
         sealed class Piece { public Transform T; public Vector3 Pos; public Quaternion Rot; public Bounds B; }
         readonly Dictionary<string, Piece> _p = new Dictionary<string, Piece>();
         readonly Transform _view; readonly WeaponDef _d; readonly bool _upg;
-        readonly Bounds _b; readonly Transform _hand, _shellProp;
-        Vector3 _gripL;
+        readonly Bounds _b; readonly Transform _hand, _handR, _shellProp;
+        Vector3 _gripL, _gripR;
         public readonly ReloadKind Kind;
         /// <summary>Doldurma zamanı sol əlin tutduğu nöqtə (IK hədəfi).</summary>
         public Transform Hand => _hand;
@@ -68,8 +68,15 @@ namespace BakuQuarantine.Player
         public bool HandBusy { get; private set; }
         /// <summary>Sol əlin bu andakı duruşu (daraq, barmaq ucu, qundaq altı).</summary>
         public GripStyle HandStyle { get; private set; } = GripStyle.Under;
+        /// <summary>Sağ əl tutacaqdan ayrılıb (zatvoru çəkir): hədəf HandRight.</summary>
+        public bool RightBusy { get; private set; }
+        public Transform HandRight => _handR;
+        public GripStyle RightStyle { get; private set; } = GripStyle.Pinch;
+        Vector3 _joltP, _joltR; bool _jolt;
+        /// <summary>Bu kadrda toxunma olubsa (daraq oturdu, sürgü çırpıldı) silaha təkan.</summary>
+        public bool TakeJolt(out Vector3 pos, out Vector3 euler) { pos = _joltP; euler = _joltR; bool r = _jolt; _jolt = false; return r; }
 
-        public WeaponRig(Transform view, WeaponDef d, bool upg, Transform gripL, Mesh shell = null, Material shellMat = null, float shellLen = 0.06f)
+        public WeaponRig(Transform view, WeaponDef d, bool upg, Transform gripL, Transform gripR = null, Mesh shell = null, Material shellMat = null, float shellLen = 0.06f)
         {
             _view = view; _d = d; _upg = upg;
             foreach (var t in view.GetComponentsInChildren<Transform>(true))
@@ -81,6 +88,8 @@ namespace BakuQuarantine.Player
             }
             _b = FpArms.LocalBounds(view);
             _hand = new GameObject("GripReload").transform; _hand.SetParent(view, false);
+            _handR = new GameObject("GripReloadR").transform; _handR.SetParent(view, false);
+            _gripR = gripR != null ? gripR.localPosition : new Vector3(0f, _b.center.y, _b.center.z);
             _gripL = gripL != null ? gripL.localPosition : new Vector3(0f, _b.center.y, _b.center.z);
             // sürgülü qırma: sol əl sürgüdə dayanır və hər atəşdən sonra onu çəkir
             if (_p.TryGetValue("Pump", out var pump)) { _gripL = new Vector3(pump.B.center.x, pump.B.min.y, pump.B.center.z); if (gripL != null) gripL.localPosition = _gripL; }
@@ -120,11 +129,9 @@ namespace BakuQuarantine.Player
         static float Seg(float t, float a, float b) => Mathf.Clamp01((t - a) / Mathf.Max(1e-4f, b - a));
         static float Ease(float t) => t * t * (3f - 2f * t);
         static float E(float t, float a, float b) => Ease(Seg(t, a, b));
-        /// <summary>Qısa zərbə: a anında sıçrayır, dur müddətində sönür.</summary>
-        static float Punch(float t, float a, float dur) => t < a || t > a + dur ? 0f : Mathf.Sin((t - a) / dur * Mathf.PI) * (1f - (t - a) / dur * 0.5f);
 
         // ================================================================ atəş: sürgü/zatvor arxaya gedib qayıdır, boş daraqda sürgü açıq qalır
-        float _cycle = 1f; bool _racking;
+        float _cycle = 1f; 
         public void Fired() => _cycle = 0f;
 
         // ================================================================ hər kadr
@@ -141,7 +148,7 @@ namespace BakuQuarantine.Player
             PosOffset = Vector3.zero; RotOffset = Quaternion.identity; HandBusy = false; HandStyle = GripStyle.Under;
             var hand = _gripL;
             float slide = back, bolt = back;
-            Vector3 magOff = Vector3.zero; bool magShow = true;
+            Vector3 magOff = Vector3.zero; var magRot = Quaternion.identity; bool magShow = true; RightBusy = false;
 
             if (Has("Pump"))
             {
@@ -154,7 +161,7 @@ namespace BakuQuarantine.Player
             {
                 switch (Kind)
                 {
-                    case ReloadKind.Mag: MagReload(p, add, empty, ref hand, ref magOff, ref slide, ref bolt, open); break;
+                    case ReloadKind.Mag: MagReload(p, add, empty, ref hand, ref magOff, ref magRot, ref magShow, ref slide, ref bolt, open); break;
                     case ReloadKind.Cylinder: CylReload(p, add, shells, ref hand); break;
                     case ReloadKind.Break: BreakReload(p, add, ref hand); break;
                     case ReloadKind.Tube: TubeReload(p, shells, empty, ref hand); break;
@@ -166,7 +173,7 @@ namespace BakuQuarantine.Player
                 }
                 if (Kind != ReloadKind.Dip) HandBusy = true;
                 // patron və sürgü barmaq ucunda, daraq ovucda, raket altdan tutulur; əl silaha qayıdanda öz duruşu (HandBusy sönür)
-                HandStyle = Kind == ReloadKind.Mag ? (_racking ? GripStyle.Pinch : GripStyle.Mag) : Kind == ReloadKind.Rocket ? GripStyle.Under : (hand - _gripL).sqrMagnitude < 0.0016f && Has("Pump") ? GripStyle.Under : GripStyle.Pinch;
+                HandStyle = Kind == ReloadKind.Mag ? (GripStyle.Mag) : Kind == ReloadKind.Rocket ? GripStyle.Under : (hand - _gripL).sqrMagnitude < 0.0016f && Has("Pump") ? GripStyle.Under : GripStyle.Pinch;
             }
             else
             {
@@ -178,9 +185,9 @@ namespace BakuQuarantine.Player
             }
             if (Has("Slide")) Move("Slide", new Vector3(0f, 0f, -0.030f * slide));
             if (Has("Bolt")) Move("Bolt", new Vector3(0f, 0f, -0.055f * bolt));
-            if (Has("Mag")) Show("Mag", magShow, magOff, Quaternion.Euler(magOff.y * 60f, 0f, 0f));
-            if (Has("MagHand")) Move("MagHand", p >= 0f ? magOff : Vector3.zero);
-            _hand.localPosition = hand;
+            if (Has("Mag")) Show("Mag", magShow, magOff, magRot);
+            if (Has("MagHand")) Move("MagHand", p >= 0f ? magOff : Vector3.zero, magRot);
+            _hand.localPosition = hand; _lastP = p;
         }
 
         void Show(string n, bool on, Vector3 off, Quaternion rot)
@@ -198,57 +205,103 @@ namespace BakuQuarantine.Player
             if (on) { _shellProp.localPosition = pos; _shellProp.localRotation = rot; }
         }
 
+        // ---------------------------------------------------------------- toxunma anları: silah yayla tərpənir (ViewMotion), burada yalnız işarə
+        float _lastP = -1f, _lastShell = -1f;
+        bool Cross(float p, float at) => _lastP < at && p >= at;
+        void Hit(Vector3 pos, Vector3 euler) { if (_jolt) { _joltP += pos; _joltR += euler; } else { _joltP = pos; _joltR = euler; } _jolt = true; }
+
         // ---------------------------------------------------------------- daraq: çıxar, yenisini tax, (boşdursa) zatvoru çək
-        void MagReload(float p, float add, bool empty, ref Vector3 hand, ref Vector3 mag, ref float slide, ref float bolt, bool open)
+        // Tüfəng: sol əl darağı dartıb aparır, yenisini gətirir, ağza düzür və vurur; zatvoru SAĞ əl çəkir (dəstəyi sağdadır, ekranı örtmür).
+        // Tapança: boş daraq öz ağırlığı ilə düşür, sol əl yenisini taxır, sürgü özü irəli çırpılır.
+        void MagReload(float p, float add, bool empty, ref Vector3 hand, ref Vector3 mag, ref Quaternion magRot, ref bool magShow, ref float slide, ref float bolt, bool open)
         {
             bool pistol = Short(_d), top = !Has("Mag");                         // yan daraq (P90 tipli): üstdən çıxır
             var m = _p[top ? "MagHand" : "Mag"];
             add = Mathf.Clamp(add, 0.35f, 0.85f);
-            // vaxt nöqtələri: əl darağa çatır, çəkir, yox olur, yenisi gəlir, taxılır
-            float reach = add * 0.20f, outEnd = add * 0.42f, comeIn = add * 0.62f, seat = add;
-            float tail = 1f - seat;
-            float inP = E(p, 0f, 0.10f), outP = 1f - E(p, empty ? seat + tail * 0.72f : seat + tail * 0.35f, 1f);
-            float w = Mathf.Min(inP, outP);
-            // silah: yaxına və yuxarı, daraq sola baxsın deyə əyilir
-            PosOffset = (pistol ? new Vector3(-0.045f, 0.062f, -0.02f) : new Vector3(-0.045f, 0.035f, -0.05f)) * w;
-            var tilt = pistol ? new Vector3(-16f, -10f, -24f) : top ? new Vector3(-6f, -8f, 26f) : new Vector3(-13f, -9f, -27f);
-            float jerk = Punch(p, reach + 0.02f, 0.10f), slap = Punch(p, seat - 0.015f, 0.12f);
-            PosOffset += new Vector3(0f, -0.014f * jerk + 0.026f * slap, 0f);
-            RotOffset = Quaternion.Euler(tilt * w) * Quaternion.Euler(3f * jerk - 6f * slap, 0f, 2.5f * jerk);
+            float reach = add * 0.17f, outEnd = add * 0.36f, comeIn = add * (pistol ? 0.42f : 0.41f), align = add * 0.78f, push = add * 0.92f, seat = add, tail = 1f - seat;
+            float T(float k) => seat + tail * k;                                 // taxılandan sona qədər (0..1)
+            _p.TryGetValue("Bolt", out var bp); bool rack = empty && bp != null && bp.B.max.x > _b.center.x, slap = empty && !rack && !Has("Slide") && !top;
 
-            Vector3 dir = top ? new Vector3(-0.30f, -0.06f, -0.06f) : new Vector3(-0.05f, -0.36f, pistol ? -0.10f : -0.04f);
+            // silah: yaxına və yuxarı, daraq sola baxsın deyə əyilir; daraqsız olanda azca enir, taxılanda yenidən qalxır
+            float w = Mathf.Min(E(p, 0f, add * 0.20f), 1f - E(p, T(empty ? 0.66f : 0.25f), 1f)), rest = E(p, outEnd * 0.8f, comeIn) * (1f - E(p, comeIn, align));
+            var tilt = pistol ? new Vector3(-19f, -12f, -22f) : top ? new Vector3(-6f, -8f, 26f) : new Vector3(-17f, -11f, -25f);
+            PosOffset = (pistol ? new Vector3(-0.040f, 0.072f, -0.015f) : top ? new Vector3(-0.045f, 0.035f, -0.05f) : Bring(tilt, new Vector3(m.B.center.x, m.B.max.y - 0.03f, m.B.center.z))) * w + new Vector3(0.008f, -0.022f, 0.006f) * rest;
+            RotOffset = Quaternion.Euler(tilt * w + new Vector3(5f, -3f, 6f) * rest);
+            if (Cross(p, reach + 0.004f)) Hit(new Vector3(0f, -0.007f, 0f), new Vector3(1.8f, 0f, 2.5f));
+            if (Cross(p, seat - 0.004f)) Hit(new Vector3(0f, pistol ? 0.016f : 0.020f, 0f), new Vector3(pistol ? -5f : -3.6f, 0f, -2f));
+
+            // daraq
+            Vector3 dir = top ? new Vector3(-0.30f, -0.06f, -0.06f) : new Vector3(-0.09f, -0.34f, pistol ? -0.10f : 0.02f);
             var grab = top ? m.Pos + new Vector3(-0.02f, 0f, 0f) : new Vector3(m.B.center.x - 0.015f, Mathf.Lerp(m.B.min.y, m.B.max.y, pistol ? 0.04f : 0.30f), m.B.center.z - (pistol ? 0.012f : 0.02f));
-            float o = p < comeIn ? Ease(Seg(p, reach + 0.01f, outEnd)) : 1f - SeatCurve(Seg(p, comeIn, seat));
-            mag = p < reach ? Vector3.zero : p < seat ? dir * o : Vector3.zero;
-            // əl
-            _racking = empty && p > seat + tail * 0.10f;
-            float toMag = E(p, 0.01f, reach), back = E(p, seat + tail * (empty ? 0.10f : 0.12f), seat + tail * (empty ? 0.34f : 0.75f));
-            hand = Vector3.Lerp(hand, grab + mag, toMag);
-            if (!empty) { hand = Vector3.Lerp(hand, _gripL, back); if (Has("Slide")) slide = 0f; return; }
-            // boş daraq: əl zatvora / sürgüyə gedir, arxaya çəkib buraxır, sonra qabağa qayıdır
-            float b0 = seat + tail * 0.34f, b1 = seat + tail * 0.52f, b2 = seat + tail * 0.60f;
-            var rack = Has("Slide") ? new Vector3(_b.center.x, _b.max.y - 0.012f, _b.min.z + (_b.max.z - _b.min.z) * 0.22f)
-                     : _p.TryGetValue("Bolt", out var bp) ? new Vector3(bp.B.max.x + 0.005f, bp.B.center.y + 0.012f, bp.B.center.z)
-                     : new Vector3(_b.center.x + 0.02f, _b.center.y + (_b.max.y - _b.center.y) * 0.62f, _b.center.z - (_b.max.z - _b.min.z) * 0.02f);
-            float pull = Mathf.Clamp01(Seg(p, b0, b1)) * (p < b1 ? 1f : 1f - Mathf.Clamp01(Seg(p, b1, b2)));
-            float held = open && Has("Slide") ? (p < b1 ? 1f : 1f - Mathf.Clamp01(Seg(p, b1, b2))) : 0f;
-            slide = Mathf.Max(pull, held); bolt = pull;
-            hand = Vector3.Lerp(hand, rack, back) - new Vector3(0f, 0f, 0.05f * pull);
-            hand = Vector3.Lerp(hand, _gripL, E(p, b2, seat + tail * 0.95f));
-            RotOffset *= Quaternion.Euler(-2f * pull, 0f, (pistol ? 10f : 24f) * E(p, seat + tail * 0.12f, b0) * (1f - E(p, b2, 0.97f)));
-            PosOffset += new Vector3(0f, 0f, -0.02f * pull);
+            var from = grab + dir;
+            if (p < comeIn)
+            {
+                float o = Seg(p, reach, outEnd);
+                if (pistol && !top) { mag = new Vector3(-0.004f, -0.40f, -0.115f) * (o * o); magRot = Quaternion.Euler(-14f * o * o, 0f, 0f); }        // sərbəst düşür
+                else { float first = Mathf.Min(1f, o / 0.30f), away = Seg(o, 0.22f, 1f); mag = new Vector3(0f, -0.030f, 0f) * Ease(first) + dir * (away * away); magRot = Quaternion.Euler(top ? 0f : -13f * Ease(first) - 14f * away, 0f, 10f * away); }
+                magShow = p < outEnd;
+            }
+            else if (p < seat)
+            {
+                // yenisi: aşağıdan əyri yolla gəlir, ağzın altında düzlənir, sonra zərblə oturur
+                float c = Seg(p, comeIn, align); c = 1f - (1f - c) * (1f - c) * (1f - 0.5f * c); float k = Seg(p, push, seat), lip = 0.034f * (1f - 0.25f * Seg(p, align, push)) * (1f - k * k);
+                var arc = new Vector3(-0.05f, 0f, 0.03f) * Mathf.Sin(c * Mathf.PI);
+                mag = Vector3.Lerp(dir, Vector3.zero, c) + arc + (top ? new Vector3(-lip, 0f, 0f) : new Vector3(0f, -lip * c, 0f));
+                magRot = Quaternion.Euler((top ? 0f : -26f) * (1f - c), 0f, 18f * (1f - c));
+            }
+            // sol əl
+            bool carry = !(pistol && !top) || p >= comeIn; float toMag = E(p, 0f, reach);
+            var with = grab + (carry ? mag : Vector3.zero);
+            if (pistol && !top && p < comeIn) hand = Vector3.Lerp(hand, from + new Vector3(-0.04f, -0.08f, 0f), E(p, 0f, outEnd)); else hand = Vector3.Lerp(hand, with, pistol && !top ? 1f : toMag);
+            if (p < seat) return;
+            if (!empty) { hand = Vector3.Lerp(hand, _gripL, E(p, T(0.10f), T(0.70f))); return; }
+            if (Has("Slide"))
+            {
+                // sürgü saxlayıcısı: baş barmaq basır, sürgü irəli çırpılır
+                slide = open ? 1f - Seg(p, T(0.47f), T(0.52f)) : 0f; if (Cross(p, T(0.50f))) Hit(new Vector3(0f, -0.004f, 0.008f), new Vector3(4.5f, 0f, 1.5f));
+                hand = Vector3.Lerp(hand, _gripL, E(p, T(0.06f), T(0.46f))); return;
+            }
+            if (rack)
+            {
+                float go = E(p, T(0.02f), T(0.26f)), back = E(p, T(0.60f), T(0.88f)), pull = Ease(Seg(p, T(0.30f), T(0.47f))) * (1f - Seg(p, T(0.49f), T(0.535f)));
+                hand = Vector3.Lerp(hand, _gripL, E(p, T(0f), T(0.24f)));
+                bolt = pull; RightBusy = go > 0.001f && back < 0.999f; RightStyle = go > 0.35f && back < 0.6f ? GripStyle.Hook : GripStyle.Grip;
+                var at = new Vector3(bp.B.max.x + 0.010f, bp.B.center.y - 0.004f, bp.B.center.z + 0.012f - 0.055f * pull);
+                var follow = new Vector3(0.012f, 0f, -0.045f) * E(p, T(0.49f), T(0.60f));                                                               // buraxandan sonra əl arxaya davam edir
+                _handR.localPosition = Vector3.Lerp(Vector3.Lerp(_gripR, at + follow, go) + new Vector3(0.045f, 0.010f, 0f) * Mathf.Sin(go * Mathf.PI), _gripR, back);
+                float roll = E(p, T(0.02f), T(0.28f)) * (1f - E(p, T(0.56f), T(0.95f)));
+                RotOffset *= Quaternion.Euler(new Vector3(6f, 6f, 42f) * roll); PosOffset += new Vector3(0.012f, -0.030f, 0.01f) * roll + new Vector3(0f, 0f, -0.016f * pull);
+                if (Cross(p, T(0.50f))) Hit(new Vector3(0f, 0.002f, 0.010f), new Vector3(2.4f, 0f, -3f));
+                return;
+            }
+            if (slap)
+            {
+                // zatvor düyməsi solda: ovucla vurur
+                var side = new Vector3(_b.center.x - 0.030f, Mathf.Min(m.B.max.y + 0.01f, _b.max.y - 0.05f), m.B.center.z + 0.03f); float go = E(p, T(0.05f), T(0.36f)), hitK = E(p, T(0.38f), T(0.50f)) * (1f - E(p, T(0.52f), T(0.66f)));
+                hand = Vector3.Lerp(Vector3.Lerp(hand, side + new Vector3(-0.055f, 0.01f, 0f), go) + new Vector3(0.050f * hitK, 0f, 0f), _gripL, E(p, T(0.56f), T(0.92f)));
+                if (Cross(p, T(0.49f))) Hit(new Vector3(0.008f, 0f, 0f), new Vector3(0f, 2f, -4f));
+                bolt = open ? 1f - Seg(p, T(0.48f), T(0.53f)) : 0f; return;
+            }
+            // üst daraq: sol əl geri qayıdarkən dəstəyi çəkir
+            hand = Vector3.Lerp(hand, _gripL, E(p, T(0.10f), T(0.80f)));
         }
-
-        /// <summary>Daraq yaxınlaşır, ağızda bir an dayanır, sonra zərblə oturur.</summary>
-        static float SeatCurve(float t) => t < 0.62f ? Ease(t / 0.62f) * 0.88f : t < 0.82f ? 0.88f : 0.88f + 0.12f * Seg(t, 0.82f, 1f) * Seg(t, 0.82f, 1f);
+        /// <summary>Daraq yuvası ekranda görünsün deyə silahın nə qədər qalxıb irəli getməsi (daraq qundaqda olan və iri silahlarda çox).</summary>
+        Vector3 Bring(Vector3 tilt, Vector3 well)
+        {
+            var at = Hip(_d) + Quaternion.Euler(tilt) * well; float z = Mathf.Clamp(0.40f - at.z, -0.05f, 0.16f);
+            return new Vector3(Mathf.Clamp(0.045f - at.x, -0.10f, 0f), Mathf.Clamp(-0.235f * (at.z + z) - at.y, 0.03f, 0.16f), z);
+        }
 
         // ---------------------------------------------------------------- revolver / fırlanan qumbaraatan
         void CylReload(float p, float add, float shells, ref Vector3 hand)
         {
             var c = _p["Cyl"]; bool gl = _d.Class == WeaponClass.Launcher;
             float w = Mathf.Min(E(p, 0f, 0.12f), 1f - E(p, 0.88f, 1f));
-            PosOffset = (gl ? new Vector3(-0.05f, 0.03f, -0.05f) : new Vector3(-0.05f, 0.05f, -0.03f)) * w;
-            RotOffset = Quaternion.Euler(new Vector3(gl ? -8f : 20f, -14f, gl ? -26f : -18f) * w);
+            // revolver: lülə yuxarı, barabanın arxası oyunçuya; sol əl patronu aşağıdan gətirir (qol ekranı örtmür)
+            PosOffset = (gl ? new Vector3(-0.05f, 0.03f, -0.05f) : new Vector3(-0.055f, 0.035f, 0.035f)) * w;
+            RotOffset = Quaternion.Euler((gl ? new Vector3(-8f, -14f, -26f) : new Vector3(-34f, 16f, 12f)) * w);
+            if (Cross(p, 0.12f)) Hit(new Vector3(0f, -0.004f, 0f), new Vector3(0f, 0f, 4f));
+            if (Cross(p, 0.915f)) Hit(new Vector3(0.004f, 0f, 0f), new Vector3(0f, 0f, -5f));
             float openK = Mathf.Min(E(p, 0.04f, 0.16f), 1f - E(p, 0.86f, 0.93f));
             float spin = shells >= 0f ? 60f * Ease(Seg(shells, 0.7f, 1f)) : 0f;
             var swing = gl ? Vector3.zero : new Vector3(-0.042f, -0.012f, 0f) * openK;
@@ -261,7 +314,7 @@ namespace BakuQuarantine.Player
             var at = Vector3.Lerp(low, port, k);
             hand = Vector3.Lerp(hand, at + new Vector3(-0.01f, -0.015f, -0.02f), Mathf.Min(E(p, 0.02f, 0.14f), 1f - E(p, 0.90f, 1f)));
             ShowShell(openK > 0.5f && (shells >= 0f ? t < 0.55f : t < 0.99f), at, Quaternion.identity);
-            PosOffset += new Vector3(0f, 0.008f * (shells >= 0f ? Punch(shells, 0.5f, 0.25f) : 0f), 0f);
+            if (shells >= 0f && _lastShell < 0.55f && shells >= 0.55f) Hit(new Vector3(0f, 0.004f, 0.003f), new Vector3(1.6f, 0f, 0f)); _lastShell = shells;
         }
 
         // ---------------------------------------------------------------- qoşalülə: sınır, iki patron, bağlanır
@@ -269,8 +322,8 @@ namespace BakuQuarantine.Player
         {
             float w = Mathf.Min(E(p, 0f, 0.12f), 1f - E(p, 0.84f, 1f));
             PosOffset = new Vector3(-0.05f, 0.035f, -0.03f) * w;
-            float shut = Punch(p, 0.80f, 0.12f);
-            RotOffset = Quaternion.Euler(-10f * w - 5f * shut, -12f * w, -16f * w);
+            if (Cross(p, 0.17f)) Hit(new Vector3(0f, -0.006f, 0f), new Vector3(4f, 0f, 0f)); if (Cross(p, 0.825f)) Hit(new Vector3(0f, 0.012f, 0f), new Vector3(-6f, 0f, 2f));
+            RotOffset = Quaternion.Euler(-10f * w, -12f * w, -16f * w);
             float open = Mathf.Min(E(p, 0.08f, 0.20f), 1f - Ease(Seg(p, 0.76f, 0.83f)));
             Move("Barrels", Vector3.zero, Quaternion.Euler(30f * open, 0f, 0f));
             var hinge = _p["Barrels"].Pos;
@@ -287,9 +340,8 @@ namespace BakuQuarantine.Player
         {
             float w = Mathf.Min(E(p, 0f, 0.10f), 1f - E(p, 0.90f, 1f));
             PosOffset = new Vector3(-0.045f, 0.045f, -0.05f) * w;
-            float push = shells >= 0f ? Punch(shells, 0.5f, 0.3f) : 0f;
-            RotOffset = Quaternion.Euler((-14f - 2.5f * push) * w, -10f * w, -30f * w);
-            PosOffset += new Vector3(0f, 0.007f * push, 0f);
+            if (shells >= 0f && _lastShell < 0.53f && shells >= 0.53f) Hit(new Vector3(0f, 0.007f, 0f), new Vector3(-2.2f, 0f, 1f)); _lastShell = shells;
+            RotOffset = Quaternion.Euler(-14f * w, -10f * w, -30f * w);
             var port = new Vector3(_b.center.x, _b.center.y + (_b.max.y - _b.center.y) * 0.10f, _b.center.z);
             if (shells >= 0f)
             {
@@ -312,8 +364,8 @@ namespace BakuQuarantine.Player
         // ---------------------------------------------------------------- qumbaraatan: yeni raket lüləyə
         void RocketReload(float p, float add, ref Vector3 hand)
         {
-            float w = Mathf.Min(E(p, 0f, 0.14f), 1f - E(p, 0.82f, 1f)), seat = Punch(p, add - 0.02f, 0.14f);
-            PosOffset = new Vector3(-0.03f, -0.02f, -0.12f - 0.02f * seat) * w;
+            float w = Mathf.Min(E(p, 0f, 0.14f), 1f - E(p, 0.82f, 1f)); if (Cross(p, add - 0.005f)) Hit(new Vector3(0f, 0f, -0.022f), new Vector3(-1.5f, 0f, 0f));
+            PosOffset = new Vector3(-0.03f, -0.02f, -0.12f) * w;
             RotOffset = Quaternion.Euler(new Vector3(-14f, -16f, -8f) * w);
             float k = Seg(p, 0.16f, add);
             var from = new Vector3(-0.12f, -0.42f, -0.05f); var front = new Vector3(0f, 0f, 0.13f);

@@ -10,15 +10,14 @@ namespace BakuQuarantine.Player
     public partial class WeaponSystem
     {
         int _viewWeapon = -99; bool _viewUpg;
-        Transform _view, _viewPivot, _muzzle, _knifeModel, _grenadeModel, _flashMesh;
+        Transform _view, _viewPivot, _muzzle, _knifeModel, _flashMesh;
         // qoşa tapança (gücləndirilmiş Ko-9): sol əldə ikinci nüsxə, öz lüləsi, alovu və geri təpməsi
         Transform _viewL, _muzzleL;
-        float _kickL; bool _fireLeft, _viewKastet;
+        bool _fireLeft, _viewKastet;
         Animator _viewAnim;
-        FpArms _arms; GripStyle _styleL;
-        WeaponRig _rig; Transform _gripLRest;
-        float _flashUntil, _bobPhase, _sprintBlend;
-        Vector2 _sway;
+        FpArms _arms; ViewMotion _mo;
+        WeaponRig _rig;
+        float _flashUntil, _holsterAt = -9f, _drawAt = -9f; bool _holstering;
         bool _animReloading;
         static Material _baseMat, _emisMat;
         static readonly int P_Fire = Animator.StringToHash("Fire"), P_Reload = Animator.StringToHash("Reload"),
@@ -31,11 +30,19 @@ namespace BakuQuarantine.Player
         void EnsureViewmodel()
         {
             int id = CurrentWeaponId; bool upg = CurrentUpgraded;
-            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewKastet == HasKastet.Value) return;
+            if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewKastet == HasKastet.Value) { _holstering = false; return; }
+            if (_view != null)
+            {
+                // əldəki iş (bıçaq, atış) bitsin, sonra köhnə silah enir, yalnız ondan sonra yenisi qurulub qalxır
+                if (_mo != null && _mo.Act != ViewAct.None) return;
+                if (!_holstering) { _holstering = true; _holsterAt = Time.time; _switchUntil = Mathf.Max(_switchUntil, Time.time + ViewMotion.HolsterTime + ViewMotion.DrawReady); }
+                if (Time.time < _holsterAt + ViewMotion.HolsterTime) return;
+            }
+            _holstering = false; _drawAt = Time.time; _held.Clear();
             if (_viewPivot != null) Destroy(_viewPivot.gameObject);
             _viewWeapon = id; _viewUpg = upg; _viewKastet = HasKastet.Value;
-            _viewL = null; _muzzleL = null; _kickL = 0f;
-            _arms = null; _rig = null; _gripLRest = null;
+            _viewL = null; _muzzleL = null;
+            _arms = null; _rig = null; Transform gripR = null, gripL = null; var styleL = GripStyle.Under;
             var d = Weapons.Get(id);
 
             _viewPivot = new GameObject("ViewPivot").transform;
@@ -67,10 +74,10 @@ namespace BakuQuarantine.Player
                     var armsPf = ArtLibrary.FirstPersonArms(ph != null ? ph.Character : null);
                     if (armsPf != null)
                     {
-                        _styleL = FpArms.MakeGrips(_view, d, out var gr, out var gl);
-                        _wGripR = gr;
+                        styleL = FpArms.MakeGrips(_view, d, out gripR, out gripL);
+                        _wGripR = gripR;
                         _arms = FpArms.Rig(armsPf, _viewPivot);
-                        if (_arms != null) { _arms.GripR = gr; _arms.GripL = gl; _arms.StyleL = _styleL; }
+                        if (_arms != null) { _arms.GripR = gripR; _arms.GripL = gripL; _arms.StyleL = styleL; }
                     }
                 }
                 // klassik qoşa tapança: gücləndirilmiş Ko-9 - sol əldə eyni model, sol əl onun tutacağında
@@ -90,7 +97,7 @@ namespace BakuQuarantine.Player
                     {
                         var gl2 = new GameObject("GripL2").transform; gl2.SetParent(_viewL, false);
                         gl2.localPosition = _wGripR.localPosition;
-                        _arms.GripL = gl2; _arms.StyleL = _styleL = GripStyle.Grip;
+                        gripL = gl2; styleL = GripStyle.Grip;
                     }
                 }
             }
@@ -106,10 +113,11 @@ namespace BakuQuarantine.Player
             }
             {
                 // hərəkət edən hissələr + doldurma hərəkəti (qoşa tapançada sol əl silahdadır - sadə enmə)
-                _gripLRest = _arms != null ? _arms.GripL : null;
                 var (sk, _) = ShellFor(d, true);
-                _rig = _viewL != null ? null : new WeaponRig(_view, d, upg, _gripLRest, sk != null ? ShellMesh(sk) : null, AmmoMat, d.Class == WeaponClass.Launcher ? 0.10f : d.Key == "beshatan" ? 0.040f : 0.065f);
+                _rig = _viewL != null ? null : new WeaponRig(_view, d, upg, gripL, gripR, sk != null ? ShellMesh(sk) : null, AmmoMat, d.Class == WeaponClass.Launcher ? 0.10f : d.Key == "beshatan" ? 0.040f : 0.065f);
             }
+            _mo = new ViewMotion(_viewPivot); _mo.Bind(d, _view, _viewL, _arms, _rig, gripR, gripL, styleL);
+            _mo.PinPulled = () => ReloadSound("Pin", 0.6f);
             _viewB = FpArms.LocalBounds(_view);      // giliz pəncərəsi buradan (hər atəşdə bütün mesh-ləri dolaşmasın)
             if (_muzzle == null || !_muzzle.IsChildOf(_view))
             {
@@ -125,32 +133,58 @@ namespace BakuQuarantine.Player
                 _muzzleL.localPosition = _view.InverseTransformPoint(_muzzle.position);
             }
 
-            // bıçaq və qumbara (görünüşdə ayrıca, animasiya ilə çıxır)
-            // real modellər (Resources/Weapons/Equip): bıçaq tiyəsi +Z, qumbara ~9 sm; yoxdursa primitiv
+            BuildKnife();
+
+            _switchUntil = Mathf.Max(_switchUntil, Time.time + ViewMotion.DrawReady);
+            if (_viewAnim) _viewAnim.SetTrigger(P_Draw);
+        }
+
+        /// <summary>Sol əldəki bıçaq və ya elektrik kasteti (hərəkəti ViewMotion verir).</summary>
+        void BuildKnife()
+        {
             _knifeModel = new GameObject("Knife").transform; _knifeModel.SetParent(_viewPivot, false);
+            var t = new GameObject("Model").transform; t.SetParent(_knifeModel, false);
             if (_viewKastet)
             {
-                // elektrik kasteti: model (Weapons/Equip/knuckles) yoxdursa dörd halqa; mavi parıltı
-                if (!AttachEquip(_knifeModel, "knuckles", Vector3.zero))
+                // model (Weapons/Equip/knuckles) yoxdursa dörd halqa; mavi parıltı
+                t.localPosition = ViewMotion.KastetAt; t.localRotation = ViewMotion.KastetRot;
+                if (!AttachEquip(t, "knuckles", Vector3.zero))
                     for (int i = 0; i < 4; i++)
-                        PartOn(_knifeModel, PrimitiveType.Cylinder, new Vector3(0f, 0f, -0.033f + i * 0.022f), new Vector3(0.024f, 0.006f, 0.024f), new Color(0.78f, 0.62f, 0.3f), Quaternion.Euler(0, 0, 90), false, 0.85f);
+                        PartOn(t, PrimitiveType.Cylinder, new Vector3(0f, 0f, -0.033f + i * 0.022f), new Vector3(0.024f, 0.006f, 0.024f), new Color(0.78f, 0.62f, 0.3f), Quaternion.Euler(0, 0, 90), false, 0.85f);
                 var glow = new GameObject("GalvaGlow").AddComponent<Light>();
-                glow.transform.SetParent(_knifeModel, false);
+                glow.transform.SetParent(t, false);
                 glow.type = LightType.Point; glow.range = 1.3f; glow.intensity = 2.2f; glow.color = new Color(0.4f, 0.7f, 1f); glow.shadows = LightShadows.None;
             }
-            else if (!AttachEquip(_knifeModel, "knife", new Vector3(0, 0, 0.1f)))
+            else
             {
-                PartOn(_knifeModel, PrimitiveType.Cube, new Vector3(0, 0, 0.12f), new Vector3(0.012f, 0.03f, 0.2f), HasBowie.Value ? new Color(0.75f, 0.75f, 0.78f) : new Color(0.55f, 0.56f, 0.58f), Quaternion.identity, false, 0.8f);
-                PartOn(_knifeModel, PrimitiveType.Cube, new Vector3(0, 0, -0.02f), new Vector3(0.025f, 0.035f, 0.1f), new Color(0.12f, 0.08f, 0.05f), Quaternion.identity, false, 0.1f);
+                t.localPosition = ViewMotion.KnifeAt; t.localRotation = ViewMotion.KnifeRot;
+                if (!AttachEquip(t, "knife", Vector3.zero))
+                {
+                    PartOn(t, PrimitiveType.Cube, new Vector3(0, 0, 0.02f), new Vector3(0.012f, 0.03f, 0.2f), HasBowie.Value ? new Color(0.75f, 0.75f, 0.78f) : new Color(0.55f, 0.56f, 0.58f), Quaternion.identity, false, 0.8f);
+                    PartOn(t, PrimitiveType.Cube, new Vector3(0, 0, -0.12f), new Vector3(0.025f, 0.035f, 0.1f), new Color(0.12f, 0.08f, 0.05f), Quaternion.identity, false, 0.1f);
+                }
             }
             _knifeModel.gameObject.SetActive(false);
-            _grenadeModel = new GameObject("Grenade").transform; _grenadeModel.SetParent(_viewPivot, false);
-            if (!AttachEquip(_grenadeModel, "frag", Vector3.zero))
-                PartOn(_grenadeModel, PrimitiveType.Sphere, Vector3.zero, new Vector3(0.07f, 0.09f, 0.07f), new Color(0.22f, 0.26f, 0.18f), Quaternion.identity, false, 0.3f);
-            _grenadeModel.gameObject.SetActive(false);
+        }
 
-            _switchUntil = Mathf.Max(_switchUntil, Time.time + 0.35f);
-            if (_viewAnim) _viewAnim.SetTrigger(P_Draw);
+        // əldə görünən atılan əşyalar: ilk dəfə lazım olanda qurulur, silah dəyişəndə silinir (hamısı _viewPivot-un içindədir)
+        readonly System.Collections.Generic.Dictionary<ThrowableKind, Transform> _held = new System.Collections.Generic.Dictionary<ThrowableKind, Transform>();
+        Transform HeldModel(ThrowableKind k)
+        {
+            if (_held.TryGetValue(k, out var root) && root != null) return root;
+            root = new GameObject("Held_" + k).transform; root.SetParent(_viewPivot, false); root.gameObject.layer = _viewPivot.gameObject.layer;
+            var t = new GameObject("Model").transform; t.SetParent(root, false);
+            switch (k)
+            {
+                case ThrowableKind.Frag: t.localPosition = ViewMotion.FragAt; t.localRotation = ViewMotion.FragRot; Throwable.BuildModel(k, t); break;
+                case ThrowableKind.Axe: { var ax = Gadgets.BuildAxe(t); t.localPosition = new Vector3(0f, 0.19f, 0f); t.localRotation = Quaternion.Euler(0f, 90f, 0f); ax.localScale = Vector3.one * 0.62f; break; }
+                case ThrowableKind.TimeBomb: { var tb = Gadgets.BuildTimeBomb(t); t.localPosition = new Vector3(0f, -0.12f, 0f); t.localRotation = Quaternion.Euler(0f, 180f, 0f); tb.localScale = Vector3.one * 0.42f; break; }
+                case ThrowableKind.Claymore: t.localPosition = new Vector3(0f, -0.09f, 0f); Throwable.BuildModel(k, t); break;
+                default: t.localPosition = new Vector3(-0.036f, 0f, 0f); Throwable.BuildModel(k, t); break;
+            }
+            foreach (var c in root.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.gameObject.SetActive(false); _held[k] = root; return root;
         }
 
         void Recolor(GameObject vm, Color tint, bool upg)
@@ -176,114 +210,26 @@ namespace BakuQuarantine.Player
             }
         }
 
-        /// <summary>Prosedur animasiya (import olunan Animator varsa parametrlər də ötürülür).</summary>
+        /// <summary>Hərəkətin özü ViewMotion-dadır; burada oyunun vəziyyəti ona ötürülür (import olunan Animator varsa parametrlər də).</summary>
         void UpdateViewmodel()
         {
-            if (_viewPivot == null) return;
-            float dt = Time.deltaTime;
-            _kick = Mathf.MoveTowards(_kick, 0f, dt * 6f);
-            _kickL = Mathf.MoveTowards(_kickL, 0f, dt * 6f);
-            bool sprint = _motor != null && _motor.IsSprinting;
+            if (_viewPivot == null || _mo == null) return;
+            float dt = Time.deltaTime, du = DrinkProgress;
+            bool drinking = du >= 0f && du < 1f, sprint = _motor != null && _motor.IsSprinting;
             float move = _motor != null ? _motor.MoveAmount : 0f;
-            // qaçışa yumşaq keçid (əvvəl silah bir kadrda 28° fırlanırdı, qollar ayrı pozaya keçib qırılırdı)
-            _sprintBlend = Mathf.MoveTowards(_sprintBlend, sprint ? 1f : 0f, dt * (sprint ? 5f : 7f));
-            float sb = Mathf.SmoothStep(0f, 1f, _sprintBlend);
-            _bobPhase += dt * Mathf.Lerp(8f, 12f, sb) * Mathf.Max(0.15f, move);
-
-            bool dual = _viewL != null;      // qoşa tapança: nişanda da mərkəzə gəlmir, iki silah yan-yana
-            var cd = Weapons.Get(_viewWeapon < 0 ? 0 : _viewWeapon);
-            var hip = dual ? new Vector3(0.14f, -0.128f, 0.44f) : WeaponRig.Hip(cd);
-            Vector3 ads; Quaternion adsRot;
-            if (dual) { ads = new Vector3(0.10f, -0.105f, 0.40f); adsRot = Quaternion.identity; } else WeaponRig.Ads(cd, out ads, out adsRot);
-            float ab = Mathf.SmoothStep(0f, 1f, _adsBlend);
-            var pos = Vector3.Lerp(hip, ads, ab) + new Vector3(0, 0, -_kick * Mathf.Lerp(0.055f, 0.03f, ab));
-            float bobAmp = (1f - _adsBlend * 0.85f) * move;
-            pos += new Vector3(Mathf.Sin(_bobPhase) * 0.012f, Mathf.Abs(Mathf.Cos(_bobPhase)) * 0.01f, 0) * bobAmp;
-            var rot = Quaternion.Slerp(Quaternion.identity, adsRot, ab) * Quaternion.Euler(-_kick * Mathf.Lerp(5f, 1.2f, ab), 0, _kickRoll * _kick);
-            if (_rig != null)
+            var i = new ViewMotion.Input
             {
-                bool rlNow = IsReloading;
-                _rig.Tick(dt, rlNow ? ReloadProgress : -1f, ReloadAddFrac, _reloadEmpty, Clip, SegPhase);
-                pos += _rig.PosOffset; rot *= _rig.RotOffset;
-                if (rlNow) sb *= 0.35f;                            // qaçarkən doldurma: silah görünən yerdə qalır
-                if (_arms != null) { _arms.GripL = _rig.HandBusy ? _rig.Hand : _gripLRest; _arms.StyleL = _rig.HandBusy ? _rig.HandStyle : _styleL; }
-            }
-            else if (IsReloading) { float s = Mathf.Sin(ReloadProgress * Mathf.PI); pos += new Vector3(0, -0.2f * s, -0.03f * s); rot *= Quaternion.Euler(25f * s, 0f, 0f); }
-            if (sb > 0f)
-            {
-                // klassik qaçışı: silah aşağı və bir az içəri əyilir, lülə yerə baxır; addımla yüngül səkkiz hərəkəti.
-                // Kiçik yan fırlanma - sol əl IK ilə ön tutacağa çatır, qol uzanıb qırılmır.
-                pos += new Vector3(-0.03f, -0.05f, -0.04f) * sb
-                     + new Vector3(Mathf.Sin(_bobPhase) * 0.018f, Mathf.Sin(_bobPhase * 2f) * 0.008f, 0) * sb * move;
-                rot *= Quaternion.Euler(22f * sb, -12f * sb, 16f * sb);
-            }
-            if (IsSwitching) pos += new Vector3(0, -0.25f * Mathf.Clamp01((_switchUntil - Time.time) / 0.45f), 0);
-            if (HandsBusy || _motor.IsMantling) pos += new Vector3(0, -0.3f, 0);
-            // bıçaq zərbəsi
-            float k = KnifeAnim;
-            bool knifeVis = k < 1f;
-            if (knifeVis) pos += new Vector3(0.05f, -0.18f * Mathf.Sin(k * Mathf.PI), 0);
-            if (_knifeModel)
-            {
-                _knifeModel.gameObject.SetActive(knifeVis);
-                if (knifeVis)
-                {
-                    float a = Mathf.Sin(k * Mathf.PI);
-                    if (_viewKastet)
-                    {
-                        // kastet: düz irəli yumruq (halqalar sırası üfüqi)
-                        _knifeModel.localPosition = new Vector3(0.1f - 0.07f * a, -0.13f + 0.05f * a, 0.2f + 0.32f * a);
-                        _knifeModel.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                    }
-                    else
-                    {
-                        _knifeModel.localPosition = new Vector3(0.12f - 0.2f * k, -0.12f + 0.05f * a, 0.25f + 0.18f * a);
-                        _knifeModel.localRotation = Quaternion.Euler(10f, -60f + 120f * k, -20f);
-                    }
-                }
-            }
-            // qumbara
-            bool gVis = _cooking || Time.time < _throwUntil && !_throwAxe;
-            if (_grenadeModel)
-            {
-                _grenadeModel.gameObject.SetActive(gVis);
-                if (gVis)
-                {
-                    float t = _cooking ? 0f : 1f - Mathf.Clamp01((_throwUntil - Time.time) / 0.45f);
-                    _grenadeModel.localPosition = Vector3.Lerp(new Vector3(-0.18f, -0.08f, 0.3f), new Vector3(-0.05f, 0.1f, 0.9f), t);
-                }
-                if (gVis) pos += new Vector3(0, -0.15f, 0);
-            }
-            UpdateAxeView(ref pos);
-            // içki: silah aşağı enir, şüşə ağıza qalxır (sağ əl IK ilə şüşədə)
-            float du = DrinkProgress;
-            bool drinking = du >= 0f && du < 1f;
-            if (drinking)
-            {
-                float down = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(du / 0.15f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((du - 0.85f) / 0.15f)));
-                pos += new Vector3(0.02f, -0.42f, -0.08f) * down;
-                rot *= Quaternion.Euler(25f * down, 0f, 0f);
-            }
-            UpdateBottle(du, drinking);
-            // silah ətaləti: baxış dönəndə silah bir az geri qalır (çəki hissi); yerə enəndə silah da enir
-            var ld = _ctrl != null ? _ctrl.LastLook : Vector2.zero;
-            float swayK = 1f - _adsBlend * 0.8f;
-            var swayT = new Vector2(Mathf.Clamp(-ld.x * 0.6f, -4f, 4f), Mathf.Clamp(ld.y * 0.6f, -4f, 4f)) * swayK;
-            _sway = Vector2.Lerp(_sway, swayT, 1f - Mathf.Exp(-dt * 10f));
-            rot *= Quaternion.Euler(_sway.y, _sway.x, _sway.x * 0.5f);
-            pos += new Vector3(_sway.x * 0.0025f, _sway.y * 0.002f, 0f);
-            if (_ctrl != null) pos.y += _ctrl.LandDip * 0.35f;
-            if (ScopeView) pos.y -= 3f;                              // dürbün görünüşü: silah çərçivədən çıxır
-            _view.localPosition = pos;
-            _view.localRotation = rot;
-            if (_viewL != null)
-            {
-                // sol tapança: sağın güzgü yerində, öz geri təpməsi ilə
-                _viewL.localPosition = new Vector3(-pos.x, pos.y, pos.z + (_kick - _kickL) * 0.06f);
-                var rotL = Quaternion.Euler(-_kickL * 6f, 0f, 0f);
-                if (sb > 0f) rotL *= Quaternion.Euler(22f * sb, 12f * sb, -16f * sb);
-                _viewL.localRotation = rotL;
-            }
+                Dt = dt, Ads = _adsBlend, Move = move, Step = _ctrl.BobPhase, Sprint = sprint, Land = _ctrl.LandDip,
+                Lower = HandsBusy || _motor.IsMantling || drinking && du < 0.84f,
+                Vel = transform.InverseTransformDirection(_motor.Velocity), Look = dt > 1e-4f ? _ctrl.LastLook / dt : Vector2.zero,
+                Reload = IsReloading && !_holstering ? ReloadProgress : -1f, ReloadAdd = ReloadAddFrac, Empty = _reloadEmpty, Clip = _holstering ? 1 : Clip, Seg = SegPhase,
+            };
+            float draw = Time.time - _drawAt;
+            if (_holstering) i.Stow = ViewMotion.StowAt(Time.time - _holsterAt);
+            else if (draw < ViewMotion.DrawTime) { i.Stow = ViewMotion.StowAt(ViewMotion.HolsterTime + draw); i.Drawing = true; }
+            _mo.Tick(i);
+            if (ScopeView) _view.localPosition += new Vector3(0f, -3f, 0f);          // dürbün görünüşü: silah çərçivədən çıxır
+            UpdateBottle(du, drinking);                                             // içki: sağ əl şüşədə
 
             // qızmış lülə: uzun atəş bitəndə bir-iki saniyə tüstülənir
             if (_heat > 0f)
@@ -378,7 +324,7 @@ namespace BakuQuarantine.Player
         {
             if (_bottle == null) return;
             if (_bottle.gameObject.activeSelf != drinking) _bottle.gameObject.SetActive(drinking);
-            if (_arms != null) { bool bt = drinking && _bottleGrip; _arms.GripR = bt ? _bottleGrip : _wGripR; _arms.StyleR = bt ? GripStyle.Bottle : GripStyle.Grip; }
+            if (_arms != null && drinking && _bottleGrip) { _arms.GripR = _bottleGrip; _arms.StyleR = GripStyle.Bottle; }
             if (!drinking) return;
             // yol: aşağıdan ağıza (0-0.3), içmə - əyilmə (0.3-0.78), atılır (0.8-1)
             Vector3 low = new Vector3(0.2f, -0.34f, 0.3f), mouth = new Vector3(0.045f, -0.085f, 0.17f), away = new Vector3(0.28f, -0.42f, 0.22f);
@@ -392,10 +338,10 @@ namespace BakuQuarantine.Player
         }
 
         void AnimTrigger(int id) { if (_viewAnim) _viewAnim.SetTrigger(id); }
-        float _kickRoll, _heat, _wispAt;
+        float _heat, _wispAt;
         void OnFiredAnim()
         {
-            AnimTrigger(P_Fire); _rig?.Fired(); _kickRoll = Random.Range(-2.5f, 2.5f);
+            AnimTrigger(P_Fire); _rig?.Fired();
             var d = CurrentDef; if (d == null) return;
             if (d.Key == "abseron12") Invoke(nameof(EjectLate), 0.26f);          // sürgü çəkiləndə
             else EjectShell(d);

@@ -181,7 +181,7 @@ namespace BakuQuarantine.Zombies
                 _lockTarget = null; _lockSkip = -1;
                 _nextLockAt = Time.time + 10f;
             }
-            _speedMul = Random.Range(0.92f, 1.08f);
+            _speedMul = Random.Range(0.92f, 1.08f) * (_round <= GameConfig.EasyRounds && gait == ZombieGait.Run ? 0.85f : 1f);   // 6-10: yüngül qaçış
             _deadAt = 0; _attackAt = Time.time + 0.6f; _farFor = 0f; _stunUntil = 0f;
             _window = window;
             if (window != null && window.Outside != null)
@@ -206,11 +206,11 @@ namespace BakuQuarantine.Zombies
         /// <summary>Yerdən çıxma müddəti (server və görünüş eyni dəyəri işlədir).</summary>
         public float RiseTime => IsBoss ? GameConfig.BossRiseTime : GameConfig.RiseTime(Gait.Value) * RiseScale;
 
-        /// <summary>raundun sonuncu zombisi qaçmağa başlayır.</summary>
-        public void ServerLastRunner()
+        /// <summary>Raundun sonuncu zombisi sürətlənir (GameConfig.LastRunner).</summary>
+        public void ServerLastRunner(ZombieGait to)
         {
-            if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler || Special.Value != 0 || Gait.Value == ZombieGait.Sprint || Phase.Value != ZombiePhase.Chasing) return;
-            Gait.Value = ZombieGait.Sprint; ApplySpeed();
+            if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler || Special.Value != 0 || Gait.Value == ZombieGait.Sprint || Gait.Value == to || Phase.Value != ZombiePhase.Chasing) return;
+            Gait.Value = to; ApplySpeed();
         }
 
         public static float BossHealth(int round) => GameConfig.ZombieHealth(round) * 14f + 3000f;
@@ -385,9 +385,9 @@ namespace BakuQuarantine.Zombies
                             if (!p.IsTargetable) continue;
                             if (Vector3.Distance(p.transform.position, _window.transform.position) < 1.3f)
                             {
-                                _attackAt = Time.time + GameConfig.ZombieAttackCooldown;
+                                _attackAt = Time.time + GameConfig.ZombieHitPause(_round);
                                 AttackCount.Value++;
-                                p.ServerDamage(GameConfig.ZombieHitDamage, true, transform.position);
+                                p.ServerDamage(GameConfig.ZombieHit(_round), true, transform.position);
                                 break;
                             }
                         }
@@ -432,7 +432,7 @@ namespace BakuQuarantine.Zombies
                     _leaping = false; _leapAt = Time.time + Random.Range(4f, 6.5f);
                     EnableAgentAt(_leapTo);
                     foreach (var p in PlayerHealth.All)
-                        if (p != null && p.IsAlive && Vector3.Distance(p.transform.position, _leapTo) < 1.7f) { p.ServerDamage(GameConfig.ZombieHitDamage, true, _leapFrom); break; }
+                        if (p != null && p.IsAlive && Vector3.Distance(p.transform.position, _leapTo) < 1.7f) { p.ServerDamage(GameConfig.ZombieHit(_round), true, _leapFrom); break; }
                 }
                 return;
             }
@@ -485,11 +485,11 @@ namespace BakuQuarantine.Zombies
             float range = GameConfig.ZombieAttackRange * (IsBoss ? 1.5f : IsCrawler ? 0.8f : 1f);
             if (dist <= range && Mathf.Abs(tp.y - transform.position.y) < 1.8f && Time.time >= _attackAt)
             {
-                _attackAt = Time.time + GameConfig.ZombieAttackCooldown * (IsBoss ? 1.4f : 1f);
+                _attackAt = Time.time + (IsBoss ? GameConfig.ZombieAttackCooldown * 1.4f : GameConfig.ZombieHitPause(_round));
                 AttackCount.Value++;
                 var tst = IsElite ? null : _target.GetComponent<PlayerStats>();
                 if (tst != null && tst.PermaAvenge()) { Combat.DamageZombie(this, _hp + 1f, _target.OwnerClientId, HitZone.Torso, DamageKind.Melee); return; }
-                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHitDamage * (Special.Value == SpecialBurner ? 1.6f : 1f), true, transform.position);
+                if (IsBoss) BossSlam(); else _target.ServerDamage(GameConfig.ZombieHit(_round) * (Special.Value == SpecialBurner ? 1.6f : 1f), true, transform.position);
             }
         }
 

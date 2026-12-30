@@ -79,7 +79,7 @@ namespace BakuQuarantine.Zombies
             TickGuests();
             if (_toSpawn <= 0) { LastRunner(); return; }
             if (Time.time < _nextSpawn) return;
-            if (Alive >= MaxActive || _pool.FreeCount == 0) { _nextSpawn = Time.time + 0.4f; return; }
+            if (Alive >= (_special ? MaxActive : Mathf.Min(MaxActive, GameConfig.AliveCap(_round, PlayerHealth.All.Count))) || _pool.FreeCount == 0) { _nextSpawn = Time.time + 0.4f; return; }
             _nextSpawn = Time.time + (_special ? 0.45f : GameConfig.SpawnDelay(_round));
             if (SpawnOne()) _toSpawn--;
         }
@@ -87,10 +87,10 @@ namespace BakuQuarantine.Zombies
         float _lastCheck;
         void LastRunner()
         {
-            if (_round < GameConfig.LastRunnerFromRound || Time.time < _lastCheck) return;
+            if (Time.time < _lastCheck || !GameConfig.LastRunner(_round, out var gait)) return;
             _lastCheck = Time.time + 0.5f;
             if (Alive != 1) return;
-            foreach (var z in ZombieAI.Active) if (z != null && !z.IsDead && !z.OutsideRound) { z.ServerLastRunner(); return; }
+            foreach (var z in ZombieAI.Active) if (z != null && !z.IsDead && !z.OutsideRound) { z.ServerLastRunner(gait); return; }
         }
 
         // ================================================================ qonaq düşmənlər (raund sayından kənar)
@@ -206,10 +206,10 @@ namespace BakuQuarantine.Zombies
             bool easy = Networking.GameStateManager.Instance != null && Networking.GameStateManager.Instance.Rules.Easy;
             z.ServerInit(this, _round, _special ? ZombieGait.Sprint : GameConfig.RollGait(_round, easy), window);
             if (_special) z.ServerScaleHealth(0.55f);       // sürü: tez gəlir, tez ölür
-            else if (GameSettings.SpecialEnemies && _round >= 4)
+            else if (GameSettings.SpecialEnemies && _round > GameConfig.EasyRounds)
             {
-                // xüsusi düşmənlər (ana menyuda açılıb): raund 4-dən, şans raundla artır (maks 18%)
-                float chance = Mathf.Min(0.18f, 0.05f + 0.01f * (_round - 4));
+                // xüsusi düşmənlər (ana menyuda açılıb): raund 11-dən, şans raundla artır (maks 18%)
+                float chance = Mathf.Min(0.18f, 0.05f + 0.01f * (_round - GameConfig.EasyRounds));
                 if (Random.value < chance)
                 {
                     float r = Random.value;

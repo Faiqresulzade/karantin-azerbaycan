@@ -214,6 +214,7 @@ namespace BakuQuarantine.EditorGame
             cam.fieldOfView = 70f; cam.nearClipPlane = 0.02f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.32f, 0.34f, 0.38f);
             // hər silah: belə tutma (65-lik bucaq) + nişan; doldurma kadrları ayrıca vərəqdə
             var reloadKeys = new[] { "ko9", "xezer", "abseron12", "beshatan", "olimp", "gemiqaya", "sumqayit", "bayil" };
+            var motionKeys = new[] { "ko9", "xezer" }; var motC = new List<Color32[]>();
             var tex = new Texture2D(640, 360, TextureFormat.RGB24, false); var rtS = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
             Color32[] Grab(float vfov) { cam.fieldOfView = vfov; cam.targetTexture = rtS; cam.Render(); cam.Render(); RenderTexture.active = rtS; tex.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); tex.Apply(); RenderTexture.active = null; cam.targetTexture = null; return tex.GetPixels32(); }
             void Sheet(List<Color32[]> cells, int cols, string path)
@@ -234,10 +235,11 @@ namespace BakuQuarantine.EditorGame
                 var styleL = BakuQuarantine.Player.FpArms.MakeGrips(view, d, out var gr, out var gl);
                 var arms = armsPf != null ? BakuQuarantine.Player.FpArms.Rig(armsPf, pivot) : null;
                 var shell = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/FX/Shell12G.FBX"); var smf = shell != null ? shell.GetComponentInChildren<MeshFilter>() : null;
-                var rig = new BakuQuarantine.Player.WeaponRig(view, d, false, gl, smf != null ? smf.sharedMesh : null, Resources.Load<Material>("FX/M_Base"));
+                var rig = new BakuQuarantine.Player.WeaponRig(view, d, false, gl, gr, smf != null ? smf.sharedMesh : null, Resources.Load<Material>("FX/M_Base"));
                 if (arms != null) { arms.GripR = gr; arms.GripL = gl; arms.StyleL = styleL; }
                 void Pose() { if (arms == null) return;
-                    arms.GripL = rig.HandBusy ? rig.Hand : gl; arms.StyleL = rig.HandBusy ? rig.HandStyle : styleL; arms.Solve();
+                    arms.GripL = rig.HandBusy ? rig.Hand : gl; arms.StyleL = rig.HandBusy ? rig.HandStyle : styleL; arms.GripR = rig.RightBusy ? rig.HandRight : gr; arms.StyleR = rig.RightBusy ? rig.RightStyle : BakuQuarantine.Player.GripStyle.Grip; Bake(); }
+                void Bake() { arms.Solve();
                     // redaktorda dəri mesh-i kadr ərzində bir dəfə hesablanır (vərəqdə qollar yerindən tərpənmirdi): hər poza ayrıca mesh-ə yazılır
                     foreach (var smr in arms.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     {
@@ -245,7 +247,7 @@ namespace BakuQuarantine.EditorGame
                         smr.BakeMesh(bt.GetComponent<MeshFilter>().sharedMesh, true); bt.SetPositionAndRotation(smr.transform.position, smr.transform.rotation); bt.localScale = Vector3.one; var ls = bt.lossyScale; var want = smr.transform.lossyScale; bt.localScale = new Vector3(want.x / ls.x, want.y / ls.y, want.z / ls.z); smr.enabled = false;
                     }
                 }
-                rig.Tick(0f, -1f, 0.6f, false, 5); Pose();
+                rig.Tick(0f, -1f, 0.6f, false, 5); Pose(); Pose();                 // birinci bişirilmiş mesh kadra düşmür: iki dəfə
                 hipC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(65f)));
                 BakuQuarantine.Player.WeaponRig.Ads(d, out var ap, out var ar); view.localPosition = ap; view.localRotation = ar; Pose();
                 adsC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(d.AdsFov)));
@@ -257,8 +259,10 @@ namespace BakuQuarantine.EditorGame
                         view.localPosition = hip + rig.PosOffset; view.localRotation = rig.RotOffset; Pose();
                         relC.Add(Grab(BakuQuarantine.Core.GameConfig.VFov(65f)));
                     }
+                if (arms != null && System.Array.IndexOf(motionKeys, key) >= 0) motC.AddRange(CaptureMotion(d, pivot, view, arms, rig, gr, gl, styleL, () => { Bake(); return Grab(BakuQuarantine.Core.GameConfig.VFov(65f)); }));
                 Object.DestroyImmediate(pivot.gameObject);
             }
+            if (motC.Count > 0) Sheet(motC, 8, "Shots/fp_motion.jpg");
             Sheet(hipC, 5, "Shots/fp_hip.jpg"); Sheet(adsC, 5, "Shots/fp_ads.jpg"); if (relC.Count > 0) Sheet(relC, 6, "Shots/fp_reload.jpg");
             rtS.Release();
             // qumbara + bıçaq (Resources/Weapons/Equip) - oyundakı yerləşdirmə ilə təxminən eyni
@@ -274,6 +278,40 @@ namespace BakuQuarantine.EditorGame
                 if (found > 0) { RenderTo(cam, 1280, 720, "Shots/fp_equip.jpg", 88); Debug.Log($"[BQ-SHOT] Shots/fp_equip.jpg ({found} model)"); }
                 Object.DestroyImmediate(root.gameObject);
             }
+        }
+
+        /// <summary>Hərəkət lentləri: oyundakı ViewMotion eyni addımla işlədilir (30 kadr/san), hər sətir 8 kadr.</summary>
+        static List<Color32[]> CaptureMotion(BakuQuarantine.Core.WeaponDef d, Transform pivot, Transform view, BakuQuarantine.Player.FpArms arms, BakuQuarantine.Player.WeaponRig rig, Transform gr, Transform gl, BakuQuarantine.Player.GripStyle styleL, System.Func<Color32[]> grab)
+        {
+            var outC = new List<Color32[]>(); var mo = new BakuQuarantine.Player.ViewMotion(pivot); mo.Bind(d, view, null, arms, rig, gr, gl, styleL);
+            Transform Prop(string k, Vector3 p, Quaternion q)
+            {
+                var root = new GameObject("Prop_" + k).transform; root.SetParent(pivot, false); var pf = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Resources/Weapons/Equip/{k}.prefab");
+                if (pf != null) { var g = Object.Instantiate(pf, root, false).transform; g.localPosition = p; g.localRotation = q; }
+                root.gameObject.SetActive(false); return root;
+            }
+            var knife = Prop("knife", BakuQuarantine.Player.ViewMotion.KnifeAt, BakuQuarantine.Player.ViewMotion.KnifeRot); var frag = Prop("frag", BakuQuarantine.Player.ViewMotion.FragAt, BakuQuarantine.Player.ViewMotion.FragRot);
+            void Run(BakuQuarantine.Player.ViewAct act, bool sprint, float release, float swap, params float[] at)
+            {
+                var i = new BakuQuarantine.Player.ViewMotion.Input { Dt = 1f / 30f, Reload = -1f, Seg = -1f, Clip = 5, Sprint = sprint, Move = sprint ? 1f : 0f, Vel = sprint ? new Vector3(0f, 0f, 7.1f) : Vector3.zero };
+                if (act != BakuQuarantine.Player.ViewAct.None) mo.Begin(act, act <= BakuQuarantine.Player.ViewAct.Punch ? knife : frag);
+                float t = 0f; int k = 0; bool rel = false;
+                while (k < at.Length)
+                {
+                    t += i.Dt; if (sprint) i.Step += i.Dt * 10.5f; if (release > 0f && t >= release && !rel) { rel = true; mo.Release(); }
+                    i.Stow = 0f; i.Drawing = false; if (swap > 0f && t < BakuQuarantine.Player.ViewMotion.HolsterTime + BakuQuarantine.Player.ViewMotion.DrawTime) { i.Stow = BakuQuarantine.Player.ViewMotion.StowAt(t); i.Drawing = t >= BakuQuarantine.Player.ViewMotion.HolsterTime; }
+                    mo.Tick(i); arms.Solve(); if (t >= at[k]) { outC.Add(grab()); k++; }
+                }
+                i.Sprint = false; i.Move = 0f; i.Vel = Vector3.zero; for (int j = 0; j < 60; j++) mo.Tick(i);
+            }
+            Run(BakuQuarantine.Player.ViewAct.Slash, false, 0f, 0f, 0.03f, 0.06f, 0.10f, 0.13f, 0.16f, 0.20f, 0.26f, 0.42f);
+            Run(BakuQuarantine.Player.ViewAct.Chop, false, 0f, 0f, 0.03f, 0.06f, 0.10f, 0.13f, 0.16f, 0.20f, 0.26f, 0.42f);
+            Run(BakuQuarantine.Player.ViewAct.Stab, false, 0f, 0f, 0.03f, 0.06f, 0.10f, 0.13f, 0.16f, 0.20f, 0.26f, 0.42f);
+            Run(BakuQuarantine.Player.ViewAct.Frag, false, 0.6f, 0f, 0.10f, 0.16f, 0.20f, 0.26f, 0.45f, 0.66f, 0.73f, 0.80f);
+            Run(BakuQuarantine.Player.ViewAct.None, true, 0f, 0f, 0.10f, 0.20f, 0.35f, 0.50f, 0.65f, 0.80f, 0.95f, 1.10f);
+            Run(BakuQuarantine.Player.ViewAct.None, false, 0f, 1f, 0.06f, 0.13f, 0.20f, 0.26f, 0.32f, 0.38f, 0.44f, 0.52f);
+            Object.DestroyImmediate(knife.gameObject); Object.DestroyImmediate(frag.gameObject);
+            return outC;
         }
 
         // ================================================================== menyu ekranlarının kadrları

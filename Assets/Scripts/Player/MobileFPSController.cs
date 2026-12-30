@@ -79,6 +79,12 @@ namespace BakuQuarantine.Player
             _kickRoll = Mathf.Clamp(_kickRoll + Random.Range(-0.5f, 0.5f) * Mathf.Min(2f, pitchDeg + 0.3f), -1.6f, 1.6f);
         }
 
+        /// <summary>Əl işinin kameraya təkanı (dərəcə: yuxarı, sağa, meyl); nişan dəyişmir, özü qayıdır.</summary>
+        public void ViewPunch(Vector3 deg) { _kickTo.x = Mathf.Clamp(_kickTo.x + deg.x, -4f, 7f); _kickTo.y = Mathf.Clamp(_kickTo.y + deg.y, -2.5f, 2.5f); _kickRoll = Mathf.Clamp(_kickRoll + deg.z, -2f, 2f); }
+
+        /// <summary>Addımın fazası: silah və kamera eyni addımla yırğalanır.</summary>
+        public float BobPhase => _bobPhase;
+
         public void SetFov(float fov) => _fov = fov;
         /// <summary>Bu kadrda tətbiq olunan baxış dəyişməsi (dərəcə) - silah ətaləti üçün.</summary>
         public Vector2 LastLook { get; private set; }
@@ -134,7 +140,7 @@ namespace BakuQuarantine.Player
             _bobPhase += dt * Mathf.Lerp(7.5f, 10.5f, Mathf.InverseLerp(GameConfig.WalkSpeed, GameConfig.SprintSpeed, spd)) * (moving ? 1f : 0f);
             float amt = moving ? Mathf.Clamp01(spd / GameConfig.WalkSpeed) * (_motor.IsSprinting ? 1.6f : 1f) * (ads ? 0.15f : 1f) : 0f;
             _bobAmt = Mathf.Lerp(_bobAmt, amt, dt * 8f);
-            float bobY = Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.028f * _bobAmt;            // hər addımda aşağı-yuxarı
+            float bobS = Mathf.Sin(_bobPhase), bobY = bobS * bobS * 0.028f * _bobAmt;            // hər addımda aşağı-yuxarı (sin² - hamar, yuxarıda "sınıq" yoxdur)
             float bobRoll = Mathf.Sin(_bobPhase) * 0.45f * _bobAmt;                       // addımda yüngül yan meyl
             // yerə enmə: kamera yay kimi aşağı enib qayıdır
             if (_motor.LandImpact > 0.01f) { _landVel -= _motor.LandImpact * 2.2f; _motor.LandImpact = 0f; }

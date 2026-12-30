@@ -8,8 +8,9 @@ using UnityEngine;
 
 namespace BakuQuarantine.Player
 {
-    /// <summary>Əlin duruşu: tapança tutacağı, onu dəstəkləyən sol əl, qundağın altı, ön dəstək, daraq, barmaq ucu (patron, sürgü), şüşə.</summary>
-    public enum GripStyle : byte { Grip, Support, Under, Fore, Mag, Pinch, Bottle }
+    /// <summary>Əlin duruşu: tapança tutacağı, onu dəstəkləyən sol əl, qundağın altı, ön dəstək, daraq, barmaq ucu (patron, sürgü), şüşə (qumbara da),
+    /// yumruq (bıçağın dəstəyi, kastet, balta), boş əl, qarmaq (halqanı çəkən barmaq). Yumruq, boş əl və tutacaq sol əldə sağın güzgüsüdür.</summary>
+    public enum GripStyle : byte { Grip, Support, Under, Fore, Mag, Pinch, Bottle, Fist, Open, Hook }
 
     [DefaultExecutionOrder(150)]                 // silahın yeri bu kadr üçün hesablanandan sonra
     public class FpArms : MonoBehaviour
@@ -32,6 +33,9 @@ namespace BakuQuarantine.Player
             new Style(new Vector3(0f, 0f, 0f), new Vector3(0.35f, 0.55f, 0.75f), new Vector3(1f, -0.25f, -0.2f), 0.75f, new[] { 35f, 45f, 25f, 38f, 48f, 25f, 40f, 50f, 25f, 42f, 52f, 25f }, new[] { new Vector3(0.5f, 0.5f, 0.7f), new Vector3(0.7f, 0.6f, 0.3f), new Vector3(0.75f, 0.6f, 0.1f) }),   // Mag
             new Style(new Vector3(0f, 0f, 0f), new Vector3(0.45f, 0.45f, 0.75f), new Vector3(0.9f, -0.35f, -0.1f), 1.45f, new[] { 30f, 38f, 20f, 34f, 40f, 20f, 45f, 45f, 25f, 50f, 50f, 25f }, new[] { new Vector3(0.7f, 0.55f, 0.4f), new Vector3(0.8f, 0.65f, 0.1f), new Vector3(0.75f, 0.65f, -0.1f) }),   // Pinch
             new Style(new Vector3(0f, 0f, 0f), new Vector3(-0.1f, 0f, 1f), new Vector3(-1f, 0f, 0.1f), 0.75f, new[] { 40f, 45f, 25f, 42f, 48f, 25f, 45f, 50f, 25f, 48f, 52f, 25f }, new[] { new Vector3(0.6f, 0.5f, 0.7f), new Vector3(0.85f, 0.5f, 0.2f), new Vector3(0.95f, 0.3f, 0f) }),   // Bottle
+            new Style(new Vector3(0.002f, 0f, -0.006f), new Vector3(-0.12f, 0f, 1f), new Vector3(-1f, 0f, 0.1f), 0.75f, new[] { 58f, 80f, 45f, 60f, 82f, 45f, 62f, 84f, 45f, 64f, 86f, 45f }, new[] { new Vector3(0.75f, 0.5f, 0.45f), new Vector3(0.7f, 0.65f, 0.1f), new Vector3(0.45f, 0.75f, -0.35f) }),   // Fist
+            new Style(new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 1f), new Vector3(-1f, 0f, 0f), 0.6f, new[] { 8f, 14f, 10f, 12f, 18f, 12f, 16f, 22f, 14f, 20f, 26f, 16f }, new[] { new Vector3(0.55f, 0.3f, 0.85f), new Vector3(0.8f, 0.3f, 0.5f), new Vector3(0.9f, 0.25f, 0.3f) }),   // Open
+            new Style(new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 1f), new Vector3(-1f, 0f, 0f), 1.02f, new[] { 34f, 62f, 50f, 52f, 70f, 45f, 58f, 76f, 45f, 62f, 80f, 45f }, new[] { new Vector3(0.75f, 0.45f, 0.5f), new Vector3(0.85f, 0.5f, 0.15f), new Vector3(0.85f, 0.5f, 0f) }),   // Hook
         };
 
         // sağ əl (t, h), sol əl (t, h, duruş): t lülənin ucundan qundağa, h modelin dibindən yuxarı (0..1)
@@ -73,7 +77,7 @@ namespace BakuQuarantine.Player
         {
             if (s == null || goal == null || goal.parent == null || !goal.gameObject.activeInHierarchy) return;
             // 1) duruş: tutacaq dəyişəndə əl bir anda yox, yumşaq dönür
-            var st = Styles[(int)style]; bool flip = s.Sg < 0f && style == GripStyle.Grip;                       // qoşa tapança: sol əl sağın güzgüsüdür
+            var st = Styles[(int)style]; bool flip = s.Sg < 0f && (style == GripStyle.Grip || style >= GripStyle.Fist);        // qoşa tapança, bıçaq, boş əl: sol əl sağın güzgüsüdür
             Vector3 M(Vector3 v) => flip ? new Vector3(-v.x, v.y, v.z) : v;
             var basis = Quaternion.LookRotation(M(st.F), M(st.N)); if (!s.Set) { blend = 1f; s.Set = true; }
             s.Basis = Quaternion.Slerp(blend >= 1f ? basis : s.Basis, basis, blend); s.Off = Vector3.Lerp(s.Off, M(st.Off), blend); s.Along = Mathf.Lerp(s.Along, st.Along, blend);

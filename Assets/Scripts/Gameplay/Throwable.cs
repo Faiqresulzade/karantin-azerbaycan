@@ -124,19 +124,37 @@ namespace BakuQuarantine.Gameplay
             }
         }
 
+        /// <summary>Əldə göstərmək üçün model (işıqsız, səssiz): birinci şəxsdə atmazdan əvvəl.</summary>
+        public static void BuildModel(ThrowableKind kind, Transform root)
+        {
+            var mat = Resources.Load<Material>("FX/M_Base"); var emis = Resources.Load<Material>("FX/M_Emissive");
+            if (kind == ThrowableKind.Semtex || kind == ThrowableKind.Emp || kind == ThrowableKind.Claymore) { GadgetParts(kind, root, mat, emis); return; }
+            var model = ArtLibrary.Equipment(kind == ThrowableKind.Decoy ? "decoy" : "frag");
+            if (model != null) { var m = Instantiate(model, root, false); if (kind == ThrowableKind.Decoy) m.transform.localScale = Vector3.one * 0.6f; return; }
+            var g = GameObject.CreatePrimitive(kind == ThrowableKind.Decoy ? PrimitiveType.Cylinder : PrimitiveType.Sphere); g.transform.SetParent(root, false); g.transform.localScale = new Vector3(0.07f, 0.09f, 0.07f);
+            if (mat) { var r = g.GetComponent<Renderer>(); r.sharedMaterial = mat; var mpb = new MaterialPropertyBlock(); mpb.SetColor("_BaseColor", new Color(0.22f, 0.26f, 0.18f)); r.SetPropertyBlock(mpb); }
+        }
+
         /// <summary>Semtex / EMP / Claymore görünüşü (sadə hissələr + yanıb-sönən işıq).</summary>
         void BuildGadget(Material mat, Material emis)
+        {
+            var led = GadgetParts(Kind.Value, transform, mat, emis);
+            _light = gameObject.AddComponent<Light>();
+            _light.type = LightType.Point; _light.range = IsMine ? 1.5f : 2.5f; _light.intensity = 2f; _light.color = led; _light.shadows = LightShadows.None;
+        }
+
+        static Color GadgetParts(ThrowableKind kind, Transform root, Material mat, Material emis)
         {
             void Part(PrimitiveType t, Vector3 p, Vector3 sc, Color c, bool glow = false)
             {
                 var g = GameObject.CreatePrimitive(t); Destroy(g.GetComponent<Collider>());
-                g.transform.SetParent(transform, false); g.transform.localPosition = p; g.transform.localScale = sc;
+                g.transform.SetParent(root, false); g.transform.localPosition = p; g.transform.localScale = sc;
                 var r = g.GetComponent<Renderer>();
                 if (glow && emis) { var m = new Material(emis); m.SetColor("_EmissionColor", c * 5f); r.sharedMaterial = m; }
                 else if (mat) { r.sharedMaterial = mat; var mpb = new MaterialPropertyBlock(); mpb.SetColor("_BaseColor", c); r.SetPropertyBlock(mpb); }
             }
             Color led;
-            switch (Kind.Value)
+            switch (kind)
             {
                 case ThrowableKind.Claymore:
                     Part(PrimitiveType.Cube, new Vector3(0, 0.09f, 0), new Vector3(0.22f, 0.13f, 0.04f), new Color(0.24f, 0.27f, 0.17f));      // gövdə
@@ -156,8 +174,7 @@ namespace BakuQuarantine.Gameplay
                     Part(PrimitiveType.Cylinder, new Vector3(0, 0.052f, 0), new Vector3(0.05f, 0.004f, 0.05f), led, true);
                     break;
             }
-            _light = gameObject.AddComponent<Light>();
-            _light.type = LightType.Point; _light.range = IsMine ? 1.5f : 2.5f; _light.intensity = 2f; _light.color = led; _light.shadows = LightShadows.None;
+            return led;
         }
 
         void Update()

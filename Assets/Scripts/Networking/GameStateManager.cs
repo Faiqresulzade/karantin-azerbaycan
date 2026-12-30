@@ -87,8 +87,9 @@ namespace BakuQuarantine.Networking
                 PendingResume = null; SecondChance = null;
                 var rules = resume != null ? MatchRules.Unpack(resume.Rules) : MatchRules.FromSettings();
                 RulesPacked.Value = rules.Pack();
-                _bossRound = rules.StartRound + Random.Range(4, 7);
-                _specialRound = rules.StartRound + Random.Range(5, 8);
+                int calm = Mathf.Max(rules.StartRound, GameConfig.EasyRounds - 3);      // ilk 10 raundda nə boss, nə sürü: 11-13 və 12-14
+                _bossRound = calm + Random.Range(4, 7);
+                _specialRound = calm + Random.Range(5, 8);
                 if (resume != null) BeginResume(resume); else ExpectedPlayers = 1;
                 SpawnPlayers();
                 SetState(GameState.WaitingForPlayers, 1.0);
@@ -220,7 +221,7 @@ namespace BakuQuarantine.Networking
         }
 
         int _hookRound, _hookNow;             // _hookNow: Dalğıc bu raunda çağırılıb (surət raundu əvvəldən başladanda təkrar gəlsin)
-        /// <summary>Qonaq düşmənlər: Dəmir Dalğıc 8-ci raunddan, sonra hər 3-5 raunddan bir (oyunçu çoxdursa iki);
+        /// <summary>Qonaq düşmənlər: Dəmir Dalğıc 12-ci raunddan, sonra hər 3-5 raunddan bir (oyunçu çoxdursa iki);
         /// Kabus və Cərəyan Adam şansla. Boss və sürü raundlarında gəlmirlər. "Xüsusi düşmənlər" ayarı ilə sönür.</summary>
         void QueueGuests(int r, bool special)
         {
