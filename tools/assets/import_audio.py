@@ -113,6 +113,7 @@ def read_pkg(path, wanted):
 
 
 def convert(src_bytes, dst, mode):
+    # "-map 0:a": wav-ın üzlük şəkli ogg-a video axını kimi düşürdü, Unity həmin klipi aça bilmirdi (bax: fix_audio.py)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as t:
         t.write(src_bytes); tmp = t.name
@@ -125,7 +126,7 @@ def convert(src_bytes, dst, mode):
         if mode.endswith(":hp"):
             af = "highpass=f=180,atempo=1.0," + af          # SMG: tüfəngdən bir az "yüngül"
         args = ["-af", af, "-ac", "1", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5"]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp] + args + [dst], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-map", "0:a", "-map_metadata", "-1"] + args + [dst], check=True)
     os.unlink(tmp)
 
 

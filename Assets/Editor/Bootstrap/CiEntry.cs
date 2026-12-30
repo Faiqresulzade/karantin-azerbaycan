@@ -113,13 +113,15 @@ namespace BakuQuarantine.EditorTools
             ShaderStripper.Report();
             if (ShaderStripper.LitLost) Debug.LogError("[BQ-CI] Lit şeyderinin bütün işıqlandırma variantları atılıb - silah və zombilər görünməyəcək, fayl yararsızdır");
             Debug.Log($"[BQ-CI] Build: {s.result}, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}, xəta: {s.totalErrors}");
+            // "Succeeded" olsa da xətalı asset fayla boş düşür (11 səs belə itmişdi): yığım uğursuz sayılır və səbəb jurnala yazılır
+            foreach (var m in report.steps.SelectMany(x => x.messages).Where(x => x.type == LogType.Error || x.type == LogType.Exception).Select(x => x.content.Split('\n')[0]).Distinct().Take(25)) Debug.LogError("[BQ-CI] Yığım xətası: " + m);
             PlayerSettings.SetScriptingBackend(nbt, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.bundleVersionCode = code0; PlayerSettings.bundleVersion = ver0;
             PlayerSettings.Android.useCustomKeystore = false;           // açar yolu/parol layihə faylına yazılmasın
             PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keystorePass = ""; PlayerSettings.Android.keyaliasPass = "";
             AssetDatabase.SaveAssets();
-            EditorApplication.Exit(s.result == BuildResult.Succeeded && !ShaderStripper.LitLost ? 0 : 1);
+            EditorApplication.Exit(s.result == BuildResult.Succeeded && s.totalErrors == 0 && !ShaderStripper.LitLost ? 0 : 1);
         }
     }
 }

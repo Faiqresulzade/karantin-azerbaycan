@@ -45,6 +45,7 @@ namespace BakuQuarantine.EditorGame
             EditorSettings.enterPlayModeOptionsEnabled = true;
             EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
             Errors.Clear(); Fails.Clear(); _step = 0;
+            SoundFiles();
             // redaktorda shader variantları ilk istifadədə asinxron tərtib olunur və o vaxt bənövşəyi/boş görünür
             // (cihazda variantlar build-də hazırdır). Videoda yalançı bənövşəyi kvadratlar olmasın: sinxron tərtib.
             if (Video) ShaderUtil.allowAsyncCompilation = false;
@@ -86,6 +87,20 @@ namespace BakuQuarantine.EditorGame
         {
             Debug.Log($"[BQ-TEST] {(ok ? "OK  " : "FAIL")} {what}");
             if (!ok) Fails.Add(what);
+        }
+
+        /// <summary>Hər səs faylı klip kimi açılmalıdır. 2026-12-30-a qədər 11 fayl (partlayış, pulemyot, raketatan, güllə dəyməsi...) import olunmurdu, oyun səssizcə
+        /// ehtiyat səsə keçirdi və heç bir test bunu görmürdü.</summary>
+        static void SoundFiles()
+        {
+            var bad = new List<string>(); int n = 0;
+            foreach (var f in System.IO.Directory.GetFiles("Assets/Resources/Audio", "*.*", System.IO.SearchOption.AllDirectories))
+            {
+                if (!f.EndsWith(".ogg") && !f.EndsWith(".wav") && !f.EndsWith(".mp3")) continue;
+                n++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(f.Replace('\\', '/'));
+                if (c == null || c.length < 0.02f) bad.Add(System.IO.Path.GetFileName(f));
+            }
+            Check(n > 100 && bad.Count == 0, $"Bütün səs faylları açılır ({n - bad.Count}/{n}){(bad.Count > 0 ? ": " + string.Join(", ", bad) : "")}");
         }
 
         static double T => EditorApplication.timeSinceStartup - _t0;

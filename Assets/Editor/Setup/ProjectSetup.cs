@@ -1582,7 +1582,10 @@ namespace BakuQuarantine.EditorTools
             var all = Enumerable.Range(0, sh.Length).Select(Lum).OrderBy(x => x).ToArray();
             float mid = all[all.Length / 2], max = Mathf.Max(0.5f, mid * 4f); int cut = 0;
             for (int i = 0; i < sh.Length; i++) { float y = Lum(i); if (y > max) { sh[i] *= max / y; cut++; } }
-            if (cut > 0) { lp.bakedProbes = sh; EditorUtility.SetDirty(lp); }
+            // qaranlıq yerdə zombi, silah və əşya divardan xeyli tünd qalırdı (divarda TownWall-un öz dolğusu var): zəif zondlara yumşaq dolğu
+            const float floor = 0.17f; int lift = 0;
+            for (int i = 0; i < sh.Length; i++) { float y = Lum(i); if (y >= floor) continue; float k = (floor - y) * 0.75f; sh[i].AddAmbientLight(new Color(k * 0.97f, k, k * 1.1f)); lift++; }
+            if (cut > 0 || lift > 0) { lp.bakedProbes = sh; EditorUtility.SetDirty(lp); }
             Debug.Log($"[BQ] Zond parlaqlığı: ən az {all[0]:0.000}, orta {mid:0.000}, 90% {all[all.Length * 9 / 10]:0.000}, ən çox {all[all.Length - 1]:0.000}; hədd {max:0.00}, kəsilən {cut}");
         }
 
