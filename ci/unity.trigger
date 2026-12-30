@@ -21,3 +21,4 @@ online_runs=1
 private_ref=keyfiyyet
 # 2026-12-30 (keyfiyyet budağı): yeni zombilər, binalar, küçə əşyaları, səth, effektlər - əvvəl hər xəritənin sürətli yoxlaması, sonra tam yığım
 # sürətli yoxlamalar keçdi (pəncərə: 23/23 və 39/39 açıq); tam yığım: yeni zombilərin importu, bütün testlər, APK
+# kompilyasiya təkrar
