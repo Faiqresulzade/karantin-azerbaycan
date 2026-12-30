@@ -98,6 +98,7 @@ namespace BakuQuarantine.EditorTools
                 else if (n.StartsWith("Up_")) scale = 0.5f;
                 else if (n.StartsWith("Det_")) { scale = 0.4f; go.layer = L_Decor; }
                 else if (n.StartsWith("MaidenTower") || n.StartsWith("FortGate") || n.StartsWith("QoshaQala") || n.StartsWith("Station")) scale = 0.5f;
+                else if (n.StartsWith("Dress2_")) { scale = 0.6f; go.layer = L_Props; }                 // ikinci qat küçə əşyaları: səviyyəyə görə uzaqdan kəsilir
                 else if (n.StartsWith("Dress") || n.StartsWith("Sush_") || n.StartsWith("Balc_")) scale = 0.6f;
                 else if (n.StartsWith("SignText")) { scale = 0.3f; r.shadowCastingMode = ShadowCastingMode.Off; }
                 else if (n.StartsWith("Prop_"))
@@ -105,7 +106,7 @@ namespace BakuQuarantine.EditorTools
                     probe = r.bounds.size.magnitude < 3.6f; scale = 0.6f; go.layer = L_Props; props++; propList.Add(r); if (r.bounds.size.magnitude < 0.8f) { go.layer = L_Decor; r.shadowCastingMode = ShadowCastingMode.Off; }
                 }
                 // xırda obyekt kölgə bake-ində iştirak edir, amma başqasını gizlətmir
-                GameObjectUtility.SetStaticEditorFlags(go, probe || n.StartsWith("Det_") ? TownStatic & ~StaticEditorFlags.OccluderStatic : TownStatic);
+                GameObjectUtility.SetStaticEditorFlags(go, probe || n.StartsWith("Det_") || n.StartsWith("Dress2_") ? TownStatic & ~StaticEditorFlags.OccluderStatic : TownStatic);
                 r.receiveGI = probe ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = scale;
             }
 
