@@ -19,8 +19,11 @@ def gz(x, y):
 
 def fire(p, s=1.0, light=True): FIRES.append((V(p), s, light))
 COOL = set()                                                                # soyuq (lüminessent) lampalar: LAMPS indeksi
-def clamp_(p, power=60): COOL.add(len(LAMPS)); LAMPS.append((V(p), power))
-def lamp(p, power=60): LAMPS.append((V(p), power))
+HALO = {}                                                                   # lampanın halosu işığın nöqtəsindən neçə metr yuxarıdadır (LAMPS indeksi); yoxdursa Unity 0.18 götürür
+def lamp(p, power=60, halo=0):
+    if halo: HALO[len(LAMPS)] = halo
+    LAMPS.append((V(p), power))
+def clamp_(p, power=60, halo=0): COOL.add(len(LAMPS)); lamp(p, power, halo)
 
 
 # ---------------------------------------------------------------- kolliziya

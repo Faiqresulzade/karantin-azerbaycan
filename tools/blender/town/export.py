@@ -58,7 +58,7 @@ if NAME == "TownSample":
     import sample; views = sample.VIEWS; D = {"lights": L}
 else:                                                                       # xəritə: icheri.py-nin yazdığı <ad>_play.json
     J = json.load(open(os.path.splitext(src)[0] + "_play.json")); views = J["views"]
-    D = {"lights": [dict(kind="fire", x=x, y=z + .7 * s, z=y, e=190 * s * s, s=s) for x, y, z, s in J["fires"]] + [dict(kind=k, x=x, y=z, z=y, e=e, s=1) for k, l in (("lamp", J["lamps"]), ("cool", J.get("cool", [])), ("flick", J["flick"])) for x, y, z, e in l],
+    D = {"lights": [dict(kind="fire", x=x, y=z + .7 * s, z=y, e=190 * s * s, s=s) for x, y, z, s in J["fires"]] + [dict(kind=k, x=x, y=z, z=y, e=e, s=1, h=h[0] if h else 0) for k, l in (("lamp", J["lamps"]), ("cool", J.get("cool", [])), ("flick", J["flick"])) for x, y, z, e, *h in l],
          "marks": [dict(name=n, x=x, y=z, z=y, fx=fx, fz=fy) for n, x, y, z, fx, fy in J["marks"]],
          "places": [dict(name=n, x=p[0], y=p[2], z=p[1], fx=p[3], fz=p[4], ext=p[5] if len(p) > 5 else 0) for n, p in J["places"].items()],
          "zones": [dict(zone=z, x0=a, z0=b, x1=c, z1=d) for z, a, b, c, d in J["zones"]], "dry": [dict(zone=0, x0=a, z0=b, x1=c, z1=d) for a, b, c, d in J.get("dry", [])], "probes": [dict(x=x, y=z, z=y, sx=sx, sy=sz, sz=sy) for x, y, z, sx, sy, sz in J.get("probes", [])], "bars": [dict(tag=t, x=x, z=y, w=w, h=h, fx=fx, fz=fy) for t, x, y, w, h, fx, fy in J["bars"]]}

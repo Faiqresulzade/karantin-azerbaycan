@@ -1563,9 +1563,10 @@ namespace BakuQuarantine.EditorGame
                     d.transform.SetParent(broot, false);
                     d.transform.position = m.position + Vector3.up * 0.4f;
                     d.transform.rotation = Quaternion.Euler(90f, m.eulerAngles.y + UnityEngine.Random.Range(0f, 360f), 0f);
-                    float sz = UnityEngine.Random.Range(0.8f, 1.8f);
-                    d.size = new Vector3(sz, sz * UnityEngine.Random.Range(0.6f, 1.2f), 1f);
-                    d.material = dm; d.drawDistance = 35f; d.fadeFactor = 0.9f;
+                    // tekstura 2x2 atlasdır (tools/textures/blood_decal.py): gölməçə, sıçrantı, sürütmə izi, damcılar
+                    int cell = blood % 4; float sz = UnityEngine.Random.Range(1.5f, 2.6f);
+                    d.size = new Vector3(sz, sz, 1f); d.uvScale = new Vector2(0.5f, 0.5f); d.uvBias = new Vector2(cell % 2 * 0.5f, cell < 2 ? 0.5f : 0f);
+                    d.material = dm; d.drawDistance = 35f; d.fadeFactor = 1f;
                     blood++;
                 }
             }

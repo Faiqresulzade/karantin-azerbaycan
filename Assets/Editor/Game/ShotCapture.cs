@@ -379,8 +379,8 @@ namespace BakuQuarantine.EditorGame
                 var shots = new List<(string name, Vector3 pos, Vector3 look)>(); AddTownViews(shots, may);
                 foreach (var q in new[] { "High", "Low" })
                 {
-                    QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); BakuQuarantine.World.TownSurface.Apply(); int n = 0;
-                    foreach (var s in shots) { if (q == "Low" && n++ % 4 != 0) continue; go.transform.position = s.pos; go.transform.rotation = Quaternion.LookRotation(s.look - s.pos); Save(cam, $"Shots/{s.name}_{q}.jpg"); }
+                    QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); BakuQuarantine.World.TownSurface.Apply(); TierLook(cam); int n = 0;
+                    foreach (var s in shots) { if (q == "Low" && n++ % 4 != 0) continue; go.transform.position = s.pos; go.transform.rotation = Quaternion.LookRotation(s.look - s.pos); NearLamps(cam); Save(cam, $"Shots/{s.name}_{q}.jpg"); }
                 }
                 CaptureViewmodels();
                 EditorApplication.Exit(0);
@@ -537,12 +537,12 @@ namespace BakuQuarantine.EditorGame
             {
                 string qn = QualitySettings.names[q];
                 if (qn != "High" && qn != "Low") continue;
-                QualitySettings.SetQualityLevel(q, true); BakuQuarantine.World.TownSurface.Apply();
+                QualitySettings.SetQualityLevel(q, true); BakuQuarantine.World.TownSurface.Apply(); TierLook(cam);
                 foreach (var s in shots)
                 {
                     if (qn == "Low" && !s.name.StartsWith("01") && !s.name.StartsWith("05")) continue;
                     camGo.transform.position = s.pos;
-                    camGo.transform.rotation = Quaternion.LookRotation(s.look - s.pos);
+                    camGo.transform.rotation = Quaternion.LookRotation(s.look - s.pos); NearLamps(cam);
                     Save(cam, $"Shots/{prefix}{s.name}_{qn}.jpg");
                 }
                 // toxunma UI-ı (yalnız İçərişəhər, High): 2-ci marşrut nöqtəsindən
@@ -578,6 +578,30 @@ namespace BakuQuarantine.EditorGame
             foreach (var g in Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None)) if (g != null && (g.name == "TouchPreview" || g.name == "EventSystem")) Object.DestroyImmediate(g);
             BakuQuarantine.UI.TouchControlsUI.Preview = false;
             Debug.Log("[BQ-SHOT] " + path);
+        }
+
+        /// <summary>Kadr telefondakı səviyyəni göstərsin (oyunda bunu QualityAutoSelector və TierVisuals edir). Əvvəl Low kadrlarında lampa halosu görünmürdü:
+        /// Low-da dərinlik teksturası yoxdur, şeyder isə onu oxuyub parıltını sıfıra endirirdi.</summary>
+        static void TierLook(Camera cam)
+        {
+            var t = BakuQuarantine.Core.PerfTiers.Current;
+            cam.GetUniversalAdditionalCameraData().requiresDepthTexture = t.SoftParticles; Shader.SetGlobalFloat("_BQSoftParticles", t.SoftParticles ? 1f : 0f);
+            var at = GameObject.Find("Atmosphere");
+            if (at) foreach (var (n, on) in new[] { ("LampCones", t.Cones), ("Mist", t.Mist) }) { var x = at.transform.Find(n); if (x) x.gameObject.SetActive(on); }
+            foreach (var v in Object.FindObjectsByType<UnityEngine.Rendering.Volume>(FindObjectsSortMode.None))
+            {
+                if (!v.isGlobal || v.sharedProfile == null) continue;
+                var p = v.profile;                                   // nüsxə: asset dəyişmir
+                if (p.TryGet(out Bloom b)) b.active = t.Bloom;
+                if (p.TryGet(out FilmGrain g)) g.active = t.FilmGrain;
+            }
+        }
+
+        /// <summary>Eyni anda yanan titrək lampa sayı səviyyənin büdcəsi qədərdir (oyunda LightBudget).</summary>
+        static void NearLamps(Camera cam)
+        {
+            int i = 0, max = BakuQuarantine.Core.PerfTiers.Current.Lights;
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("LampFlicker_")).OrderBy(x => (x.transform.position - cam.transform.position).sqrMagnitude).ToList()) l.enabled = i++ < max;
         }
 
         static void Save(Camera cam, string path)

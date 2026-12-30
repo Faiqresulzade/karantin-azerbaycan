@@ -1,7 +1,7 @@
 // Karantin Azərbaycan - küçə lampasının dumandakı işığı. Əvvəl içi boş konus qabığı idi: kənarları kəskin kəsilirdi, havada üçbucaq görünürdü (Faig, 2026-12-30).
 // İndi hər lampa kameraya baxan bir kvadratdır, hər pikseldə baxış şüası boyu səpilən işıq hesablanır (nöqtəvi mənbənin inteqralı, 4 nümunə):
 // lampaya yaxın güclü, uzaqlaşdıqca 1/r ilə sönür; papaq yuxarını örtür, yan sərhəd geniş və yumşaqdır - heç yerdə düz kənar yoxdur.
-// Mesh: POSITION - lampanın mərkəzi, TEXCOORD1.xy - küncün yeri (m), .z - yanıb-sönmə toxumu, .w - radius (m).  Bir lay, tekstura yoxdur.
+// Mesh: POSITION - lampanın mərkəzi, COLOR - lampanın rəngi (isti / lüminessent), TEXCOORD1.xy - küncün yeri (m), .z - yanıb-sönmə toxumu, .w - radius (m).  Bir lay, tekstura yoxdur.
 Shader "BakuQuarantine/LampScatter"
 {
     Properties
@@ -33,7 +33,7 @@ Shader "BakuQuarantine/LampScatter"
             CBUFFER_END
             float _BQSoftParticles;
 
-            struct A { float4 positionOS : POSITION; float4 bb : TEXCOORD1; };
+            struct A { float4 positionOS : POSITION; half4 color : COLOR; float4 bb : TEXCOORD1; };
             struct V
             {
                 float4 positionCS : SV_POSITION;
@@ -41,6 +41,7 @@ Shader "BakuQuarantine/LampScatter"
                 nointerpolation float4 lamp : TEXCOORD1;                 // lampanın yeri, radius
                 float4 screen : TEXCOORD2;
                 float2 fogK : TEXCOORD3;                                  // duman, güc (yanıb-sönmə və yaxında itmə)
+                nointerpolation half3 color : COLOR;
             };
 
             // SoftFx.shader və LightFlicker.cs ilə eyni
@@ -60,7 +61,7 @@ Shader "BakuQuarantine/LampScatter"
 
             V vert(A v)
             {
-                V o;
+                V o; o.color = v.color.rgb * _BaseColor.rgb;
                 float3 lamp = TransformObjectToWorld(v.positionOS.xyz); float R = v.bb.w;
                 float3 c = lamp - float3(0, R * DROP, 0), toCam = _WorldSpaceCameraPos - c; float L = max(length(toCam), 0.01);
                 c += toCam * (min(_Pull, L * 0.5) / L);
@@ -91,7 +92,7 @@ Shader "BakuQuarantine/LampScatter"
                     float f = saturate(1.0 - d / (R * 1.45));
                     s += smoothstep(_Shade.x, _Shade.y, -p.y / d) * f * f * saturate((scene - (t0 + tk)) * 1.5 + 0.5);
                 }
-                float3 c = _BaseColor.rgb * (_Intensity * i.fogK.y * w * s * 0.25 / (r + 0.12));
+                float3 c = i.color * (_Intensity * i.fogK.y * w * s * 0.25 / (r + 0.12));
                 return half4(MixFogColor(c, half3(0, 0, 0), i.fogK.x), 0);
             }
             ENDHLSL

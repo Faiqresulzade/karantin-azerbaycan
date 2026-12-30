@@ -6,8 +6,8 @@ video=0
 compile=0
 coop=1
 may28=1
-smoke=1
-town=0
+smoke=0
+town=1
 store=0
 aab=0
 services_test=0
@@ -22,3 +22,4 @@ private_ref=keyfiyyet
 # 2026-12-30 (keyfiyyet budağı): yeni zombilər, binalar, küçə əşyaları, səth, effektlər - əvvəl hər xəritənin sürətli yoxlaması, sonra tam yığım
 # sürətli yoxlamalar keçdi (pəncərə: 23/23 və 39/39 açıq); tam yığım: yeni zombilərin importu, bütün testlər, APK
 # kompilyasiya təkrar
+townmap=may28

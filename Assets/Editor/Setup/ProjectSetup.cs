@@ -1359,8 +1359,10 @@ namespace BakuQuarantine.EditorTools
             }
         }
 
-        /// <summary>Lampa halosu (kameraya baxan kvadrat) və işıq konusunu 60 m-lik xanalarda birləşdirir. Xana sayını qaytarır.</summary>
-        static int BuildLampFx(List<GameObject> lamps, Material glowMat, Material coneMat, Transform root, string key)
+        const string CoolLamp = "LampLight_c";                      // soyuq (lüminessent) lampanın markeri: halosu da soyuq rəngdədir
+
+        /// <summary>Lampa halosu (kameraya baxan kvadrat) və işıq konusunu 60 m-lik xanalarda birləşdirir. Rəng nöqtə rəngindədir. Xana sayını qaytarır.</summary>
+        static int BuildLampFx(List<GameObject> lamps, Material glowMat, Material coneMat, Transform root, string key, Color warm)
         {
             foreach (var g in AssetDatabase.FindAssets("FX_LampFx_" + key, new[] { SettingsDir }))
                 AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(g));
@@ -1381,20 +1383,22 @@ namespace BakuQuarantine.EditorTools
                 foreach (var m in list)
                 {
                     var p = m.transform.position - center;
-                    float seed = m.name.StartsWith("LampFlicker_") ? FlickerSeed(m.name) : 0f;
+                    float seed = m.name.StartsWith("LampFlicker_") ? FlickerSeed(m.name) : 0f; bool cool = m.name.StartsWith(CoolLamp);
+                    // nöqtə rəngini Unity xəttiyə çevirmir, material rəngini çevirirdi
+                    Color32 gc = (cool ? new Color(0.72f, 0.90f, 0.82f) : new Color(warm.r, warm.g * 0.92f, warm.b * 0.8f)).linear, sc = (cool ? new Color(0.68f, 0.88f, 0.80f) : new Color(warm.r, warm.g * 0.9f, warm.b * 0.75f)).linear; gc.a = 255; sc.a = 255;
                     int b = v.Count;
                     for (int k = 0; k < 4; k++)
                     {
                         float x = k == 1 || k == 2 ? 1f : -1f, y = k >= 2 ? 1f : -1f;
                         v.Add(p); uv0.Add(new Vector2((x + 1f) * 0.5f, (y + 1f) * 0.5f));
-                        uv1.Add(new Vector4(x * R, y * R, seed, 0f)); col.Add(new Color32(255, 255, 255, 255));
+                        uv1.Add(new Vector4(x * R, y * R, seed, 0f)); col.Add(gc);
                     }
                     tri.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
                     int cb = cvv.Count;
                     for (int k = 0; k < 4; k++)
                     {
                         float x = k == 1 || k == 2 ? 1f : -1f, y = k >= 2 ? 1f : -1f;
-                        cvv.Add(p + Vector3.down * 0.05f); cuv0.Add(new Vector2((x + 1f) * 0.5f, (y + 1f) * 0.5f)); cuv1.Add(new Vector4(x * S, y * S, seed, S)); ccol.Add(new Color32(255, 255, 255, 255));
+                        cvv.Add(p + Vector3.down * 0.05f); cuv0.Add(new Vector2((x + 1f) * 0.5f, (y + 1f) * 0.5f)); cuv1.Add(new Vector4(x * S, y * S, seed, S)); ccol.Add(sc);
                     }
                     ctri.AddRange(new[] { cb, cb + 1, cb + 2, cb, cb + 2, cb + 3 });
                 }
@@ -1438,16 +1442,16 @@ namespace BakuQuarantine.EditorTools
             // lampanın halosu: iti nüvə və uzun, zəif quyruq (düz dairə kimi görünməsin)
             var halo = FxTex("Halo", (x, y) => { float d = Mathf.Clamp01(Mathf.Sqrt((x - .5f) * (x - .5f) + (y - .5f) * (y - .5f)) * 2f); return (1f - d) * (1f - d) * (0.1f + 0.9f / (1f + 70f * d * d)); }, 128, 128);
             var warm = spec.Lamp;
-            var glowMat = FxMat("LampGlow", halo, new Color(warm.r, warm.g * 0.92f, warm.b * 0.8f, 1f), 1.6f, true, 0.3f);
+            var glowMat = FxMat("LampGlow", halo, Color.white, 1.6f, true, 0.3f);                       // rəng: BuildLampFx, nöqtə rəngi
             var coneMat = GetOrCreateMat("FX_LampScatter", Shader.Find("BakuQuarantine/LampScatter"));
-            coneMat.SetColor("_BaseColor", new Color(warm.r, warm.g * 0.9f, warm.b * 0.75f, 1f)); coneMat.SetFloat("_Intensity", 0.06f); coneMat.renderQueue = (int)RenderQueue.Transparent; EditorUtility.SetDirty(coneMat);
+            coneMat.SetColor("_BaseColor", Color.white); coneMat.SetFloat("_Intensity", 0.06f); coneMat.renderQueue = (int)RenderQueue.Transparent; EditorUtility.SetDirty(coneMat);
             var mistMat = FxMat("GroundMist", mist, new Color(spec.Fog.r * 1.5f, spec.Fog.g * 1.5f, spec.Fog.b * 1.5f, 0.11f), 1f, false, 1.5f);
             if (glowMat != null) { glowMat.EnableKeyword("_BQ_COMBINED"); glowMat.SetFloat("_Combined", 1f); glowMat.SetFloat("_Pull", 0.6f); EditorUtility.SetDirty(glowMat); }
             // Halo və konuslar: hər lampa üçün ayrıca hissəcik sistemi + mesh əvəzinə 60 m-lik xanalarda birləşdirilmiş statik
             // meshlər (yüzlərlə çəkiliş və hissəcik yeniləməsi -> bir neçə çəkiliş). Halo şeyderdə kameraya çevrilir.
             var lampMarkers = all.Where(g => g.name.StartsWith("LampLight_") || g.name.StartsWith("LampFlicker_")).ToList();
             int lamps = lampMarkers.Count;
-            int cells = BuildLampFx(lampMarkers, glowMat, coneMat, root, spec.Key);
+            int cells = BuildLampFx(lampMarkers, glowMat, coneMat, root, spec.Key, warm);
             // yerə yayılan duman: marşrut boyu hər ~22 m bir lay (Low-da TierVisuals söndürür)
             var mistRoot = new GameObject("Mist").transform; mistRoot.SetParent(root, false);
             var route = all.Where(g => g.name.StartsWith("Route_")).OrderBy(g => g.name).Select(g => g.transform.position).ToList();

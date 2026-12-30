@@ -52,6 +52,9 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /usr/lib/jvm || true
           sudo swapoff -a && sudo rm -f /mnt/swapfile /swapfile || true
           docker image prune -af >/dev/null || true
+          # 28 May bişirməsinin sonunda (əks olunma zondları) 16 GB çatmır, sistem Unity-ni öldürürdü (kod 137, 2026-12-30): boşalan yerdə 14 GB swap
+          sudo fallocate -l 14G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile || echo "swap qurulmadı"
+          sudo sysctl -q vm.swappiness=20 || true; free -g
           df -h /
 
       - uses: actions/checkout@v4
@@ -245,14 +248,14 @@ jobs:
           gfx() { command -v xvfb-run >/dev/null || (apt-get update -qq && apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 mesa-utils >/dev/null 2>&1) || echo "apt xətası"; }
           xu() {  # $1 = limit, $2 = log adı, qalanı arqumentlər: virtual ekran + OpenGL proqram renderi ilə
             l=$1; n=$2; shift 2; gfx
-            timeout -k 15 $l xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project "$@" -logFile /project/ci-logs/$n.log; c=$?
-            if [ $c -eq 124 ] || [ $c -eq 137 ]; then echo "!!! $n vaxt limitini keçdi ($l)"; unstick; fi
+            t0=$SECONDS; timeout -k 15 $l xvfb-run -a -s "-screen 0 1280x720x24" unity-editor -batchmode -force-glcore -projectPath /project "$@" -logFile /project/ci-logs/$n.log; c=$?
+            if [ $c -eq 124 ] || [ $c -eq 137 ]; then echo "!!! $n dayandırıldı: kod $c, $(( (SECONDS - t0) / 60 )) dəq, limit $l (limitdən tez 137 = yaddaş çatmadı)"; free -m; unstick; fi
             return $c
           }
           tu() {  # eyni, qrafiksiz
             l=$1; n=$2; shift 2
-            timeout -k 15 $l $U "$@" -logFile /project/ci-logs/$n.log; c=$?
-            if [ $c -eq 124 ] || [ $c -eq 137 ]; then echo "!!! $n vaxt limitini keçdi ($l)"; unstick; fi
+            t0=$SECONDS; timeout -k 15 $l $U "$@" -logFile /project/ci-logs/$n.log; c=$?
+            if [ $c -eq 124 ] || [ $c -eq 137 ]; then echo "!!! $n dayandırıldı: kod $c, $(( (SECONDS - t0) / 60 )) dəq, limit $l (limitdən tez 137 = yaddaş çatmadı)"; free -m; unstick; fi
             return $c
           }
           run 1_packages -executeMethod BakuQuarantine.EditorTools.CiEntry.InstallPackages
@@ -263,7 +266,7 @@ jobs:
             xu 40m t1_scene -executeMethod BakuQuarantine.EditorTools.ProjectSetup.TownBatch; TC=$?; grep -E "$G" /project/ci-logs/t1_scene.log | head -60; [ $TC -eq 0 ] || exit $TC
             tu 15m t2_game -executeMethod BakuQuarantine.EditorGame.GameSetup.TownBatch; TC=$?; grep -E "$G" /project/ci-logs/t2_game.log | head -80; [ $TC -eq 0 ] || exit $TC
             if [ "${BQ_SMOKE:-1}" = "1" ]; then ST=RunBatch; [ "$BQ_TOWNMAP" = may28 ] && ST=RunBatchMay28; tu 30m 2c_smoke -executeMethod BakuQuarantine.EditorGame.SmokeTest.$ST; echo "test kod: $?"; grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -80; fi
-            if [ "${BQ_TOWNBAKE:-1}" = "1" ]; then export BQ_BAKE_MAP=$BQ_TOWNMAP; xu 90m t3_bake -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; echo "bake kod: $?"; grep -E "\[BQ\] (Bake|Zond)|Exception" /project/ci-logs/t3_bake.log | head; fi
+            if [ "${BQ_TOWNBAKE:-1}" = "1" ]; then export BQ_BAKE_MAP=$BQ_TOWNMAP; xu 90m t3_bake -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; BKC=$?; echo "bake kod: $BKC"; grep -E "\[BQ\] (Bake|Zond)|Exception" /project/ci-logs/t3_bake.log | head; [ $BKC -eq 0 ] || { echo "!!! işıq bişmədi: kadrlar yararsız olardı"; exit 1; }; fi
             # store=2: yalnız mağaza üçün qurulmuş səhnələr (ci/store_scenes.json), adi kadrlar və audit yoxdur
             if [ "${BQ_STORE:-0}" = "2" ]; then export BQ_STORE_MAP=$BQ_TOWNMAP; xu 50m 2i_store_$BQ_TOWNMAP -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunStoreShots; echo "store kod: $?"; grep -E "\[BQ-SHOT\]|\[BQ-TEST\] Son" /project/ci-logs/2i_store_$BQ_TOWNMAP.log | tail -120; exit 0; fi
             xu 20m t4_shots -executeMethod BakuQuarantine.EditorGame.ShotCapture.TownBatch; TC=$?; grep -E "BQ-SHOT|Exception|Shader error" /project/ci-logs/t4_shots.log | head -40
@@ -337,7 +340,7 @@ jobs:
             echo "===== 2g_bake (xvfb)"
             # hər xəritə ayrıca prosesdə: ikisi birlikdə yaddaşı bitirirdi (kod 137)
             for MAPK in icherisheher may28; do
-              export BQ_BAKE_MAP=$MAPK; xu 40m 2g_bake_$MAPK -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; BKC=$?
+              export BQ_BAKE_MAP=$MAPK; xu 60m 2g_bake_$MAPK -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; BKC=$?
               grep -E "\[BQ\] Bake|Exception" /project/ci-logs/2g_bake_$MAPK.log | head -10
               echo "bake $MAPK kod: $BKC"; free -g | head -2
             done

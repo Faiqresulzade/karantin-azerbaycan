@@ -17,7 +17,7 @@ namespace BakuQuarantine.EditorTools
 {
     public static partial class ProjectSetup
     {
-        [Serializable] class TLight { public string kind; public float x, y, z, e, s; }
+        [Serializable] class TLight { public string kind; public float x, y, z, e, s, h; }      // h: halo işığın nöqtəsindən neçə metr yuxarıdadır (0 = 0.18)
         [Serializable] class TMark { public string name; public float x, y, z, fx, fz, ext; }
         [Serializable] class TZone { public int zone; public float x0, z0, x1, z1; }
         [Serializable] class TBar { public string tag; public float x, z, w, h, fx, fz; }
@@ -150,7 +150,7 @@ namespace BakuQuarantine.EditorTools
                     L.color = new Color(1f, 0.42f, 0.13f); L.intensity = 7f * l.s * l.s; L.range = 6f + 9f * l.s; L.shadowRadius = 0.3f;
                     TownKit.Flame(p - Vector3.up * 0.7f * l.s, l.s, fire, k0); if (l.s > 0.5f) TownKit.Smoke(p, l.s, smoke, k0);
                 }
-                else { L.color = l.kind == "cool" ? new Color(0.72f, 0.95f, 0.88f) : new Color(1f, 0.68f, 0.36f); L.intensity = Mathf.Clamp(l.e / 16f, 2.5f, 11f); L.range = 12f; if (l.e >= 95f) Mark("LampLight_" + lamps++, p + Vector3.up * 0.18f, Quaternion.identity); }
+                else { L.color = l.kind == "cool" ? new Color(0.72f, 0.95f, 0.88f) : new Color(1f, 0.68f, 0.36f); L.intensity = Mathf.Clamp(l.e / 16f, 2.5f, 11f); L.range = 12f; if (l.e >= 95f) Mark((l.kind == "cool" ? CoolLamp : "LampLight_") + lamps++, p + Vector3.up * (l.h != 0f ? l.h : 0.18f), Quaternion.identity); }
             }
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.transform.SetParent(fx, true);
 

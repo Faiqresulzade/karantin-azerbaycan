@@ -235,6 +235,28 @@ def curb_line(b, x, r):
     while y < 17: L = r.uniform(.9, 1.3); block(b, (x, y + L / 2, .05), (.16, L - .012, .2), 0, "M_TownTrim", .02, .008, r, (0, .55, 1, 0)); y += L
 
 
+def doner_spit(b, x, y, z, r):
+    """Dönər şişi: üst-üstə yığılmış ət dilimləri (hər dilimin kənarı qabarıq və bir az başqa rəngdə), bir yanı düz kəsilib; altda sini, üstdə bibər və şişin ucu."""
+    n, m, H = 18, 17, .86; prof = lambda t: .1 + .155 * math.sin(math.pi * min(1, .16 + t * .62)) ** 1.2 - (.09 * max(0, t - .86) / .14)
+    ph = [r.uniform(0, 6.3) for _ in range(4)]
+    def ring(t, k, out):
+        L = []
+        for i in range(n):
+            a = 2 * math.pi * i / n; q = prof(t) * (1 + .02 * math.sin(3 * a + ph[0] + k * .5) + .016 * math.sin(5 * a + ph[1] - k * 1.7)) + out
+            c = math.cos(a + 1.9); q = min(q, (prof(t) - .035) / c) if c > .55 else q                    # bıçaq dəyən yan düzdür
+            L.append(V((x + q * math.cos(a), y + q * math.sin(a), z + .06 + H * t + .006 * math.sin(2 * a + ph[2] + k))))
+        return L
+    P = None
+    for k in range(m):
+        g = (0, r.choice((.15, .3, .5, .62)), 1, r.choice((.0, .1, .3, .45))); mat = "M_TownBread" if r.random() < .72 else "M_TownMeat"
+        A, B, C = ring(k / m, k, -.003), ring((k + .5) / m, k, .0045), ring((k + .97) / m, k, -.003)
+        for u, w in ((A, B), (B, C)) if P is None else ((P, A), (A, B), (B, C)):
+            for i in range(n): j = (i + 1) % n; b.poly([u[i], u[j], w[j], w[i]], mat, g)
+        P = C
+    b.poly(P, "M_TownBread", (0, .5, 1, .3)); lathe(b, x, y, z, [(.3, .0), (.31, .035), (.295, .035), (.28, .012), (.02, .012)], "M_TownRail", 20)
+    lathe(b, x, y, z + H + .05, [(.05, 0), (.062, .03), (.045, .07), (.012, .09), (.01, .22), (.002, .235)], "M_TownNar", 10); lathe(b, x, y, z - .03, [(.012, .0), (.012, .1)], "M_TownRail", 6)
+
+
 def doner(r):
     """Dönərxana: küçədən iki girişi olan zal."""
     X0, X1, Y0, Y1, H = 5.5, 12.4, 1.6, 10.2, 3.5; I = "M_TownPlasterIn"; b = Buf("Doner_In"); slab(b, X0 - .5, Y0, X1, Y1, .02, "M_TownChecker"); slab(b, X0, Y0, X1, Y1, H, I, False); slab(b, X0, Y0, X1, Y1, H + .4, "M_TownTar"); b.build(); cslab(X0 - .5, Y0, X1, Y1, .02); cslab(X0, Y0, X1, Y1, H + .4)
@@ -245,7 +267,7 @@ def doner(r):
     for f in (back, n, s): b.poly([f.at(0, 0, .012), f.at(f.L, 0, .012), f.at(f.L, 1.35, .012), f.at(0, 1.35, .012)], "M_TownWTile", (0, .45, 1, 0)) if f is not back else [b.poly([f.at(a, 0, .012), f.at(c, 0, .012), f.at(c, 1.35, .012), f.at(a, 1.35, .012)], "M_TownWTile", (0, .45, 1, 0)) for a, c in ((0, 3.8), (5.6, f.L))]
     b.build(); put('I_Box_1', back, 1.9, y=.02); put('I_Chest_1', back, 7.2, y=.02); put('I_AxeStand', n, 2.0, y=.02); put('LionHead_1', n, 4.7, y=.02); put('I_Wall_claymore', s, 4.6, y=.02); pool(2, s, .4, 3.0); pool(2, n, 5.7, 6.7)
     d = Buf("Doner_Dress"); f = Frame((8.0, 6.9), (11.2, 6.9)); beam(d, f.at(0, .5, 0), f.at(3.2, .5, 0), .75, .96, "M_TownBoard"); beam(d, f.at(-.05, 1.0, 0), f.at(3.25, 1.0, 0), .85, .05, "M_TownTrim"); cbox(f, 0, 3.2, 0, 1.05, .38, .76, COLP)
-    x, y = 8.5, 6.9; lathe(d, x, y, 1.03, [(.02, 0), (.12, .08), (.2, .45), (.26, .8), (.05, .92), (.015, .95), (.015, 1.1)], "M_TownBread", 12, (0, .5, 1, .25)); block(d, (x, y + .3, 1.5), (.5, .08, .95), 0, "M_TownRail", .02, 0, r); lamp((x + .1, y - .2, 1.6), 25)      # dönər şişi
+    x, y = 8.5, 6.9; doner_spit(d, x, y, 1.03, r); block(d, (x, y + .3, 1.5), (.5, .08, .95), 0, "M_TownRail", .02, 0, r); lamp((x + .1, y - .2, 1.6), 25)      # dönər şişi
     for px, py in ((7.0, 3.4), (9.6, 3.3)):
         block(d, (px, py, .76), (.9, .9, .04), .1, "M_TownWhite", .01, 0, r); tube(d, [(px, py, 0), (px, py, .75)], .04, "M_TownBlack", 6); cpost(px, py, .42, .8, buf=COLP)
         for k in range(3): a = k * 2.1 + px; prop("plastic_monobloc_chair_01", (px + .75 * math.cos(a), py + .75 * math.sin(a), .02), a - 1.6, 1, tris=700, col=False, tilt=(0, 0) if k else (1.45, 0))
@@ -427,7 +449,7 @@ def metro():
         for k in range(5):                                                  # eskalator lampaları
             x = RUN0 - 1.4 - 2.1 * k
             if x < HX1: break
-            for y in (ys[0] + .14, ys[1] - .14): z = gz(x, ym) + .95; tube(d, [(x, y, z), (x, y, z + .75)], .02, "M_TownCopper", 5); block(d, (x, y, z + .85), (.14, .14, .2), 0, "M_TownBulb" if (k + (y > ym)) % 3 else "M_TownWhite", .05, 0, r)
+            for y in (ys[0] + .14, ys[1] - .14): z = gz(x, ym) + .95; lathe(d, x, y, z, [(.055, 0), (.05, .03), (.022, .06), (.02, .66), (.035, .69), (.07, .72), (.085, .76), (.08, .775)], "M_TownCopper", 10); lathe(d, x, y, z + .865, [(.115 * math.sin(math.pi * q / 8), -.115 * math.cos(math.pi * q / 8)) for q in range(1, 8)] + [(.002, .115)], "M_TownOpal" if (k + (y > ym)) % 3 else "M_TownWhite", 12)
             if k in (0, 2, 4): (clamp_ if k == 2 else lamp)((x, ym, gz(x, ym) + 3.0), 94)                # < 95: halo yoxdur (oyunçu içindən keçir)
         scatter(d, [(r.uniform(-26, x0 - .3), r.uniform(ys[0] + .4, ys[1] - .4)) for _ in range(40)], r, gz, .02, .1); d.build()
     d = Buf("Turnstiles")                                                   # turniketlər: yalnız divar kənarında
@@ -456,9 +478,9 @@ def metro():
             column(b, x, y, UG, CZ - .36, .4, "M_TownMarble", 8); cpost(x, y, .5, UG + 4, UG - .2)
     # asma tavan lampaları
     for i in range(9):
-        y = -13.1 + 4.5 * i; x = -31.8; lathe(b, x, y, CZ - .75, [(.3, -.02), (.42, 0), (.3, .22), (.02, .3), (.02, .75)], "M_TownCopper", 10); on = i not in (2, 6); lathe(b, x, y, CZ - .8, [(.01, -.18), (.26, -.12), (.38, .06)], "M_TownBulb" if on else "M_TownWhite", 10)
-        if on: (clamp_ if i % 2 else lamp)((x, y, CZ - 1.25), 120)
-        else: FLICK.append((V((x, y, CZ - 1.25)), 100))
+        y = -13.1 + 4.5 * i; x = -31.8; lathe(b, x, y, CZ - .75, [(.39, -.05), (.43, -.045), (.435, -.01), (.40, .07), (.31, .16), (.19, .225), (.08, .26), (.035, .3), (.02, .33), (.02, .75)], "M_TownCopper", 18); on = i not in (2, 6); lathe(b, x, y, CZ - .8, [(.01, -.205), (.13, -.195), (.24, -.16), (.325, -.1), (.375, -.03), (.385, .03)], "M_TownOpal" if on else "M_TownWhite", 18); lathe(b, x, y, CZ - .8, [(.39, -.012), (.398, .0), (.39, .02)], "M_TownCopper", 18)
+        if on: (clamp_ if i % 2 else lamp)((x, y, CZ - 1.25), 120, .36)      # işıq şüşənin altında (öz kölgəsi düşməsin), halo şüşənin üstündə
+        else: FLICK.append((V((x, y, CZ - .93)), 100))
     b.build()
     # tunel yolu, qatar
     b = Buf("Metro_Track"); f = Frame((-38.4, -34), (-38.4, 42)); track(b, f, 76, UG - 1.0, bed=2.3, slab=True, rnd=r); tw = Frame((-40.9, -34), (-40.9, 42)); wall(b, Frame((-40.9, -34), (-40.9, 42), UG - 1.5), HH + 1.5, mat="M_TownWTile", t=.1, back=None, plaster=.2, dirt=.5, seed=704, step=1.6)
@@ -611,7 +633,7 @@ if __name__ == "__main__":
     print("üçbucaq", n, "obyekt", len(T), "|", ", ".join(f"{x}:{k}" for k, x in sorted(T, reverse=True)[:18])); AS = cars_preview()
     import sample; sample.FIRES[:] = FIRES; sample.LAMPS[:] = LAMPS + FLICK; sample.flames(); [setattr(bpy.data.lights[f'Lamp{i}'], 'color', (.72, .95, .88)) for i in play.COOL]; sample.sky(); preview.setup()
     for q in ("COL_World", "COL_Props"): c = bpy.data.objects[q]; c.hide_render = True; c.hide_viewport = True
-    json.dump(dict(marks=MARK + [(nm, x, y, z, math.cos(rot), math.sin(rot)) for nm, x, y, z, rot in AS], places=PLACES, zones=ZONES, bars=play.BARS, probes=PROBES, dry=DRY, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e) for i, (p, e) in enumerate(LAMPS) if i not in COOL], cool=[(*p, e) for i, (p, e) in enumerate(LAMPS) if i in COOL], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
+    json.dump(dict(marks=MARK + [(nm, x, y, z, math.cos(rot), math.sin(rot)) for nm, x, y, z, rot in AS], places=PLACES, zones=ZONES, bars=play.BARS, probes=PROBES, dry=DRY, fires=[(*p, s) for p, s, _ in FIRES], lamps=[(*p, e, play.HALO.get(i, 0)) for i, (p, e) in enumerate(LAMPS) if i not in COOL], cool=[(*p, e, play.HALO.get(i, 0)) for i, (p, e) in enumerate(LAMPS) if i in COOL], flick=[(*p, e) for p, e in FLICK], views=VIEWS), open(os.path.splitext(a[0])[0] + "_play.json", "w"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a[0]))
     if "--render" in a:
         out = a[a.index("--render") + 1]; os.makedirs(out, exist_ok=True); fast = "--fast" in a

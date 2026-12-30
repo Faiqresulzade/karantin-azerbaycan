@@ -442,6 +442,20 @@ def bg_house(x, y, w, d, h, seed, kind=None, lit=.13, mats=("M_TownWall", "M_Tow
 FAR, LED = "M_TownConc", "M_TownBulb"
 
 
+def litwin(b, f, u0, u1, z0, z1, o, r, mat="M_TownGlassLit"):
+    """Uzaq binada yanan pəncərə: çərçivə ilə bölünmüş şüşələr, yarısında yığılmış pərdə. (Tək düz kvadrat havada asılı kağız kimi görünürdü.)"""
+    if r.random() < .16: mat = "M_TownGlassBlue"                            # televizor işığı
+    n = 3 if u1 - u0 > 1.7 else 2; g = .075; w = (u1 - u0 - g * (n - 1)) / n; zt = z0 + (z1 - z0) * .7; c = (0, 0, 1, 0)
+    for i in range(n):
+        a = u0 + i * (w + g)
+        for p, q in ((z0, zt - g / 2), (zt + g / 2, z1)): b.poly([f.at(a, p, o), f.at(a + w, p, o), f.at(a + w, q, o), f.at(a, q, o)], mat, c)
+    k = r.random(); L = u1 - u0; d = o + .02
+    if k < .6:                                                              # pərdə: yanlardan yığılıb, aşağısı daha dardır
+        for s, e in ((u0, 1), (u1, -1)):
+            if k < .3 or e > 0: t, m = L * r.uniform(.2, .34), L * r.uniform(.08, .16); P = [f.at(s, z0, d), f.at(s + e * m, z0, d), f.at(s + e * m * 1.1, z0 + (z1 - z0) * .45, d), f.at(s + e * t, z1, d), f.at(s, z1, d)]; b.poly(P if e > 0 else P[::-1], "M_TownDark", c)
+    elif k < .75: h = r.uniform(.3, .55); b.poly([f.at(u0, z1 - (z1 - z0) * h, d), f.at(u1, z1 - (z1 - z0) * h, d), f.at(u1, z1, d), f.at(u0, z1, d)], "M_TownDark", c)      # yarıya qədər endirilmiş jalüz
+
+
 def flame_tower(b, x, y, H, W, rot, r, lit=1.0, broken=False):
     """Alov qülləsi: linza kəsikli, ortası dolu, ucu bir yana burulan alov forması; fasadda alov dilləri kimi qalxan LED zolaqlar (uzaqdan yalnız siluet və işıq qalır)."""
     n, m = 12, 18; c0, s0 = math.cos(rot), math.sin(rot); top = .74 if broken else 1.0
@@ -483,7 +497,7 @@ def slab_tower(b, x, y, w, d, H, r, lit=.05, cut=0.0, mast=True, rot=0.0, sides=
             n, m = max(1, int(f.L / 2.8)), int((z1 - z0) / 3.3)
             for j in range(1, m):
                 for i in range(n):
-                    if r.random() < lit: u, v = f.L * (i + .5) / n, z0 + 3.3 * j; b.poly([f.at(u - .55, v, .06), f.at(u + .55, v, .06), f.at(u + .55, v + 1.1, .06), f.at(u - .55, v + 1.1, .06)], LED)
+                    if r.random() < lit: u, v = f.L * (i + .5) / n, z0 + 3.3 * j; litwin(b, f, u - .6, u + .6, v, v + 1.35, .06, r)
             bar(b, f, -.2, z1, f.L + .2, z1 + 1.0, -.3, .25, FAR, (0, .5, .8, 0), "lrb")
         b.poly([V((*p, z1)) for p in P], FAR, (0, .6, 1, 0))
     if mast:
@@ -501,7 +515,7 @@ def grid_tower(b, x, y, w, d, H, r, lit=.07, litm="M_TownGlassLit", mat=FAR, fh=
         for i in range(n + 1): u = min(max(q * i, .3), f.L - .3); bar(b, f, u - (.3 if i in (0, n) else .17), 0, u + (.3 if i in (0, n) else .17), H, -.35, .06, mat, g(), "lr")
         for j in range(m):
             for i in range(n):
-                if r.random() < lit: u0, u1 = q * i + .2, q * (i + 1) - .2; z0, z1 = fh * j + 1.0, fh * (j + 1) - .1; k = r.random(); z0 = z0 + (z1 - z0) * .4 if k < .25 else z0; u1 = u0 + (u1 - u0) * .5 if k > .6 else u1; b.poly([f.at(u0, z0, -.3), f.at(u1, z0, -.3), f.at(u1, z1, -.3), f.at(u0, z1, -.3)], litm, (0, 0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+                if r.random() < lit: u0, u1 = q * i + .2, q * (i + 1) - .2; z0, z1 = fh * j + 1.0, fh * (j + 1) - .1; k = r.random(); z0 = z0 + (z1 - z0) * .4 if k < .25 else z0; u1 = u0 + (u1 - u0) * .5 if k > .6 else u1; litwin(b, f, u0, u1, z0, z1, -.3, r, litm)
                 elif r.random() < .1: u0, z0 = q * i + .2, fh * j + 1.0; rstone(b, f, u0, z0 - 1.05, q * (i + 1) - .2, z0 + .1, 0, .7, mat=mat, ch=.02, rnd=r, col=(0, .7, .8, 0))                       # bağlanmış balkon
         bar(b, f, -.15, H, f.L + .15, H + 1.1, -.3, .2, mat, (0, .5, .8, 0), "lrb")
     b.poly([V((*p, H)) for p in P], mat, (0, .6, 1, 0))
