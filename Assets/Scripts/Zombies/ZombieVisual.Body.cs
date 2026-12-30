@@ -116,7 +116,8 @@ namespace BakuQuarantine.Zombies
             // Animator görünməyən modelin sümüklərini yazmır: onda keçən dəfəki dönmənin üstünə yenisi yığılmasın - təmiz pozadan başlayır
             for (int i = 0; i < Bones; i++) { var q = _pb[i].localRotation; if (Same(q, _pset[i])) _pb[i].localRotation = _praw[i]; else _praw[i] = q; }
             if (_bodyW <= 0f) return;
-            float w = _bodyW, atk = 1f - Mathf.Clamp01(_attackAnim * 1.5f); Vector3 fwd = transform.forward, right = transform.right;
+            bool hit = _attackAnim > 0f || _anim.GetCurrentAnimatorStateInfo(0).shortNameHash == P_Attack; _calm = Mathf.MoveTowards(_calm, hit ? 0f : 1f, Time.deltaTime * 5f);      // zərbə klipinin öz qolları görünsün
+            float w = _bodyW, atk = _calm; Vector3 fwd = transform.forward, right = transform.right;
             // gövdə: daimi əyilmə + axsayan ayağa düşəndə yırğalanma
             Turn(Chest, Quaternion.AngleAxis((_lean + _limpS * _limp * 26f) * w * atk, fwd) * Quaternion.AngleAxis(_pitch * w * atk, right));
             // qollar
@@ -148,13 +149,13 @@ namespace BakuQuarantine.Zombies
             if (_eyeL != null)
             {
                 var want = transform.rotation * (Quaternion.Euler(-_lookPitch, _lookYaw, 0f) * Vector3.forward);
-                var q = Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(_eyeL.forward, want), 58f); float g = _gaze * w * atk;
+                var q = Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(_eyeL.forward, want), 58f); float g = _gaze * w * (0.5f + 0.5f * atk);
                 Turn(Neck, Quaternion.Slerp(Quaternion.identity, q, 0.4f * g)); Turn(Head, Quaternion.Slerp(Quaternion.identity, q, 0.6f * g));
             }
             for (int i = 0; i < Bones; i++) _pset[i] = _pb[i].localRotation;
         }
-        bool _inRange;
+        bool _inRange; float _calm = 1f;
 
-        void ResetBody() { _limpZ = _limpS = _bodyW = _reachW = _lookYaw = _lookPitch = 0f; _lookTarget = null; _lookAt = 0f; _inRange = false; }
+        void ResetBody() { _limpZ = _limpS = _bodyW = _reachW = _lookYaw = _lookPitch = 0f; _lookTarget = null; _lookAt = 0f; _inRange = false; _calm = 1f; }
     }
 }

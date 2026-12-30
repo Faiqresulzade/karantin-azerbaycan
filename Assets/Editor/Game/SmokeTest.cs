@@ -263,7 +263,7 @@ namespace BakuQuarantine.EditorGame
                         string bad = string.Join("; ", models.Select(m =>
                         {
                             var sk = m.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMesh != null).ToArray(); long tri = sk.Sum(r => Enumerable.Range(0, r.sharedMesh.subMeshCount).Sum(s => (long)r.sharedMesh.GetIndexCount(s))) / 3;
-                            return sk.Length == 1 && tri > 3000 && tri < 15500 && eyeAt != null && eyeAt.Contains(m.name) && sk[0].sharedMaterials.All(x => x != null && x.GetTexture("_BaseMap") != null) ? "" : $"{m.name}: {sk.Length} renderer, {tri} üçbucaq";
+                            return sk.Length == 1 && tri > 3000 && tri < 16500 && eyeAt != null && eyeAt.Contains(m.name) && sk[0].sharedMaterials.All(x => x != null && x.GetTexture("_BaseMap") != null) ? "" : $"{m.name}: {sk.Length} renderer, {tri} üçbucaq";
                         }).Where(t => t != ""));
                         int townsfolk = models.Count(m => m.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => r.sharedMaterials.Any(x => x != null && x.name.StartsWith("Z_") && x.GetTexture("_BaseMap") != null && x.GetTexture("_BaseMap").name.StartsWith("Z_"))));
                         Check(models.Length == 8 && townsfolk == 6 && bad == "", $"Zombi növləri {models.Length}, sakin {townsfolk} {bad}");

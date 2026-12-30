@@ -244,16 +244,19 @@ namespace BakuQuarantine.EditorImport
             int total = rs.Sum(r => Tris(r.sharedMesh)); if (total <= maxTris) return;
             foreach (var r in rs)
             {
-                var src = r.sharedMesh; int goal = Mathf.Max(300, (int)((long)Tris(src) * maxTris / total));
+                var src = r.sharedMesh; int goal = Mathf.Max(500, (int)((long)Tris(src) * maxTris / total));
+                if (Tris(src) <= goal * 1.3f) continue;                     // yaxa, qalstuk kimi kiçik hissələr: yarıya endiriləndə cırılırdı
                 var tmp = UnityEngine.Object.Instantiate(src); tmp.name = src.name;
                 try
                 {
                     MeshLodUtility.GenerateMeshLods(tmp, 5);
-                    int lod = 0; List<int[]> subs = null;
+                    int lod = 0, had = Tris(src); List<int[]> subs = null;
                     for (int l = 1; l < tmp.lodCount; l++)
                     {
-                        subs = Enumerable.Range(0, tmp.subMeshCount).Select(s => tmp.GetIndices(s, l, true)).ToList(); lod = l;
-                        if (subs.Sum(s => s.Length) / 3 <= goal * 1.15f) break;
+                        var next = Enumerable.Range(0, tmp.subMeshCount).Select(s => tmp.GetIndices(s, l, true)).ToList(); int n3 = next.Sum(s => s.Length) / 3;
+                        if (lod > 0 && had <= goal * 1.25f && n3 < goal * 0.65f) break;             // hədd iki səviyyənin arasındadır: yaxın olan qalır, üz yarıya enməsin
+                        subs = next; lod = l; had = n3;
+                        if (had <= goal * 1.15f) break;
                     }
                     if (lod == 0 || subs.Any(s => s.Length == 0)) { Debug.LogWarning($"[BQ-IMPORT] {key}/{src.name}: sadələşmədi (LOD {tmp.lodCount})"); continue; }
                     var n = Compact(src, subs, $"{key}_{src.name}");

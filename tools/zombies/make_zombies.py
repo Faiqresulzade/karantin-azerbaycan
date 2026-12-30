@@ -115,7 +115,7 @@ def make(key, S, a):
     ref = np.median(L0[skin & (p[:, 2] > zm - 0.02) & (p[:, 2] < ez + 0.03) & (np.abs(p[:, 0]) < 0.07)]); rh = np.median(L0[skin & (hand > 0.5)]) if (skin & (hand > 0.5)).any() else ref
     Li = m.img(L0, float(ref)); hp_ = m.at(Li / np.maximum(0.05, cv2.GaussianBlur(Li, (0, 0), R / 170))); Ls = np.where(hand > 0.5, L0 / rh, L0 / ref); Ls = 1 + (Ls - 1) * np.where(Ls < 1, 0.95, 0.5) + (hp_ - 1) * 0.9 + cav * 0.30
     # qurumuş dəri: xırda qırışlar və məsamələr (rəngdə və relyefdə)
-    cr = np.maximum(1 - np.abs(noise(p * [1, 1, 1.7], 150, sd + 3) - 0.5) * 9, 0) * sst(0.42, 0.6, fbm(p, 24, 2, sd + 4)); Ls = Ls * (1 - 0.20 * cr) * (0.90 + 0.22 * noise(p, 420, sd + 12)); hgt += skin * (0.30 * noise(p, 420, sd + 12) - 0.45 * cr)
+    cr = np.maximum(1 - np.abs(noise(p * [1, 1, 1.7], 150, sd + 3) - 0.5) * 9, 0) * sst(0.42, 0.6, fbm(p, 24, 2, sd + 4)); Ls = Ls * (1 - 0.13 * cr) * (0.90 + 0.22 * noise(p, 420, sd + 12)); hgt += skin * (0.30 * noise(p, 420, sd + 12) - 0.20 * cr)
     sk = dead_skin(Ls)
     if "scalp" in S:                                                                          # kaskanın izi silinir, başda seyrək yağlı tük qalır
         z0 = S["scalp"]; t = sst(z0 - 0.012, z0 + 0.012, p[:, 2]) * skin * headz; st = noise(p * [1, 0.22, 0.6], 900, sd + 16); T1 = C(*S["skin"][0]); c = T1 * ((0.80 + 0.30 * mid) * (1 - 0.14 * cr))[:, None]; c = mix(c, C(34, 30, 26), sst(0.50, 0.78, st) * (0.35 + 0.65 * sst(0.4, 0.6, big)) * sst(z0 + 0.002, z0 + 0.03, p[:, 2]) * 0.8); sk = mix(sk, c, t)

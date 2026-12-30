@@ -60,7 +60,7 @@ zombi sümüklərinə zərbə zonaları (baş/boyun/gövdə/qol/ayaq) əlavə ed
 | Silah, birinci şəxs (əllər + silah) | `Weapons/<key>/View` | Animator parametrləri: Fire, Knife, Throw, Draw (trigger), Reload, Sprint (bool), ReloadSpeed, Ads, Move (float). Uşaq obyekt `Muzzle` |
 | Silah, dünya modeli | `Weapons/<key>/World` | sandıq, gücləndirici, divar |
 | Ehtiyat sinif modeli | `Weapons/WM_<Class>` | Blender |
-| Zombi variantları | `Characters/Zombies/zombie_<n>` | Speed, Gait, Crawl, Tear, Rise, Climb, Dead, Stunned, Attack |
+| Zombi variantları | `Characters/Zombies/zombie_<n>` | Speed, Gait, Crawl, Tear, Rise, Climb, Dead, Stunned, Attack; Style (yeriş 0-2), Mirror, Act (büdrəmə, yıxılma) |
 | Boss | `Characters/Bosses/<bossKey>` | İçərişəhər: `fortress_guard` |
 | Oyunçu personajı | `Characters/Players/<key>` | Speed, Stance, Downed, Dead, Ads |
 | Birinci şəxs qollar | `Characters/Arms/<key>` və ya `default` | |
@@ -87,3 +87,20 @@ zombi sümüklərinə zərbə zonaları (baş/boyun/gövdə/qol/ayaq) əlavə ed
 - `Assets/Models/Weapons/SM_W_<Name>.fbx` (LOD0 + LOD1), materiallar `Assets/Art/weapon_materials.json` (`ProjectSetup` yaradır),
   `Assets/Resources/weapon_catalog.json`, müəlliflər `credits_weapons.txt` (Kreditlər ekranı).
 
+## 6. Zombilər: şəhər sakinləri (`tools/zombies/`)
+
+Səkkiz növ: altısı oyunçu modellərindən düzəldilib (fəhlə, müəllimə, məmur, tibb bacısı, idmançı, satıcı), ikisi hazır zombidir (Zombiegirl, Copzombie).
+Yad görünənlər (Parasite, Yaku, Romero, Prisoner) siyahıdan çıxıb. FBX dəyişmir: `bindings.json`-da zombinin `skin` qovluğu (`Mixamo/Zombies/<açar>/`),
+`hair` (saçın rəng vuruğu) və `drop` (atılan hissələr) yazılır. Rənglər oyunçununkundan tam fərqlidir ki, yoldaş zombi ilə qarışmasın.
+
+```bash
+python3 tools/zombies/mesh.py <private Assets> /tmp/npz                          # həndəsə (bpy)
+python3 tools/zombies/make_zombies.py <private Assets> /tmp/npz <çıxış Assets> [açar]   # teksturalar + üz, 1024
+python3 tools/zombies/preview.py <private Assets> /tmp/npz <çıxış Assets> şəkil.jpg [açar] --clip Zombie@Walk   # baxış
+```
+
+- `skins.py` - növlər: dəri tonu, geyim rəngləri, dişlək, cırıq və caynaq yerləri, çənənin açılması. Yeni növ = yeni sətir + `bindings.json`-da yazı + `ZombieVisual.EyeAt`
+  (gözlərin yerini `make_zombies.py` çap edir). `EyeAt` sırası `bindings.json` sırasıdır.
+- `Z_<Ad>_Diffuse.png`: RGB rəng, **alfa hamarlıqdır** (qan yaş, parça quru); `_Normal.png`: orijinal relyef + yara, damar, cırıq kənarı.
+- `Z_<Ad>_Face.bytes`: ölü üz (sallanan çənə, dişlər, çökmüş göz və yanaq) təpə sürüşmələri kimi. `MeshTrim.Zombie` onu import vaxtı tətbiq edir, sonra modeli
+  ~13 min üçbucağa endirib bir `SkinnedMeshRenderer`-ə yığır. Uyğunluq pozulsa jurnalda `üz tətbiq olunmadı` çıxır və ağız bağlı qalır.

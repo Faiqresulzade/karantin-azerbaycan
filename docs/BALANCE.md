@@ -42,7 +42,10 @@ Hər silahın baş, boyun, gövdə və qol-ayaq çarpanı var. Məsafə artdıqc
 - Sürət: yeriş 0.75, qaçış 3.0, sprint 4.7 m/s. Raund 1-də hamı yeriyir, raund artdıqca qaçan və sprint edənlərin payı artır.
   "Asan" çətinlikdə sprint yoxdur. 4-cü raunddan raundun sonuncu zombisi qaçmağa başlayır.
 - Yerdən çıxma 3.6 / 2.6 / 1.8 s, pəncərədən aşma 2.3 / 1.6 / 0.9 s (yeriş / qaçış / sprint).
-- Boy: zombi 1.76 m, qadın 1.66 m, boss 2.35 m. Oyunçu 1.80 m, kamera 1.62 m. Miqyas private repodakı `bindings.json`-dadır.
+- İnsan kimi səhvlər (`ZombieAI.Moves.cs`; yalnız adi yeriyən/qaçan, pəncərədə və zərbə vaxtı yoxdur): təqibdən əvvəl 0.5-1.2 s ətrafa baxma (yeriyən 45%, qaçan 20%),
+  10-28 s-dən bir 1.05 s büdrəmə (oyunçuya 4.5 m-dən uzaqda), ayağa güllədə 3-25% və ölümcül olmayan partlayışda 20-60% yıxılma (0.85 s yıxılır, 1.55 s qalxır, 9 s təkrar yoxdur).
+  İtən yol ×1.15 sürətlə qaytarılır (ən çoxu 8 s), ona görə orta sürət dəyişmir. Yıxılan zombi vurulur, ölsə yerdə qalır.
+- Boy: kişi zombi 1.76 m, qadın 1.64-1.72 m, boss 2.35 m. Oyunçu 1.80 m, kamera 1.62 m. Miqyas private repodakı `bindings.json`-dadır.
 - Raund 1-də Ko-9 ilə gövdəyə 6, başa 2 güllə; bıçaqla 1 zərbə. Qolun arxasında gövdə varsa zərər gövdəyə sayılır.
 
 ## Xal və qiymətlər

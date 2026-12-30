@@ -13,7 +13,7 @@ from skins import SKINS
 
 ap = argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("npz"); ap.add_argument("tex"); ap.add_argument("out"); ap.add_argument("keys", nargs="*")
 ap.add_argument("--clip", default=""); ap.add_argument("--f", type=float, default=0.3); ap.add_argument("--flat", action="store_true"); ap.add_argument("--face", action="store_true"); ap.add_argument("--back", action="store_true")
-ap.add_argument("--samples", type=int, default=14); ap.add_argument("--h", type=int, default=560); ap.add_argument("--cols", type=int, default=2); ap.add_argument("--tris", type=int, default=13000); ap.add_argument("--yaw", type=float, default=16); ap.add_argument("--noglow", action="store_true")
+ap.add_argument("--samples", type=int, default=14); ap.add_argument("--h", type=int, default=560); ap.add_argument("--cols", type=int, default=2); ap.add_argument("--tris", type=int, default=13000); ap.add_argument("--yaw", type=float, default=16); ap.add_argument("--noglow", action="store_true"); ap.add_argument("--body", default="", help="oyundakı bədən dili: L/R sallanan qol, U uzanan qollar, + baş kameraya")
 a = ap.parse_args(); MX = a.src + "/Imported/Mixamo/"
 
 def scene():
@@ -57,7 +57,7 @@ def one(key):
             o.data.shade_smooth()
         tot = sum(len(o.data.loop_triangles) or (o.data.calc_loop_triangles() or len(o.data.loop_triangles)) for o in ms)
         if a.tris and tot > a.tris:
-            for o in [o for o in ms if o.name != "mouth"]: x = o.modifiers.new("d", "DECIMATE"); x.ratio = a.tris / tot; o.modifiers.move(len(o.modifiers) - 1, 0)
+            for o in [o for o in ms if o.name != "mouth"]: x = o.modifiers.new("d", "DECIMATE"); x.ratio = max(a.tris / tot, min(1.0, 500 / max(1, len(o.data.loop_triangles)))); o.modifiers.move(len(o.modifiers) - 1, 0)
     else:
         for m in bpy.data.materials:
             for b in [x for x in (m.node_tree.nodes if m.node_tree else []) if x.type == "BSDF_PRINCIPLED"]:
@@ -71,6 +71,22 @@ def one(key):
         pre = arm.pose.bones[0].name.split(":")[0]
         for c in act.layers[0].strips[0].channelbags[0].fcurves: c.data_path = c.data_path.replace("mixamorig:", pre + ":")
         arm.animation_data_create(); arm.animation_data.action = act; arm.animation_data.action_slot = act.slots[0]; r = act.frame_range; sc.frame_set(int(r[0] + (r[1] - r[0]) * a.f))
+    if a.body:                                                                                 # ZombieVisual.Body.cs-in təxmini
+        from mathutils import Quaternion as Qt
+        act_ = arm.animation_data.action if arm.animation_data else None
+        PB = lambda n: [b for b in arm.pose.bones if b.name.endswith(":" + n)][0]; W3 = arm.matrix_world; wp = lambda n: W3 @ PB(n).head
+        pose = {b.name: b.matrix_basis.copy() for b in arm.pose.bones}; arm.animation_data_clear()
+        for b in arm.pose.bones: b.matrix_basis = pose[b.name]
+        bpy.context.view_layer.update()
+        def turn(n, q): b = PB(n); w = W3 @ b.matrix; h = w.translation.copy(); r = q.to_matrix().to_4x4() @ w; r.translation = h; b.matrix = W3.inverted() @ r; bpy.context.view_layer.update()
+        part = lambda c, w, k: Qt().slerp(c.rotation_difference(w), k); fw_ = Vector((0, -1, 0)); turn("Spine1", Qt(fw_, math.radians(5)))
+        for sd, S_ in ((1, "Left"), (-1, "Right")):
+            hang = S_[0] in a.body
+            if hang or "U" in a.body:
+                w = Vector((sd * 0.16, -0.08, -1)) if hang else Vector((sd * 0.16, -1, 0.05)); turn(S_ + "Arm", part(wp(S_ + "ForeArm") - wp(S_ + "Arm"), w, 0.78)); turn(S_ + "ForeArm", part(wp(S_ + "Hand") - wp(S_ + "ForeArm"), Vector((0, -0.18, -1)) if hang else w, 0.62))
+        hb = PB("Head"); f_ = (W3.to_3x3() @ hb.matrix.to_3x3() @ (W3.to_3x3() @ hb.bone.matrix_local.to_3x3()).inverted()) @ fw_; f_.normalize(); q = f_.rotation_difference(Vector((0.25, -1, 0)).normalized())
+        if q.angle > math.radians(58): q = Qt(q.axis, math.radians(58))
+        turn("Neck", Qt().slerp(q, 0.4)); turn("Head", Qt().slerp(q, 0.6))
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); V = []
     for o in ms:
         e = o.evaluated_get(dg); me = e.to_mesh(); q = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get("co", q); W = np.array(e.matrix_world); V.append(q.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]); e.to_mesh_clear()
