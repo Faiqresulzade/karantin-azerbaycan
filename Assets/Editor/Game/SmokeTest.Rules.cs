@@ -1,5 +1,6 @@
 // Karantin Azərbaycan - tüstü testinin ikinci hissəsi: oyun mexanikaları (faza-faza əlavə olunur). Addım 60-dan başlayır,
 // bitəndə əsas testin 30-cu addımına (evakuasiya, yıxılma, oyun sonu) qayıdır. Oyunçu bütün bu müddətdə zombilərdən gizlədilir.
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using BakuQuarantine.Core;
