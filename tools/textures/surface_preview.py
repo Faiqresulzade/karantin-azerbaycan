@@ -1,8 +1,8 @@
 """Şəhər səthlərinin Unity-siz önizləməsi: TownWall.shader-in öz mətni (HLSLINCLUDE) Slang ilə GLSL-ə çevrilir və proqram renderində çəkilir.
-Material rəqəmləri preview.py (M) və TownKit.cs-dən (Fines) oxunur, ASTC sıxılması da göstərilir. Hər sətir: köhnə | Low/Medium | High/Ultra.
+Material rəqəmləri preview.py (M) və TownKit.cs-dən (Fines) oxunur, ASTC sıxılması da göstərilir. Hər sətir: köhnə | yeni (High, --tier=low / medium ilə o səviyyənin öz çözünürlüyü və tekstura ölçüsü).
    pip install slangpy moderngl astc-encoder-py
-   python3 surface_preview.py <çıxış.jpg> <Art/Town>[,<yeni Art/Town>] <Resources/Town> [--old=köhnə.shader] M_TownWall:wall1 M_TownGround:floor10:0.2 ...
-Baxış: wall1, wall3, wall10, far, edge1, floor1, floor3, floor10 (rəqəm: kameranın məsafəsi, m). Üçüncü ədəd: suvaq payı."""
+   python3 surface_preview.py <çıxış.jpg> <Art/Town>[,<yeni Art/Town>] <Resources/Town> [--tier=low] [--old=köhnə.shader] M_TownWall:wall1 M_TownGround:floor10:0.2 ...
+Baxış: along (divar boyu, yaxından uzağa), wall1, wall3, wall10, far, edge1, floor1, floor3, floor10 (rəqəm: kameranın məsafəsi, m). Üçüncü ədəd: suvaq payı."""
 import re, os, sys, ctypes, glob
 import numpy as np, moderngl, slangpy
 from PIL import Image, ImageDraw
@@ -17,8 +17,10 @@ MINI = """
 #define SAMPLE_TEXTURE2D_GRAD(t,s,u,a,b) t.SampleGrad(s,u,(a)*exp2(MIPB),(b)*exp2(MIPB))
 #define SAMPLE_TEXTURE2D_ARRAY(t,s,u,i) t.SampleBias(s,float3(u,i),MIPB)
 #define SAMPLE_TEXTURE2D_ARRAY_GRAD(t,s,u,i,a,b) t.SampleGrad(s,float3(u,i),a,b)
-#define MIPB -1.26                     // 2x2 supersampling + URP-nin miqyas düzəlişi
 #define _GlobalMipBias float2(MIPB,exp2(MIPB))
+#define SAMPLE_TEXTURE2D_ARRAY_LOD(t,s,u,i,l) t.SampleLevel(s,float3(u,i),l)
+#define UNITY_MATRIX_P float4x4(1,0,0,0, 0,2.0503,0,0, 0,0,1,0, 0,0,0,1)
+#define _ScaledScreenParams float4(0,HEIGHT,0,0)
 #define CBUFFER_START(n) cbuffer n {
 #define CBUFFER_END };
 #define UNITY_BRANCH [branch]
@@ -30,7 +32,7 @@ float3 UnpackNormalScale(float4 p,float s){ float3 n; n.xyz=p.rgb*2-1; n.xy*=s; 
 """
 # URP-nin PBR düsturu + baked lampalar (işıqlanma və istiqamət lightmap kimi), ay, sadə əks, ACES
 WRAP = """
-cbuffer Prev { float4 cam; float4 lampP[4]; float4 lampC[4]; };
+cbuffer Prev { float4 cam; float4 lampP[4]; float4 lampC[4]; float4 fwd; };
 float3 env(float3 R,float rough){ float3 c=lerp(float3(.05,.055,.075),float3(.10,.075,.055),saturate(1-abs(R.y)*2)); for(int i=0;i<4;i++){ float x=saturate(dot(R,normalize(lampP[i].xyz+1e-4))); c+=lampC[i].rgb*.55*pow(x,lerp(220,3,sqrt(rough)))*lerp(1.0,.04,sqrt(rough)); } return c; }
 float spec(float r2,float ro,float3 N,float3 L,float3 V){ float3 H=normalize(L+V); float nh=saturate(dot(N,H)), lh=saturate(dot(L,H)), d=nh*nh*(r2-1)+1.00001; return r2/(d*d*max(.1,lh*lh)*(ro*4+2)); }
 float4 frag(float2 uv:TEXCOORD0,float3 pw:TEXCOORD1,float3 Ng:TEXCOORD2,float4 T:TEXCOORD3,float4 col:TEXCOORD4):SV_Target
@@ -39,17 +41,17 @@ float4 frag(float2 uv:TEXCOORD0,float3 pw:TEXCOORD1,float3 Ng:TEXCOORD2,float4 T
 #ifdef _BQ_SURF_HQ
   TownS q=TownFine(uv,col,TownMacro(pw),pw,saturate(Ng.y*4-3)); alb=q.alb; nt=q.nt; gloss=q.gloss; occ=q.occ;
 #else
-  float k,h;
+  float k,h; float4 g=0;
   #ifdef OLD
   alb=TownAlbedo(uv,col,k,h);
   #else
-  alb=TownAlbedo(uv,col,TownMacro(pw),k,h);
+  alb=TownAlbedo(uv,col,TownMacro(pw),dot(pw-cam.xyz,fwd.xyz),true,k,h,g);
   #endif
   nt=UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,uv*_ScaleA),_Bump);
   #ifdef _TWO_LAYER
   nt=lerp(nt,UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpB,sampler_BumpMap,uv*_ScaleB),_Bump),k);
   #endif
-  gloss=saturate(_Smooth*(0.5+h))*(1-.6*col.a); occ=lerp(0.45,1.0,saturate(h*1.6+k*0.4));
+  nt.xy+=g.rg; gloss=saturate(_Smooth*(0.5+h))*(1-.6*col.a); occ=lerp(0.45,1.0,saturate(h*1.6+k*0.4));
 #endif
   occ*=lerp(.35,1,col.b); float3 N=normalize(nt.x*T.xyz+nt.y*T.w*cross(Ng,T.xyz)+nt.z*Ng), E=float3(.055,.05,.05), dir=0; float sw=dot(E,1);
   for(int i=0;i<4;i++){ float3 d=lampP[i].xyz-pw; float D=dot(d,d); d/=sqrt(D); float3 e=lampC[i].rgb*saturate(dot(Ng,d))/(D+.3); E+=e; float w=dot(e,1); dir+=d*w; sw+=w; }
@@ -73,11 +75,16 @@ for n, r, a in (("spCreateSession", V_, [C_]), ("spCreateCompileRequest", V_, [V
 _ses = _l.spCreateSession(None)
 
 
-def include(path): return re.sub(r"#include.*", "", re.search(r"HLSLINCLUDE(.*?)ENDHLSL", open(path, encoding="utf8").read(), re.S).group(1))
+# səviyyə: kadr, supersampling, mip meyli (URP: çözünürlük miqyası), teksturanın kiçilməsi (globalTextureMipmapLimit), _BQNear
+TIERS = {"low": (960, 540, 1, -1.0, 2), "medium": (1280, 720, 1, -.58, 1), "high": (1600, 900, 2, -1.26, 1)}
+TIER = next((a[7:] for a in sys.argv if a.startswith("--tier=")), "high"); W0, H0, SS, MIPB, DIV = TIERS[TIER]
+
+
+def include(path): return re.sub(r"#include.*", "", re.search(r"HLSLINCLUDE(.*?)ENDHLSL", open(path, encoding="utf8").read(), re.S).group(1)).replace("float4 _BQNear;", "cbuffer NearBlock { float4 _BQNear; };")
 
 
 def glsl(path, defs):
-    tmp = "/tmp/surface_preview.hlsl"; open(tmp, "w").write("".join(f"#define {d} 1\n" for d in defs) + MINI + include(path) + WRAP); a = [x.encode() for x in (tmp, "-lang", "hlsl", "-target", "glsl", "-profile", "glsl_450", "-stage", "fragment", "-entry", "frag", "-line-directive-mode", "none")]
+    tmp = "/tmp/surface_preview.hlsl"; open(tmp, "w").write("".join(f"#define {d} 1\n" for d in defs) + f"#define MIPB ({MIPB})\n#define HEIGHT {H0}\n" + MINI + include(path) + WRAP); a = [x.encode() for x in (tmp, "-lang", "hlsl", "-target", "glsl", "-profile", "glsl_450", "-stage", "fragment", "-entry", "frag", "-line-directive-mode", "none")]
     r = _l.spCreateCompileRequest(_ses); _l.spProcessCommandLineArguments(r, (C_ * len(a))(*a), len(a))
     if _l.spCompile(r): sys.exit((_l.spGetDiagnosticOutput(r) or b"").decode()[:3000])
     s = _l.spGetEntryPointSource(r, 0).decode()                            # ayrıca tekstura + sampler -> GL-in birləşik sampler2D-si
@@ -97,10 +104,10 @@ def astc(d, blk):
 
 def tex(path, srgb=False, array=False):
     if path in _t: return _t[path]
-    d = astc(np.asarray(Image.open(path).convert("RGBA")), (5, 5) if array else (6, 6))
+    im = Image.open(path).convert("RGBA"); im = im if DIV == 1 else Image.merge("RGBA", [c.resize((im.width // DIV, im.height // DIV), Image.BOX) for c in im.split()]); d = astc(np.asarray(im), (5, 5) if array else (6, 6))
     if array: n = d.shape[0]; t = ctx.texture_array((n, n, d.shape[1] // n), 4, np.stack([d[::-1][:, i:i + n] for i in range(0, d.shape[1], n)]).tobytes())
     else: t = ctx.texture(d.shape[1::-1], 4, d[::-1].tobytes(), internal_format=0x8C43 if srgb else 0x8058)
-    t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); _t[path] = t; return t
+    t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR if TIER == "high" else moderngl.LINEAR_MIPMAP_NEAREST, moderngl.LINEAR); _t[path] = t; return t
 
 
 # ---------------------------------------------------------------- materiallar
@@ -115,6 +122,12 @@ def materials():
         out[n] = dict(a=m[0], b=m[3] if two else None, _BaseColor=(*m[2], 1), _ColorB=(*(m[5] if two else (1, 1, 1)), 1), _ScaleA=1 / m[1], _ScaleB=1 / (m[4] if two else 1), _Dirt=(.0953, .0638, .0432, 1), _ScaleD=2, _Bump=1.2, _Smooth=float(sm[1]) if sm else .22,
                       _DetA=f[0], _DetK=f[1], _StoneK=f[2], _Rows=f[3], _Patch=float(f[4]), _DetB=F.get(m[3], (1,))[0] if two else 1, _Stone=S.index(m[0]) if m[0] in S else -1, _Wet={"M_TownGround": 1, "M_TownAsphalt": 1, "M_TownPave": .8}.get(n, 0))
     return out
+
+
+def near():
+    """_BQNear: TownSurface.cs-dəki Near cədvəlindən."""
+    if TIER == "high": return [0] * 4
+    cs = open(f"{ROOT}/Assets/Scripts/World/TownSurface.cs", encoding="utf8").read(); v = [[float(x.strip(" f")) for x in g.split(",")] for g in re.findall(r"new Vector3\((.*?)\)", cs)][("low", "medium").index(TIER)]; return [v[0], 1 / v[1], 512 // DIV, v[2]]
 
 
 def layout(path):
@@ -144,38 +157,39 @@ def camera(eye, at, fov, asp):
 
 
 LW = [((-1.6, 3.3, 1.4), (2.6, 1.9, 1.15)), ((5.5, 3.4, 2.2), (3, 2.2, 1.3))]; LG = [((-1.5, 3.6, -5), (5.5, 4.0, 2.4)), ((3.5, 3.6, -13), (6.5, 4.7, 2.8)), ((2.5, 3.0, 1.5), (2.2, 1.6, 1.0))]; LF = [((-4, 3.3, 4), (20, 14, 8)), ((7, 3.4, 5), (16, 11, 6))]
-VIEWS = {"edge1": ((-1.5, 1.5, 1.0), (-1.75, 1.45, 0), LW), "wall1": ((.3, 1.5, 1.0), (-.15, 1.45, 0), LW), "wall3": ((1.2, 1.6, 3), (-.2, 1.6, 0), LW), "wall10": ((3, 1.7, 9.5), (-1.5, 2.4, 0), LW), "far": ((2, 1.7, 15), (0, 3.6, 0), LF),
+VIEWS = {"along": ((-7.5, 1.6, 1.1), (0, 1.5, -.35), LW), "edge1": ((-1.5, 1.5, 1.0), (-1.75, 1.45, 0), LW), "wall1": ((.3, 1.5, 1.0), (-.15, 1.45, 0), LW), "wall3": ((1.2, 1.6, 3), (-.2, 1.6, 0), LW), "wall10": ((3, 1.7, 9.5), (-1.5, 2.4, 0), LW), "far": ((2, 1.7, 15), (0, 3.6, 0), LF),
          "floor1": ((0, 1.0, .6), (0, 0, -.1), LG), "floor3": ((0, 1.65, 1), (0, 0, -1.6), LG), "floor10": ((0, 1.65, 2), (0, .6, -8), LG)}
 
 
-def draw(shader, mode, m, view, pl, art, res, W=1600, H=900):
-    """900p kadr (High), 2x supersampling. 1 və 3 m-də kadrın ortası 1:1 kəsilir, uzaqda bütöv kadr kiçildilir."""
+def draw(shader, mode, m, view, pl, art, res, W=W0, H=H0):
+    """Səviyyənin öz kadrı (High: 900p, 2x supersampling; Low/Medium: telefondakı kimi böyüdülür). 1 və 3 m-də kadrın ortası 1:1 kəsilir, uzaqda bütöv kadr kiçildilir."""
     eye, at, lamps = VIEWS[view]; wall = not view.startswith("floor"); key = (shader, mode, bool(m["b"]))
     if key not in _p: _p[key] = ctx.program(vertex_shader=VERT, fragment_shader=glsl(shader, (["_TWO_LAYER"] if m["b"] else []) + {"old": ["OLD"], "hq": ["_BQ_SURF_HQ"]}.get(mode, [])))
-    pr = _p[key]; fb = ctx.framebuffer([ctx.texture((W * 2, H * 2), 4)], ctx.depth_renderbuffer((W * 2, H * 2))); fb.use(); ctx.enable(moderngl.DEPTH_TEST); fb.clear(.01, .012, .018, 1); v, i = grid(wall, pl)
+    pr = _p[key]; fb = ctx.framebuffer([ctx.texture((W * SS, H * SS), 4)], ctx.depth_renderbuffer((W * SS, H * SS))); fb.use(); ctx.enable(moderngl.DEPTH_TEST); fb.clear(.01, .012, .018, 1); v, i = grid(wall, pl)
     va = ctx.vertex_array(pr, [(ctx.buffer(v.reshape(-1, 9).tobytes()), "3f 2f 4f", "p", "t", "c")], ctx.buffer(i.tobytes())); pr["M"].write(camera(eye, at, 52, W / H).T.tobytes()); pr["N"].value, pr["T"].value = ((0, 0, 1), (1, 0, 0, 1)) if wall else ((0, 1, 0), (1, 0, 0, -1)); keep = []
     for j, b in enumerate([pr[n] for n in pr if isinstance(pr[n], moderngl.UniformBlock)]):
         d = np.zeros(b.size // 4, "f4")
         if "PerMaterial" in b.name:
             for q, (o, n) in layout(shader).items(): d[o:o + n] = m.get(q, 0)
+        elif "Near" in b.name: d[:4] = near()
         else:
-            d[:3] = eye
+            d[:3] = eye; v = np.array(at, float) - eye; d[36:39] = v / np.linalg.norm(v)
             for k, (p, c) in enumerate(lamps): d[4 + k * 4:7 + k * 4] = p; d[20 + k * 4:23 + k * 4] = c
         keep.append(ctx.buffer(d.tobytes())); keep[-1].bind_to_uniform_block(j); b.binding = j
     def find(n): return next(f"{d}/{n}.png" for d in (art[:1] if mode == "old" else art[::-1]) if os.path.exists(f"{d}/{n}.png"))
     j = 0
     for n, f in (("_BaseMap", lambda: tex(find(f"T_{m['a']}_AH"), True)), ("_BumpMap", lambda: tex(find(f"T_{m['a']}_N"))), ("_MapB", lambda: tex(find(f"T_{m['b']}_AH"), True)), ("_BumpB", lambda: tex(find(f"T_{m['b']}_N"))), ("_BQDetail", lambda: tex(res + "/T_TownDetail.png", array=True)), ("_BQStone", lambda: tex(res + "/T_TownStone.png", array=True))):
         if n in pr: f().use(j); pr[n].value = j; j += 1
-    va.render(); im = Image.frombytes("RGBA", (W * 2, H * 2), fb.color_attachments[0].read()).convert("RGB").transpose(Image.FLIP_TOP_BOTTOM).resize((W, H), Image.BOX); fb.release(); return im.crop((W // 4, H // 4, W * 3 // 4, H * 3 // 4)) if view[-1] in "13" else im.resize((W // 2, H // 2), Image.LANCZOS)
+    va.render(); im = Image.frombytes("RGBA", (W * SS, H * SS), fb.color_attachments[0].read()).convert("RGB").transpose(Image.FLIP_TOP_BOTTOM); im = im.resize((W, H), Image.BOX) if TIER == "high" else im.resize((1600, 900), Image.BILINEAR); W, H = 1600, 900; fb.release(); return im.crop((W // 4, H // 4, W * 3 // 4, H * 3 // 4)) if view[-1] in "13" else im.resize((W // 2, H // 2), Image.LANCZOS)
 
 
 if __name__ == "__main__":
     out, art, res = sys.argv[1], sys.argv[2].split(","), sys.argv[3]; old = next((a[6:] for a in sys.argv if a.startswith("--old=")), None); MT = materials(); rows = []
     for a in sys.argv[4:]:
         if a.startswith("--"): continue
-        n, v, *p = a.split(":"); ims = [draw(old if k == "old" else SHADER, k, MT[n], v, float(p[0]) if p else .45, art, res) for k in (["old"] if old else ["low"]) + ["hq"]]; r = Image.new("RGB", (sum(i.width for i in ims) + 6, ims[0].height), (0, 0, 0))
+        n, v, *p = a.split(":"); ims = [draw(old if k == "old" else SHADER, k, MT[n], v, float(p[0]) if p else .45, art, res) for k in (["old"] if old else ["low"]) + (["hq"] if TIER == "high" else ["low"] if old else [])]; r = Image.new("RGB", (sum(i.width for i in ims) + 6, ims[0].height), (0, 0, 0))
         for k, i in enumerate(ims): r.paste(i, (k * (i.width + 6), 0))
-        ImageDraw.Draw(r).text((8, 8), f"{n}  {v}   {'evvel | sonra (High)' if old else 'Low | High'}", fill=(255, 255, 0)); rows.append(r); print(a, flush=True)
+        ImageDraw.Draw(r).text((8, 8), f"{n}  {v}   {f'evvel | sonra ({TIER})' if old else TIER}", fill=(255, 255, 0)); rows.append(r); print(a, flush=True)
     o = Image.new("RGB", (rows[0].width, sum(r.height + 6 for r in rows))); y = 0
     for r in rows: o.paste(r, (0, y)); y += r.height + 6
     o.save(out, quality=90)
