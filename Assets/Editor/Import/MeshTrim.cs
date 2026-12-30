@@ -1,7 +1,7 @@
 // Karantin Azərbaycan - personaj meshlərinin yüngülləşdirilməsi (AssetPipeline çağırır). Orijinal FBX dəyişmir, nəticə
 // Assets/Generated/Meshes-ə ayrıca mesh kimi yazılır və yalnız lazım olan prefab onu işlədir.
 //  - Arms: birinci şəxs əlləri bütöv bədən idi (Kamran 31 700 təpə hər kadr CPU-da hesablanırdı), görünən isə yalnız qollardır:
-//    çiyin, qol, əl sümüklərinə bağlı üçbucaqlar saxlanılır.
+//    çiyin, qol, əl sümüklərinə bağlı üçbucaqlar saxlanılır; paltarın qolu altında qalan dəri atılır (əyiləndə parçadan çıxırdı).
 //  - Limit: qonşularından 4-6 dəfə ağır model (Ch10: 49 600 üçbucaq, qalan zombilər 7-12 min) Unity-nin Mesh LOD generatoru ilə
 //    sadələşdirilir və istifadəsiz təpələr atılır (Mesh LOD özü təpələri saxlayır, sümük hesabı azalmırdı).
 //  - Zombie: insan modelinə ölü üz verilir (Deform), sonra Limit, sonra bütün hissələr bir SkinnedMeshRenderer-ə yığılır (Merge):
@@ -30,10 +30,11 @@ namespace BakuQuarantine.EditorImport
                 if (t == null) { Debug.LogWarning($"[BQ-IMPORT] {key}: qol sümüyü yoxdur, əllər bütöv qaldı"); return; }
                 foreach (var c in t.GetComponentsInChildren<Transform>(true)) arm.Add(c);
             }
-            int v0 = 0, v1 = 0, t0 = 0, t1 = 0;
+            int v0 = 0, v1 = 0, t0 = 0, t1 = 0, hidden = 0; float sleeve = Sleeve(anim, arm);
             foreach (var r in anim.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var m = r.sharedMesh; if (m == null) continue;
+                bool skin = sleeve > 0f && r.name.EndsWith("_Body"); var at = skin ? Reach(r, anim) : null;
                 var bones = r.bones; var isArm = bones.Select(b => b != null && arm.Contains(b)).ToArray();
                 // təpənin qol sümüklərinə bağlılığı
                 var on = new bool[m.vertexCount];
@@ -49,7 +50,8 @@ namespace BakuQuarantine.EditorImport
                 {
                     var idx = m.GetIndices(s); var keep = new List<int>(); t0 += idx.Length / 3;
                     for (int i = 0; i + 2 < idx.Length; i += 3)
-                        if (on[idx[i]] || on[idx[i + 1]] || on[idx[i + 2]]) { keep.Add(idx[i]); keep.Add(idx[i + 1]); keep.Add(idx[i + 2]); }
+                        if (skin && Mathf.Max(at[idx[i]], Mathf.Max(at[idx[i + 1]], at[idx[i + 2]])) < sleeve - 0.03f) { hidden++; continue; }
+                        else if (on[idx[i]] || on[idx[i + 1]] || on[idx[i + 2]]) { keep.Add(idx[i]); keep.Add(idx[i + 1]); keep.Add(idx[i + 2]); }
                     subs.Add(keep.ToArray()); t1 += keep.Count / 3;
                 }
                 if (subs.All(s => s.Length == 0)) { r.sharedMesh = null; r.sharedMaterials = new Material[0]; r.enabled = false; continue; }
@@ -57,7 +59,29 @@ namespace BakuQuarantine.EditorImport
                 var n = Compact(m, subs.Where(s => s.Length > 0).ToList(), $"Arms_{key}_{m.name}"); v1 += n.vertexCount;
                 r.sharedMesh = Save(n); r.sharedMaterials = mats;
             }
-            Debug.Log($"[BQ-IMPORT] Əllər {key}: təpə {v0} -> {v1}, üçbucaq {t0} -> {t1}");
+            Debug.Log($"[BQ-IMPORT] Əllər {key}: təpə {v0} -> {v1}, üçbucaq {t0} -> {t1}, qol ağzı {sleeve:0.00} m, altda qalan {hidden}");
+        }
+
+        /// <summary>Hər təpənin bədənin ortasından yana məsafəsi (T-poza, metr).</summary>
+        static float[] Reach(SkinnedMeshRenderer r, Animator anim)
+        {
+            var m = r.sharedMesh; var v = m.vertices; var bw = m.boneWeights; var bp = m.bindposes; var bones = r.bones; var inv = anim.transform.worldToLocalMatrix; float k = anim.transform.lossyScale.x;
+            var to = new Matrix4x4[bones.Length]; for (int i = 0; i < to.Length; i++) to[i] = bones[i] != null ? inv * bones[i].localToWorldMatrix * bp[i] : Matrix4x4.identity;
+            var o = new float[v.Length]; for (int i = 0; i < o.Length; i++) o[i] = Mathf.Abs(to[bw[i].boneIndex0].MultiplyPoint3x4(v[i]).x) * k;
+            return o;
+        }
+
+        /// <summary>Paltarın qolu ortadan nə qədər uzanır (0 - ayrıca paltar hissəsi yoxdur).</summary>
+        static float Sleeve(Animator anim, HashSet<Transform> arm)
+        {
+            float max = 0f;
+            foreach (var r in anim.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (r.sharedMesh == null || r.name.EndsWith("_Body")) continue;
+                var bw = r.sharedMesh.boneWeights; if (bw.Length == 0) continue; var bones = r.bones; var at = Reach(r, anim);
+                for (int i = 0; i < at.Length; i++) if (bones[bw[i].boneIndex0] != null && arm.Contains(bones[bw[i].boneIndex0])) max = Mathf.Max(max, at[i]);
+            }
+            return max;
         }
 
         // ================================================================ zombi

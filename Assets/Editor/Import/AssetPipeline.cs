@@ -433,11 +433,15 @@ namespace BakuQuarantine.EditorImport
             if (kind == CharKind.Zombie) AddHitBoxes(anim);
             bool horde = resPath.StartsWith("Characters/Zombies/");
             if (horde) DressZombie(inst, c);
-            if (kind == CharKind.Arms || (kind == CharKind.Player && inst.GetComponentsInChildren<Renderer>().Any(r => r.sharedMaterials.Any(m => m != null && (!m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") == null)))))
+            // qollar: oyunçunun öz əli, əlcəyi və qolu (tekstura bədən modeli ilə ortaqdır - əlavə yer tutmur). Teksturası bağlanmayan modeldə
+            // qollara qara əlcək, bədənə xaki forma rəngi
+            bool NoTex(Material m) => m != null && (!m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") == null);
+            if (kind == CharKind.Arms)
+                foreach (var r in inst.GetComponentsInChildren<Renderer>())
+                    r.sharedMaterials = r.sharedMaterials.Select(m => m == null || NoTex(m) ? TintMaterial("FP_Gloves", new Color(0.13f, 0.14f, 0.12f), 0.3f) : ArmsMaterial(m, c.key)).ToArray();
+            else if (kind == CharKind.Player && inst.GetComponentsInChildren<Renderer>().Any(r => r.sharedMaterials.Any(NoTex)))
             {
-                // qollara qara taktiki əlcək; teksturası bağlanmayan oyunçu modelinə xaki forma rəngi
-                var tint = TintMaterial(kind == CharKind.Arms ? "FP_Gloves" : "Player_Uniform",
-                                        kind == CharKind.Arms ? new Color(0.13f, 0.14f, 0.12f) : new Color(0.30f, 0.32f, 0.24f), kind == CharKind.Arms ? 0.3f : 0.2f);
+                var tint = TintMaterial("Player_Uniform", new Color(0.30f, 0.32f, 0.24f), 0.2f);
                 foreach (var r in inst.GetComponentsInChildren<Renderer>())
                 {
                     var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
@@ -487,6 +491,16 @@ namespace BakuQuarantine.EditorImport
             EditorUtility.SetDirty(skin);
             foreach (var r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 r.sharedMaterials = r.sharedMaterials.Select(m => m != null && m.name.ToLowerInvariant().Contains("hair") ? HairMaterial(m, c) : skin).ToArray();
+        }
+
+        /// <summary>Birinci şəxs qolunun materialı: personajın öz rəngi və normalı, dəri və parça üçün aşağı parıltı (FBX-in standart 0.5-i plastik kimi görünür).</summary>
+        static Material ArmsMaterial(Material src, string key)
+        {
+            Directory.CreateDirectory(GenDir + "/Materials");
+            string p = $"{GenDir}/Materials/FP_{key}_{src.name}.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null) { m = new Material(src); AssetDatabase.CreateAsset(m, p); } else m.CopyPropertiesFromMaterial(src);
+            m.SetFloat("_Smoothness", 0.24f); m.SetFloat("_Metallic", 0f); if (m.HasProperty("_BumpMap") && m.GetTexture("_BumpMap") != null) m.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(m); return m;
         }
 
         static Material HairMaterial(Material src, CharBinding c)

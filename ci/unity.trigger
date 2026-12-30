@@ -24,3 +24,4 @@ private_ref=keyfiyyet
 # kompilyasiya təkrar
 townbake=0
 townmap=icherisheher
+# əl hərəkətləri: kompilyasiya düzəldi

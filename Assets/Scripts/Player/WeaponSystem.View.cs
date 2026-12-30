@@ -3,6 +3,7 @@
 // Import olunan modelin Animator-u varsa bu parametrlər ötürülür: Fire (trigger), Reload (bool), ReloadSpeed (float),
 // Sprint (bool), Ads (float), Knife (trigger), Throw (trigger), Draw (trigger), Move (float). Bax docs/ASSETS.md.
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using UnityEngine;
 
 namespace BakuQuarantine.Player
