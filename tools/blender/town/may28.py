@@ -8,11 +8,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector as V
 from kit import *
-import play, preview
+import play, preview, bina
 from play import *
 from baku import *
 import icheri
-from icheri import facade, barricade, sandbags, crate, stall, lampw, barrel_fire, bg_house, shop_bread, pool
+from icheri import facade, barricade, sandbags, crate, stall, lampw, barrel_fire, shop_bread, pool
 from rail import *
 
 UG, RUN0, RUN1 = -5.4, -16.5, -26.55                                         # metronun döşəməsi; pilləkənlərin yuxarı və aşağı başı (x)
@@ -56,22 +56,53 @@ def iwall(nm, p0, p1, z0, H, mat, ops=(), t=.3, plaster=.15, dirt=.45, seed=0, p
     b = Buf(nm); f = Frame(p0, p1, z0); wall(b, f, H, list(ops), t=t, mat=mat, back=back, plaster=plaster, dirt=dirt, seed=seed, step=1.1, soot=soot); b.build(); fcol(f, H, passes, ct); return f
 
 
-def upper(nm, fr, z0, H, cols, seed, mat="M_TownAshlar", kinds=("frame", "frame", "shutters", "boards", "hole"), lit=.12, rows=None, w=1.2, h=1.9, plaster=.1, fh=3.7, bal=(), top=None, soot=(), burn=()):
-    """Stalin dövrü evinin yuxarı mərtəbələri: uca pəncərələr, sadə haşiyə, balkonlar, iri karniz."""
-    r = random.Random(seed); b = Buf(nm); d = Buf("Det_" + nm); f = Frame(fr.at(0, 0)[:2], fr.at(fr.L, 0)[:2], z0); n = rows or int((H - .7) / fh); ops = []
+def upper(nm, fr, z0, H, cols, seed, mat="M_TownAshlar", kinds=("frame", "frame", "shutters", "boards", "hole"), lit=.12, rows=None, w=1.2, h=1.9, plaster=.1, fh=3.7, bal=(), top=None, soot=(), burn=(), rl=None, ac=.3, yellow=None):
+    """Stalin dövrü evinin yuxarı mərtəbələri: uca pəncərələr (əsas mərtəbədə alınlıqlı), konsollu iri karniz, künc daşları, açıq və şüşələnmiş balkonlar, damda sürahi / kirəmit,
+       kondisioner, novdan, kabel. rl: dam xətti (balustrade | tiles | parapet)."""
+    r = random.Random(seed); b = Buf(nm); d = Buf("Det_" + nm); f = Frame(fr.at(0, 0)[:2], fr.at(fr.L, 0)[:2], z0); n = rows or int((H - .7) / fh); ops = []; rl = ("balustrade", "tiles", "parapet")[seed % 3] if rl is None else rl; T = "M_TownTrim"; shut = {(i, j) for k, (i, j, ww) in enumerate(bal) if (seed + k) % 2 and (i, j) not in burn}; full = {(i, j) for i, j, ww in bal}
     for j in range(n):
         for i in range(cols): ops.append(dict(u=fr.L * (i + .5) / cols - w / 2, w=w, v=.75 + fh * j, h=h, arch=.6 if j == n - 1 else 0, k=(i, j)))
-    wall(b, f, H, ops, mat=mat, plaster=plaster, dirt=.45, seed=seed, step=1.0, top=top, soot=soot)
+    wall(b, f, H, ops, mat=mat, plaster=plaster, dirt=.45, seed=seed, step=1.0, top=top, soot=soot); q = Frame(f.at(0, 0)[:2], f.at(f.L, 0)[:2], z0)
     for o in ops:
         if top and top(o['u']) < o['v'] + h + .3: continue
-        u0, v0 = o['u'], o['v']; T = "M_TownTrim"; g = (0, .35, 1, 0); dark_box(b, f, o)
-        for s in (-.1, w + .1): beam(b, f.at(u0 + s, v0, .03), f.at(u0 + s, v0 + h + .1, .03), .2, .12, T, g, r)
-        beam(b, f.at(u0 - .28, v0 + h + .2, .06), f.at(u0 + w + .28, v0 + h + .2, .06), .2, .2, T, g, r); beam(b, f.at(u0 - .25, v0 - .07, .08), f.at(u0 + w + .25, v0 - .07, .08), .3, .13, T, (0, .5, 1, 0), r)
-        fire_ = o['k'] in burn; window(d, f, o, rnd=r, kind="hole" if fire_ else r.choice(kinds), lit=not fire_ and r.random() < lit, broken=.35)
+        u0, v0, (i, j) = o['u'], o['v'], o['k']; g = (0, .35, 1, 0); dark_box(b, f, o); hh = h - (.6 if j == n - 1 else 0)
+        for s in (-.2, w): bar(b, f, u0 + s, v0, u0 + s + .2, v0 + hh, -.05, .07, T, g, "lr")
+        if j < n - 1: bar(b, f, u0 - .2, v0 + h, u0 + w + .2, v0 + h + .3, -.05, .07, T, g, "lrb")
+        rstone(b, f, u0 - .27, v0 - .14, u0 + w + .27, v0, -.2, .2, rnd=r, col=(0, .5, 1, 0))
+        if (i, j) not in shut and not (top and top(u0) < v0 + h + 1.2):
+            bina.hood(d, f, o, r, ("pediment" if (i + seed) % 2 else "segment") if j == 0 and n > 1 and H - v0 > 4 else "cornice")
+        if (i, j) not in full: bina.apron(d, f, o, r, h=.36)
+        fire_ = o['k'] in burn; on = not fire_ and r.random() < lit; kd = "hole" if fire_ else "frame" if on or (i, j) in full else r.choice(kinds); window(d, f, o, rnd=r, kind=kd, lit=on, broken=.35, look="man" if on and r.random() < .25 else None)
         if fire_: p = f.at(u0 + w / 2, v0 + .2, -.45); fire(p, 1.1)
-    for i, j, ww in bal: balcony(b, f, fr.L * (i + .5) / cols - ww / 2, .62 + fh * j, ww, 1.05, r)
-    sweep(b, f, -.1, BELT, rnd=r); sweep(b, f, H - .5, [(o * 1.6, z * 1.4) for o, z in CORNICE], rnd=r, top=(lambda u: 99 if top(u) > H - .2 else 0) if top else None, miss=.03)
-    b.poly([f.at(-.1, H, .1), f.at(fr.L + .1, H, .1), f.at(fr.L + .1, H, -8), f.at(-.1, H, -8)], "M_TownTar", (0, .4, 1, 0)) if not top else None; b.build(); d.build() if d.f else None; return f
+        if r.random() < ac and not fire_ and (i, j) not in full and (i + 1, j) not in full and not (top and top(u0 + w + 1) < v0 + 1.5): bina.aircon(d, f, u0 + w + .82, v0 + r.uniform(-.1, .5), r)
+        elif r.random() < .12 and not fire_ and not top: bina.dish(d, f.at(u0 - .5, v0 + .8, .28), f.rot - math.pi / 2 + r.uniform(-.7, .7), r, .36)
+    for i, j, ww in bal:
+        u = f.L * (i + .5) / cols - ww / 2; v = .62 + fh * j; balcony(b, f, u, v, ww, 1.05, r, rail=(i, j) not in shut)
+        if (i, j) in shut: sushebend(d, f, u + .04, v, ww - .08, 2.4, .96, r, broken=.2, struts=False, lit=r.random() < .3)
+        elif r.random() < .7: bina.pots(d, f, u + .1, u + ww - .1, v, .85, r)
+    for s, x in ((0, 0), (1, f.L)):                                         # künc daşları
+        z = .1; k = 0
+        while z < H - .95:
+            e = min(r.uniform(.4, .5), H - .9 - z); q = .62 if k % 2 else .38
+            if not (top and top(x) < z + e + .3): rstone(b, f, x if not s else x - q, z, x + q if not s else x, z + e - .012, -.05, .05, rnd=r, ch=.025)
+            z += e; k += 1
+    sweep(b, f, -.1, BELT, rnd=r); sweep(b, f, H - .5, [(o * 1.6, z * 1.4) for o, z in CORNICE], rnd=r, top=(lambda u: 99 if top(u) > H - .2 else 0) if top else None, miss=.03); bina.modillions(d, f, H - .5, rnd=r, top=top)
+    if top: bina.roofline(b, d, f, H, r, "parapet" if rl == "tiles" else rl, None, top, mat)
+    else: b.poly([f.at(-.1, H, .1), f.at(fr.L + .1, H, .1), f.at(fr.L + .1, H, -8), f.at(-.1, H, -8)], "M_TownTar", (0, .4, 1, 0)); bina.roofline(b, d, f, H, r, rl, None, None, mat)
+    b.build(); bina.reg(nm, fr, z0 + (H if not top else min(H, top(0))), d, getattr(fr, "info", {}).get('occ', ()), [(o['u'], o['u'] + w) for o in ops[:cols]] + [(f.L * (i + .5) / cols - ww / 2, f.L * (i + .5) / cols + ww / 2) for i, j, ww in bal], z0 - .9, seed, pipes=0 if top else 1, yellow=yellow); return f
+
+
+def rust(fr, v1, seed, v0=.55):
+    """Birinci mərtəbədə iri yonulmuş daş zolaqları: yalnız boş divar parçalarında (oyun nöqtələri və açıqlıqlar toxunulmazdır)."""
+    d = Buf("Det_Rust"); bina.rustic(d, fr, v0, v1, [(a - .12, c + .12, 0, 9 if h < 2.35 or h > 3.4 else h + .3) for a, c, h in fr.info['occ']], random.Random(seed)); d.build() if d.f else None
+
+
+def fins(b, f, spans, v0, v1, step=.62):
+    """Metro binasının modernist üzlüyü: haşiyəli panel içində şaquli daş qabırğalar."""
+    for a, c in spans:
+        for u0, z0, u1, z1 in ((a - .1, v0 - .14, c + .1, v0), (a - .1, v1, c + .1, v1 + .14), (a - .1, v0, a, v1), (c, v0, c + .1, v1)): bar(b, f, u0, z0, u1, z1, -.02, .16, "M_TownTrim", (0, .4, 1, 0))
+        b.poly([f.at(a, v0, .015), f.at(c, v0, .015), f.at(c, v1, .015), f.at(a, v1, .015)], "M_TownConc", (0, .8, .6, .1)); n = max(2, round((c - a) / step))
+        for i in range(n): u = a + (c - a) * (i + .5) / n; bar(b, f, u - .07, v0, u + .07, v1, 0, .14, "M_TownTrim", (0, .35, 1, 0), "lr")
 
 
 def corridor(nm, x0, x1, ys, h, steps=None, face=None, wmat="M_TownMarble", fmat="M_TownGranite", seed=0, cz=None):
@@ -125,8 +156,8 @@ def neon(f, body, u, v, size, mat="M_TownNeon", out=.12, board=True, rnd=random,
 def plaza():
     r = random.Random(201); d = Buf("Dress_Z1")
     # metro girişi: mərmər üzlük, geniş ağız, beton çardaq, qırmızı M
-    w = facade("Metro_Front", Frame((-12, -27), (-12, -7)), 7.6, [('p', 1.2, 'I_Perk_00'), ('zw', 2.9), ('p', 4.7, 'I_Chest_0'), ('p', 6.3, 'Torch_0'), ('open', 11.0, 4.6, 3.5, 0), ('p', 14.9, 'I_Fizz_0'), ('zw', 16.7), ('p', 18.6, 'I_Box_0')], 1, "M_TownMarble", .12, .45, seed=601, up=[], belts=(), plinth=True)
-    b = Buf("Metro_Canopy"); block(b, w.at(11, 4.15, 1.5), (9.0, 3.4, .5), w.rot, "M_TownConc", .04, .01, r, (0, .45, 1, 0)); block(b, w.at(11, 4.45, 1.5), (9.3, 3.7, .12), w.rot, "M_TownTrim", .03, .01, r)
+    w = facade("Metro_Front", Frame((-12, -27), (-12, -7)), 7.6, [('p', 1.2, 'I_Perk_00'), ('zw', 2.9), ('p', 4.7, 'I_Chest_0'), ('p', 6.3, 'Torch_0'), ('open', 11.0, 4.6, 3.5, 0), ('p', 14.9, 'I_Fizz_0'), ('zw', 16.7), ('p', 18.6, 'I_Box_0')], 1, "M_TownMarble", .12, .45, seed=601, up=[], belts=(), plinth=True, orn="", rl="parapet", rn=2, yellow=False)
+    b = Buf("Metro_Canopy"); fins(b, w, ((.8, 5.9), (16.1, 19.2)), 3.9, 6.7); block(b, w.at(11, 4.15, 1.5), (9.0, 3.4, .5), w.rot, "M_TownConc", .04, .01, r, (0, .45, 1, 0)); block(b, w.at(11, 4.45, 1.5), (9.3, 3.7, .12), w.rot, "M_TownTrim", .03, .01, r)
     for i in range(12): block(b, w.at(6.9 + .75 * i, 3.86, 1.5), (.12, 3.2, .1), w.rot, "M_TownTrim", .01, 0, r)
     for u in (7.2, 14.8): column(b, *w.at(u, 0, 2.75)[:2], 0, 3.9, .3, n=8, cap=False); cpost(*w.at(u, 0, 2.75)[:2], .4, 4, buf=COLP)
     for i in range(9): u = 7.2 + .95 * i; block(b, w.at(u, 6.0, .1), (.14, .3, 2.3), w.rot, "M_TownTrim", .02, .005, r, (0, .4, 1, 0))      # yuxarıda daş barmaqlıq
@@ -141,8 +172,8 @@ def plaza():
     plate(d, nl, "VAĞZAL KÜÇƏSİ", 7.6, 3.2); plate(d, nr, "28 MAY MEYDANI", 1.3, 3.2)
     # cənub: bir ev və avtobusla bağlanmış küçə
     s = facade("House_S", Frame((13, -27), (2, -27)), 4.6, [('zw', 1.4), ('d', 3.6), ('zw', 7.4)], 1, "M_TownAshlar", .2, .5, seed=605, up=[], belts=(4.15,), cor=False, quo=(0, 1)); upper("Up_S", s, 4.6, 8.4, 4, 614, bal=((1, 0, 2.3),), burn=((2, 0),))
-    sw = Frame((2, -27), (2, -44)); b = Buf("House_SW"); wall(b, sw, 12, [dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8) for i in range(4) for j in range(3)], mat="M_TownAshlar", plaster=.2, seed=606, step=1.4); [dark_box(b, sw, dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8)) for i in range(4) for j in range(3)]; sweep(b, sw, 11.5, CORNICE, rnd=r)
-    ww = Frame((-12, -44), (-12, -27)); wall(b, ww, 9, [dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8) for i in range(4) for j in range(2)], mat="M_TownAshlar", plaster=.3, seed=607, step=1.4); [dark_box(b, ww, dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8)) for i in range(4) for j in range(2)]; sweep(b, ww, 8.6, CORNICE, rnd=r); b.build()
+    sw = Frame((2, -27), (2, -44)); b = Buf("House_SW"); wall(b, sw, 12, [dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8) for i in range(4) for j in range(3)], mat="M_TownAshlar", plaster=.2, seed=606, step=1.4); wd = Buf("Det_House_SW"); [(dark_box(b, sw, o), window(wd, sw, o, rnd=r, kind=r.choice(("frame", "frame", "shutters", "hole")), lit=r.random() < .16), bina.hood(wd, sw, o, r, brackets=False)) for o in [dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8) for i in range(4) for j in range(3)]]; bina.roofline(b, wd, sw, 12, r, "balustrade", 3); sweep(b, sw, 11.5, CORNICE, rnd=r)
+    ww = Frame((-12, -44), (-12, -27)); wall(b, ww, 9, [dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8) for i in range(4) for j in range(2)], mat="M_TownAshlar", plaster=.3, seed=607, step=1.4); [(dark_box(b, ww, o), window(wd, ww, o, rnd=r, kind=r.choice(("frame", "frame", "shutters", "hole")), lit=r.random() < .16), bina.hood(wd, ww, o, r, brackets=False)) for o in [dict(u=2 + 3.4 * i, w=1.2, v=1.2 + 3.7 * j, h=1.8) for i in range(4) for j in range(2)]]; bina.roofline(b, wd, ww, 9, r, "parapet", 3); wd.build(); sweep(b, ww, 8.6, CORNICE, rnd=r); b.build()
     cbox(Frame((-12, -27.0), (2, -27.0)), 0, 14, -.3, 7, 0, .4); asset("bus_burnt", 0, -5.0, -29.4, .06); fire((-1.8, -28.6, .2), 1.5); fire((-9.6, -30.2, .3), 1.8); fire((-4.0, -36, .2), 2.2)
     for i, (x, a) in enumerate(((-10.6, .1), (-8.3, -.12), (-5.9, .05), (-3.4, .14), (-1.0, -.06), (1.1, .1))): prop("concrete_road_barrier", (x, -27.25), a, tris=1200, col=False)
     text("KARANTİN ZONASI", (-5, -27.62, .62), math.pi, .3) if False else None
@@ -151,7 +182,7 @@ def plaza():
     prop("painted_wooden_bench", (9.9, -16.6), -math.pi / 2); prop("painted_wooden_bench", (-3.8, -8.3), 0) if False else None; prop("fire_hydrant", (11.9, -21.4), .4, tris=1500); prop("metal_trash_can", (12.2, -9.0), .3, keep="metal_trash_can", tris=1600); prop("trashbag", (12.3, -9.9), 1.2); prop("trashbag", (-11.4, -21.6), .3); prop("concrete_road_barrier", (1.8, -10.2), .25, tris=1400); prop("vintage_suitcase", (-6.0, -14.8), .6, tris=1400, col=False); prop("vintage_suitcase", (-5.4, -15.4), 2.0, tris=1400, col=False); prop("barrel_03", (-11.3, -9.1), .3); prop("water_manhole_cover", (1.2, -21.0, .03), .3, tris=700, col=False); prop("planter_box_02", (9.2, -19.4), .2, 1.3, tris=1500)
     scatter(d, [(r.uniform(-11, 12), r.uniform(-26, -8)) for _ in range(90)], r, gz, .03, .13)
     for a, c in (((-12, -13, 7.0), (13, -11.5, 8.2)), ((-12, -21, 6.8), (13, -22.5, 8.8)), ((-3.5, -7, 6.4), (13, -15, 8.4))): cable(d, a, c, 1.3, .013)
-    d.build(); lampw(e, 6.0 - .55, 3.0); lampw(nl, 5.2, 2.9); lampw(e, 12.4, 3.0, True); lampw(s, 6.4, 2.9); barrel_fire(-9.2, -24.8); barrel_fire(6.4, -9.4); hang_lamp((-12, -16.5, 7.3), (13, -17.5, 7.6), .36, 1.1, 140); hang_lamp((-12, -23.4, 7.3), (13, -24.0, 8.0), .62, 1.0, 130)
+    d.build(); [rust(q, 3.95, 740 + i) for i, q in enumerate((e, nl, nr, s))]; lampw(e, 6.0 - .55, 3.0); lampw(nl, 5.2, 2.9); lampw(e, 12.4, 3.0, True); lampw(s, 6.4, 2.9); barrel_fire(-9.2, -24.8); barrel_fire(6.4, -9.4); hang_lamp((-12, -16.5, 7.3), (13, -17.5, 7.6), .36, 1.1, 140); hang_lamp((-12, -23.4, 7.3), (13, -24.0, 8.0), .62, 1.0, 130)
 
 
 def kiosk(b, x, y, rot, r):
@@ -196,7 +227,7 @@ def street():
     scatter(d, [(r.uniform(-3.6, 4.6), r.uniform(-6.6, 16.6)) for _ in range(90)], r, gz, .03, .14); rubble(d, 4.0, 4.3, 1.5, 1.9, .55, r, gz, 26, 52, peak=(.5, 0), burn=.4)
     for i, y in enumerate((-5.6, -1.2, 4.0, 9.0, 13.8)): cable(d, (-4, y, 6.4 + .3 * (i % 2)), (5, y + (.8 if i % 2 else -.7), 6.7), .5, .012)
     [cable(d, (x, -7, 5.9), (x + .2, 17, 5.9), .25, .012) for x in (.1, .8)]                               # trolleybus naqilləri
-    d.build(); lampw(w, 6.0 - .55, 2.9); lampw(e, 15.1, 2.9, True); lampw(w, 19.3, 2.9); hang_lamp((-4, .5, 6.3), (5, .2, 6.4), .5, .6, 130); hang_lamp((-4, 14.6, 6.3), (5, 14.2, 6.4), .5, .6, 130); mark("Generator_1", -3.2, 13.1 - 4.2, 0, 1, 0)
+    d.build(); rust(w, 3.85, 750); rust(e, 3.85, 751); lampw(w, 6.0 - .55, 2.9); lampw(e, 15.1, 2.9, True); lampw(w, 19.3, 2.9); hang_lamp((-4, .5, 6.3), (5, .2, 6.4), .5, .6, 130); hang_lamp((-4, 14.6, 6.3), (5, 14.2, 6.4), .5, .6, 130); mark("Generator_1", -3.2, 13.1 - 4.2, 0, 1, 0)
 
 
 def curb_line(b, x, r):
@@ -236,8 +267,8 @@ def square():
     r = random.Random(203); d = Buf("Dress_Z3")
     sw = facade("Back_SW", Frame((-4, 17), (-14, 17)), 4.6, [('p', 1.2, 'I_Perk_08'), ('zw', 3.0), ('p', 4.9, 'I_Seal_2'), ('d', 6.7), ('w', 8.6, 'boards')], 3, "M_TownAshlar", .3, .5, seed=651, up=[], belts=(4.2,), cor=False, quo=(1, 0)); upper("Up_SW", sw, 4.6, 8.8, 3, 661, bal=((1, 1, 2.3),))
     se = facade("Back_SE", Frame((17, 17), (5, 17)), 4.6, [('zw', 1.5), ('p', 3.3, 'Torch_2'), ('D', 5.6), ('zw', 8.2), ('p', 10.2, 'I_Perk_09')], 3, "M_TownAshlar", .2, .5, seed=652, up=[], belts=(4.2,), cor=False, quo=(0, 1)); upper("Up_SE", se, 4.6, 10.2, 4, 662, bal=((0, 0, 2.3), (2, 1, 2.3)), burn=((1, 1),))
-    w = facade("Metro_N", Frame((-14, 17), (-14, 37)), 6.6, [('zw', 1.7), ('open', 6.5, 4.6, 3.3, 0), ('p', 10.2, 'I_Fizz_2'), ('zw', 12.2), ('p', 14.2, 'I_Wall_sahdag'), ('d', 16.3), ('w', 18.4, 'grille')], 3, "M_TownMarble", .12, .5, seed=653, up=[], belts=(), plinth=True)
-    b = Buf("Metro_Canopy_N"); block(b, w.at(6.5, 3.85, 1.0), (6.6, 2.4, .4), w.rot, "M_TownConc", .04, .01, r, (0, .45, 1, 0)); b.build(); neon(w, "METRO", 6.5, 4.55, .6, "M_TownNeon", 1.9, False); [lamp(w.at(u, 3.4, .9), 95) for u in (6.5,)]
+    w = facade("Metro_N", Frame((-14, 17), (-14, 37)), 6.6, [('zw', 1.7), ('open', 6.5, 4.6, 3.3, 0), ('p', 10.2, 'I_Fizz_2'), ('zw', 12.2), ('p', 14.2, 'I_Wall_sahdag'), ('d', 16.3), ('w', 18.4, 'grille')], 3, "M_TownMarble", .12, .5, seed=653, up=[], belts=(), plinth=True, orn="", rl="parapet", rn=3, yellow=False)
+    b = Buf("Metro_Canopy_N"); fins(b, w, ((.6, 3.0), (10.4, 14.6), (15.6, 19.4)), 3.6, 5.8); block(b, w.at(6.5, 3.85, 1.0), (6.6, 2.4, .4), w.rot, "M_TownConc", .04, .01, r, (0, .45, 1, 0)); b.build(); neon(w, "METRO", 6.5, 4.55, .6, "M_TownNeon", 1.9, False); [lamp(w.at(u, 3.4, .9), 95) for u in (6.5,)]
     e = facade("Depot_E", Frame((17, 37), (17, 17)), 5.0, [('p', 1.5, 'I_Chest_3'), ('zw', 3.6), ('shop', 6.6, shop_flowers), ('d', 9.4), ('zw', 11.6), ('p', 13.7, 'I_Box_2'), ('w', 16.0, 'boards'), ('zw', 18.2)], 3, "M_TownAshlar", .35, .5, seed=654, up=[], belts=(4.4,), cor=False); upper("Up_DE", e, 5.0, 8.6, 6, 663, bal=((3, 0, 2.4),)); shop_sign(d, e, "GÜL", 6.6, 3.05, 2.2, .42, rnd=r)
     station(r)
     # yükləmə, karantin məntəqəsi
@@ -245,7 +276,7 @@ def square():
     tent(d, 13.2, 21.4, .06, r); [prop("concrete_road_barrier", (x, y), a, tris=1400) for x, y, a in ((-3.8, 26.4, .2), (-1.6, 32.6, -.3), (5.6, 33.4, .15))]; prop("flood_lights", (3.4, 22.6), 2.4, 1, tris=2600); lamp((3.0, 23.2, 2.2), 130); prop("vintage_suitcase", (-2.4, 34.6), .7, tris=1400, col=False); prop("vintage_suitcase", (-3.0, 35.2), 1.9, 1.1, tris=1400, col=False); prop("wheelchair_01", (4.4, 35.0), 2.2, 1, tris=2600, col=False); prop("hand_truck", (15.6, 30.2), .4, 1, tris=1500, col=False); prop("old_military_crate", (11.2, 23.6), .3, tris=1400); prop("old_military_crate", (12.3, 24.4), 1.1, tris=1400); prop("medical_box", (12.4, 20.4, .82), .5, 1, tris=700, col=False)
     lathe(d, -6.6, 27.2, 0, [(2.0, -.1), (2.0, .45), (2.08, .48), (2.08, .6), (1.75, .6), (1.75, .42), (.01, .5)], "M_TownTrim", 14, (0, .5, 1, 0)); cpost(-6.6, 27.2, 2.08, .62, n=14, buf=COLP); asset("tree_broad", 0, -6.6, 27.2, .4, .3)
     scatter(d, [(r.uniform(-13, 16), r.uniform(18, 36)) for _ in range(110)], r, gz, .03, .14); rubble(d, 15.2, 35.2, 1.9, 1.8, 1.0, r, gz, 36, 53, peak=(.3, .3)); cable(d, (-14, 24, 6.2), (17, 27, 7.2), 1.6, .013); cable(d, (-4, 17, 7.4), (17, 33, 7.4), 1.4, .013); d.build()
-    lampw(w, 11.3, 2.9); lampw(se, 6.9, 2.9); lampw(e, 8.3, 2.9); barrel_fire(-12.2, 34.6); barrel_fire(1.0, 19.6); hang_lamp((-14, 22.0, 6.3), (17, 23.0, 7.4), .42, 1.0, 150); hang_lamp((-14, 31.4, 6.3), (17, 30.4, 7.4), .62, 1.0, 150)
+    [rust(q, 4.05, 760 + i) for i, q in enumerate((sw, se, e))]; lampw(w, 11.3, 2.9); lampw(se, 6.9, 2.9); lampw(e, 8.3, 2.9); barrel_fire(-12.2, 34.6); barrel_fire(1.0, 19.6); hang_lamp((-14, 22.0, 6.3), (17, 23.0, 7.4), .42, 1.0, 150); hang_lamp((-14, 31.4, 6.3), (17, 30.4, 7.4), .62, 1.0, 150)
 
 
 def tent(b, x, y, rot, r):
@@ -264,6 +295,8 @@ def horseshoe(b, f, u, v, w, h, r, lit=True):
     c = f.at(u, vv, y); A = [c + f.d * math.cos(math.pi * i / n) * w / 2 + V((0, 0, math.sin(math.pi * i / n) * w / 2)) for i in range(n + 1)]; b.poly([f.at(u - w / 2, v, y), f.at(u + w / 2, v, y)] + A, m, (0, .2, 1, 0))
     for i in range(1, 3): x = u - w / 2 + w * i / 3; beam(b, f.at(x, v, y + .02), f.at(x, vv, y + .02), .05, .05, "M_TownBoard")
     for z in (.02, .5, .98): beam(b, f.at(u - w / 2, v + (vv - v) * z, y + .02), f.at(u + w / 2, v + (vv - v) * z, y + .02), .05, .06, "M_TownBoard")
+    for i in range(3):                                                      # çarpaz tor
+        for z0, z1 in ((.02, .5), (.5, .98)): x0, x1 = u - w / 2 + w * i / 3, u - w / 2 + w * (i + 1) / 3; z0, z1 = v + (vv - v) * z0, v + (vv - v) * z1; strip(b, f, (x0, z0), (x1, z1), .025, y + .02, "M_TownBoard"); strip(b, f, (x0, z1), (x1, z0), .025, y + .021, "M_TownBoard")
     for k in range(4): a = math.pi * (k + .5) / 4; beam(b, c + f.n * .02, c + f.n * .02 + f.d * math.cos(a) * w * .5 + V((0, 0, math.sin(a) * w * .5)), .03, .03, "M_TownBoard")
     return o
 
@@ -272,7 +305,7 @@ def station(r):
     """Tarixi vağzal: zolaqlı daş, dişli bürclər, üç tağlı giriş; içəridə kassa zalı; arxada perron."""
     f = Frame((-14, 37), (17, 37)); c = CX + 14; H = 9.4; P1 = 2.4; b = Buf("Station_Front"); d = Buf("Det_Station")
     items = [('zw', 1.9), ('p', 3.8, 'I_Wall_semtex'), ('zw', 5.8), ('open', c - 5.2, 2.2, 3.7, 1.1), ('open', c, 3.4, 5.4, 1.7), ('open', c + 5.2, 2.2, 3.7, 1.1), ('p', c + 8.1, 'TrapPanel_0b') if False else ('w', c + 7.9, 'grille'), ('zw', c + 10.2), ('p', c + 12.4, 'I_Perk_11')]
-    facade("Station", f, H, items, 3, "M_TownAblaq", -.15, .4, seed=671, dbox=.42, up=[], belts=(4.3 if False else 6.0,), quo=(0, 0), plinth=True, extra=[dict(u=u - .675, w=1.35, v=6.5, h=2.3, arch=.675) for u in (1.9, 5.0, c + 9.4, c + 12.6)])
+    facade("Station", f, H, items, 3, "M_TownAblaq", -.15, .4, seed=671, dbox=.42, orn="", rl="", srv=False, up=[], belts=(4.3 if False else 6.0,), quo=(0, 0), plinth=True, extra=[dict(u=u - .675, w=1.35, v=6.5, h=2.3, arch=.675) for u in (1.9, 5.0, c + 9.4, c + 12.6)])
     for u in (1.9, 5.0, c + 9.4, c + 12.6): horseshoe(b, f, u, 6.5, 1.35, 2.3, r)
     # mərkəz: qabağa çıxan hündür blok
     g = Frame(f.at(c - 7.4, 0, .35)[:2], f.at(c + 7.4, 0, .35)[:2]); GH = 13.6; OP = [dict(u=7.4 - 5.2 - 1.1, w=2.2, v=0, h=3.7, arch=1.1), dict(u=7.4 - 1.7, w=3.4, v=0, h=5.4, arch=1.7), dict(u=7.4 + 5.2 - 1.1, w=2.2, v=0, h=3.7, arch=1.1)]
@@ -282,7 +315,14 @@ def station(r):
     for s, u in ((0, 0), (1, g.L)): q = [g.at(u, 0, 0), g.at(u, 0, -.4), g.at(u, GH, -.4), g.at(u, GH, 0)]; b.poly(q if s else q[::-1], "M_TownAblaq", (0, .4, 1, 0))
     for u in (0, g.L): q = Frame(g.at(u, 0, -.35)[:2], g.at(u, 0, -5)[:2]) if u else Frame(g.at(0, 0, -5)[:2], g.at(0, 0, -.35)[:2]); b.poly([q.at(0, H), q.at(q.L, H), q.at(q.L, GH), q.at(0, GH)], "M_TownAblaq", (0, .4, 1, 0))
     for v, pr in ((5.95, BELT), (11.0, BELT), (GH - .4, CORNICE)): sweep(b, g, v, pr, rnd=r)
-    crenels(b, g, GH, r, 1.05); L = Frame(f.at(0, 0)[:2], f.at(c - 7.4, 0)[:2]); Rr = Frame(f.at(c + 7.4, 0)[:2], f.at(f.L, 0)[:2]); crenels(b, L, H, r); crenels(b, Rr, H, r)
+    for q, l in ((g, HS), (f, [(u, 6.5, 1.35, 2.3) for u in (1.9, 5.0, c + 9.4, c + 12.6)])):      # oyma: arxivolt, düzbucaqlı çərçivə, stalaktit sırası, ulduzlar, kor tağçalar
+        for u, v, w, h in l: bina.hood(d, q, dict(u=u - w / 2, w=w, v=v, h=h, arch=w / 2), r, w=.2); bina.alfiz(d, q, u, v, w, h, r, .4 if w > 1.2 else .3)
+    for o in OP: bina.hood(d, g, o, r, w=.34)
+    bina.modillions(d, g, GH - .4, .52, .28, .55, .26, r); bina.dentils(d, g, 10.86, step=.34, w=.16, h=.13, d=.09, rnd=r); [bina.star(d, g, u, v, s, r) for u, v, s in ((4.55, 4.75, .42), (10.25, 4.75, .42), (4.0, 11.95, .5), (10.8, 11.95, .5), (.95, 9.2, .4), (13.85, 9.2, .4), (4.0, 9.2, .34), (10.8, 9.2, .34))]
+    for u in (1.9, 5.0, c + 9.4, c + 12.6): bina.niche(d, f, u, 3.15, 1.05, 2.0, r, .52)
+    for u in (.35, 3.45, 6.6, c + 7.95, c + 11.0, f.L - .4): bina.pilaster(d, f, u, 2.95, 5.95, r, .3); bina.pilaster(d, f, u, 6.2, H - .5, r, .3)
+    for a, e in ((0, c - 7.4), (c + 7.4, f.L)): q = Frame(f.at(a, 0)[:2], f.at(e, 0)[:2]); bina.modillions(d, q, H - .36, .5, .24, .42, .22, r)
+    d.build(); crenels(b, g, GH, r, 1.05); L = Frame(f.at(0, 0)[:2], f.at(c - 7.4, 0)[:2]); Rr = Frame(f.at(c + 7.4, 0)[:2], f.at(f.L, 0)[:2]); crenels(b, L, H, r); crenels(b, Rr, H, r)
     for u in (0, g.L):                                                     # künc bürcləri
         p = g.at(u, 0, -.3); lathe(b, p.x, p.y, 0, [(.95, 0), (.95, .5), (.78, .6), (.78, GH - .6), (1.0, GH), (1.0, GH + .5), (.86, GH + .55), (.86, GH + 1.6), (1.02, GH + 1.75), (.9, GH + 2.0), (.55, GH + 2.6), (.15, GH + 3.0), (.05, GH + 3.6), (.01, GH + 3.7)], "M_TownTrim", 10, (0, .4, 1, 0)); cpost(p.x, p.y, .95, 6)
     dome(b, CX, 44.0, GH - .6, 4.2, 2.9, "M_TownTin", 16, 5); [b.poly(q, "M_TownTar", (0, .4, 1, 0)) for q in ([(-14, 37, H), (17, 37, H), (17, 50.5, H), (-14, 50.5, H)], [(CX - 7.4, 36.7, GH - .1), (CX + 7.4, 36.7, GH - .1), (CX + 7.4, 41.5, GH - .1), (CX - 7.4, 41.5, GH - .1)])]
@@ -337,11 +377,11 @@ PX0, PX1, PE, RZ = -20.0, 23.0, 58.6, -1.05                                 # pe
 
 def platform(r):
     f = Frame((PX1, 51), (PX0, 51)); U = lambda x: PX1 - x; H = 6.6
-    facade("Station_Back", f, H, [('p', 1.6, 'I_Perk_10B') if False else ('w', 1.4, 'boards'), ('zw', 3.4), ('d', 5.6), ('w', 8.0, 'grille'), ('zw', 10.4), ('p', 12.4, 'I_Seal_P') if False else ('w', 12.6, 'boards'), ('open', U(CX + 5.2), 2.2, 3.7, 1.1), ('open', U(CX), 3.4, 5.0, 1.7), ('open', U(CX - 5.2), 2.2, 3.7, 1.1), ('zw', U(-8.0)), ('p', U(-10.0), 'I_Perk_PLT') if False else ('w', U(-10.2), 'boards'), ('d', U(-12.8)), ('zw', U(-15.4)), ('w', U(-17.8), 'grille')], 3, "M_TownAblaq", -.1, .45, seed=691, dbox=.42, up=[], belts=(), plinth=True)
+    facade("Station_Back", f, H, [('p', 1.6, 'I_Perk_10B') if False else ('w', 1.4, 'boards'), ('zw', 3.4), ('d', 5.6), ('w', 8.0, 'grille'), ('zw', 10.4), ('p', 12.4, 'I_Seal_P') if False else ('w', 12.6, 'boards'), ('open', U(CX + 5.2), 2.2, 3.7, 1.1), ('open', U(CX), 3.4, 5.0, 1.7), ('open', U(CX - 5.2), 2.2, 3.7, 1.1), ('zw', U(-8.0)), ('p', U(-10.0), 'I_Perk_PLT') if False else ('w', U(-10.2), 'boards'), ('d', U(-12.8)), ('zw', U(-15.4)), ('w', U(-17.8), 'grille')], 3, "M_TownAblaq", -.1, .45, seed=691, dbox=.42, orn="", rl="", srv=False, up=[], belts=(), plinth=True)
     b = Buf("Platform"); slab(b, PX0, 51, PX1, PE - .9, 0, "M_TownPlat"); slab(b, PX0, PE - .9, PX1, PE, .01, "M_TownTrim", step=1.4, col=lambda x, y: (0, .5, 1, 0)); n = int((PX1 - PX0) / .8)
     for i in range(n): x = PX0 + (PX1 - PX0) * (i + .5) / n; b.poly([(x - .32, PE - .78, .02), (x + .32, PE - .78, .02), (x + .32, PE - .5, .02), (x - .32, PE - .5, .02)], "M_TownYellow", (0, r.uniform(.2, .9), 1, 0)) if r.random() > .06 else None
     ed = Frame((PX1, PE), (PX0, PE)); b.poly([ed.at(0, -1.4), ed.at(ed.L, -1.4), ed.at(ed.L, 0), ed.at(0, 0)], "M_TownConc", (0, .7, 1, .1)); b.build(); cslab(PX0 - .5, 50.9, PX1 + .5, PE, 0.0); cbox(ed, 0, ed.L, -.3, 6, .25, .25)
-    we = facade("Plat_W", Frame((PX0, 51), (PX0, PE)), 5.4, [('zw', 1.3), ('p', 4.0, 'I_Pap'), ('w', 6.4, 'grille')], 3, "M_TownAblaq", -.1, .45, seed=692, up=[], belts=(), plinth=True); ee = facade("Plat_E", Frame((PX1, PE), (PX1, 51)), 5.4, [('w', 1.3, 'boards'), ('zw', 3.4), ('d', 5.6)], 3, "M_TownAblaq", -.1, .45, seed=693, up=[], belts=(), plinth=True)
+    we = facade("Plat_W", Frame((PX0, 51), (PX0, PE)), 5.4, [('zw', 1.3), ('p', 4.0, 'I_Pap'), ('w', 6.4, 'grille')], 3, "M_TownAblaq", -.1, .45, seed=692, orn="", rl="", srv=False, up=[], belts=(), plinth=True); ee = facade("Plat_E", Frame((PX1, PE), (PX1, 51)), 5.4, [('w', 1.3, 'boards'), ('zw', 3.4), ('d', 5.6)], 3, "M_TownAblaq", -.1, .45, seed=693, orn="", rl="", srv=False, up=[], belts=(), plinth=True)
     # çardaq
     b = Buf("Canopy"); n = 9; hz = lambda y: 4.75 - .06 * (y - 51)
     for i in range(n): x = PX0 + 2 + (PX1 - PX0 - 4) * i / (n - 1); iron_column(b, x, 56.6, hz(56.6) - .05, r, ((0, -1, 2.2), (0, 1, 1.7), (1, 0, 1.3), (-1, 0, 1.3))); cpost(x, 56.6, .22, 4); beam(b, (x, 51, hz(51) - .05), (x, PE - .1, hz(PE) - .05), .1, .14, "M_TownBlack")
@@ -505,20 +545,13 @@ def gameplay():
     print("yerlər:", len(PLACES), "pəncərə:", W[0], "boş:", {z: len(q) for z, q in POOL.items()})
 
 
-def tower(x, y, w, d, H, seed):
-    """Vağzal qülləsi və uzaqdakı yeni binalar: beton tor, tək-tək işıqlı pəncərə."""
-    r = random.Random(seed); b = Buf("Bg_Tower"); P = [(x, y), (x + w, y), (x + w, y + d), (x, y + d)]
-    for a, c in zip(P, P[1:] + P[:1]):
-        f = Frame(a, c); b.poly([f.at(0, 0), f.at(f.L, 0), f.at(f.L, H), f.at(0, H)], "M_TownConc", (0, .5, .8, 0)); n, m = int(f.L / 2.4), int(H / 3.3)
-        for i in range(n):
-            for j in range(1, m): u, v = f.L * (i + .5) / n, 3.3 * j; b.poly([f.at(u - .85, v, .05), f.at(u + .85, v, .05), f.at(u + .85, v + 2.1, .05), f.at(u - .85, v + 2.1, .05)], "M_TownGlassLit" if r.random() < .05 else "M_TownDark", uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
-        beam(b, f.at(0, H + .6, .1), f.at(f.L, H + .6, .1), .3, 1.4, "M_TownConc")
-    b.poly([V((*p, H)) for p in P], "M_TownTar"); b.build()
-
-
 def backdrop():
-    for i, (x, y, w, d, h) in enumerate(((-34, -27, 21, 18, 13), (21.5, -29, 12, 24, 15), (-34, -8.5, 21.5, 25, 12.5), (13.4, -6.5, 14, 23, 13.5), (-14, -60, 12, 12, 13), (0, -58, 14, 12, 15), (2.6, -44, 14, 16.5, 14), (25.5, 16, 12, 20, 14.5), (-34, 27.5, 19.5, 9, 10.5), (-40, 38, 25.5, 12, 9.0), (18, 38, 16, 12.5, 8.4), (-30, -46, 17.5, 18, 12))): bg_house(x, y, w, d, h, 800 + i)
-    tower(-46, 78, 24, 13, 50, 1); tower(26, 84, 16, 16, 40, 2); tower(52, 76, 16, 14, 30, 3); tower(-12, 88, 30, 12, 21, 4); tower(-24, -72, 16, 12, 34, 5)
+    """Qonşu məhəllə, vağzalın arxasındakı hündürmərtəbələr, uzaqda Alov qüllələri və küçənin oxunda teleqüllə."""
+    bina.finish(); bina.look(); M = ("M_TownAshlar", "M_TownWallB", "M_TownAshlar")
+    for i, (x, y, w, d, h, k, lo) in enumerate(((-34, -27, 21, 18, 13.4, "step", 7.6), (-34, -8.5, 21.5, 25, 12.5, "flat", 6.4), (13.4, -6.5, 14, 23, 13.5, "hip", 9.2), (-14, -60, 12, 12, 13, "hip", 3.4), (0, -58, 14, 12, 15, "step", 3.4), (2.6, -44, 14, 16.5, 14, "hip", 3.4), (-34, 27.5, 19.5, 9, 11, "hip", 6.6), (-40, 38, 25.5, 12, 9.0, "flat", 6.8), (18, 38, 16, 12.5, 8.4, "flat", 5.6), (-30, -46, 17.5, 18, 12, "flat", 6.0))): bina.bg_house(x, y, w, d, h, 800 + i, k, .16, M, lo)
+    r = random.Random(92)
+    for x, y, w, d, H, l in ((-46, 78, 24, 13, 50, .08), (26, 84, 16, 16, 40, .09), (52, 76, 16, 14, 30, .09), (-12, 88, 30, 12, 21, .1), (-24, -72, 16, 12, 34, .08)): b = Buf("Bg_Tower"); bina.grid_tower(b, x, y, w, d, H, r, l); b.build()
+    b = Buf("Bg_Far_W"); [bina.flame_tower(b, x, y, H, W, a, r, l, k) for x, y, H, W, a, l, k in ((-74, 0, 58, 8.6, 1.1, 1, False), (-80, -18, 53, 8.4, 2.5, .5, True), (-66, -28, 52, 8.0, 4.0, .9, False))]; b.build(); b = Buf("Bg_Far_S"); bina.tv_tower(b, 5, -88, 66, r); b.build()
 
 
 VIEWS = {"v01_spawn": ((1.2, -25.4, 1.7), (-3.2, -10, 3.2)), "v02_metro": ((3.6, -12.4, 1.7), (-12, -16.4, 2.8)), "v03_plaza_e": ((-8.6, -14.4, 1.7), (13, -17, 3.6)), "v04_south": ((-.4, -9.6, 1.7), (-3.4, -28, 2.4)), "v05_street": ((.2, -5.8, 1.7), (.9, 16, 3.4)), "v06_doner": ((-2.2, 1.2, 1.7), (7.4, 7.4, 1.9)), "v07_doner_in": ((11.4, 2.6, 1.7), (5.2, 9.0, 1.4)), "v08_street_back": ((2.0, 15.2, 1.7), (-1.6, -4, 3.0)), "v09_square": ((-1.0, 18.6, 1.7), (2.4, 37, 6.2)), "v10_square_w": ((9.4, 33.9, 1.7), (-14, 23, 2.6)), "v11_station": ((-9.8, 20.4, 1.7), (3.4, 37, 5.0)), "v12_hall": ((9.0, 39.4, 1.7), (-9, 45.0, 2.6)), "v13_hall_n": ((-7.6, 39.6, 1.7), (6, 50, 4.0)), "v14_platform": ((13.6, 53.4, 1.7), (-20, 57.6, 2.2)), "v15_platform_e": ((-15.4, 52.8, 1.7), (20, 60, 2.0)), "v16_stairs": ((-13.2, -16.0, 1.7), (-28, -16, -3.6)), "v17_metro_hall": ((-28.2, -16.2, UG + 1.7), (-33.6, 6, UG + 1.7)), "v18_metro_mid": ((-28.0, 14.6, UG + 1.7), (-36.6, -5, UG + 1.4)), "v19_metro_n": ((-33.4, 8.2, UG + 1.7), (-27.4, 26, UG + 1.9)), "v20_under": ((-25.6, 4.7, UG + 1.7), (-8, 4.8, -1.2)), "v21_top": ((-52, -46, 58), (-4, 18, 0))}

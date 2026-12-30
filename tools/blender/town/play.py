@@ -100,11 +100,12 @@ def prop(name, loc, rot=0.0, scale=1.0, keep=None, tris=1500, tilt=(0, 0), drop=
     return o
 
 
-def dark_box(b, fr, o, d=1.6, t=0.5, mat="M_TownDark"):
-    """Pəncərənin arxasında qaranlıq otaq."""
-    P = lambda u, v, n: fr.at(u, v, -t - n); u0, u1, v0, v1 = o['u'] - 0.4, o['u'] + o['w'] + 0.4, o['v'] - 0.6, o['v'] + o['h'] + 0.4; m = mat; c = (.9, .4, 1, 0)
-    b.poly([P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)], m, c); b.poly([P(u0, v0, 0), P(u1, v0, 0), P(u1, v0, d), P(u0, v0, d)], m, c); b.poly([P(u0, v1, d), P(u1, v1, d), P(u1, v1, 0), P(u0, v1, 0)], m, c)
-    b.poly([P(u0, v0, 0), P(u0, v0, d), P(u0, v1, d), P(u0, v1, 0)], m, c); b.poly([P(u1, v0, d), P(u1, v0, 0), P(u1, v1, 0), P(u1, v1, d)], m, c)
+def dark_box(b, fr, o, d=1.6, t=0.5, mat=None):
+    """Pəncərənin arxasında otaq. mat verilməyəndə: suvaqlı divarlar içəri getdikcə qaralır (tam qara dəlik deyil, dərinlik görünür)."""
+    P = lambda u, v, n: fr.at(u, v, -t - n); u0, u1, v0, v1 = o['u'] - 0.4, o['u'] + o['w'] + 0.4, o['v'] - 0.6, o['v'] + o['h'] + 0.4; m = mat or "M_TownPlasterIn"; c, e = ((.9, .4, 1, 0),) * 2 if mat else ((.9, .6, .55, .45), (.9, .7, .3, .88)); s = (o['u'] * 1.7 + fr.o.y) % 3
+    def q(p, k, uv): b.poly(p, m, k, uv=[(a + s, g) for a, g in uv])
+    w, h = u1 - u0, v1 - v0; q([P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)], [e] * 4, [(0, 0), (w, 0), (w, h), (0, h)]); q([P(u0, v0, 0), P(u1, v0, 0), P(u1, v0, d), P(u0, v0, d)], [c, c, e, e], [(0, 0), (w, 0), (w, d), (0, d)]); q([P(u0, v1, d), P(u1, v1, d), P(u1, v1, 0), P(u0, v1, 0)], [e, e, c, c], [(0, d), (w, d), (w, 0), (0, 0)])
+    q([P(u0, v0, 0), P(u0, v0, d), P(u0, v1, d), P(u0, v1, 0)], [c, e, e, c], [(0, 0), (d, 0), (d, h), (0, h)]); q([P(u1, v0, d), P(u1, v0, 0), P(u1, v1, 0), P(u1, v1, d)], [e, c, c, e], [(0, 0), (d, 0), (d, h), (0, h)])
 
 
 def curb(b, side, y0, y1, w=0.75, gaps=()):

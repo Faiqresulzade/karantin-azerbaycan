@@ -5,6 +5,7 @@ Xəritə kodla qurulur, əl ilə Blender faylı saxlanmır.
 | Fayl | Nə edir |
 |---|---|
 | `kit.py` | divar, pəncərə, balkon, şüşəbənd, uçqun və s. (nöqtə rəngi: R suvaq, G çirk, B AO, A his) |
+| `bina.py` | fasad relyefi (sandrik, arxivolt, dişcik, pilyastr), dam xətti, qapı, novdan / qaz / kabel (`finish`), arxa fon evləri və uzaq siluet (Alov qüllələri, teleqüllə, minarə, liman) |
 | `baku.py` | xalça, şəbəkə, baştağ, günbəz, samovar, piştaxta, Qız Qalası |
 | `play.py` | kolliziya, avtomat/pəncərə yerləri (`put`, `zwin`), props, işıqlar |
 | `street.py` | əsas küçə (2-ci zona) |

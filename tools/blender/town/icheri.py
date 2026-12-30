@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector as V
 from kit import *
-import play, preview, street
+import play, preview, bina, street
 from play import *
 from baku import *
 
@@ -16,9 +16,11 @@ PLACE_W = {"I_Perk": 1.0, "I_Wall": 1.5, "I_Box": 1.75, "I_Pap": 1.4, "I_Bench":
 CLOSED = []
 
 
-def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed=0, up=None, lev=4.3, uph=1.7, belts=(3.4,), quo=(0, 0), top=None, holes=(), soot=(), cor=True, roof=0, lit=.12, door="M_TownPaint", plinth=True, arch2=.5, extra=(), dbox=1.6):
+def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed=0, up=None, lev=4.3, uph=1.7, belts=(3.4,), quo=(0, 0), top=None, holes=(), soot=(), cor=True, roof=0, lit=.12, door="M_TownPaint", plinth=True, arch2=.5, extra=(), dbox=1.6,
+           rl=None, orn=None, pil=(), srv=None, yellow=None, rn=None, up2=()):
     """Fasad: yerdə `items` (u mərkəzdən), yuxarıda pəncərələr. items: ('zw',u) zombi pəncərəsi, ('w'|'wa',u,növ), ('d',u) qapı, ('D',u) böyük darvaza,
-       ('shop',u,qurucu) dükan, ('open',u,en,h,tağ) keçid, ('p',u,ad) avtomat yeri."""
+       ('shop',u,qurucu) dükan, ('open',u,en,h,tağ) keçid, ('p',u,ad) avtomat yeri.
+       rl: dam xətti (parapet | tiles | balustrade | "" yox), orn: yuxarı pəncərə bəzəyi ("h" arxivolt/sandrik, "a" altlıq lövhəsi, "d" dişcik), pil: pilyastrların u-su, srv: novdan / kabel / qaz (bina.finish)."""
     r = random.Random(seed * 7 + 1); b = Buf(nm); d = Buf("Det_" + nm); ops, occ, passes, todo = [], [], [], []
     for it in items:
         k, u = it[0], it[1]
@@ -42,21 +44,27 @@ def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed
     U = up if up is not None else [(fr.L * (i + .5) / max(2, round(fr.L / 3.3)),) for i in range(max(2, round(fr.L / 3.3)))]; ups = []
     if H > lev + uph:
         for q in U: o = dict(u=q[0] - .52, w=1.05, v=lev, h=uph, arch=arch2); ops.append(o); ups.append((q, o))
+    rows = [dict(u=q[0] - .5, w=1.0, v=q[2] if len(q) > 2 else 7.75, h=1.5) for q in up2]; ops += rows
     ops += list(extra)                                                      # bəzəyi ayrıca çəkilən açıqlıqlar (may28.py: nalşəkilli pəncərə)
     wall(b, fr, H, ops, mat=mat, plaster=plaster, dirt=dirt, seed=seed, top=top, holes=holes, soot=soot)
-    fcol(fr, max(H, 6.0), passes)
+    fcol(fr, max(H, 6.0), passes); orn = ("hd", "had", "ad", "hd")[seed % 4] if orn is None else orn; rl = ("parapet", "tiles", "parapet")[seed % 3] if rl is None else rl
     for it, o in todo:
         k = it[0]
         if k == 'zw': surround(b, fr, o, rnd=r); dark_box(b, fr, o, dbox); zwin(fr, it[1], zone)
         elif k in ('w', 'wa'): surround(b, fr, o, rnd=r); dark_box(b, fr, o, dbox) if len(it) < 4 else None; kd = it[2] if len(it) > 2 else r.choice(("boards", "grille", "shutters")); shebeke(d, fr, o, r) if kd == "shebeke" else window(d, fr, o, rnd=r, kind=kd)
-        elif k == 'd': surround(b, fr, o, rnd=r, sill=False); plank_door(d, fr, o, r, mat=door)
+        elif k == 'd': surround(b, fr, o, rnd=r, sill=False); bina.step_stone(b, fr, o, r); plank_door(d, fr, o, r, mat=door) if (seed + int(it[1])) % 3 == 0 else bina.door(d, fr, o, r, mat=door)
         elif k == 'D': surround(b, fr, o, rnd=r, sill=False, w=.3); p = fr.at(it[1], 0, -.3); prop("large_castle_door", (p.x, p.y, .02), fr.rot, .97, tris=3500, col=False); dark_box(b, fr, o, .6)
         elif k == 'shop': surround(b, fr, o, rnd=r, w=.24); dark_box(b, fr, o, 1.5, mat="M_TownPlasterIn"); it[2](b, d, fr, o, r)
-        else: surround(b, fr, o, rnd=r, sill=False, w=.3)
+        else: surround(b, fr, o, rnd=r, sill=False, w=.3); bina.hood(d, fr, o, r, w=.3) if o.get('point') and nm != "Hamam" else None
     for q, o in ups:
         if top and top(q[0]) < lev + uph + .2: continue
         surround(b, fr, o, rnd=r); dark_box(b, fr, o); kd = q[1] if len(q) > 1 else r.choice(("shutters", "shutters", "frame", "frame", "boards", "grille", "hole"))
         shebeke(d, fr, o, r) if kd == "shebeke" else window(d, fr, o, rnd=r, kind=kd, lit=kd == "frame" and r.random() < lit * 3)
+        if "h" in orn: bina.hood(d, fr, o, r)
+        if "a" in orn and lev - .6 > max(belts, default=0) + .15: bina.apron(d, fr, o, r)
+    for q, o in zip(up2, rows): surround(b, fr, o, rnd=r); dark_box(b, fr, o); window(d, fr, o, rnd=r, kind=q[1], lit=q[1] == "frame" and r.random() < lit * 2); bina.hood(d, fr, o, r) if "h" in orn and top is None else None
+    z0 = max((z for z in belts if z < lev), default=0) + .2
+    for u in pil: bina.pilaster(d, fr, u, z0, H - (.52 if cor and "d" in orn else .38), r)
     if plinth:
         a = 0.0
         for x, y, k in occ + [(fr.L, fr.L, 'end')]:
@@ -65,12 +73,15 @@ def facade(nm, fr, H, items, zone, mat="M_TownWall", plaster=.35, dirt=.35, seed
                 a = y
     for z in belts: sweep(b, fr, z, BELT, rnd=r, top=top)
     if cor: sweep(b, fr, H - .36, CORNICE, rnd=r, top=(lambda u: 99 if top(u) > H - .2 else 0) if top else None, miss=.05)
+    if cor and "d" in orn: bina.dentils(d, fr, H - .49, rnd=r, top=top)
+    if cor and rl: bina.roofline(b, d, fr, H, r, rl, rn, top, mat)
     ca, sa = fr.d.x, fr.d.y
     if quo[0]: p = fr.at(0, 0); quoins(b, p.x, p.y, H - .36, fr.rot, r)
     if quo[1]: p = fr.at(fr.L, 0); quoins(b, p.x, p.y, H - .36, fr.rot + math.pi / 2, r)
     if roof: b.poly([fr.at(-.1, H, .1), fr.at(fr.L + .1, H, .1), fr.at(fr.L + .1, H + .15, -roof), fr.at(-.1, H + .15, -roof)], "M_TownTar", (0, .4, 1, 0))
-    b.build()
-    if d.f: d.build()
+    b.build(); HT = dict(zw=2.2, w=2.8, wa=3.0, d=2.95, D=3.4, shop=3.5, open=3.7); fr.info = dict(occ=[(x, y, HT.get(k, 2.3)) for x, y, k in occ], ups=[(o['u'], o['u'] + o['w']) for o in [e[1] for e in ups] + rows])
+    if cor if srv is None else srv: bina.reg(nm, fr, H, d, fr.info['occ'], fr.info['ups'], max((z for z in belts if z < lev), default=3.4), seed, yellow=yellow)
+    elif d.f: d.build()
     a = 0.0
     for x, y, k in occ + [(fr.L, fr.L, 'end')]:
         if x - a > .7: pool(zone, fr, a + .1, x - .1)
@@ -151,19 +162,6 @@ def barricade(tag, fr, w, H, rnd, mats=("M_TownWood",)):
 play.BARS = []
 
 
-def bg_house(x, y, w, d, h, seed):
-    """Arxa fondakı bina: sadə qutu, qaranlıq pəncərələr (yalnız damların üstündən görünür)."""
-    r = random.Random(seed); b = Buf("Bg_House"); m = r.choice(("M_TownWall", "M_TownWallB", "M_TownWallC")); P = [(x, y), (x + w, y), (x + w, y + d), (x, y + d)]
-    for a, c in zip(P, P[1:] + P[:1]):
-        f = Frame(a, c); n = max(1, round(f.L / 3)); s = r.uniform(0, 5); g = (r.uniform(0, 1), .5, .8, 0); b.poly([f.at(0, 0), f.at(f.L, 0), f.at(f.L, h), f.at(0, h)], m, g, uv=[(s, 0), (s + f.L, 0), (s + f.L, h), (s, h)])
-        for i in range(n):
-            for z in (h - 2.6, h - 5.8):
-                u = f.L * (i + .5) / n
-                if z > 1: b.poly([f.at(u - .5, z, .02), f.at(u + .5, z, .02), f.at(u + .5, z + 1.6, .02), f.at(u - .5, z + 1.6, .02)], "M_TownGlassLit" if r.random() < .06 else "M_TownDark", (0, 0, 1, 0))
-        sweep(b, f, h - .3, CORNICE, step=6, rnd=r)
-    b.poly([V((*p, h)) for p in P], "M_TownTar", (0, .4, 1, 0)); b.build()
-
-
 # ================================================================ yer
 def in_rects(x, y, rs, m=0.0): return any(a - m <= x <= c + m and b - m <= y <= d + m for a, b, c, d in rs)
 
@@ -188,16 +186,16 @@ def ground():
 # ================================================================ zona 1: Qoşa Qala meydanı
 def plaza():
     r = random.Random(101); d = Buf("Dress_Z1")
-    nl = facade("House_NL", Frame((-13, -8), (-3, -8)), 7.4, [('zw', .95), ('p', 2.45, 'I_Perk_01'), ('shop', 4.75, shop_carpets), ('p', 7.2, 'I_Wall_qala14'), ('d', 8.95)], 1, "M_TownWall", .45, seed=201, quo=(0, 1), up=[(1.4, "shutters"), (8.6, "frame")])
+    nl = facade("House_NL", Frame((-13, -8), (-3, -8)), 7.4, [('zw', .95), ('p', 2.45, 'I_Perk_01'), ('shop', 4.75, shop_carpets), ('p', 7.2, 'I_Wall_qala14'), ('d', 8.95)], 1, "M_TownWall", .45, seed=201, quo=(0, 1), up=[(1.4, "shutters"), (8.6, "frame")], rl="tiles", yellow=False)
     shop_sign(d, nl, "XALÇA", 4.75, 3.05, 2.6, .42, rnd=r); street_carp = [(3.6, 6.3, 1.25, 1.9, 0), (5.15, 6.2, 1.2, 1.9, 1), (6.6, 6.35, 1.2, 1.95, 3)]
     beam(d, nl.at(2.7, 6.45, .1), nl.at(7.4, 6.45, .1), .05, .05, "M_TownWood")
     for u, v, w, h, k in street_carp: carpet(d, nl, u, v, w, h, k, .1, r)
     carpet_roll(d, nl.at(3.55, .14, .35), nl.at(3.6, 1.6, .16), .13, 2); plate(d, nl, "QOŞA QALA MEYDANI", 1.0, 3.0)
-    nr = facade("House_NR", Frame((3, -8), (13, -8)), 10.2, [('p', 1.2, 'I_Wall_olimp'), ('w', 2.75, 'boards'), ('zw', 4.6), ('p', 6.3, 'I_Perk_02'), ('d', 7.9), ('w', 9.3, 'grille')], 1, "M_TownWallB", .68, seed=202, quo=(1, 0), belts=(3.5, 7.0), lev=4.5)
+    nr = facade("House_NR", Frame((3, -8), (13, -8)), 10.2, [('p', 1.2, 'I_Wall_olimp'), ('w', 2.75, 'boards'), ('zw', 4.6), ('p', 6.3, 'I_Perk_02'), ('d', 7.9), ('w', 9.3, 'grille')], 1, "M_TownWallB", .68, seed=202, quo=(1, 0), belts=(3.5, 7.0), lev=4.5, up=[(1.7, "shutters"), (4.2, "frame")], up2=[(1.7, "frame"), (4.4, "boards"), (7.4, "shutters")], orn="had", yellow=False)
     sushebend(Bz := Buf("Sush_NR"), nr, 5.7, 3.7, 3.6, 2.5, 1.2, r); Bz.build(); plate(d, nr, "KİÇİK QALA KÜÇƏSİ", 1.1, 3.05)
-    e = facade("House_E", Frame((13, -8), (13, -25)), 7.8, [('p', 1.35, 'I_Box_0'), ('zw', 3.4), ('p', 5.0, 'I_Perk_00'), ('d', 6.6), ('shop', 9.0, shop_bread), ('p', 11.6, 'I_Bench_1'), ('zw', 13.6), ('p', 15.4, 'I_Seal_0')], 1, "M_TownWallC", .5, seed=203, up=[(2, "shutters"), (5.4, "frame"), (12.6, "shutters"), (15.6, "boards")])
+    e = facade("House_E", Frame((13, -8), (13, -25)), 7.8, [('p', 1.35, 'I_Box_0'), ('zw', 3.4), ('p', 5.0, 'I_Perk_00'), ('d', 6.6), ('shop', 9.0, shop_bread), ('p', 11.6, 'I_Bench_1'), ('zw', 13.6), ('p', 15.4, 'I_Seal_0')], 1, "M_TownWallC", .5, seed=203, up=[(2, "shutters"), (5.4, "frame"), (12.6, "shutters"), (15.6, "boards")], pil=(3.7, 9.0, 14.1), yellow=False)
     shop_sign(d, e, "ÇÖRƏK", 9.0, 3.0, 2.5, .42, rnd=r); tandir(d, 11.6, -14.6); cpost(11.6, -14.6, .62, 1.0, buf=COLP); lamp((11.6, -14.6, 1.3), 40); FIRES.append((V((11.6, -14.6, .62)), .35, True)); awning(d, e, 7.3, 3.55, 3.5, 1.3, r) if False else None
-    w = facade("House_W", Frame((-13, -25), (-13, -8)), 8.6, [('p', 1.2, 'I_Chest_0'), ('zw', 3.0), ('p', 4.75, 'I_Reward'), ('D', 7.0), ('p', 9.0, 'I_Fizz_0'), ('zw', 10.8), ('p', 12.55, 'LionHead_0'), ('p', 13.7, 'Torch_0'), ('w', 15.2, 'shebeke')], 1, "M_TownWallB", .55, seed=204, up=[(1.6, "boards"), (4.2, "shutters"), (9.8, "frame"), (12.6, "shebeke"), (15.4, "shutters")], soot=[(9.8, 6.1, 1.1)])
+    w = facade("House_W", Frame((-13, -25), (-13, -8)), 8.6, [('p', 1.2, 'I_Chest_0'), ('zw', 3.0), ('p', 4.75, 'I_Reward'), ('D', 7.0), ('p', 9.0, 'I_Fizz_0'), ('zw', 10.8), ('p', 12.55, 'LionHead_0'), ('p', 13.7, 'Torch_0'), ('w', 15.2, 'shebeke')], 1, "M_TownWallB", .55, seed=204, up=[(1.6, "boards"), (4.2, "shutters"), (9.8, "frame"), (12.6, "shebeke"), (15.4, "shutters")], soot=[(9.8, 6.1, 1.1)], pil=(2.9, 11.2, 14.0), yellow=True)
     balcony(Bb := Buf("Balc_W"), w, 5.4, 4.0, 3.2, 1.1, r); o = dict(u=6.4, w=1.2, v=4.0, h=2.3); window(Bb, w, dict(u=6.45, w=1.1, v=4.05, h=2.2), rnd=r, inset=-.05, broken=.2, lit=True); Bb.build()
     # Qoşa Qala: iki yanaşı sivri tağ, dişli divar, yarımdairə bürclər; darvazalar bağlıdır
     f = Frame((13.5, -25), (-13.5, -25)); H = 8.8; b = Buf("QoshaQala"); A = [dict(u=u, w=3.3, v=0.0, h=4.8, arch=2.0, point=1) for u in (8.4, 15.3)]
@@ -212,7 +210,7 @@ def plaza():
         for i, (a, q) in enumerate(zip(P, P[1:])): wall(b, Frame(q, a), H + 1.3, t=.3, back=None, plaster=-.3, dirt=.5, seed=206, uvs=(i * .45, 0))
         for a in P[1::2]: block(b, (a[0], a[1] - .1, H + 1.75), (.6, .6, .9), 0, "M_TownTrim", .05, .03, r, (0, .45, 1, 0))
         cpost(c.x, c.y, 1.7, 9)
-    b.build(); lh = f.at(13.5, 5.9, .02); prop("lion_head", (lh.x, lh.y, 5.6), f.rot, 1.6, tris=2500, col=False)
+    b.build(); d2 = Buf("Det_QoshaQala"); [bina.hood(d2, f, o, r, w=.42) for o in A]; bina.modillions(d2, f, H - .12, 1.0, .3, .55, .24, r); sweep(d2, f, H - .14, BELT, rnd=r, step=2.2); [bina.star(d2, f, u, 6.3, .55, r) for u in (10.05, 16.95)]; d2.build(); lh = f.at(13.5, 5.9, .02); prop("lion_head", (lh.x, lh.y, 5.6), f.rot, 1.6, tris=2500, col=False)
     pool(1, f, .5, 3.4); pool(1, f, 12.0, 15.0); pool(1, f, 23.6, 26.6); text("KARANTİN ZONASI", f.at(10.05, 2.35, -.6), f.rot, .3, "M_TownText", 0, 1); text("GİRİŞ QADAĞANDIR", f.at(16.95, 2.35, -.6), f.rot, .3, "M_TownText", 0, 1)
     # quru fəvvarə (dairə vurmaq üçün mərkəz)
     x, y = 3.9, -17.0; lathe(d, x, y, 0, [(2.25, -.1), (2.25, .5), (2.35, .54), (2.35, .66), (1.9, .66), (1.9, .2), (.5, .16), (.42, .9), (.95, 1.05), (1.0, 1.2), (.3, 1.12), (.2, 1.75), (.5, 1.85), (.5, 1.93), (.05, 1.95)], "M_TownTrim", 16, (0, .5, 1, 0)); cpost(x, y, 2.35, .66, n=16, buf=COLP); cpost(x, y, 1.0, 1.9, buf=COLP)
@@ -239,7 +237,8 @@ def barrel_fire(x, y):
 # ================================================================ zona 4: hamam həyəti, dalan
 def court():
     r = random.Random(102); d = Buf("Dress_Z4")
-    w = facade("Hamam", Frame((-26, 3), (-26, 24)), 6.4, [('zw', 1.4), ('p', 3.1, 'I_Perk_10'), ('p', 4.8, 'I_Chest_2'), ('w', 6.6, 'shebeke', 1), ('open', 10.5, 1.9, 2.9, 1.1, 1), ('w', 14.2, 'shebeke', 1), ('p', 16.0, 'I_Box_3'), ('zw', 18.2), ('p', 19.7, 'Torch_3')], 4, "M_TownWallB", .4, seed=301, up=[], belts=(3.9,), lev=9)
+    w = facade("Hamam", Frame((-26, 3), (-26, 24)), 6.4, [('zw', 1.4), ('p', 3.1, 'I_Perk_10'), ('p', 4.8, 'I_Chest_2'), ('w', 6.6, 'shebeke', 1), ('open', 10.5, 1.9, 2.9, 1.1, 1), ('w', 14.2, 'shebeke', 1), ('p', 16.0, 'I_Box_3'), ('zw', 18.2), ('p', 19.7, 'Torch_3')], 4, "M_TownWallB", .4, seed=301, up=[], belts=(3.9,), lev=9, rl="parapet", rn=0, orn="d", yellow=False)
+    nb = Buf("Det_Hamam_N"); [bina.niche(nb, w, u, 4.42, .95, 1.35, r, .45) for u in (1.6, 4.0, 6.4, 14.6, 17.0, 19.4)]; nb.build()
     hg, _ = bastag(b := Buf("Hamam_Portal"), w, 10.5, 4.4, 5.9, r, .4, 1.9, 2.9); shop_sign(b, hg, "HAMAM", 2.2, 3.55, 2.5, .46, board="M_TownPlate", rnd=r); b.build()
     cbox(w, 8.3, 9.5, -.3, 6, .4, .5); cbox(w, 11.5, 12.7, -.3, 6, .4, .5)
     # hamamın içi: səkkiz sütunlu yox, kiçik kvadrat zal, ortada hovuz, günbəz
@@ -258,9 +257,9 @@ def court():
     e = Frame((-12, 6.6), (-12, 3)); wall(b := Buf("House_L1_W"), e, 7.4, [dict(u=1.2, w=1.05, v=4.3, h=1.6)], plaster=.3, seed=303); surround(b, e, dict(u=1.2, w=1.05, v=4.3, h=1.6), rnd=r); dark_box(b, e, dict(u=1.2, w=1.05, v=4.3, h=1.6)); quoins(b, -12, 6.6, 7.0, -math.pi / 2 - math.pi / 2, r) if False else None; b.build(); fcol(e, 7.4); pool(4, e, .6, 2.9)
     n = facade("Karvansara_N", Frame((-26, 24), (-15, 24)), 6.8, [('p', 1.1, 'I_Perk_07'), ('zw', 2.9), ('D', 5.6), ('w', 8.0, 'shebeke'), ('p', 9.7, 'I_Wall_semtex')], 4, "M_TownWall", .15, seed=304, quo=(0, 1))
     shop_sign(d, n, "KARVANSARA", 5.6, 3.9, 3.4, .4, rnd=r)
-    lw = facade("Lane_W", Frame((-15, 24), (-15, 41)), 7.6, [('w', 1.6, 'grille'), ('p', 3.4, 'I_Bench_4'), ('zw', 5.5), ('d', 7.6), ('w', 9.8, 'shutters'), ('zw', 12.2), ('w', 14.8, 'boards')], 4, "M_TownWallB", .6, seed=305)
+    lw = facade("Lane_W", Frame((-15, 24), (-15, 41)), 7.6, [('w', 1.6, 'grille'), ('p', 3.4, 'I_Bench_4'), ('zw', 5.5), ('d', 7.6), ('w', 9.8, 'shutters'), ('zw', 12.2), ('w', 14.8, 'boards')], 4, "M_TownWallB", .6, seed=305, up=[(1.6, "shutters"), (4.9, "frame"), (14.0, "shutters")], rl="tiles", yellow=False)
     sushebend(b := Buf("Sush_LW"), lw, 8.2, 3.7, 3.6, 2.5, 1.2, r); b.build()
-    le = facade("Lane_E", Frame((-8, 40.5), (-8, 20.4)), 7.8, [('w', 1.8, 'boards'), ('d', 4.2), ('w', 6.6, 'grille'), ('w', 9.4, 'shutters'), ('d', 12.4), ('w', 15.2, 'boards'), ('w', 18.2, 'grille')], 4, "M_TownWallC", .4, seed=306)
+    le = facade("Lane_E", Frame((-8, 40.5), (-8, 20.4)), 7.8, [('w', 1.8, 'boards'), ('d', 4.2), ('w', 6.6, 'grille'), ('w', 9.4, 'shutters'), ('d', 12.4), ('w', 15.2, 'boards'), ('w', 18.2, 'grille')], 4, "M_TownWallC", .4, seed=306, pil=(6.7, 13.4), yellow=True)
     j = Frame((-8, 20.4), (-9.6, 20.4)); wall(b := Buf("Lane_J"), j, 7.8, plaster=.3, seed=307); b.build(); fcol(j, 7.8)
     for (u, v, h, k) in ((3.0, 5.2, 1.7, 2), (5.2, 5.25, 1.8, 0), (10.9, 5.2, 1.7, 1)): carpet(d, le, u, v, 1.15, h, k, .12, r)
     rope = [(-15, 28.4, 5.4), (-8, 29.0, 5.3)]; cable(d, *rope, .25, .01)
@@ -293,7 +292,7 @@ def square():
             for i, (a, q) in enumerate(zip(P, P[1:])): wall(b, Frame(a, q), H + 1.2, t=.3, back=None, plaster=-.3, dirt=.5, seed=72, uvs=(i * .45, 0), step=.9)
             cpost(c.x, c.y, rr, 9)
         for k in range(10): a = 2 * math.pi * k / 10; c = f.at(s, 0, -.8); block(b, (c.x + 1.75 * math.cos(a), c.y + 2.4 * math.sin(a), H + 1.65), (.6, .6, .9), a, "M_TownTrim", .05, .03, r, (0, .45, 1, 0))
-    b.build(); lampw(g, 8.6, 3.0); lampw(g, 21.0, 3.0); sc = Buf("Scaffold")
+    b.build(); d2 = Buf("Det_FortGate"); [bina.hood(d2, q, dict(o, u=o['u'] if q is f else 34 - o['u'] - o['w']), r, w=.4) for q in (f, g) for o in O]; [bina.modillions(d2, q, H - .12, 1.0, .3, .55, .24, r) or sweep(d2, q, H - .14, BELT, rnd=r, step=2.2) for q in (f, g)]; d2.build(); lampw(g, 8.6, 3.0); lampw(g, 21.0, 3.0); sc = Buf("Scaffold")
     for u, v, k in ((4.6, 5.6, 1), (17.6, 5.7, 3), (26.2, 5.6, 0)): carpet(sc, g, u, v, 1.9, 3.0, k, .12, r)
     for i in range(4):                                                      # təmir iskelesi (qala divarı)
         x = 19.4 + 1.7 * i
@@ -307,10 +306,10 @@ def square():
     b = Buf("MaidenTower"); maiden_tower(b, TX, TY)
     pf = Frame((TX - 2.2, TY - 8.35), (TX + 2.2, TY - 8.35)); gg, oo = bastag(b, pf, 2.2, 3.4, 4.6, r, .75, 1.9, 3.1); dark_box(b, gg, oo, .06, .42); b.build(); cpost(TX, TY, 8.3, 14, n=28); cbox(pf, .5, 3.9, -.3, 5, .75, .9); cbox(Frame((TX + 7, TY - 2.3), (TX + 14.6, TY - 2.3)), 0, 7.6, -.3, 12, 0, 4.6)
     putxy('I_Pap', TX, TY - 9.13, 0, -1); plate(d, Frame((TX - 2.2, TY - 8.02), (TX + 2.2, TY - 8.02)), "QIZ QALASI", 2.2, 4.95) if False else None
-    w = facade("Antik_W", Frame((-14, 42.1), (-14, 70.5)), 8.0, [('p', 1.6, 'I_Perk_08'), ('zw', 3.4), ('p', 5.0, 'I_Seal_2'), ('d', 6.8), ('shop', 9.6, shop_copper), ('p', 12.2, 'I_Box_2'), ('zw', 14.3), ('wa', 16.4, 'shebeke'), ('p', 18.0, 'Torch_2'), ('D', 20.2), ('p', 22.3, 'I_Perk_11'), ('zw', 24.2), ('w', 26.4, 'boards')], 3, "M_TownWallB", .55, seed=401, lit=.2)
+    w = facade("Antik_W", Frame((-14, 42.1), (-14, 70.5)), 8.0, [('p', 1.6, 'I_Perk_08'), ('zw', 3.4), ('p', 5.0, 'I_Seal_2'), ('d', 6.8), ('shop', 9.6, shop_copper), ('p', 12.2, 'I_Box_2'), ('zw', 14.3), ('wa', 16.4, 'shebeke'), ('p', 18.0, 'Torch_2'), ('D', 20.2), ('p', 22.3, 'I_Perk_11'), ('zw', 24.2), ('w', 26.4, 'boards')], 3, "M_TownWallB", .55, seed=401, lit=.2, up=[(1.6, "shutters"), (6.2, "frame"), (9.4, "frame"), (11.6, "shutters"), (20.2, "frame"), (23.4, "shutters"), (26.6, "boards")], pil=(3.3, 8.2, 18.6, 21.8, 25.0), yellow=False)
     shop_sign(d, w, "ANTİK", 9.6, 3.05, 2.4, .42, rnd=r); sushebend(b := Buf("Sush_AW"), w, 13.2, 3.75, 4.6, 2.6, 1.3, r, lit=True, broken=.2); b.build(); balcony(b := Buf("Balc_AW"), w, 4.6, 3.95, 3.2, 1.05, r); b.build()
     # karvansara: açıq sivri tağlar, arxasında eyvan
-    L = 28.4; e = Frame((18, 70.5), (18, 42.1)); AR = [('open', 2.3 + 3.4 * i, 2.3, 3.5, 1.5, 1) for i in range(8)]; e = facade("Karvansara_E", e, 7.4, AR, 3, "M_TownWall", .1, seed=402, up=[(2.3 + 3.4 * i, "shebeke" if i % 3 == 1 else "shutters" if i % 2 else "hole") for i in range(8)], belts=(4.0,), lev=4.9, uph=1.6, plinth=False); POOL[3][:] = [q for q in POOL[3] if q[0] < 17.5 or q[0] > 18.5]
+    L = 28.4; e = Frame((18, 70.5), (18, 42.1)); AR = [('open', 2.3 + 3.4 * i, 2.3, 3.5, 1.5, 1) for i in range(8)]; e = facade("Karvansara_E", e, 7.4, AR, 3, "M_TownWall", .1, seed=402, up=[(2.3 + 3.4 * i, "shebeke" if i % 3 == 1 else "shutters" if i % 2 else "hole") for i in range(8)], belts=(4.0,), lev=4.9, uph=1.6, plinth=False, pil=[.45] + [4.0 + 3.4 * i for i in range(7)] + [27.9], yellow=False, rl="parapet"); POOL[3][:] = [q for q in POOL[3] if q[0] < 17.5 or q[0] > 18.5]
     bk = facade("Karvansara_In", Frame((21.4, 70.5), (21.4, 42.1)), 4.3, [('p', 2.2, 'I_Fizz_2'), ('zw', 5.4), ('d', 8.4), ('p', 10.8, 'I_Chest_3'), ('zw', 14.0), ('w', 16.6, 'shebeke'), ('zw', 19.6), ('d', 22.6), ('w', 25.4, 'boards')], 3, "M_TownPlasterIn", .8, seed=403, belts=(), cor=False, lev=9)
     b = Buf("Karvansara_Roof"); b.poly([(18, 42.1, 4.3), (21.4, 42.1, 4.3), (21.4, 70.5, 4.3), (18, 70.5, 4.3)][::-1], "M_TownPlasterIn", (.8, .5, 1, 0)); b.poly([(17.9, 42.1, 7.4), (30, 42.1, 7.5), (30, 70.5, 7.5), (17.9, 70.5, 7.4)], "M_TownTar", (0, .4, 1, 0))
     for y, s in ((42.1, 1), (70.5, -1)): h = Frame((21.4, y), (18, y)) if s > 0 else Frame((18, y), (21.4, y)); wall(b, h, 4.3, mat="M_TownPlasterIn", back=None, plaster=.7, seed=404, t=.1); fcol(h, 4.3)
@@ -368,7 +367,12 @@ def rub_col():
 
 
 def backdrop():
-    for i, (x, y, w, d, h) in enumerate(((-30, -22, 15, 11, 10), (15.5, -24, 12, 14, 11), (13, -7, 12, 14, 12.5), (16, 10, 12, 13, 11), (9.5, 24, 12, 10, 12), (20, 26, 10, 12, 14), (-40, 25, 22, 14, 10.5), (-31, 44, 15, 12, 12), (-29, 58, 13, 14, 10), (24, 44, 10, 22, 11), (-24, -7, 10.5, 9, 9.5), (-42, -4, 14, 16, 12))): bg_house(x, y, w, d, h, 500 + i)
+    """Damların üstündən görünən hər şey: qonşu evlər, minarə, uzaqda Alov qüllələri, teleqüllə, liman."""
+    bina.finish(); bina.look()
+    for i, (x, y, w, d, h, k, lo) in enumerate(((-30, -22, 15, 11, 12.6, "step", 9.3), (15.5, -24, 12, 14, 12, "flat", 8.6), (13, -7, 12, 14, 13.4, "hip", 8.4), (16, 10, 12, 13, 11, "flat", 5.6), (9.5, 24, 12, 10, 12, "hip", 3.6), (20, 26, 10, 12, 14, "step", 9.0), (-40, 25, 22, 14, 10.5, "hip", 4.4), (-31, 44, 15, 12, 10.2, "flat", 8.4), (-29, 58, 13, 14, 11.5, "hip", 5.2), (24, 44, 10, 22, 12.4, "step", 9.2), (-24, -7, 10.5, 9, 9.8, "hip", 8.0), (-42, -4, 14, 13, 9.4, "flat", 7.6))): bina.bg_house(x, y, w, d, h, 500 + i, k, lo=lo)
+    r = random.Random(91); b = Buf("Bg_Minaret"); bina.minaret(b, -44, 20.5, 30, r, 1.5); b.build()
+    b = Buf("Bg_Far_W"); [bina.flame_tower(b, x, y, H, W, a, r, l, k) for x, y, H, W, a, l, k in ((-75, 20, 56, 8.6, .5, 1, False), (-82, 1, 52, 8.4, 1.9, .5, True), (-67, -7, 50, 8.0, 3.6, .9, False))]; bina.tv_tower(b, -66, -62, 66, r); b.build()
+    b = Buf("Bg_Far_Sea"); [bina.slab_tower(b, *q, r, .07, c) for *q, c in ((-66, 104, 14, 11, 30, .2), (-46, 116, 11, 11, 38, .25), (34, 112, 15, 11, 34, .22), (56, 100, 12, 12, 26, 0), (-26, 124, 22, 9, 19, 0))]; bina.crane(b, 22, 108, 21, 2.6, r); bina.crane(b, -13, 116, 24, .4, r); b.build()
 
 
 # damaltı yerlər (x0, y0, x1, y1): çayxana, hamam, karvansara eyvanı - burada yağış yoxdur

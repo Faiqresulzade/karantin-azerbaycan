@@ -49,14 +49,19 @@ def carpet_roll(b, p, q, r, k):
 
 
 def shebeke(b, f, o, rnd=random, lit=True, inset=.16):
-    """Şəbəkə: rəngli şüşə parçaları, taxta tor (səkkizguşə ulduz)."""
-    u0, w, v0, h = o['u'], o['w'], o['v'], o['h'] - o.get('arch', 0) * .9; n = max(2, round(w / .34)); m = max(3, round(h / .34)); a, c = w / n, h / m; g = ("M_TownShR", "M_TownShB", "M_TownShY") if lit else ("M_TownGlass",) * 3; W = (0, .35, 1, 0); y = -inset
+    """Şəbəkə: rəngli şüşə parçaları, taxta tor. Hər gözdə ortada romb, künclərdə başqa rəng - qonşu gözlər birləşib ulduz naxışı verir; tağın altı yelpikdir."""
+    ar = o.get('arch', 0); u0, w, v0, h = o['u'], o['w'], o['v'], o['h'] - ar; n = max(2, round(w / .34)); m = max(3, round(h / .34)); a, c = w / n, h / m; g = ("M_TownShR", "M_TownShB", "M_TownShY") if lit else ("M_TownGlass",) * 3; W = (0, .35, 1, 0); y = -inset; bad = lambda k: "M_TownDark" if rnd.random() < .07 else g[k % 3]
     for i in range(n):
         for j in range(m):
-            x, z = u0 + a * i, v0 + c * j; mx, mz = x + a / 2, z + c / 2; b.poly([f.at(x, z, y), f.at(x + a, z, y), f.at(x + a, z + c, y), f.at(x, z + c, y)], g[(i + 2 * j + (i * j) % 2) % 3] if rnd.random() > .12 else "M_TownDark", W)
-            for (p, q, r, s) in ((x, mz, mx, z), (mx, z, x + a, mz), (x + a, mz, mx, z + c), (mx, z + c, x, mz)): beam(b, f.at(p, q, y + .02), f.at(r, s, y + .02), .022, .022, "M_TownWood", W, rnd)
+            x, z = u0 + a * i, v0 + c * j; mx, mz = x + a / 2, z + c / 2; Q = [(mx, z), (x + a, mz), (mx, z + c), (x, mz)]; b.poly([f.at(*q, y) for q in Q], bad((i + j) % 2 * 2), W)
+            for t in (((x, z), (mx, z), (x, mz)), ((x + a, z), (x + a, mz), (mx, z)), ((x + a, z + c), (mx, z + c), (x + a, mz)), ((x, z + c), (x, mz), (mx, z + c))): b.poly([f.at(*q, y) for q in t], g[1], W)
+            for p, q in zip(Q, Q[1:] + Q[:1]): beam(b, f.at(*p, y + .02), f.at(*q, y + .02), .022, .022, "M_TownWood", W, rnd)
     for i in range(n + 1): beam(b, f.at(u0 + a * i, v0, y + .02), f.at(u0 + a * i, v0 + h, y + .02), .035, .035, "M_TownWood", W, rnd)
     for j in range(m + 1): beam(b, f.at(u0, v0 + c * j, y + .02), f.at(u0 + w, v0 + c * j, y + .02), .035, .035, "M_TownWood", W, rnd)
+    if ar:
+        k = 6; E = lambda i, q: f.at(u0 + w / 2 - w / 2 * q * math.cos(math.pi * i / k), v0 + h + ar * q * math.sin(math.pi * i / k), y)
+        for i in range(k): b.poly([E(i, .45), E(i + 1, .45), E(i + 1, 1), E(i, 1)], bad(i), W); b.poly([E(i, 0), E(i + 1, .45), E(i, .45)], bad(i + 1), W); beam(b, E(i, .45) + f.n * .02, E(i + 1, .45) + f.n * .02, .022, .022, "M_TownWood", W, rnd)
+        for i in range(1, k): beam(b, E(i, 0) + f.n * .02, E(i, 1) + f.n * .02, .022, .022, "M_TownWood", W, rnd)
 
 
 def plank_door(b, f, o, rnd=random, inset=.3, mat="M_TownPaint", leaf=2):
