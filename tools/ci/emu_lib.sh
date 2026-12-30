@@ -37,6 +37,9 @@ boot() {
   adb shell svc power stayon true
   adb shell wm dismiss-keyguard
   adb logcat -G 16M
+  # İlk açılışda sistem mövzunu hələ qurur: bu vaxt oyun açıq olsa, CONFIG_ASSETS_PATHS ekranı yenidən yaradır və Unity bağlanır (oyunun səhvi deyil)
+  local k; for k in $(seq 1 30); do adb logcat -d 2>/dev/null | grep -q "Finished processing BOOT_COMPLETED" && break; sleep 5; done; sleep 15
+  echo "sistem hazırdır (+$((k * 5 + 15)) s)"
 }
 
 # $1 = APK -> /tmp/px/b.apk (yalnız emulator üçün düzəldilmiş surət)
