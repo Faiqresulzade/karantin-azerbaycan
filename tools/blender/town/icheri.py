@@ -382,7 +382,7 @@ VIEWS = {"v01_spawn": ((-.4, -23.4, 1.7), (1.5, -8, 3.0)), "v02_plaza_w": ((8.6,
 
 def build():
     street.left_1(); street.left_gap(); street.left_ruin(); street.right_1(); street.right_yard(); street.right_corner(); street.right_2(); street.dressing(); plaza(); court(); square(); gameplay(); ground(); backdrop()
-    street.hang_lamp((-3, 8.9, 5.6), (3, 7.6, 5.9)); street.hang_lamp((1.6, 33.5, 5.4), (6.35, 34, 5.2), .5, .5); rub_col(); COL.build(merge=False); COLP.build(merge=False)
+    street.hang_lamp((-3, 8.9, 5.6), (3, 7.6, 5.9)); street.hang_lamp((1.6, 33.5, 5.4), (6.35, 34, 5.2), .5, .5); rub_col(); import dress2; dress2.icheri(); COL.build(merge=False); COLP.build(merge=False)
 
 
 if __name__ == "__main__":
