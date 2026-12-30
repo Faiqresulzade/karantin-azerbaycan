@@ -150,8 +150,14 @@ namespace BakuQuarantine.World
         static Mesh Cone()
         {
             const int n = 22; var v = new List<Vector3>(); var col = new List<Color>(); var uv = new List<Vector2>(); var tri = new List<int>(); float[] z = { 0f, 0.35f, 0.75f, 1f }, al = { 0.16f, 0.075f, 0.03f, 0f };
-            for (int k = 0; k < z.Length; k++) for (int i = 0; i <= n; i++) { float a = i * Mathf.PI * 2f / n, r = 0.25f + z[k] * 4.6f; v.Add(new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z[k])); col.Add(new Color(1f, 1f, 1f, al[k])); uv.Add(new Vector2(0.5f, 0.5f)); }
-            for (int k = 0; k + 1 < z.Length; k++) for (int i = 0; i < n; i++) { int q = k * (n + 1) + i; tri.AddRange(new[] { q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2 }); }
+            // iç-içə 5 qat: ortası parlaq, kənarı zəif - bir qatlı konusun kəskin kənarı havada üçbucaq kimi görünürdü
+            float[] sh = { 1f, 0.82f, 0.64f, 0.46f, 0.28f }, sw = { 0.09f, 0.15f, 0.21f, 0.26f, 0.29f };
+            for (int s = 0; s < sh.Length; s++)
+            {
+                int b = v.Count;
+                for (int k = 0; k < z.Length; k++) for (int i = 0; i <= n; i++) { float a = i * Mathf.PI * 2f / n, r = (0.25f + z[k] * 4.6f) * sh[s]; v.Add(new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z[k])); col.Add(new Color(1f, 1f, 1f, al[k] * sw[s])); uv.Add(new Vector2(0.5f, 0.5f)); }
+                for (int k = 0; k + 1 < z.Length; k++) for (int i = 0; i < n; i++) { int q = b + k * (n + 1) + i; tri.AddRange(new[] { q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2 }); }
+            }
             var m = new Mesh { name = "HeliCone" }; m.SetVertices(v); m.SetColors(col); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateBounds(); return m;
         }
     }

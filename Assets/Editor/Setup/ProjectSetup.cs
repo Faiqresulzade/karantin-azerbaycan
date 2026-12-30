@@ -1331,27 +1331,6 @@ namespace BakuQuarantine.EditorTools
             return m;
         }
 
-        static Mesh ConeMesh()
-        {
-            string p = $"{SettingsDir}/FX_LightCone.asset";
-            var m = AssetDatabase.LoadAssetAtPath<Mesh>(p);
-            if (m != null) return m;
-            const int seg = 20; const float r0 = 0.12f, r1 = 1.9f, h = 3.1f;
-            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
-            for (int i = 0; i <= seg; i++)
-            {
-                float a = i / (float)seg * Mathf.PI * 2f;
-                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                v.Add(d * r0); uv.Add(new Vector2(i / (float)seg, 1f));
-                v.Add(d * r1 + Vector3.down * h); uv.Add(new Vector2(i / (float)seg, 0f));
-            }
-            for (int i = 0; i < seg; i++) { int a = i * 2; tri.AddRange(new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }); }
-            m = new Mesh { name = "FX_LightCone" };
-            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateBounds();
-            AssetDatabase.CreateAsset(m, p);
-            return m;
-        }
-
         static ParticleSystem MakeFxSystem(string name, Transform parent, Vector3 pos, Material mat)
         {
             var go = new GameObject(name);
@@ -1383,9 +1362,7 @@ namespace BakuQuarantine.EditorTools
         {
             foreach (var g in AssetDatabase.FindAssets("FX_LampFx_" + key, new[] { SettingsDir }))
                 AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(g));
-            const float cell = 60f, R = 0.75f;
-            var coneSrc = ConeMesh();
-            var cv = coneSrc.vertices; var cuv = coneSrc.uv; var ct = coneSrc.triangles;
+            const float cell = 60f, R = 0.9f, S = 3.4f;               // S - dumanda səpilən işığın radiusu (LampScatter.shader)
             var glowRoot = new GameObject("LampGlow").transform; glowRoot.SetParent(root, false);
             var coneRoot = new GameObject("LampCones").transform; coneRoot.SetParent(root, false);
             int n = 0;
@@ -1397,7 +1374,7 @@ namespace BakuQuarantine.EditorTools
                 center /= list.Count; center.y = 0f;
                 // halo
                 var v = new List<Vector3>(); var uv0 = new List<Vector2>(); var uv1 = new List<Vector4>(); var col = new List<Color32>(); var tri = new List<int>();
-                // konus
+                // aşağıya səpilən işıq
                 var cvv = new List<Vector3>(); var cuv0 = new List<Vector2>(); var cuv1 = new List<Vector4>(); var ccol = new List<Color32>(); var ctri = new List<int>();
                 foreach (var m in list)
                 {
@@ -1412,12 +1389,12 @@ namespace BakuQuarantine.EditorTools
                     }
                     tri.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
                     int cb = cvv.Count;
-                    var cp = p + Vector3.down * 0.05f;
-                    for (int k = 0; k < cv.Length; k++)
+                    for (int k = 0; k < 4; k++)
                     {
-                        cvv.Add(cv[k] + cp); cuv0.Add(cuv[k]); cuv1.Add(new Vector4(0f, 0f, seed, 0f)); ccol.Add(new Color32(255, 255, 255, 255));
+                        float x = k == 1 || k == 2 ? 1f : -1f, y = k >= 2 ? 1f : -1f;
+                        cvv.Add(p + Vector3.down * 0.05f); cuv0.Add(new Vector2((x + 1f) * 0.5f, (y + 1f) * 0.5f)); cuv1.Add(new Vector4(x * S, y * S, seed, S)); ccol.Add(new Color32(255, 255, 255, 255));
                     }
-                    foreach (var t in ct) ctri.Add(cb + t);
+                    ctri.AddRange(new[] { cb, cb + 1, cb + 2, cb, cb + 2, cb + 3 });
                 }
                 string id = $"{grp.Key.Item1}_{grp.Key.Item2}".Replace('-', 'm');
                 Mesh Make(string nm, List<Vector3> vv, List<Vector2> u0, List<Vector4> u1, List<Color32> cc, List<int> tt, float pad)
@@ -1441,7 +1418,7 @@ namespace BakuQuarantine.EditorTools
                     r.allowOcclusionWhenDynamic = true;
                 }
                 Place(glowRoot, "Glow_" + id, Make($"FX_LampFx_{key}_Glow_{id}", v, uv0, uv1, col, tri, 2.5f), glowMat);
-                Place(coneRoot, "Cone_" + id, Make($"FX_LampFx_{key}_Cone_{id}", cvv, cuv0, cuv1, ccol, ctri, 0.5f), coneMat);
+                Place(coneRoot, "Cone_" + id, Make($"FX_LampFx_{key}_Cone_{id}", cvv, cuv0, cuv1, ccol, ctri, S * 2f + 1f), coneMat);
                 n++;
             }
             return n;
@@ -1450,25 +1427,20 @@ namespace BakuQuarantine.EditorTools
         static void SetupAtmosphere(List<GameObject> all, MapSpec spec)
         {
             var root = new GameObject("Atmosphere").transform;
-            var soft = FxTex("Soft", (x, y) => { float d = Mathf.Sqrt((x - .5f) * (x - .5f) + (y - .5f) * (y - .5f)) * 2f; return Mathf.Pow(Mathf.Clamp01(1f - d), 2.2f); });
             var mist = FxTex("Mist", (x, y) =>
             {
                 float d = Mathf.Sqrt((x - .5f) * (x - .5f) + (y - .5f) * (y - .5f)) * 2f;
                 float n = Mathf.PerlinNoise(x * 4.3f, y * 4.3f) * 0.6f + Mathf.PerlinNoise(x * 9.1f + 3f, y * 9.1f) * 0.4f;
                 return Mathf.Clamp01(1f - d) * Mathf.Clamp01(n * 1.4f - 0.2f);
             });
-            var cone = FxTex("Cone", (x, y) => Mathf.Pow(y, 1.6f) * (0.55f + 0.45f * Mathf.Sin(x * Mathf.PI * 2f * 3f) * 0f + 0.45f), 32, 64);
+            // lampanın halosu: iti nüvə və uzun, zəif quyruq (düz dairə kimi görünməsin)
+            var halo = FxTex("Halo", (x, y) => { float d = Mathf.Clamp01(Mathf.Sqrt((x - .5f) * (x - .5f) + (y - .5f) * (y - .5f)) * 2f); return (1f - d) * (1f - d) * (0.1f + 0.9f / (1f + 70f * d * d)); }, 128, 128);
             var warm = spec.Lamp;
-            var glowMat = FxMat("LampGlow", soft, new Color(warm.r, warm.g * 0.92f, warm.b * 0.8f, 1f), 1.6f, true, 0.3f);
-            var coneMat = FxMat("LampCone", cone, new Color(warm.r, warm.g * 0.9f, warm.b * 0.75f, 1f), 0.09f, true, 0.8f, 0.6f);
+            var glowMat = FxMat("LampGlow", halo, new Color(warm.r, warm.g * 0.92f, warm.b * 0.8f, 1f), 1.6f, true, 0.3f);
+            var coneMat = GetOrCreateMat("FX_LampScatter", Shader.Find("BakuQuarantine/LampScatter"));
+            coneMat.SetColor("_BaseColor", new Color(warm.r, warm.g * 0.9f, warm.b * 0.75f, 1f)); coneMat.SetFloat("_Intensity", 0.06f); coneMat.renderQueue = (int)RenderQueue.Transparent; EditorUtility.SetDirty(coneMat);
             var mistMat = FxMat("GroundMist", mist, new Color(spec.Fog.r * 1.5f, spec.Fog.g * 1.5f, spec.Fog.b * 1.5f, 0.11f), 1f, false, 1.5f);
-            foreach (var m in new[] { glowMat, coneMat })
-            {
-                if (m == null) continue;
-                m.EnableKeyword("_BQ_COMBINED"); m.SetFloat("_Combined", 1f);
-                m.SetFloat("_Pull", m == glowMat ? 0.6f : 0f);
-                EditorUtility.SetDirty(m);
-            }
+            if (glowMat != null) { glowMat.EnableKeyword("_BQ_COMBINED"); glowMat.SetFloat("_Combined", 1f); glowMat.SetFloat("_Pull", 0.6f); EditorUtility.SetDirty(glowMat); }
             // Halo və konuslar: hər lampa üçün ayrıca hissəcik sistemi + mesh əvəzinə 60 m-lik xanalarda birləşdirilmiş statik
             // meshlər (yüzlərlə çəkiliş və hissəcik yeniləməsi -> bir neçə çəkiliş). Halo şeyderdə kameraya çevrilir.
             var lampMarkers = all.Where(g => g.name.StartsWith("LampLight_") || g.name.StartsWith("LampFlicker_")).ToList();
