@@ -111,6 +111,7 @@ namespace BakuQuarantine.Player
                 var (sk, _) = ShellFor(d, true);
                 _rig = _viewL != null ? null : new WeaponRig(_view, d, upg, _gripLRest, sk != null ? ShellMesh(sk) : null, AmmoMat, d.Class == WeaponClass.Launcher ? 0.10f : d.Key == "beshatan" ? 0.040f : 0.065f);
             }
+            _viewB = FpArms.LocalBounds(_view);      // giliz pəncərəsi buradan (hər atəşdə bütün mesh-ləri dolaşmasın)
             if (_muzzle == null || !_muzzle.IsChildOf(_view))
             {
                 _muzzle = new GameObject("Muzzle").transform;
@@ -430,6 +431,7 @@ namespace BakuQuarantine.Player
 
         // ---------------------------------------------------------------- gilizlər (AMMO Types, ChamferZone): yalnız yerli oyunçu, hovuz
         const int ShellPool = 14;
+        Bounds _viewB;
         static Transform[] _shells; static Vector3[] _shellVel, _shellSpin; static float[] _shellUntil; static int _shellNext;
         static readonly System.Collections.Generic.Dictionary<string, Mesh> _shellMesh = new System.Collections.Generic.Dictionary<string, Mesh>();
         static Material _shellMat;
@@ -474,6 +476,20 @@ namespace BakuQuarantine.Player
             return m;
         }
 
+        static void EnsureShells()
+        {
+            if (_shells != null && _shells[0] != null) return;
+            _shells = new Transform[ShellPool]; _shellVel = new Vector3[ShellPool]; _shellSpin = new Vector3[ShellPool]; _shellUntil = new float[ShellPool];
+            var root = new GameObject("Shells"); DontDestroyOnLoad(root); root.AddComponent<ShellTicker>();
+            for (int i = 0; i < ShellPool; i++)
+            {
+                var g = new GameObject("Shell", typeof(MeshFilter), typeof(MeshRenderer));
+                g.transform.SetParent(root.transform, false);
+                var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = AmmoMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                g.SetActive(false); _shells[i] = g.transform;
+            }
+        }
+
         void EjectShell(WeaponDef d)
         {
             if (d.Ballistic) return;
@@ -481,24 +497,13 @@ namespace BakuQuarantine.Player
             if (key == null || _view == null || _ctrl == null) return;
             var mesh = ShellMesh(key);
             if (mesh == null) return;
-            if (_shells == null)
-            {
-                _shells = new Transform[ShellPool]; _shellVel = new Vector3[ShellPool]; _shellSpin = new Vector3[ShellPool]; _shellUntil = new float[ShellPool];
-                var root = new GameObject("Shells"); DontDestroyOnLoad(root); root.AddComponent<ShellTicker>();
-                for (int i = 0; i < ShellPool; i++)
-                {
-                    var g = new GameObject("Shell", typeof(MeshFilter), typeof(MeshRenderer));
-                    g.transform.SetParent(root.transform, false);
-                    var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = AmmoMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    g.SetActive(false); _shells[i] = g.transform;
-                }
-            }
+            EnsureShells();
             int k = _shellNext; _shellNext = (_shellNext + 1) % ShellPool;
             var t = _shells[k];
             t.GetComponent<MeshFilter>().sharedMesh = mesh;
             float ext = Mathf.Max(mesh.bounds.size.x, Mathf.Max(mesh.bounds.size.y, mesh.bounds.size.z));
             t.localScale = Vector3.one * (ext > 1e-5f ? len / ext : 1f);
-            var b = FpArms.LocalBounds(_view);
+            var b = _viewB;
             var port = _view.TransformPoint(new Vector3(b.center.x + b.extents.x * 0.6f, b.max.y - b.size.y * 0.25f, b.min.z + b.size.z * 0.45f));
             t.SetPositionAndRotation(port, _view.rotation * Quaternion.Euler(0, 90, 0));
             var right = _view.right; var up = _view.up;
@@ -601,7 +606,7 @@ namespace BakuQuarantine.Player
         /// <summary>Hovuzları yaradır və iz/güllə izini bir kadrlıq göstərir ki, şeyderləri isinsin (ShaderWarmup).</summary>
         public static void WarmupFx(Vector3 a, Vector3 b)
         {
-            EnsureFxPools();
+            EnsureFxPools(); EnsureShells();
             Tracer(a, b, false, Color.white);
             var n = (a - b).normalized;
             ImpactFx(a + (b - a).normalized * 1.2f, n);

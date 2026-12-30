@@ -22,7 +22,7 @@ namespace BakuQuarantine.World
         int _shown = -1;
         readonly float[] _anim = new float[GameConfig.BoardsPerWindow];
         readonly bool[] _slam = new bool[GameConfig.BoardsPerWindow];
-        float _rattleCheck; bool _rattle;
+        float _rattleCheck; bool _rattle, _rattleWas; int _drawn = -1;
         static readonly Queue<float> _debrisUntil = new Queue<float>();
 
         public override bool Repeating => true;
@@ -74,6 +74,11 @@ namespace BakuQuarantine.World
                     foreach (var z in ZombieAI.Active)
                         if (z != null && z.Phase.Value == ZombiePhase.Tearing && (z.transform.position - Outside.position).sqrMagnitude < 1.5f) { _rattle = true; break; }
             }
+            // sakit pəncərə: taxtalar yerindədir, heç nə yazılmır
+            bool moving = _rattle || _rattleWas || n != _drawn;
+            for (int i = 0; !moving && i < n && i < _anim.Length; i++) moving = _anim[i] > 0f || _slam[i];
+            if (!moving) return;
+            _rattleWas = _rattle; _drawn = n;
             for (int i = 0; i < Boards.Length; i++)
             {
                 var b = Boards[i];

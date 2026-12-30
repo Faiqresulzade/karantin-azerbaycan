@@ -1,7 +1,6 @@
 // Baku Quarantine - sirli sandığın yerləşə biləcəyi nöqtə: fırlanma (4.2 san), nəticə (12 san ancaq alan götürə bilər),
 // oyuncaq ayı (xal qaytarılır, sandıq başqa yerə uçur), Ucuz Bazar zamanı bütün yerlər açıq və qiymət 10.
 using System.Collections.Generic;
-using System.Linq;
 using BakuQuarantine.Core;
 using UnityEngine;
 
@@ -35,6 +34,7 @@ namespace BakuQuarantine.World
             if (w.Box.Value == BoxPhase.Result && w.BoxSpot.Value == Location)
                 return w.BoxUser.Value == c.ClientId ? $"{Loc.Get("take")}: {ItemName(w.BoxWeapon.Value)}" : "";
             if (!w.BoxAt(Location) || w.Box.Value != BoxPhase.Idle) return "";
+            if (_spin.Count == 0) PickSpin(w);            // oyunçu sandığın yanındadır: fırlanacaq silahlar əvvəlcədən arxa fonda yüklənir
             return Price(Loc.Get("box"), w.BoxCostNow);
         }
 
@@ -77,24 +77,74 @@ namespace BakuQuarantine.World
 
         GameObject _boxFx;
 
+        // ---- fırlanma: az sayda silah əvvəlcədən seçilir, arxa fonda yüklənir, hərəsi bir dəfə qurulur, sonra yalnız açılıb-bağlanır
+        const int Spin = -98, SpinGuns = 5;
+        readonly List<WeaponDef> _spin = new List<WeaponDef>();
+        readonly Dictionary<int, GameObject> _spinGo = new Dictionary<int, GameObject>();
+        GameObject _spinOn;
+
+        void PickSpin(WorldState w)
+        {
+            _spin.Clear();
+            var map = Maps.Current;
+            var pool = new List<WeaponDef>();
+            foreach (var d in Weapons.All) if (map.InBox(d)) pool.Add(d);
+            if (w.Box.Value == BoxPhase.Spinning && w.BoxWeapon.Value >= 0) { var r = Weapons.Get(w.BoxWeapon.Value); _spin.Add(r); pool.Remove(r); }
+            while (_spin.Count < SpinGuns && pool.Count > 0) { int i = Random.Range(0, pool.Count); _spin.Add(pool[i]); pool.RemoveAt(i); }
+            foreach (var d in _spin) ArtLibrary.TryWeaponWorld(d, out _);
+        }
+
+        void SpinTick(WorldState w)
+        {
+            if (_floatShown != Spin)
+            {
+                _floatShown = Spin; _cycleAt = 0f; _spinGo.Clear(); _spinOn = null;
+                if (_float) Destroy(_float.gameObject);
+                _float = new GameObject("BoxItem").transform;
+                _float.SetParent(transform, false);
+                if (_spin.Count == 0) PickSpin(w);
+                // çıxacaq silah da yüklənsin: nəticə anında gözləmə olmur
+                if (w.BoxWeapon.Value >= 0) ArtLibrary.TryWeaponWorld(Weapons.Get(w.BoxWeapon.Value), out _);
+            }
+            AnimateFloat(BoxPhase.Spinning);
+            if (Time.time < _cycleAt || _spin.Count == 0) return;
+            int k = Random.Range(0, _spin.Count);
+            for (int i = 0; i < _spin.Count; i++)
+            {
+                var d = _spin[(k + i) % _spin.Count];
+                if (!_spinGo.TryGetValue(d.Id, out var go))
+                {
+                    if (!ArtLibrary.TryWeaponWorld(d, out var model)) continue;
+                    go = _spinGo[d.Id] = ShowGun(d, model);
+                    go.SetActive(false);
+                }
+                if (go == _spinOn && _spinGo.Count > 1) continue;
+                if (_spinOn) _spinOn.SetActive(false);
+                go.SetActive(true); _spinOn = go;
+                _cycleAt = Time.time + 0.12f;
+                return;
+            }
+        }
+
+        GameObject ShowGun(WeaponDef d, GameObject model)
+        {
+            if (model == null) return Prim(_float, PrimitiveType.Cube, new Vector3(0.6f, 0.08f, 0.05f), d.Tint);
+            var vis = Instantiate(model, _float, false);
+            foreach (var col in vis.GetComponentsInChildren<Collider>()) Destroy(col);
+            vis.transform.localRotation = Quaternion.Euler(0, 90, 0);
+            return vis;
+        }
+
         void UpdateFloating(WorldState w, BoxPhase phase)
         {
             // açıq sandıqdan qalxan parıltı (klassik sirli qutu işığı)
             bool open = phase == BoxPhase.Spinning || phase == BoxPhase.Result;
             if (open && _boxFx == null) _boxFx = BakuQuarantine.Gameplay.Vfx.Attach("BoxGlow", transform, Vector3.up * 0.8f, 0.8f);
             else if (!open && _boxFx != null) { Destroy(_boxFx); _boxFx = null; }
+            if (phase == BoxPhase.Spinning) { SpinTick(w); return; }
+            if (_floatShown == Spin) { _spin.Clear(); _spinGo.Clear(); _spinOn = null; }
             int show = -99;
-            if (phase == BoxPhase.Spinning)
-            {
-                if (Time.time >= _cycleAt)
-                {
-                    var pool = Weapons.All.Where(x => Maps.Current.InBox(x)).ToList();
-                    _cycleAt = Time.time + 0.12f;
-                    show = pool.Count > 0 ? pool[Random.Range(0, pool.Count)].Id : 0;
-                }
-                else show = _floatShown;
-            }
-            else if (phase == BoxPhase.Result) show = w.BoxWeapon.Value;
+            if (phase == BoxPhase.Result) show = w.BoxWeapon.Value;
             else if (phase == BoxPhase.Teddy) show = -50;
             if (show == _floatShown) { AnimateFloat(phase); return; }
             _floatShown = show;
@@ -111,14 +161,7 @@ namespace BakuQuarantine.World
             else
             {
                 var d = Weapons.Get(show);
-                var model = ArtLibrary.WeaponWorld(d);
-                if (model != null)
-                {
-                    vis = Instantiate(model, _float, false);
-                    foreach (var col in vis.GetComponentsInChildren<Collider>()) Destroy(col);
-                    vis.transform.localRotation = Quaternion.Euler(0, 90, 0);
-                }
-                else vis = Prim(_float, PrimitiveType.Cube, new Vector3(0.6f, 0.08f, 0.05f), d.Tint);
+                vis = ShowGun(d, ArtLibrary.WeaponWorld(d));
             }
             if (phase == BoxPhase.Result)
             {

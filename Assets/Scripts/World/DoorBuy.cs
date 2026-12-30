@@ -33,6 +33,7 @@ namespace BakuQuarantine.World
 
         void Start()
         {
+            foreach (Transform ch in transform) if (ch.name == "Visual") _visuals.Add(ch.gameObject);      // ad hər kadr oxunmasın (sətir yaradır)
             if (Blocker == null && !string.IsNullOrEmpty(BlockerName))
             {
                 var t = MapMarkers.First(BlockerName);
@@ -65,8 +66,9 @@ namespace BakuQuarantine.World
             var w = WorldState.Instance;
             bool open = w != null && w.DoorOpen(Index);
             if (Blocker && Blocker.activeSelf == open) Blocker.SetActive(!open);
-            foreach (Transform ch in transform)
-                if (ch.name == "Visual" && ch.gameObject.activeSelf == open) ch.gameObject.SetActive(!open);
+            for (int i = 0; i < _visuals.Count; i++)
+                if (_visuals[i] && _visuals[i].activeSelf == open) _visuals[i].SetActive(!open);
         }
+        readonly List<GameObject> _visuals = new List<GameObject>();
     }
 }

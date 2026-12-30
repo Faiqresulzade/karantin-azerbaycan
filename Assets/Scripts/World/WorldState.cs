@@ -113,10 +113,14 @@ namespace BakuQuarantine.World
         public bool DoorOpen(int i) => i >= 0 && i < 64 && (DoorMask.Value & (1UL << i)) != 0;
 
         /// <summary>Zona əlçatandırmı (1-ci zonadan açıq qapılarla).</summary>
-        public bool ZoneReachable(int zone)
+        public bool ZoneReachable(int zone) => zone <= 1 || (ReachMask() & ZoneBit(zone)) != 0;
+
+        public static int ZoneBit(int zone) => zone >= 0 && zone < 32 ? 1 << zone : 0;
+
+        /// <summary>Əlçatan zonalar bit maskası kimi (0 və 1 həmişə var).</summary>
+        public int ReachMask()
         {
-            if (zone <= 1) return true;
-            var reach = new HashSet<int> { 1 };
+            int reach = 3;
             bool grew = true;
             while (grew)
             {
@@ -124,11 +128,11 @@ namespace BakuQuarantine.World
                 foreach (var d in DoorBuy.All)
                 {
                     if (!DoorOpen(d.Index)) continue;
-                    if (reach.Contains(d.ZoneA) && reach.Add(d.ZoneB)) grew = true;
-                    if (reach.Contains(d.ZoneB) && reach.Add(d.ZoneA)) grew = true;
+                    int a = ZoneBit(d.ZoneA), b = ZoneBit(d.ZoneB);
+                    if ((reach & (a | b)) != 0 && (reach | a | b) != reach) { reach |= a | b; grew = true; }
                 }
             }
-            return reach.Contains(zone);
+            return reach;
         }
 
         public bool ServerOpenDoor(DoorBuy door)
@@ -316,7 +320,19 @@ namespace BakuQuarantine.World
         public bool AllGeneratorsOn { get { for (int i = 0; i < GenState.Count; i++) if (!GeneratorOn(i)) return false; return true; } }
         public float GenProgressOf(int i) => i >= 0 && i < GenProgress.Count ? GenProgress[i] : 0f;
 
-        public static int PlayersNear(Vector3 p, float r) => PlayerHealth.All.Count(x => x.IsAlive && Vector3.Distance(x.transform.position, p) <= r);
+        public static int PlayersNear(Vector3 p, float r)
+        {
+            int n = 0;
+            foreach (var x in PlayerHealth.All) if (x.IsAlive && Vector3.Distance(x.transform.position, p) <= r) n++;
+            return n;
+        }
+
+        static int ZombiesNear(Vector3 p, float r)
+        {
+            int n = 0; var a = ZombieAI.Active;
+            for (int i = 0; i < a.Count; i++) { var z = a[i]; if (z != null && !z.IsDead && Vector3.Distance(z.transform.position, p) < r) n++; }
+            return n;
+        }
 
         public int GeneratorCost(GeneratorPoint g) => GameConfig.GeneratorCostPerPlayer * Mathf.Max(1, PlayersNear(g.transform.position, GameConfig.GeneratorRadius));
 
@@ -343,7 +359,7 @@ namespace BakuQuarantine.World
                 if (phase == GenPhase.Capturing)
                 {
                     int players = PlayersNear(pos, GameConfig.GeneratorRadius);
-                    int zombies = ZombieAI.Active.Count(z => z != null && !z.IsDead && Vector3.Distance(z.transform.position, pos) < 3f);
+                    int zombies = ZombiesNear(pos, 3f);
                     float p = GenProgress[i];
                     if (players > 0 && zombies == 0) p += dt / GameConfig.GeneratorCaptureTime;
                     else if (zombies > 0) p -= dt / (GameConfig.GeneratorCaptureTime * 0.75f) * zombies;
@@ -371,7 +387,7 @@ namespace BakuQuarantine.World
                 else if (phase == GenPhase.Contested)
                 {
                     // zombilər generatoru geri almağa çalışır: yanında zombi varsa irəliləyiş azalır
-                    int zombies = ZombieAI.Active.Count(z => z != null && !z.IsDead && Vector3.Distance(z.transform.position, pos) < 3f);
+                    int zombies = ZombiesNear(pos, 3f);
                     float p = GenProgress[i];
                     if (zombies > 0) p -= dt / 15f * zombies;
                     GenProgress[i] = Mathf.Clamp01(p);

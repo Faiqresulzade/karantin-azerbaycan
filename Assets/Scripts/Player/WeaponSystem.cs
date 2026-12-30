@@ -364,8 +364,10 @@ namespace BakuQuarantine.Player
 
             // ---- avtomatik atəş / nişan köməyi: nişangah zombinin üzərindədirsə
             var cam = _ctrl.Cam.transform;
-            AimOnTarget = Physics.SphereCast(cam.position, 0.18f, cam.forward, out var aimHit, d.Range, _shotMask, QueryTriggerInteraction.Ignore)
-                          && aimHit.collider.GetComponentInParent<ZombieAI>() is ZombieAI zt && !zt.IsDead;
+            // iki kadrdan bir yoxlanır; avtomatik atəşdən düz əvvəl isə həmişə təzədən (ölmüş hədəfə atmasın)
+            if ((Time.frameCount & 1) == 0 || AimOnTarget && Time.time >= _nextFire)
+                AimOnTarget = Physics.SphereCast(cam.position, 0.18f, cam.forward, out var aimHit, d.Range, _shotMask, QueryTriggerInteraction.Ignore)
+                              && aimHit.collider.GetComponentInParent<ZombieAI>() is ZombieAI zt && !zt.IsDead;
             bool held = GameInput.Fire;
             bool auto = GameInput.AutoFire && GameInput.UsingTouch && AimOnTarget;
             bool want = (held || auto) && !busy && !IsReloading && a.clip > 0 && !_motor.IsSprinting;
@@ -399,7 +401,34 @@ namespace BakuQuarantine.Player
         }
 
         // ================================================================ atış (sahib)
-        struct HitAcc { public int head, neck, torso, limb; public float factor; public HitZone best; public float dist; }
+        struct HitAcc { public int head, neck, torso, limb; public float factor; public HitZone best; public float dist; public int pel; }      // pel: son vuran saçma (1-dən)
+
+        // atəşin müvəqqəti yaddaşı: hər atəşdə massiv/lüğət yaranmır (avtomatda GC ilişməsi)
+        static RaycastHit[] _ray = new RaycastHit[64];
+        static ZombieAI[] _hz = new ZombieAI[32]; static HitAcc[] _ha = new HitAcc[32]; static int _hn;
+
+        /// <summary>Şüanın bütün zərbələri məsafəyə görə düzülmüş (_ray); sayını qaytarır.</summary>
+        static int RayAll(Vector3 from, Vector3 dir, float range, int mask)
+        {
+            int n;
+            while ((n = Physics.RaycastNonAlloc(from, dir, _ray, range, mask, QueryTriggerInteraction.Ignore)) == _ray.Length) _ray = new RaycastHit[n * 2];
+            for (int i = 1; i < n; i++)
+            {
+                var h = _ray[i]; int k = i - 1;
+                while (k >= 0 && _ray[k].distance > h.distance) { _ray[k + 1] = _ray[k]; k--; }
+                _ray[k + 1] = h;
+            }
+            return n;
+        }
+
+        /// <summary>Zombinin bu atəşdəki yeri (_hz/_ha); yoxdursa əlavə edir.</summary>
+        static int HitSlot(ZombieAI z)
+        {
+            for (int i = 0; i < _hn; i++) if (ReferenceEquals(_hz[i], z)) return i;
+            if (_hn == _hz.Length) { System.Array.Resize(ref _hz, _hn * 2); System.Array.Resize(ref _ha, _hn * 2); }
+            _hz[_hn] = z; _ha[_hn] = default;
+            return _hn++;
+        }
 
         static int ZoneRank(HitZone z) => z == HitZone.Head ? 4 : z == HitZone.Neck ? 3 : z == HitZone.Torso ? 2 : 1;
 
@@ -411,19 +440,17 @@ namespace BakuQuarantine.Player
             int maxPierce = d.Penetration + Attachments.Pierce(att);
             if (_motor.Stance == Stance.Crouch) spread *= 0.8f; else if (_motor.Stance == Stance.Prone) spread *= 0.6f;
             spread *= 1f + _motor.MoveAmount * (1f - _adsBlend) * 0.6f;
-            var hits = new Dictionary<ZombieAI, HitAcc>();
+            _hn = 0;
             Vector3 lastEnd = cam.position + cam.forward * d.Range;
             Vector3 impact = lastEnd; bool hadImpact = false;
             for (int p = 0, pellets = Weapons.PelletsFor(d, upg); p < pellets; p++)
             {
                 var dir = Quaternion.Euler(Random.Range(-spread, spread) * 0.5f, Random.Range(-spread, spread) * 0.5f, 0) * Vector3.forward;
                 dir = cam.TransformDirection(dir);
-                var all = Physics.RaycastAll(cam.position, dir, d.Range, _shotMask, QueryTriggerInteraction.Ignore);
-                System.Array.Sort(all, (x, y) => x.distance.CompareTo(y.distance));
+                int count = RayAll(cam.position, dir, d.Range, _shotMask); var all = _ray;
                 int pierced = 0; float pen = 1f;
-                var seen = new HashSet<ZombieAI>();
                 Vector3 end = cam.position + dir * d.Range;
-                for (int hi = 0; hi < all.Length; hi++)
+                for (int hi = 0; hi < count; hi++)
                 {
                     var h = all[hi];
                     if (h.collider.gameObject.layer == Layers.Barricade) continue;    // güllə taxtalardan keçir
@@ -431,30 +458,31 @@ namespace BakuQuarantine.Player
                     var z = hb != null ? hb.Owner : h.collider.GetComponentInParent<ZombieAI>();
                     if (z != null)
                     {
-                        if (z.IsDead || seen.Contains(z)) continue;
-                        seen.Add(z);
+                        if (z.IsDead) continue;
+                        int slot = HitSlot(z);
+                        if (_ha[slot].pel == p + 1) continue;                     // bu saçma ona artıq dəyib
                         var zone = hb != null ? hb.Zone : (h.collider.CompareTag("Head") ? HitZone.Head : HitZone.Torso);
                         // zombilər qollarını irəli uzadır: güllə qoldan keçib arxadakı gövdəyə / başa dəyirsə, zərər ora sayılır
                         // (yoxsa 1-ci raundda sinəyə atılan güllələrin yarısı 25 yox, 17 vururdu)
                         if (zone == HitZone.Arm)
-                            for (int k = hi + 1; k < all.Length && all[k].distance < h.distance + 1f; k++)
+                            for (int k = hi + 1; k < count && all[k].distance < h.distance + 1f; k++)
                             {
                                 var hb2 = all[k].collider.GetComponent<HitBox>();
                                 if (hb2 != null && hb2.Owner == z && ZoneRank(hb2.Zone) > ZoneRank(zone)) zone = hb2.Zone;
                             }
-                        hits.TryGetValue(z, out var acc);
+                        var acc = _ha[slot]; acc.pel = p + 1;
                         bool first = acc.head + acc.neck + acc.torso + acc.limb == 0;
                         if (first || ZoneRank(zone) > ZoneRank(acc.best)) acc.best = zone;
                         if (zone == HitZone.Head) acc.head++; else if (zone == HitZone.Neck) acc.neck++; else if (zone == HitZone.Torso) acc.torso++; else acc.limb++;
                         acc.factor += Weapons.ZoneMult(d, zone, upg) * Weapons.Falloff(d, h.distance, upg) * pen;
                         acc.dist = h.distance;
-                        hits[z] = acc;
+                        _ha[slot] = acc;
                         pierced++; pen *= GameConfig.PenetrationFalloff;
                         if (!hadImpact) { impact = h.point; hadImpact = true; }
                         if (pierced == 1)
                         {
                             BakuQuarantine.Gameplay.HitFx.BulletFlesh(h.point, -dir, zone == HitZone.Head);
-                            z.GetComponent<ZombieVisual>()?.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
+                            if (z.Visual != null) z.Visual.OnLocalHit(zone == HitZone.Head, h.point, dir);   // ət/qan səsi, ağrı, səndələmə
                         }
                         if (pierced >= maxPierce) { end = h.point; break; }
                         continue;
@@ -471,12 +499,13 @@ namespace BakuQuarantine.Player
                 BakuQuarantine.World.StreetLife.Bullet(cam.position, dir, Vector3.Distance(cam.position, end) + 0.15f);      // küp, yeşik, şüşə: güllə sındırıb keçir
             }
             BakuQuarantine.World.StreetLife.Noise(cam.position, 16f);
-            foreach (var kv in hits)
+            for (int i = 0; i < _hn; i++)
             {
-                var acc = kv.Value;
-                HitRpc(kv.Key.NetworkObject, d.Id, (byte)Mathf.Min(255, acc.head), (byte)Mathf.Min(255, acc.neck), (byte)Mathf.Min(255, acc.torso),
+                var acc = _ha[i];
+                HitRpc(_hz[i].NetworkObject, d.Id, (byte)Mathf.Min(255, acc.head), (byte)Mathf.Min(255, acc.neck), (byte)Mathf.Min(255, acc.torso),
                        (byte)Mathf.Min(255, acc.limb), acc.factor, acc.best);
             }
+            System.Array.Clear(_hz, 0, _hn);
             float splashR = Weapons.SplashRadius(d, upg);
             if ((splashR > 0f || Weapons.HasExplosiveRounds(d, upg)) && hadImpact) SplashRpc(impact, d.Id);
             else if (d.IsWonder && d.Id == Maps.Current.WonderWeapon && hadImpact) TorchRpc(lastEnd, d.Id);

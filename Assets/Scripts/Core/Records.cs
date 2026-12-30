@@ -16,7 +16,7 @@ namespace BakuQuarantine.Core
             Points = PlayerPrefs.GetInt(K(mapKey, "points"), 0),
         };
 
-        /// <summary>Yeni rekorddursa yazır və true qaytarır.</summary>
+        /// <summary>Yeni rekorddursa yadda saxlayır və true qaytarır (diskə MatchJournal.Commit-i çağıran yazır).</summary>
         public static bool Submit(string mapKey, int round, int points)
         {
             if (round <= 0) return false;
@@ -25,7 +25,6 @@ namespace BakuQuarantine.Core
             if (!better) return false;
             PlayerPrefs.SetInt(K(mapKey, "round"), round);
             PlayerPrefs.SetInt(K(mapKey, "points"), points);
-            PlayerPrefs.Save();
             return true;
         }
     }

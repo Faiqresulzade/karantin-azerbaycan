@@ -1,6 +1,7 @@
 // Karantin Azərbaycan - humanoid (Mixamo) zombi modelindən işləmə vaxtı ragdoll (partlayışla ölüm: klassik kimi havaya atılma).
 // Hazır ragdoll prefabı yoxdur: ölüm anında 11 sümüyə Rigidbody + kollayder + CharacterJoint əlavə olunur, Animator söndürülür.
-// Eyni anda ən çox MaxActive fizika ragdoll-u (telefon üçün); qalanlar adi ölüm animasiyası ilə yıxılır.
+// Eyni anda ən çox MaxActive (zəif telefonda 3) fizika ragdoll-u; qalanlar adi ölüm animasiyası ilə yıxılır.
+// Qurulması bahadır (~33 komponent), ona görə bir kadrda ən çox 1-2 bədən (TakeFrame); qalanı növbəti kadrda.
 // Hovuzdan qayıdanda Remove: əlavə olunan komponentlər silinir, qatlar bərpa olunur, Animator yenidən qurulur.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
@@ -11,6 +12,7 @@ namespace BakuQuarantine.Zombies
     public static class RagdollKit
     {
         public const int MaxActive = 8;
+        static int Limit => PerfTiers.Level == 0 ? 3 : MaxActive;
         const float SleepAfter = 3.6f;
         static int _active;
 
@@ -20,6 +22,7 @@ namespace BakuQuarantine.Zombies
             public readonly List<Component> Added = new List<Component>();
             public readonly List<(GameObject go, int layer)> Layers = new List<(GameObject, int)>();
             public readonly List<Rigidbody> Bodies = new List<Rigidbody>();
+            public readonly List<(Transform t, Vector3 p, Quaternion r)> Pose = new List<(Transform, Vector3, Quaternion)>();
             public float SleepAt;
             public bool Asleep;
         }
@@ -41,11 +44,21 @@ namespace BakuQuarantine.Zombies
         };
 
         public static int Active => _active;
+        public static bool Full => _active >= Limit;
+
+        static int _frame = -1, _frameLeft;
+        /// <summary>Bu kadrda daha bir ragdoll qurmaq olarmı (bir partlayışda çox ölüm kadrı dondurmasın).</summary>
+        public static bool TakeFrame()
+        {
+            if (_frame != Time.frameCount) { _frame = Time.frameCount; _frameLeft = PerfTiers.Level == 0 ? 1 : 2; }
+            if (_frameLeft <= 0) return false;
+            _frameLeft--; return true;
+        }
 
         /// <summary>Ragdoll qurur və sürətlə atır. Humanoid deyilsə və ya limit dolubsa null.</summary>
         public static Handle Build(Animator anim, Vector3 velocity, float totalMass = 70f)
         {
-            if (anim == null || !anim.isHuman || anim.avatar == null || !anim.avatar.isValid || _active >= MaxActive) return null;
+            if (anim == null || !anim.isHuman || anim.avatar == null || !anim.avatar.isValid || Full) return null;
             var h = new Handle { Anim = anim };
             var bodies = new Dictionary<HumanBodyBones, Rigidbody>();
             foreach (var s in Spec)
@@ -54,6 +67,7 @@ namespace BakuQuarantine.Zombies
                 if (t == null && s.bone == HumanBodyBones.Chest) t = anim.GetBoneTransform(HumanBodyBones.Spine);
                 if (t == null || t.lossyScale.sqrMagnitude < 1e-6f) continue;           // qopmuş (sıfır miqyas) əza ragdoll-a girmir
                 h.Layers.Add((t.gameObject, t.gameObject.layer));
+                h.Pose.Add((t, t.localPosition, t.localRotation));
                 t.gameObject.layer = Layers.IgnoreRaycast;                                 // güllə/oyunçu ilə toqquşmasın, yerə düşsün
                 var rb = t.gameObject.GetComponent<Rigidbody>();
                 if (rb == null) { rb = t.gameObject.AddComponent<Rigidbody>(); h.Added.Add(rb); }
@@ -140,6 +154,8 @@ namespace BakuQuarantine.Zombies
             h.Added.Clear(); h.Bodies.Clear();
             foreach (var (go, layer) in h.Layers) if (go) go.layer = layer;
             h.Layers.Clear();
+            foreach (var (t, p, r) in h.Pose) if (t) t.SetLocalPositionAndRotation(p, r);      // model təkrar işlənir: oynaqların sürüşməsi qalmasın
+            h.Pose.Clear();
             if (h.Anim) { h.Anim.enabled = true; h.Anim.Rebind(); h.Anim.Update(0f); }
         }
     }

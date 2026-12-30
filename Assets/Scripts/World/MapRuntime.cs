@@ -19,6 +19,8 @@ namespace BakuQuarantine.World
         static void OnLoaded(Scene s, LoadSceneMode mode)
         {
             if (!s.isLoaded) return;
+            // başqa xəritəyə / menyuya keçid: əvvəlki matçın silah, personaj və səsləri statik siyahıda qalıb yaddaşı tuturdu (270 MB-a qədər)
+            if (mode == LoadSceneMode.Single) { BakuQuarantine.Core.ArtLibrary.ClearCache(); Resources.UnloadUnusedAssets(); }
             bool map = false;
             foreach (var r in s.GetRootGameObjects())
             {

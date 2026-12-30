@@ -32,7 +32,11 @@ namespace BakuQuarantine.UI
         readonly Image[] _powerIcons = new Image[PowerUps.Count];
         readonly Text[] _powerTimers = new Text[PowerUps.Count];
         readonly List<Image> _genBars = new List<Image>();
-        Transform _popupRoot;
+        // "+xal": hazır yazılar öz Canvas-ında - hər xal bütün HUD-u yenidən yığmır, obyekt yaratmır
+        const int PopN = 8; const float PopLife = 1.2f, PopMerge = 0.12f;
+        Transform _popupRoot; Canvas _popCanvas;
+        readonly Text[] _pop = new Text[PopN]; readonly float[] _popLeft = new float[PopN];
+        int _popLast = -1, _popSum; float _popBorn = -9f;
         float _announceUntil, _hitUntil, _fpsAcc; int _fpsFrames;
         bool _hitLethal;
         int _roundShown = -1; float _roundPulse;
@@ -127,6 +131,12 @@ namespace BakuQuarantine.UI
             _pointsLbl = UiKit.Label(r, "PointsLbl", new Vector2(1, 1), new Vector2(-180, -28), new Vector2(320, 26), UiKit.Up(Loc.Get("points_lbl")), 20, UiKit.Brass, TextAnchor.MiddleRight, false, UiKit.Mono);
             _points = UiKit.Label(r, "Points", new Vector2(1, 1), new Vector2(-180, -72), new Vector2(320, 70), "", 64, UiKit.Paper, TextAnchor.MiddleRight, false, UiKit.Display);
             _popupRoot = UiKit.At(r, "Popups", new Vector2(1, 1), new Vector2(-380, -60), new Vector2(10, 10));
+            _popCanvas = _popupRoot.gameObject.AddComponent<Canvas>();
+            for (int i = 0; i < PopN; i++)
+            {
+                _pop[i] = UiKit.Label(_popupRoot, "Pop", Vector2.zero, Vector2.zero, new Vector2(160, 40), "", 40, UiKit.Brass, TextAnchor.MiddleRight, false, UiKit.Display);
+                _pop[i].enabled = false;
+            }
             _team = UiKit.Label(r, "Team", new Vector2(1, 1), new Vector2(-180, -160), new Vector2(360, 140), "", 28, UiKit.TextMain, TextAnchor.UpperRight);
             _fps = UiKit.Label(r, "Fps", new Vector2(1, 1), new Vector2(-690, -25), new Vector2(560, 30), "", 20, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
             // Easter egg: götürülmüş möhürlər/akkumulyatorlar
@@ -212,15 +222,37 @@ namespace BakuQuarantine.UI
             _announceUntil = Time.time + 3.2f;
         }
 
-        void OnRound(int r) { _roundPulse = 3f; Profile.Save(); }      // raund arası: daimi inkişaf diskə yazılır
+        void OnRound(int r) => _roundPulse = 3f;                       // diskə yazma: PlayerStats.JournalTick (raundda bir dəfə)
 
         void OnHit(bool lethal) { _hitUntil = Time.time + (lethal ? 0.25f : 0.15f); _hitLethal = lethal; }
 
         void OnPoints(int p)
         {
             if (_popupRoot == null) return;
-            var t = UiKit.Label(_popupRoot, "Pop", Vector2.zero, new Vector2(Random.Range(-20f, 20f), Random.Range(-10f, 10f)), new Vector2(160, 40), "+" + p, 40, UiKit.Brass, TextAnchor.MiddleRight, false, UiKit.Display);
-            t.gameObject.AddComponent<FloatUp>();
+            // eyni anda gələnlər (qırma, partlayış) bir yazıda toplanır
+            if (_popLast >= 0 && Time.time - _popBorn < PopMerge) _popSum += p;
+            else
+            {
+                _popLast = (_popLast + 1) % PopN; _popSum = p; _popBorn = Time.time; _popLeft[_popLast] = PopLife;
+                _pop[_popLast].rectTransform.anchoredPosition = new Vector2(Random.Range(-20f, 20f), Random.Range(-10f, 10f));
+                _pop[_popLast].canvasRenderer.SetAlpha(1f);
+                _pop[_popLast].enabled = true;
+            }
+            _pop[_popLast].text = "+" + _popSum;
+        }
+
+        /// <summary>Yazılar yuxarı üzür və sönür.</summary>
+        void TickPops()
+        {
+            if (_popCanvas.enabled != _c.enabled) _popCanvas.enabled = _c.enabled;
+            for (int i = 0; i < PopN; i++)
+            {
+                if (_popLeft[i] <= 0f) continue;
+                _popLeft[i] -= Time.deltaTime;
+                if (_popLeft[i] <= 0f) { _pop[i].enabled = false; continue; }
+                _pop[i].rectTransform.anchoredPosition += new Vector2(-30f, 60f) * Time.deltaTime;
+                _pop[i].canvasRenderer.SetAlpha(Mathf.Clamp01(_popLeft[i]));
+            }
         }
 
         // ================================================================ hər kadr
@@ -326,6 +358,7 @@ namespace BakuQuarantine.UI
             bool ready = gs != null && h != null;
             bool show = ready && gs.State.Value != GameState.MatchEnded && Time.time >= PlayerHealth.HudOffUntil;   // EMP: HUD sönür
             if (_c.enabled != show) _c.enabled = show;
+            TickPops();
             if (!ready) return;
 
             UpdateRound(gs);

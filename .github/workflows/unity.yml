@@ -102,6 +102,9 @@ jobs:
           OR=$(get online_runs); echo "BQ_ONLINE_RUNS=${OR:-1}" >> $GITHUB_ENV
           OC=$(get online_check); echo "BQ_ONLINE_CHECK=${OC:-0}" >> $GITHUB_ENV     # internet otağı kodu ID olmadan yalnız kompilyasiya olunsun
           echo "BQ_BUILD=${B:-0}" >> $GITHUB_ENV; echo "BQ_BAKE=${K:-0}" >> $GITHUB_ENV; echo "BQ_BACKEND=${BE:-mono}" >> $GITHUB_ENV
+          # Səhnələr hər yığımda sıfırdan qurulur, köhnə bişirmə onlara bağlanmır: bake=0 ilə yığılan 1.0.64 işıqsız çıxmışdı.
+          # Ona görə oyun yığılırsa işıq həmişə bişirilir.
+          if [ "${B:-0}" = "1" ] && [ "${K:-0}" != "1" ]; then K=1; echo "BQ_BAKE=1" >> $GITHUB_ENV; echo "build=1: işıq bişirilməsi məcburi açıldı"; fi
           echo "build=${B:-0} bake=${K:-0} backend=${BE:-mono}"
           # town=1: yalnız yeni şəhərin nümunə küçəsi (Assets/Editor/Setup/TownSample.cs) - bake və kadrlar, oyun yığılmır
           TW=$(get town); echo "BQ_TOWN=${TW:-0}" >> $GITHUB_ENV; TB=$(get townbake); echo "BQ_TOWNBAKE=${TB:-1}" >> $GITHUB_ENV; TM=$(get townmap); echo "BQ_TOWNMAP=${TM:-icherisheher}" >> $GITHUB_ENV
@@ -455,7 +458,7 @@ jobs:
           df -h /
 
       - name: Yaradılan faylları repoya yaz
-        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1' && env.BQ_BAKE == '1'
+        if: success() && github.ref_name == 'main' && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1' && env.BQ_BAKE == '1'
         run: |
           sudo chown -R "$(id -u):$(id -g)" .
           git config user.name "unity-bot"; git config user.email "unity-bot@users.noreply.github.com"
@@ -481,7 +484,7 @@ jobs:
           exit 1
 
       - name: Yaradılan assetləri private repoya yaz
-        if: success() && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1' && env.BQ_BAKE == '1'
+        if: success() && github.ref_name == 'main' && env.BQ_COMPILE == '0' && env.BQ_TOWN != '1' && env.BQ_BAKE == '1'
         run: |
           sudo chown -R "$(id -u):$(id -g)" . || true
           bash ci/private.sh push "unity: avtomatik quraşdırma nəticəsi (${GITHUB_SHA::7})"

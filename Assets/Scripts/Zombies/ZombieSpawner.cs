@@ -1,7 +1,6 @@
 // Baku Quarantine - raund spawner-i (server): zombi sayı/canı/sürəti düsturla, eyni anda maksimum 24 (zəif cihazda 18),
 // spawn yalnız aktiv zonalarda (oyunçuların olduğu zona + açıq qapı ilə qonşu zonalar): pəncərələr və yerdən qalxma nöqtələri.
 using System.Collections.Generic;
-using System.Linq;
 using BakuQuarantine.Core;
 using BakuQuarantine.Player;
 using BakuQuarantine.World;
@@ -126,35 +125,64 @@ namespace BakuQuarantine.Zombies
         }
 
         // ================================================================ zonalar
-        HashSet<int> ActiveZones()
+        // hər doğulmada işləyir: zonalar bit maskasıdır (bit n = zona n), siyahılar təkrar işlənir
+        static readonly List<Vector3> _alivePos = new List<Vector3>(), _riserPos = new List<Vector3>();
+        static readonly List<BarricadeWindow> _windows = new List<BarricadeWindow>();
+
+        static int ActiveZones()
         {
             var ws = WorldState.Instance;
-            var zones = new HashSet<int>();
-            foreach (var p in PlayerHealth.All) if (p.IsAlive) zones.Add(MapMarkers.ZoneOf(p.transform.position));
-            if (zones.Count == 0) zones.Add(1);
-            var near = new HashSet<int>(zones);
-            foreach (var d in DoorBuy.All)
+            int zones = 0;
+            foreach (var p in PlayerHealth.All) if (p.IsAlive) zones |= WorldState.ZoneBit(MapMarkers.ZoneOf(p.transform.position));
+            if (zones == 0) zones = WorldState.ZoneBit(1);
+            int near = zones;
+            if (ws != null)
             {
-                if (ws == null || !ws.DoorOpen(d.Index)) continue;
-                if (zones.Contains(d.ZoneA)) near.Add(d.ZoneB);
-                if (zones.Contains(d.ZoneB)) near.Add(d.ZoneA);
+                foreach (var d in DoorBuy.All)
+                {
+                    if (!ws.DoorOpen(d.Index)) continue;
+                    int a = WorldState.ZoneBit(d.ZoneA), b = WorldState.ZoneBit(d.ZoneB);
+                    if ((zones & a) != 0) near |= b;
+                    if ((zones & b) != 0) near |= a;
+                }
+                near &= ws.ReachMask();
             }
-            if (ws != null) near.RemoveWhere(z => !ws.ZoneReachable(z));
-            if (near.Count == 0) near.Add(1);
-            return near;
+            return near != 0 ? near : WorldState.ZoneBit(1);
+        }
+
+        /// <summary>Ən yaxın canlı oyunçuya məsafə (_alivePos boş olmamalıdır).</summary>
+        static float MinDist(Vector3 p)
+        {
+            float m = float.MaxValue;
+            for (int i = 0; i < _alivePos.Count; i++) m = Mathf.Min(m, Vector3.Distance(_alivePos[i], p));
+            return m;
+        }
+
+        void CollectRisers(int zones, float min, float max)
+        {
+            _riserPos.Clear();
+            for (int i = 0; i < _risers.Count; i++)
+            {
+                if ((zones & WorldState.ZoneBit(_risers[i].zone)) == 0) continue;
+                var p = _risers[i].t.position; float d = MinDist(p);
+                if (d >= min && d <= max) _riserPos.Add(p);
+            }
         }
 
         bool PickLocation(out Vector3 pos, out BarricadeWindow window)
         {
             pos = default; window = null;
-            var alive = PlayerHealth.All.Where(p => p.IsAlive).Select(p => p.transform.position).ToList();
-            if (alive.Count == 0) return false;
-            var zones = ActiveZones();
-            float MinDist(Vector3 p) => alive.Min(a => Vector3.Distance(a, p));
+            _alivePos.Clear();
+            foreach (var p in PlayerHealth.All) if (p.IsAlive) _alivePos.Add(p.transform.position);
+            if (_alivePos.Count == 0) return false;
+            int zones = ActiveZones();
 
-            var windows = BarricadeWindow.All.Where(w => w.Outside != null && zones.Contains(w.Zone) && MinDist(w.transform.position) < 70f).ToList();
-            var risers = _risers.Where(r => zones.Contains(r.zone)).Select(r => r.t.position).Where(p => { float d = MinDist(p); return d >= 10f && d <= 65f; }).ToList();
-            if (risers.Count == 0) risers = _risers.Where(r => zones.Contains(r.zone)).Select(r => r.t.position).Where(p => MinDist(p) >= 7f).ToList();
+            var windows = _windows; windows.Clear();
+            foreach (var w in BarricadeWindow.All)
+                if (w.Outside != null && (zones & WorldState.ZoneBit(w.Zone)) != 0 && MinDist(w.transform.position) < 70f) windows.Add(w);
+            var risers = _riserPos;
+            CollectRisers(zones, 10f, 65f);
+            if (risers.Count == 0) CollectRisers(zones, 7f, float.MaxValue);
 
             if (windows.Count > 0 && (risers.Count == 0 || Random.value < 0.6f))
             {

@@ -145,6 +145,7 @@ namespace BakuQuarantine.Player
             }
             _journalRound = gs.Round.Value;
             CommitJournal();
+            Profile.Save();                              // raundda bir dəfə: nəticə, rekord və daimi üstünlüklər birlikdə
         }
 
         void Update()

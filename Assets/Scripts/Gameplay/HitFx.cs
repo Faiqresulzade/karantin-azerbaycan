@@ -23,7 +23,7 @@ namespace BakuQuarantine.Gameplay
         void Build()
         {
             var alpha = Resources.Load<Material>("FX/M_Smoke"); var add = Resources.Load<Material>("FX/M_FireAdd");
-            var puff = Tex("HitPuff", 128, Puff(128)); var splat = Tex("HitSplat", 128, Splat(128));
+            var puff = Tex("HitPuff", 128, Puff(128)); var splat = SplatTex;
             _puff = Make("Puff", alpha, puff, 420, false, -0.02f, 2.2f, 0.45f, 1f, 0.9f, 1.1f);
             _splat = Make("Splat", alpha, splat, 140, false, 0.25f, 1.5f, 0.55f, 1f, 0.95f, 0f);
             _chip = Make("Chip", alpha, null, 420, true, 1.7f, 0.2f, 1f, 0.7f, 1f, 0f);
@@ -122,20 +122,24 @@ namespace BakuQuarantine.Gameplay
             Stain(h.point, h.normal, (wall ? F(0.35f, 0.75f) * Mathf.Lerp(1f, 0.7f, h.distance / 3.6f) : F(0.3f, 0.6f)) * (head ? 1.3f : 1f));
         }
 
+        /// <summary>Ləkə hovuzu (yükləmə pərdəsi altında qurulur - ilk qanda kadr donmasın).</summary>
+        static void EnsureStains()
+        {
+            if (_stains != null && _stains[0] != null) return;
+            var root = new GameObject("BloodStains").transform; _stains = new Transform[StainPool]; _stainNext = 0;
+            if (_stainMat == null) _stainMat = Mat("BloodStain", "FX/M_Smoke", SplatTex, new Color(0.16f, 0.012f, 0.010f, 0.92f));
+            var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            for (int i = 0; i < StainPool; i++)
+            {
+                var g = new GameObject("Stain", typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(root, false); g.GetComponent<MeshFilter>().sharedMesh = quad;
+                var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = _stainMat; r.shadowCastingMode = ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                g.SetActive(false); _stains[i] = g.transform;
+            }
+        }
+
         public static void Stain(Vector3 p, Vector3 n, float size)
         {
-            if (_stains == null || _stains[0] == null)
-            {
-                var root = new GameObject("BloodStains").transform; _stains = new Transform[StainPool]; _stainNext = 0;
-                if (_stainMat == null) _stainMat = Mat("BloodStain", "FX/M_Smoke", Tex("StainSplat", 128, Splat(128)), new Color(0.16f, 0.012f, 0.010f, 0.92f));
-                var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
-                for (int i = 0; i < StainPool; i++)
-                {
-                    var g = new GameObject("Stain", typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(root, false); g.GetComponent<MeshFilter>().sharedMesh = quad;
-                    var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = _stainMat; r.shadowCastingMode = ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                    g.SetActive(false); _stains[i] = g.transform;
-                }
-            }
+            EnsureStains();
             int count = PerfTiers.Level == 0 ? 20 : StainPool; _stainNext = (_stainNext + 1) % count; var t = _stains[_stainNext]; if (t == null) return;
             t.SetPositionAndRotation(p + n * F(0.008f, 0.016f), Quaternion.LookRotation(-n) * Quaternion.Euler(0f, 0f, F(0f, 360f))); t.localScale = new Vector3(size, size * F(0.7f, 1.1f), 1f);
             t.gameObject.SetActive(true);
@@ -275,7 +279,7 @@ namespace BakuQuarantine.Gameplay
         /// <summary>Yüklənmə pərdəsi altında: teksturalar və materiallar əvvəlcədən hazır olsun (ShaderWarmup).</summary>
         public static void Warm(Vector3 p)
         {
-            var f = I;
+            var f = I; EnsureStains();
             foreach (var ps in new[] { f._puff, f._splat, f._chip, f._spark, f._fire, f._ember }) One(ps, p, Vector3.up * 0.01f, 0.03f, 0.6f, new Color(1f, 1f, 1f, 0.02f));
         }
 
@@ -313,7 +317,8 @@ namespace BakuQuarantine.Gameplay
             }
         }
 
-        static Texture2D _flashTex, _holeTex, _puffTex, _glowTex;
+        static Texture2D _flashTex, _holeTex, _puffTex, _glowTex, _splatTex;
+        static Texture2D SplatTex => _splatTex != null ? _splatTex : _splatTex = Tex("HitSplat", 128, Splat(128));      // sıçrayan qan və ləkə eyni şəkildir
         public static Texture2D PuffTex => _puffTex != null ? _puffTex : _puffTex = Tex("AirPuff", 128, Puff(128));
         /// <summary>Yumşaq dairəvi parıltı (zombi gözləri).</summary>
         public static Texture2D GlowTex

@@ -18,10 +18,10 @@ namespace BakuQuarantine.Zombies
         Transform _visual, _torso, _head, _armL, _armR, _legL, _legR;
         Renderer[] _primitiveRenderers;
         Transform _helmet;
-        bool _helmetShown = true;
+        bool _helmetShown = true, _helmetTried;
         GameObject _model;
         Animator _anim;
-        int _modelVariant = -1;
+        int _modelVariant = -1, _modelIdx = -1, _rebindAt = -1;
         AudioSource _audio;
         float _phase, _attackAnim, _fall, _groanAt;
         float _smoothSpeed, _animSpeed = 1f;
@@ -55,25 +55,33 @@ namespace BakuQuarantine.Zombies
             if (_visual) { _visual.localRotation = Quaternion.identity; _visual.localPosition = Vector3.zero; }
             foreach (var t in new[] { _armL, _armR, _head, _legL, _legR }) if (t) t.gameObject.SetActive(true);
             _helmetShown = true;
-            if (_anim) { _anim.Rebind(); _anim.Update(0f); }
+            // serverdə doğulma iki dəfə çağırır (spawn + Dead dəyişməsi): eyni kadrda bir dəfə bəsdir
+            if (_anim && _rebindAt != Time.frameCount) { _rebindAt = Time.frameCount; _anim.Rebind(); _anim.Update(0f); }
+            ForgetAnim();
         }
+
+        /// <summary>Hovuz: model yükləmə ekranında qurulur (bədən hələ spawn olunmayıb, Variant = 0).</summary>
+        public void Prebuild(ZombieAI z) => EnsureModel(z);
 
         void EnsureModel(ZombieAI z)
         {
-            int v = z.Variant.Value;
+            int v = z.IsBoss ? 0 : z.Variant.Value;
             if (_modelVariant == v || _visual == null) return;
             _modelVariant = v;
+            GameObject[] set = null; int want = 0;
+            if (!z.IsBoss)
+            {
+                set = ArtLibrary.ZombieModels();
+                if (set.Length > 0) want = (v > 0 ? v - 1 : z.Skin) % set.Length;      // 0 = server hələ deməyib: bədənin öz modeli
+            }
+            if (want == _modelIdx) return;                                             // eyni model artıq qurulub (adətən belədir)
+            _modelIdx = want;
             if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
             ClearGuestParts();
             if (_model) Destroy(_model);
-            _model = null; _anim = null;
-            GameObject src = null;
-            if (z.IsBoss) src = ArtLibrary.BossModel(Maps.Current.BossKey);
-            else
-            {
-                var set = ArtLibrary.ZombieModels();
-                if (set.Length > 0) src = set[v % set.Length];
-            }
+            _model = null; _anim = null; _rebindAt = -1; ForgetAnim();
+            _helmet = null; _helmetTried = false;
+            var src = z.IsBoss ? ArtLibrary.BossModel(Maps.Current.BossKey) : set.Length > 0 ? set[want] : null;
             bool imported = src != null;
             // primitiv modelin kolliziyaları (HitBox) qalır, import olunmuş model varsa renderləri gizlənir
             if (_primitiveRenderers != null) foreach (var r in _primitiveRenderers) if (r) r.enabled = !imported;
@@ -196,7 +204,7 @@ namespace BakuQuarantine.Zombies
             else if (_specialLight)
                 _specialLight.intensity = 0.8f + 1.4f * Mathf.PerlinNoise(Time.time * 7f, GetInstanceID() * 0.01f);
         }
-        static Material _gibMat; static int _gibCount;
+        static Material _gibMat;
 
         void CacheBones()
         {
@@ -285,42 +293,76 @@ namespace BakuQuarantine.Zombies
             var snd = ArtLibrary.RandomSound("Zombies/Gore") ?? ArtLibrary.RandomSound("Zombies/Flesh");
             if (snd != null) ProcAudio.PlayAt(snd, pos, head ? 1f : 0.8f, 28f);
             int n = head ? 3 : 1;
-            for (int i = 0; i < n && _gibCount < 24; i++)
+            WarmPieces();
+            for (int i = 0; i < n; i++)
             {
-                if (_gibMat == null)
-                {
-                    var b = Resources.Load<Material>("FX/M_Base");
-                    _gibMat = b != null ? new Material(b) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                    _gibMat.SetColor("_BaseColor", new Color(0.32f, 0.03f, 0.03f)); _gibMat.SetFloat("_Smoothness", 0.55f);
-                }
-                var go = Piece("Gib", pos + Random.insideUnitSphere * 0.05f, head ? Vector3.one * Random.Range(0.07f, 0.12f) : new Vector3(0.09f, 0.16f, 0.09f), _gibMat);
-                var rb = go.AddComponent<Rigidbody>(); rb.mass = 1.5f;
+                var rb = _pieces.Take(pos + Random.insideUnitSphere * 0.05f, head ? Vector3.one * Random.Range(0.07f, 0.12f) : new Vector3(0.09f, 0.16f, 0.09f), _gibMat, 1.5f, PieceSlot);
+                if (rb == null) break;
                 var push = _z != null ? _z.DeathPush.Value * 0.5f : Vector3.zero;
                 rb.linearVelocity = (Random.insideUnitSphere + Vector3.up * 1.4f) * 2.6f + push;
                 rb.angularVelocity = Random.insideUnitSphere * 10f;
-                _gibCount++;
-                Destroy(go, 3.5f);
-                GibCountdown();
             }
         }
-        /// <summary>Uçan parça: künclü mesh + qutu kolliziya (fizikanı çağıran əlavə edir).</summary>
-        static GameObject Piece(string n, Vector3 pos, Vector3 size, Material m)
+
+        // ---- uçan parçalar (ət, torpaq): 24 hazır fizika obyekti - döyüşdə obyekt yaradılmır, silinmir
+        const float PieceSlot = 3.5f;                    // yer bu qədər məşğul qalır (torpaq tez gizlənsə də)
+        static Pieces _pieces;
+
+        /// <summary>Parça hovuzunu və materialları qurur (yükləmə ekranında çağırılır; sonrakı çağırışlar pulsuzdur).</summary>
+        public static void WarmPieces()
         {
-            var go = new GameObject(n) { layer = Layers.IgnoreRaycast };
-            go.transform.SetPositionAndRotation(pos, Random.rotation); go.transform.localScale = size;
-            go.AddComponent<MeshFilter>().sharedMesh = BakuQuarantine.Gameplay.HitFx.Chunk;
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = m; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            go.AddComponent<BoxCollider>().size = Vector3.one * 0.7f;
-            return go;
+            if (_gibMat == null)
+            {
+                var b = Resources.Load<Material>("FX/M_Base");
+                _gibMat = b != null ? new Material(b) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                _gibMat.SetColor("_BaseColor", new Color(0.32f, 0.03f, 0.03f)); _gibMat.SetFloat("_Smoothness", 0.55f);
+                if (b != null) { _dirtMat = new Material(b); _dirtMat.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.22f)); _dirtMat.SetFloat("_Smoothness", 0.05f); }
+            }
+            if (_pieces == null) { _pieces = new GameObject("GibPool").AddComponent<Pieces>(); DontDestroyOnLoad(_pieces.gameObject); }
         }
 
-        static void GibCountdown() { if (_gibTicker == null) { _gibTicker = new GameObject("GibTicker").AddComponent<GibTicker>(); DontDestroyOnLoad(_gibTicker.gameObject); } _gibTicker.Add(); }
-        static GibTicker _gibTicker;
-        sealed class GibTicker : MonoBehaviour
+        sealed class Pieces : MonoBehaviour
         {
-            readonly System.Collections.Generic.List<float> _t = new System.Collections.Generic.List<float>();
-            public void Add() => _t.Add(Time.time + 3.5f);
-            void Update() { for (int i = _t.Count - 1; i >= 0; i--) if (Time.time >= _t[i]) { _t.RemoveAt(i); _gibCount = Mathf.Max(0, _gibCount - 1); } }
+            const int N = 24;
+            readonly GameObject[] _go = new GameObject[N]; readonly Rigidbody[] _rb = new Rigidbody[N]; readonly MeshRenderer[] _mr = new MeshRenderer[N];
+            readonly float[] _hideAt = new float[N], _freeAt = new float[N];
+            int _live;
+
+            void Awake()
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    var go = new GameObject("Gib") { layer = Layers.IgnoreRaycast };
+                    go.SetActive(false);
+                    go.transform.SetParent(transform, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = BakuQuarantine.Gameplay.HitFx.Chunk;
+                    _mr[i] = go.AddComponent<MeshRenderer>(); _mr[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    go.AddComponent<BoxCollider>().size = Vector3.one * 0.7f;
+                    _rb[i] = go.AddComponent<Rigidbody>(); _go[i] = go;
+                }
+            }
+
+            /// <summary>Boş parça (hamısı məşğuldursa null); sürəti çağıran verir.</summary>
+            public Rigidbody Take(Vector3 pos, Vector3 size, Material m, float mass, float life)
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    if (Time.time < _freeAt[i] || _go[i] == null) continue;
+                    if (!_go[i].activeSelf) _live++; else _go[i].SetActive(false);
+                    _go[i].transform.SetPositionAndRotation(pos, Random.rotation); _go[i].transform.localScale = size;
+                    _mr[i].sharedMaterial = m; _rb[i].mass = mass;
+                    _hideAt[i] = Time.time + life; _freeAt[i] = Time.time + PieceSlot;
+                    _go[i].SetActive(true);
+                    return _rb[i];
+                }
+                return null;
+            }
+
+            void Update()
+            {
+                for (int i = 0; _live > 0 && i < N; i++)
+                    if (_go[i] != null && _go[i].activeSelf && Time.time >= _hideAt[i]) { _go[i].SetActive(false); _live--; }
+            }
         }
 
         void OnDisable()
@@ -348,11 +390,13 @@ namespace BakuQuarantine.Zombies
             EnsureModel(z);
             ApplySpecial(z);
             AnimateSpecial(z);
-            // partlayışla ölüm: ragdoll (limitə görə; olmasa adi ölüm animasiyası)
+            // partlayışla ölüm: ragdoll (limitə görə; olmasa adi ölüm animasiyası). Bir kadrda 1-2 bədən qurulur; növbə gözləyən bir neçə
+            // kadr əvvəlki hərəkətində qalır - ölüm animasiyasına başlamır ki, sonra ragdoll-a sıçramasın
+            bool wait = false;
             if (z.IsDead && !_ragTried && _anim != null && z.DeathPush.Value != Vector3.zero)
             {
-                _ragTried = true;
-                _rag = RagdollKit.Build(_anim, z.DeathPush.Value);
+                if (RagdollKit.Full || RagdollKit.TakeFrame()) { _ragTried = true; _rag = RagdollKit.Build(_anim, z.DeathPush.Value); }
+                else wait = true;
             }
             if (z.IsBoss) UpdateHelmet(z);
             if (z.Phase.Value != _lastPhase)
@@ -418,6 +462,7 @@ namespace BakuQuarantine.Zombies
                     }
                     else if (_visual.localRotation != Quaternion.identity) _visual.localRotation = Quaternion.identity;
                 }
+                if (wait) return;
                 if (_hasAnimSpeed)
                 {
                     float nom = z.IsCrawler ? _nomCrawl : z.Gait.Value == ZombieGait.Sprint ? _nomSprint : z.Gait.Value == ZombieGait.Run ? _nomRun : _nomWalk;
@@ -426,10 +471,14 @@ namespace BakuQuarantine.Zombies
                     float target = nom > 0.05f ? Mathf.Clamp(_smoothSpeed / nom, 0.55f, hi) : 1f;
                     if (_smoothSpeed < 0.15f) target = 1f;        // dayanıb: kontroller Idle-a keçir
                     _animSpeed = Mathf.Lerp(_animSpeed, target, 1f - Mathf.Exp(-Time.deltaTime * 4f));
-                    _anim.SetFloat(P_AnimSpeed, _animSpeed);
+                    SetF(P_AnimSpeed, ref _setAnim, _animSpeed);
                 }
-                if (_hasAct) _anim.SetFloat(P_ActSpeed, z.Phase.Value == ZombiePhase.Rising ? (_lenRise > 0f && !z.IsBoss ? _lenRise / Mathf.Max(0.2f, z.RiseTime) : 1f) : _lenClimb > 0f ? _lenClimb / GameConfig.ClimbTime(z.Gait.Value) : 1f);
-                _anim.SetFloat(P_Speed, _smoothSpeed);
+                if (_hasAct) SetF(P_ActSpeed, ref _setAct, z.Phase.Value == ZombiePhase.Rising ? (_lenRise > 0f && !z.IsBoss ? _lenRise / Mathf.Max(0.2f, z.RiseTime) : 1f) : _lenClimb > 0f ? _lenClimb / GameConfig.ClimbTime(z.Gait.Value) : 1f);
+                SetF(P_Speed, ref _setSpeed, _smoothSpeed);
+                // vəziyyət dəyişməyibsə 7 parametr yenidən yazılmır (26 zombi × hər kadr)
+                int st = (int)z.Gait.Value | (int)z.Phase.Value << 4 | (z.IsDead ? 256 : 0) | (z.Stunned.Value ? 512 : 0);
+                if (st == _animSt) return;
+                _animSt = st;
                 _anim.SetInteger(P_Gait, (int)z.Gait.Value);
                 _anim.SetBool(P_Crawl, z.IsCrawler);
                 _anim.SetBool(P_Tear, z.Phase.Value == ZombiePhase.Tearing || z.Phase.Value == ZombiePhase.Locking);
@@ -443,11 +492,21 @@ namespace BakuQuarantine.Zombies
             AnimatePrimitive(z, speed);
         }
 
+        // Animator-a son yazılan dəyərlər (Rebind və yeni model parametrləri sıfırlayır - ForgetAnim)
+        int _animSt = -1; float _setSpeed = -9f, _setAnim = -9f, _setAct = -9f;
+        void ForgetAnim() { _animSt = -1; _setSpeed = _setAnim = _setAct = -9f; }
+        void SetF(int id, ref float last, float v)
+        {
+            if (Mathf.Abs(v - last) < 0.01f) return;
+            last = v; _anim.SetFloat(id, v);
+        }
+
         /// <summary>Boss kaskası: import olunmuş modeldə adında "helmet" olan obyekt, primitivdə kodla yaradılır.</summary>
         void UpdateHelmet(ZombieAI z)
         {
-            if (_helmet == null)
+            if (_helmet == null && !_helmetTried)
             {
+                _helmetTried = true;                      // tapılmasa hər kadr bütün sümükləri axtarmasın
                 if (_model != null)
                 {
                     foreach (var t in _model.GetComponentsInChildren<Transform>(true))
@@ -571,21 +630,14 @@ namespace BakuQuarantine.Zombies
             if (cam == null || (cam.transform.position - pos).sqrMagnitude > 35f * 35f) return;
             BakuQuarantine.Gameplay.HitFx.Dirt(pos);
             ProcAudio.PlayAt(ProcAudio.DirtBurst(), pos, 0.9f, 22f);
-            if (_dirtMat == null)
-            {
-                var b = Resources.Load<Material>("FX/M_Base");
-                if (b != null) { _dirtMat = new Material(b); _dirtMat.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.22f)); _dirtMat.SetFloat("_Smoothness", 0.05f); }
-            }
+            WarmPieces();
             if (_dirtMat == null) return;
-            for (int i = 0; i < 4 && _gibCount < 24; i++)
+            for (int i = 0; i < 4; i++)
             {
-                var go = Piece("Dirt", pos + new Vector3(Random.Range(-0.35f, 0.35f), 0.08f, Random.Range(-0.35f, 0.35f)), Vector3.one * Random.Range(0.05f, 0.11f), _dirtMat);
-                var rb = go.AddComponent<Rigidbody>(); rb.mass = 0.5f;
+                var rb = _pieces.Take(pos + new Vector3(Random.Range(-0.35f, 0.35f), 0.08f, Random.Range(-0.35f, 0.35f)), Vector3.one * Random.Range(0.05f, 0.11f), _dirtMat, 0.5f, 1.6f);
+                if (rb == null) break;
                 rb.linearVelocity = new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(2.5f, 4.5f), Random.Range(-1.2f, 1.2f));
                 rb.angularVelocity = Random.insideUnitSphere * 8f;
-                _gibCount++;
-                Destroy(go, 1.6f);
-                GibCountdown();
             }
         }
     }

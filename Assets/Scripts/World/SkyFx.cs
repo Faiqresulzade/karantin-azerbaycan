@@ -135,7 +135,7 @@ namespace BakuQuarantine.World
             _rotor = new GameObject("Rotor").transform; _rotor.SetParent(_heli, false); _rotor.localPosition = new Vector3(0f, 2.8f, 0.2f); Make("HeliRotor", _rotor, Vector3.zero); _tail = new GameObject("Tail").transform; _tail.SetParent(_heli, false); _tail.localPosition = new Vector3(0.35f, 2.9f, -10.2f); Make("HeliTail", _tail, Vector3.zero);
             // işıq dəstəsi: additiv konus (SoftFx), yerdə parıltı ləkəsi - yalnız orta və yuxarı səviyyədə
             _beam = new GameObject("Beam").transform; _beam.SetParent(_heli, false); _beam.localPosition = new Vector3(0f, -1.7f, 3.6f); var mat = ArtLibrary.Load<Material>("FX/M_FireAdd");
-            if (mat != null)
+            if (mat != null && PerfTiers.Level >= 1)
             {
                 var m = new Material(mat) { name = "HeliBeam" }; m.SetTexture("_BaseMap", Texture2D.whiteTexture); m.SetColor("_BaseColor", new Color(0.62f, 0.72f, 0.9f, 1f));
                 var go = new GameObject("Cone"); go.transform.SetParent(_beam, false); go.AddComponent<MeshFilter>().sharedMesh = Cone(); var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off;

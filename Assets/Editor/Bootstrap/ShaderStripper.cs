@@ -19,6 +19,9 @@ namespace BakuQuarantine.EditorTools
         public int callbackOrder => 1000;                                 // URP-nin öz təmizləməsindən sonra
 
         static readonly SortedDictionary<string, int[]> Count = new SortedDictionary<string, int[]>();
+        static int _litSeen, _litKept;
+        /// <summary>Lit şeyderinin işıqlandırma variantlarının hamısı atılıb: silah, zombi və maşınlar oyunda görünməz (1.0.64 belə çıxmışdı).</summary>
+        public static bool LitLost => _litSeen > 0 && _litKept == 0;
 
         public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> data)
         {
@@ -34,6 +37,7 @@ namespace BakuQuarantine.EditorTools
                     bool On(string k) { var w = space.FindKeyword(k); return w.isValid && set.IsEnabled(w); }
                     if (On("INSTANCING_ON") || (forward && Drop(On))) data.RemoveAt(i);
                 }
+                if (forward) { _litSeen += before; _litKept += data.Count; }
             }
             if (!Count.TryGetValue(shader.name, out var c)) Count[shader.name] = c = new int[2];
             c[0] += before; c[1] += data.Count;
@@ -45,7 +49,7 @@ namespace BakuQuarantine.EditorTools
             if (on("_LIGHT_COOKIES") || !on("FOG_EXP2")) return true;     // işıq naxışı yoxdur; bütün xəritələr dumanlıdır
             bool main = on("_MAIN_LIGHT_SHADOWS"), cascade = on("_MAIN_LIGHT_SHADOWS_CASCADE"), soft = on("_SHADOWS_SOFT");
             bool lamp = on("_ADDITIONAL_LIGHT_SHADOWS"), mix = on("LIGHTMAP_SHADOW_MIXING"), mask = on("SHADOWS_SHADOWMASK");
-            if (!mask) return true;                                       // xəritələr həmişə bake olunur
+            if (!mask) return mix || (cascade && !soft) || (main && lamp);   // bişirilməmiş səhnə (ehtiyat): yalnız səviyyələrin özü. Adi yığımda Unity bunları onsuz da vermir
             if (cascade) return !soft || mix;                             // Ultra
             if (main) return lamp || !mix;                                // Medium, High
             return false;

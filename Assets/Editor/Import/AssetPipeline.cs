@@ -52,6 +52,7 @@ namespace BakuQuarantine.EditorImport
             int mix = ConfigureHumanoids();
             RepairAvatars();
             FixCharacterTextures();
+            ShareBodyTextures();
             AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
             var b = LoadBindings();
             int made = 0;
@@ -401,6 +402,7 @@ namespace BakuQuarantine.EditorImport
 
         // ================================================================ 4) personajlar (zombi, boss, oyunçu, qollar)
         enum CharKind { Zombie, Player, Arms }
+        const int ZombieMaxTris = 13000;      // ekranda 24 zombi ola bilər; qalan modellər 7-12 min üçbucaqdır
 
         static int BuildCharacter(CharBinding c, string resPath, CharKind kind)
         {
@@ -440,6 +442,8 @@ namespace BakuQuarantine.EditorImport
             foreach (var r in inst.GetComponentsInChildren<Renderer>())
                 r.shadowCastingMode = kind == CharKind.Arms ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
             if (kind == CharKind.Zombie) foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Zombie;
+            if (kind == CharKind.Arms) MeshTrim.Arms(anim, c.key);
+            else if (resPath.StartsWith("Characters/Zombies/")) MeshTrim.Limit(inst, c.key, ZombieMaxTris);
             return SavePrefab(root, resPath);
         }
 
@@ -522,6 +526,22 @@ namespace BakuQuarantine.EditorImport
                     Debug.Log($"[BQ-IMPORT] {name}/{m.name}: baza={(m.GetTexture("_BaseMap") ? m.GetTexture("_BaseMap").name : "YOX")}, normal={(m.GetTexture("_BumpMap") ? "var" : "yox")}");
                 }
                 AssetDatabase.SaveAssets();
+            }
+        }
+
+        /// <summary>Dörd zombinin gövdə və saç teksturası eyni şəkildir, fərq yalnız saçın şəffaflığındadır (1.0.64-də ölçülüb: gövdənin
+        /// üstündə fərq yoxdur). Gövdə də şəffaflığı olanı işlədir, ikinci nüsxə yığıma düşmür.</summary>
+        static void ShareBodyTextures()
+        {
+            const string chars = ImportRoot + "/Mixamo/Characters";
+            foreach (var (model, mat, tex) in new[] { ("Zombie_Parasite", "parasitezombie_Material1", "parasiteZombie_diffuse"), ("Zombie_Copzombie", "body_M", "FuzZombie_diffuse"),
+                     ("Zombie_Yaku", "yaku_zombie_material", "Yakuzombie_diffuse"), ("Zombie_Zombiegirl", "ZombieGirl_body_Material", "zombie_diffuse") })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>($"{chars}/Materials/{model}/{mat}.mat");
+                var t = AssetDatabase.LoadAssetAtPath<Texture2D>($"{chars}/Textures/{model}/{tex}.png");
+                if (m == null || t == null) { Debug.LogWarning($"[BQ-IMPORT] ortaq tekstura tapılmadı: {model}/{mat} -> {tex}"); continue; }
+                foreach (var slot in new[] { "_BaseMap", "_MainTex" }) if (m.HasProperty(slot)) m.SetTexture(slot, t);
+                EditorUtility.SetDirty(m);
             }
         }
 

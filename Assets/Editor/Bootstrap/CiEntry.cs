@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.PackageManager;
@@ -57,6 +58,14 @@ namespace BakuQuarantine.EditorTools
                 EditorApplication.Exit(1);
                 return;
             }
+            // bişirilmiş işıq yoxdursa yığma: lampalar telefonda canlı hesablanır, ShaderStripper də o variantları atıb (1.0.64 belə çıxmışdı)
+            foreach (var p in scenes.Where(x => x.Contains("_Map_")))
+            {
+                if (!Regex.IsMatch(File.ReadAllText(p), @"m_LightingDataAsset: \{fileID: 0\}")) continue;
+                Debug.LogError("[BQ-CI] Səhnədə bişirilmiş işıq yoxdur: " + p + " - ci/unity.trigger-də bake=1 olmalıdır");
+                EditorApplication.Exit(1);
+                return;
+            }
             Directory.CreateDirectory("Build/Android");
             // aab=1: Play Store üçün App Bundle; 150 MB-dan böyük olduğu üçün data install-time asset pack-a ayrılır (Play Asset Delivery)
             bool aab = Environment.GetEnvironmentVariable("BQ_AAB") == "1";
@@ -102,6 +111,7 @@ namespace BakuQuarantine.EditorTools
             var report = BuildPipeline.BuildPlayer(opts);
             var s = report.summary;
             ShaderStripper.Report();
+            if (ShaderStripper.LitLost) Debug.LogError("[BQ-CI] Lit şeyderinin bütün işıqlandırma variantları atılıb - silah və zombilər görünməyəcək, fayl yararsızdır");
             Debug.Log($"[BQ-CI] Build: {s.result}, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}, xəta: {s.totalErrors}");
             PlayerSettings.SetScriptingBackend(nbt, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -109,7 +119,7 @@ namespace BakuQuarantine.EditorTools
             PlayerSettings.Android.useCustomKeystore = false;           // açar yolu/parol layihə faylına yazılmasın
             PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keystorePass = ""; PlayerSettings.Android.keyaliasPass = "";
             AssetDatabase.SaveAssets();
-            EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
+            EditorApplication.Exit(s.result == BuildResult.Succeeded && !ShaderStripper.LitLost ? 0 : 1);
         }
     }
 }

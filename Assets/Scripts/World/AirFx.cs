@@ -75,7 +75,7 @@ namespace BakuQuarantine.World
             if (!dry && _rain != null) for (int i = 0; i < _rain.Dry.Length && !dry; i++) dry = _rain.Dry[i].Contains(new Vector2(p.x, p.z));
             var em = _ember.emission; if (em.enabled == dry) em.enabled = !dry;
             float t = Time.time;
-            if (!dry && t >= _mistAt)
+            if (!dry && t >= _mistAt && PerfTiers.All[_tier].Mist)       // Low: iri şəffaf lövhələr zəif GPU-da ən bahalı effektdir
             {
                 _mistAt = t + 9f / MistCount[_tier];
                 float a = Random.Range(0f, Mathf.PI * 2f), d = Random.Range(6f, 19f);

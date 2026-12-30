@@ -59,6 +59,7 @@ namespace BakuQuarantine.Core
             if (Time.unscaledTime < _lowAt) return;
             _lowAt = Time.unscaledTime + 30f;
             Debug.LogWarning("[BQ] Yaddaş azdır: " + MemoryReport);
+            ArtLibrary.ClearCache();                                    // yoxsa siyahıdakı heç nə "istifadəsiz" sayılmır
             Resources.UnloadUnusedAssets();
             System.GC.Collect();
             LastAction = "yaddaş";

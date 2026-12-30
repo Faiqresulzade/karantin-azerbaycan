@@ -1,5 +1,6 @@
 // Baku Quarantine - import olunan hissəcik effektləri (Resources/FX/<ad>, Asset Store: Vefects URP). Prefab yoxdursa null - çağıran öz
-// sadə effektinə qayıdır. "Loop" prefablar bir dəfə oynayır, vaxtı bitəndə silinir. Tezlik limiti mobil üçün (eyni ad, qısa interval).
+// sadə effektinə qayıdır. "Loop" prefablar bir dəfə oynayır, vaxtı bitəndə hovuza qayıdır (skriptli/animasiyalı prefab silinir).
+// Tezlik limiti mobil üçün (eyni ad, qısa interval).
 using System.Collections.Generic;
 using BakuQuarantine.Core;
 using UnityEngine;
@@ -25,17 +26,86 @@ namespace BakuQuarantine.Gameplay
             }
             var p = ArtLibrary.Load<GameObject>("FX/" + key);
             if (p == null) return null;
-            var go = Object.Instantiate(p, pos, rot);
-            if (!Mathf.Approximately(scale, 1f)) go.transform.localScale *= scale;
-            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
+            bool pool = Application.isPlaying && CanPool(p);
+            Pooled e = null;
+            if (pool && _free.TryGetValue(key, out var st))
+                while (e == null && st.Count > 0) { e = st.Pop(); if (e.go == null) e = null; }      // səhnə ilə silinənlər ötürülür
+            GameObject go;
+            if (e == null)
             {
-                var m = ps.main; m.loop = false; m.stopAction = ParticleSystemStopAction.None;
+                go = Object.Instantiate(p, pos, rot);
+                var baseScale = go.transform.localScale;
+                if (!Mathf.Approximately(scale, 1f)) go.transform.localScale *= scale;
+                foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
+                {
+                    var m = ps.main; m.loop = false; m.stopAction = ParticleSystemStopAction.None;
+                }
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                SafeMaterials(go);
+                if (pool) e = new Pooled { go = go, key = key, scale = baseScale, ps = go.GetComponentsInChildren<ParticleSystem>(true), trails = go.GetComponentsInChildren<TrailRenderer>(true) };
             }
-            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            SafeMaterials(go);
+            else
+            {
+                go = e.go;
+                go.transform.SetPositionAndRotation(pos, rot); go.transform.localScale = e.scale * scale;
+                go.SetActive(true);                                       // playOnAwake sistemlər özü yenidən başlayır
+                Restart(e.ps, e.trails);
+            }
             SpawnHook?.Invoke(key, go);
-            Object.Destroy(go, life);
+            if (pool)
+            {
+                e.until = Time.time + life; _live.Add(e);
+                if (_ticker == null) { _ticker = new GameObject("VfxPool").AddComponent<Ticker>(); Object.DontDestroyOnLoad(_ticker.gameObject); }
+            }
+            else Object.Destroy(go, life);
             return go;
+        }
+
+        // ---- hovuz: hər açar üçün boş nüsxələr; vaxtı bir ticker sayır
+        const int KeepFree = 12;
+        sealed class Pooled { public GameObject go; public string key; public Vector3 scale; public ParticleSystem[] ps; public TrailRenderer[] trails; public float until; }
+        static readonly Dictionary<string, Stack<Pooled>> _free = new Dictionary<string, Stack<Pooled>>();
+        static readonly List<Pooled> _live = new List<Pooled>();
+        static readonly Dictionary<GameObject, bool> _canPool = new Dictionary<GameObject, bool>();
+        static Ticker _ticker;
+
+        sealed class Ticker : MonoBehaviour
+        {
+            void Update()
+            {
+                for (int i = _live.Count - 1; i >= 0; i--)
+                {
+                    var e = _live[i];
+                    if (e.go != null && Time.time < e.until) continue;
+                    _live.RemoveAt(i);
+                    if (e.go == null) continue;
+                    if (!_free.TryGetValue(e.key, out var st)) _free[e.key] = st = new Stack<Pooled>();
+                    if (st.Count >= KeepFree) { Destroy(e.go); continue; }
+                    Silence(e.ps);
+                    e.go.SetActive(false); st.Push(e);
+                }
+            }
+        }
+
+        /// <summary>Prefab təkrar işlənə bilərmi: öz skripti və ya animasiyası varsa vəziyyəti bərpa etmək olmur, yox.</summary>
+        internal static bool CanPool(GameObject prefab)
+        {
+            if (_canPool.TryGetValue(prefab, out var ok)) return ok;
+            ok = prefab.GetComponentInChildren<Animator>(true) == null && prefab.GetComponentInChildren<Animation>(true) == null;
+            foreach (var mb in prefab.GetComponentsInChildren<MonoBehaviour>(true))
+                if (mb != null && mb.GetType().Name != "UniversalAdditionalLightData") ok = false;      // URP işığın yanına özü qoyur
+            return _canPool[prefab] = ok;
+        }
+
+        internal static void Silence(ParticleSystem[] all)
+        {
+            foreach (var ps in all) if (ps != null) ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        internal static void Restart(ParticleSystem[] all, TrailRenderer[] trails)
+        {
+            foreach (var t in trails) if (t != null) t.Clear();
+            if (all.Length > 0 && all[0] != null && all[0].main.playOnAwake && !all[0].isPlaying) all[0].Play(true);
         }
 
         // ---- cihaz shader-i dəstəkləmirsə (bənövşəyi kvadrat) sadə URP partikl materialına keç

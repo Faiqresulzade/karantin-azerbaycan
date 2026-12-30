@@ -41,7 +41,8 @@ namespace BakuQuarantine.Core
         /// <summary>Ardıcıl neçə gün oynanıb (rütbənin yanındakı cızıqlar, ən çox 5).</summary>
         public static int DayStreak => Mathf.Clamp(Get("streak"), 0, 5);
 
-        /// <summary>Cari matçın növbəti hissəsi (MatchJournal): newMatch - matçın ilk yazısı, round - çatılan raund, qalanı fərqlər.</summary>
+        /// <summary>Cari matçın növbəti hissəsi (MatchJournal): newMatch - matçın ilk yazısı, round - çatılan raund, qalanı fərqlər.
+        /// Diskə yazmır - yazan çağırandır (bax MatchJournal.Commit).</summary>
         public static void AddProgress(bool newMatch, int round, int rounds, int kills, int headshots, int downs, int revives, int today)
         {
             if (newMatch) Set("matches", Matches + 1);
@@ -50,7 +51,6 @@ namespace BakuQuarantine.Core
             if (round > BestRound) Set("best", round);
             int last = Get("day");
             if (today != last) { Set("streak", today == last + 1 ? Mathf.Min(5, Get("streak") + 1) : 1); Set("day", today); }
-            Save();
         }
 
         public static int Today => (int)(System.DateTime.Now.Date - new System.DateTime(2024, 1, 1)).TotalDays;

@@ -52,6 +52,8 @@ namespace BakuQuarantine.Core
             _doubled = Mathf.Min(_doubled, kills);
         }
 
+        /// <summary>Fərqi yaddaşa əlavə edir. Diskə yazmır: PlayerPrefs.Save zəif telefonda kadr dondurur, ona görə çağıran hadisədə bir dəfə
+        /// yazır - yeni raund, arxa fon, çıxış (PlayerStats) və matçın sonu (Finish).</summary>
         public static void Commit(int round, int points, int kills, int heads, int downs, int revives)
         {
             if (!_open || round <= 0) return;
@@ -67,7 +69,7 @@ namespace BakuQuarantine.Core
         }
 
         /// <summary>Oyun sona çatdı (nəticə artıq Commit ilə yazılıb).</summary>
-        public static void Finish(bool win) => Report(win ? "win" : "dead");
+        public static void Finish(bool win) { Report(win ? "win" : "dead"); Profile.Save(); }
 
         public static void Close() { Report("left"); _open = false; }
 

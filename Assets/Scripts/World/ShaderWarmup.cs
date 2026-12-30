@@ -49,7 +49,7 @@ namespace BakuQuarantine.World
             _cam = c;
             _state = State.Running;
             Busy = true;
-            _started = Time.realtimeSinceStartup;
+            float t0 = _started = Time.realtimeSinceStartup;
             // pərdə: menyudan gəlibsə yükləmə ekranı artıq açıqdır (o qalır), yoxdursa sadə qara pərdə
             if (!LoadingScreen.Visible)
             {
@@ -89,7 +89,12 @@ namespace BakuQuarantine.World
             var fwd = c.transform.forward;
             WeaponSystem.WarmupFx(p0 + fwd * 1.5f, p0 + fwd * 12f);
             ProcAudio.Prewarm();
-            Debug.Log($"[BQ] Şeyder isinməsi: {_pos.Length} baxış nöqtəsi");
+            // ilk istifadədə diskdən oxunan model və səslər, bossun və evakuasiyanın markerləri (səhnənin bütün obyektlərini gəzir)
+            ArtLibrary.WarmMatch(Maps.Current);
+            BakuQuarantine.Zombies.ZombieVisual.WarmPieces();
+            MapMarkers.Find("BossSpawn"); MapMarkers.Find("ExtractionZone");
+            _started = Time.realtimeSinceStartup;        // 6 saniyəlik hədd yalnız kamera gəzişinə aiddir
+            Debug.Log($"[BQ] Şeyder isinməsi: {_pos.Length} baxış nöqtəsi, model və səslər {(_started - t0) * 1000f:0} ms");
         }
 
         void Finish()

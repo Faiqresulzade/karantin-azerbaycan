@@ -34,7 +34,10 @@ namespace BakuQuarantine.Zombies
         public readonly NetworkVariable<byte> Lost = new NetworkVariable<byte>(0);
         /// <summary>Partlayışla ölüm: cəsədin atılma sürəti (m/s). Sıfırdırsa adi ölüm animasiyası (client ragdoll qurur).</summary>
         public readonly NetworkVariable<Vector3> DeathPush = new NetworkVariable<Vector3>(Vector3.zero);
+        /// <summary>Görünüş: 0 = server hələ deməyib (bədən öz modelini göstərir), qalanı = serverdəki bədənin Skin-i + 1.</summary>
         public readonly NetworkVariable<byte> Variant = new NetworkVariable<byte>(0);
+        /// <summary>Hovuzdakı nömrə: bədənin modeli bir dəfə qurulur və ömürləri boyu qalır (ZombiePool.Warm).</summary>
+        [System.NonSerialized] public byte Skin;
         /// <summary>Xüsusi düşmən: 0 adi, 1 partlayan, 2 sıçrayan, 3 yanıq (ana menyuda açılır).</summary>
         public readonly NetworkVariable<byte> Special = new NetworkVariable<byte>(0);
         public const byte SpecialExploder = 1, SpecialJumper = 2, SpecialBurner = 3;
@@ -165,9 +168,9 @@ namespace BakuQuarantine.Zombies
                 Lost.Value = 0;
                 DeathPush.Value = Vector3.zero;
                 Special.Value = 0; ResetGuest();
-                Variant.Value = (byte)Random.Range(0, 8);
+                Variant.Value = (byte)(Skin + 1);           // eyni bədən = eyni model: doğulanda Instantiate yoxdur
             }
-            _fuseAt = -1f; _leaping = false;
+            _fuseAt = -1f; _leaping = false; _hasDest = false;
             Gait.Value = IsBoss ? ZombieGait.Run : gait;
             if (IsBoss && !keepHealth)
             {
@@ -214,10 +217,22 @@ namespace BakuQuarantine.Zombies
         {
             if (NavMesh.SamplePosition(p, out var hit, 4f, NavMesh.AllAreas)) p = hit.position;
             transform.position = p;
+            _hasDest = false;                               // agent yenidən qoşulur: köhnə yol yoxdur
             _agent.enabled = true;
             if (_agent.isOnNavMesh) _agent.Warp(p);
             _agent.acceleration = 24f; _agent.angularSpeed = 600f; _agent.autoBraking = false;
             _agent.stoppingDistance = GameConfig.ZombieAttackRange * 0.75f;
+        }
+
+        // Hədəf az tərpənibsə və yol sağlamdırsa yenidən hesablanmır (sürüdə ən bahalı iş). Yaxında (5 m) həmişə təzələnir ki, zərbə
+        // məsafəsi dəqiq qalsın; ən çoxu 1.2 s-dən bir yenə soruşulur - açılan qapı/maneə NavMesh-i kəsəndə isPathStale demir.
+        Vector3 _lastDest; bool _hasDest; float _destAt;
+        void GoTo(Vector3 d)
+        {
+            if (_hasDest && Time.time - _destAt < 1.2f && (d - _lastDest).sqrMagnitude < 0.16f && (d - transform.position).sqrMagnitude > 25f
+                && _agent.hasPath && !_agent.isPathStale && _agent.pathStatus == NavMeshPathStatus.PathComplete) return;
+            _lastDest = d; _destAt = Time.time; _hasDest = true;
+            _agent.SetDestination(d);
         }
 
         void ApplySpeed()
@@ -321,7 +336,7 @@ namespace BakuQuarantine.Zombies
         {
             if (Dead.Value)
             {
-                if (Time.time - _deadAt > (DeathPush.Value != Vector3.zero ? 4.5f : 2.4f)) NetworkObject.Despawn(true);      // hovuz handler qaytarır; havaya atılan cəsəd yerə düşsün
+                if (Time.time - _deadAt > (DeathPush.Value != Vector3.zero ? 4.35f + (Skin & 7) * 0.04f : 2.4f)) NetworkObject.Despawn(true);      // hovuz handler qaytarır; havaya atılan cəsəd yerə düşsün (ragdoll-lar ayrı kadrlarda sökülür)
                 return;
             }
             bool stunned = Time.time < _stunUntil;
@@ -419,12 +434,11 @@ namespace BakuQuarantine.Zombies
             // ---- təqib
             if (!_agent.enabled || !_agent.isOnNavMesh) { EnableAgentAt(transform.position); return; }
             if (IsBoss) { BossTick(); return; }
-            if (stunned) { _agent.isStopped = true; return; }
+            if (stunned) { _agent.isStopped = true; _hasDest = false; return; }
             if (IsGuest) { GuestTick(); return; }
             _agent.isStopped = false;
             if (Time.time >= _repathAt)
             {
-                _repathAt = Time.time + 0.3f;
                 var decoy = Throwable.NearestDecoy(transform.position);
                 var focus = _spawner != null ? _spawner.FocusTarget : null;
                 _target = NearestPlayer();
@@ -433,9 +447,11 @@ namespace BakuQuarantine.Zombies
                 else if (WorldState.Instance != null && WorldState.Instance.AlarmLure(transform.position, out var car)) dest = car;      // maşın siqnalı yaxındakıları çəkir
                 else if (focus != null && (GetInstanceID() & 1) == 0 && (_target == null || Vector3.Distance(_target.transform.position, focus.position) > 6f)) dest = focus.position;
                 else dest = _target != null ? _target.transform.position : WanderPoint();
-                _agent.SetDestination(dest);
+                float every = (dest - transform.position).sqrMagnitude > 22f * 22f ? 0.6f : 0.3f;      // uzaqdakı seyrək düşünür
+                _repathAt = Time.time + every;
+                GoTo(dest);
                 ApplySpeed();
-                UpdateRelocation();
+                UpdateRelocation(every);
             }
             if (_target == null) return;
             var tp = _target.transform.position;
@@ -577,12 +593,12 @@ namespace BakuQuarantine.Zombies
             return best;
         }
 
-        void UpdateRelocation()
+        void UpdateRelocation(float every = 0.3f)
         {
             if (IsBoss || _spawner == null) return;
             float minD = float.MaxValue;
             foreach (var p in PlayerHealth.All) if (p.IsAlive) minD = Mathf.Min(minD, Vector3.Distance(p.transform.position, transform.position));
-            if (minD > GameConfig.ZombieRelocateDistance) _farFor += 0.3f; else _farFor = 0f;
+            if (minD > GameConfig.ZombieRelocateDistance) _farFor += every; else _farFor = 0f;
             if (_farFor > GameConfig.ZombieRelocateTime) { _farFor = 0f; _spawner.Relocate(this); }
         }
 

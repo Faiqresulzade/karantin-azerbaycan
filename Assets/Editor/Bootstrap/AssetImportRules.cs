@@ -7,7 +7,7 @@ namespace BakuQuarantine.EditorTools
     public class AssetImportRules : AssetPostprocessor
     {
         // qaydalar dəyişəndə artır: CI-dakı Library keşində köhnə ayarlarla import olunmuş fayllar yenidən import olunur
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         void OnPreprocessTexture()
         {
@@ -53,6 +53,7 @@ namespace BakuQuarantine.EditorTools
                 ic.textureCompression = TextureImporterCompression.Uncompressed; ic.maxTextureSize = 1024;
                 return;
             }
+            if (assetPath.StartsWith("Assets/Imported/")) { ImportedTexture(); return; }
             if (!assetPath.StartsWith("Assets/Art/Textures/"))
                 return;
             var ti = (TextureImporter)assetImporter;
@@ -88,14 +89,27 @@ namespace BakuQuarantine.EditorTools
             }
 
             // Android: ASTC 6x6 (keyfiyyət/ölçü balansı). Aşağı səviyyələr QualitySettings-də mipmap limiti ilə kiçilir.
+            // Ölçü TextureBudget-dəndir: modelin üstündə ekranın göstərə biləcəyindən sıx olan teksturalar kiçildilir.
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = "Android",
                 overridden = true,
-                maxTextureSize = model ? 1024 : 2048,
+                maxTextureSize = TextureBudget.SizeOf(file, model ? 1024 : 2048),
                 format = TextureImporterFormat.ASTC_6x6,
                 compressionQuality = 50,
             });
+        }
+
+        /// <summary>Hazır paketlər (Mixamo, Asset Store): Unity-nin standart ayarı Android-də ETC2 idi - şəffaflığı olan tekstura piksel
+        /// başına 8 bit, olmayan 4 bit tuturdu (1.0.64-də 130 MB). ASTC 6x6 hər ikisində 3.6 bitdir və keyfiyyəti yaxşıdır.
+        /// Növ (normal, sRGB) paketin öz .meta faylında və AssetPipeline-da qalır, burada yalnız format və ölçü verilir.</summary>
+        void ImportedTexture()
+        {
+            var ti = (TextureImporter)assetImporter;
+            var p = ti.GetPlatformTextureSettings("Android");
+            p.overridden = true; p.format = TextureImporterFormat.ASTC_6x6; p.compressionQuality = 50;
+            p.maxTextureSize = TextureBudget.SizeOf(System.IO.Path.GetFileNameWithoutExtension(assetPath), ti.maxTextureSize);
+            ti.SetPlatformTextureSettings(p);
         }
 
         // Resources/Audio: SFX yaddaşda açılır (gecikməsiz), musiqi/atmosfer axınla (yaddaş), hamısı Vorbis

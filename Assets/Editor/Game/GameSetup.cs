@@ -386,6 +386,7 @@ namespace BakuQuarantine.EditorGame
         // ================================================================ prefablar
         static Dictionary<string, GameObject> BuildPrefabs()
         {
+            File.WriteAllText(ResDir + "/weapon_views.txt", string.Join("\n", Weapons.All.Where(w => File.Exists($"{ResDir}/Weapons/{w.Key}/View.prefab")).Select(w => w.Key))); AssetDatabase.ImportAsset(ResDir + "/weapon_views.txt");   // ArtLibrary.HasImportedView oxuyur
             var res = new Dictionary<string, GameObject>();
             res["Zombie"] = SaveZombie(false);
             res["BossZombie"] = SaveZombie(true);

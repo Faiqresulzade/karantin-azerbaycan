@@ -156,7 +156,8 @@ namespace BakuQuarantine.Player
             if (blocked || !GameSettings.AimAssist || !GameInput.UsingTouch && !Application.isEditor || _weapons == null) { _assistTarget = null; return look; }
             var d = _weapons.CurrentDef;
             var cam = Cam.transform;
-            if (Time.time >= _assistScanAt || _assistTarget == null || _assistTarget.IsDead)
+            // saniyədə 10 dəfə; dərhal: nişan başlayanda (konus genişlənir) və hədəf öləndə. Hədəf yoxdursa hər kadr axtarılmır
+            if (Time.time >= _assistScanAt || startedAds || _assistTarget != null && _assistTarget.IsDead)
             {
                 _assistScanAt = Time.time + 0.1f;
                 _assistTarget = null;
@@ -246,7 +247,7 @@ namespace BakuQuarantine.Player
 
             // 2) interaktiv nöqtələr (axtarış və təklif mətni saniyədə ~12 dəfə; saxlama/giriş hər kadr)
             var ctx = InteractContext.For(_health);
-            if (Time.unscaledTime >= _nearestAt || _nearest == null || !_nearest.isActiveAndEnabled)
+            if (Time.unscaledTime >= _nearestAt || _nearest != null && !_nearest.isActiveAndEnabled)
             {
                 _nearestAt = Time.unscaledTime + 0.08f;
                 _nearest = Interactable.Nearest(transform.position, ctx, out _nearestPrompt);

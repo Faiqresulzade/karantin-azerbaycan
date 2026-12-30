@@ -47,7 +47,7 @@ namespace BakuQuarantine.Player
             _body.localPosition = Vector3.Lerp(_body.localPosition, pos, Time.deltaTime * 10f);
             if (_model == null) _body.localScale = Vector3.Lerp(_body.localScale, scale, Time.deltaTime * 10f);
 
-            if (_anim)
+            if (_anim && _anim.isActiveAndEnabled)
             {
                 float speed = (transform.position - _lastPos).magnitude / Mathf.Max(Time.deltaTime, 1e-4f);
                 _anim.SetFloat(P_Speed, speed);
@@ -102,7 +102,11 @@ namespace BakuQuarantine.Player
 
         void LateUpdate()
         {
-            if (_held == null || _model == null || _weapons == null || _health == null || !_health.IsSpawned) return;
+            if (_model == null || _health == null || !_health.IsSpawned) return;
+            // öz bədənimiz yalnız kölgə üçündür; Low-da kölgə yoxdur - Animator, sümüklər və əl IK-sı boş yerə işləməsin
+            bool hide = _health.IsOwner && PerfTiers.Level == 0;
+            if (_model.activeSelf == hide) _model.SetActive(!hide);
+            if (hide || _held == null || _weapons == null) return;
             int id = _weapons.CurrentWeaponId; bool upg = _weapons.CurrentUpgraded;
             if (id != _heldId || upg != _heldUpg || _held.Gun == null)
             {

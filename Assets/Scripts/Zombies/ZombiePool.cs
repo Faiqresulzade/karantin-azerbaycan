@@ -46,6 +46,9 @@ namespace BakuQuarantine.Zombies
             {
                 var go = Object.Instantiate(ZombiePrefab);
                 go.name = "Zombie_" + _all.Count;
+                // hər bədənin öz modeli yükləmə ekranında qurulur: doğulanda Instantiate/Destroy yoxdur
+                var ai = go.GetComponent<ZombieAI>();
+                if (ai != null) { ai.Skin = (byte)_all.Count; if (ai.Visual != null) ai.Visual.Prebuild(ai); }
                 go.SetActive(false);
                 var no = go.GetComponent<NetworkObject>();
                 _all.Add(no); _free.Enqueue(no);

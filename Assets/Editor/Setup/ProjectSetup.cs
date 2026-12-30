@@ -193,6 +193,7 @@ namespace BakuQuarantine.EditorTools
             PlayerSettings.companyName = "Karantin Azərbaycan";
             PlayerSettings.productName = "Karantin Azərbaycan";
             PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.SplashScreen.showUnityLogo = false;          // ekran söndürülsə də loqonun teksturası (2.8 MB) yığıma düşürdü
             PlayerSettings.SplashScreen.show = false;                   // Unity 6: Personal lisenziyada da söndürmək olur - menyu daha tez açılır
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.stripUnusedMeshComponents = true;     // istifadə olunmayan vertex kanalları (rəng, UV3...) build-dən çıxır
@@ -336,7 +337,7 @@ namespace BakuQuarantine.EditorTools
                 SetRel(e, "lodBias", t.LodBias);
                 SetRel(e, "maximumLODLevel", t.MaxLod);
                 SetRel(e, "globalTextureMipmapLimit", t.TexLimit);
-                SetRel(e, "anisotropicTextures", i >= 3 ? 2 : 1);
+                SetRel(e, "anisotropicTextures", i >= 3 ? 2 : i == 0 ? 0 : 1);   // Low: söndürülüb (4x süzgəc zəif GPU-da hər pikselə baha başa gəlir)
                 SetRel(e, "antiAliasing", 0);           // MSAA URP asset-dədir
                 SetRel(e, "vSyncCount", 0);
                 SetRel(e, "realtimeReflectionProbes", false);
@@ -344,7 +345,7 @@ namespace BakuQuarantine.EditorTools
                 SetRel(e, "billboardsFaceCameraPosition", i >= 2);
                 SetRel(e, "asyncUploadTimeSlice", 4);   // yükləmədə teksturalar daha tez yüklənsin (ms/kadr)
                 SetRel(e, "asyncUploadBufferSize", 32); // MB
-                SetRel(e, "skinWeights", i == 0 ? 2 : 4);
+                SetRel(e, "skinWeights", i >= 3 ? 4 : 2);   // təpə başına sümük: CPU işidir (24 zombi), 4 yalnız Ultra-da
                 SetRel(e, "particleRaycastBudget", i == 0 ? 16 : 64);
             }
             Set(qs, "m_CurrentQuality", 2);
@@ -415,7 +416,7 @@ namespace BakuQuarantine.EditorTools
             switch (v)
             {
                 case bool b: p.boolValue = b; break;
-                case int i: if (p.propertyType == SerializedPropertyType.Enum) p.enumValueIndex = i; else p.intValue = i; break;
+                case int i: p.intValue = i; break;      // enum üçün də dəyər: enumValueIndex sıra nömrəsidir, kölgə xəritəsi (1024) və sümük sayı (4) səssizcə yazılmırdı
                 case float f: p.floatValue = f; break;
                 case string s: p.stringValue = s; break;
                 case UnityEngine.Object o: p.objectReferenceValue = o; break;
@@ -712,9 +713,11 @@ namespace BakuQuarantine.EditorTools
                         pg.transform.SetParent(src.transform.parent, false);
                         pg.transform.SetLocalPositionAndRotation(src.transform.localPosition, src.transform.localRotation);
                         pg.transform.localScale = src.transform.localScale;
-                        pg.GetComponent<MeshFilter>().sharedMesh = smf.sharedMesh;
                         var pr = pg.GetComponent<MeshRenderer>();
-                        pr.sharedMaterials = src.sharedMaterials;
+                        // maşının kölgəsi bir çəkilişdir: VAZ-ın 31 materialı kölgə keçidində 31 çəkiliş idi. Ağacda yarpaq kəsiyi var, o olduğu kimi qalır
+                        bool one = !foliage && smf.sharedMesh.subMeshCount > 1;
+                        pg.GetComponent<MeshFilter>().sharedMesh = one ? OneSubMesh(smf.sharedMesh) : smf.sharedMesh;
+                        pr.sharedMaterials = one ? new[] { src.sharedMaterials.FirstOrDefault(x => x && x.renderQueue < 2450) ?? src.sharedMaterials[0] } : src.sharedMaterials;
                         pr.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                         pr.receiveShadows = false; pr.lightProbeUsage = LightProbeUsage.Off; pr.reflectionProbeUsage = ReflectionProbeUsage.Off;
                         GameObjectUtility.SetStaticEditorFlags(pg, StaticEditorFlags.OccludeeStatic);
@@ -770,6 +773,17 @@ namespace BakuQuarantine.EditorTools
             }
             Debug.Log($"[BQ] Xarici modellər yerləşdirildi: {placed}/{markers.Count}, kölgə proksisi {proxies} ({string.Join(", ", byKind.Select(k => k.Key + ":" + k.Value.Count))})");
             return placed;
+        }
+
+        static readonly Dictionary<Mesh, Mesh> oneCache = new Dictionary<Mesh, Mesh>();
+        /// <summary>Bütün hissələri bir siyahıda birləşdirir (yalnız kölgə üçün: mövqe və normal). Assets/Generated/Meshes-ə yazılır.</summary>
+        static Mesh OneSubMesh(Mesh m)
+        {
+            if (oneCache.TryGetValue(m, out var c) && c != null) return c;
+            var n = new Mesh { name = m.name + "_Shadow", indexFormat = m.indexFormat };
+            n.vertices = m.vertices; n.normals = m.normals; n.SetTriangles(m.triangles, 0); n.RecalculateBounds(); MeshUtility.Optimize(n);
+            Directory.CreateDirectory("Assets/Generated/Meshes"); string p = $"Assets/Generated/Meshes/{n.name}.asset";
+            AssetDatabase.DeleteAsset(p); AssetDatabase.CreateAsset(n, p); oneCache[m] = n; return n;
         }
 
         /// <summary>Divar fənəri divarsız yerdədirsə (meydan, geniş küçə) dirəyə bərkidilir - əvvəl qolu yolun ortasında yerdə dururdu.</summary>

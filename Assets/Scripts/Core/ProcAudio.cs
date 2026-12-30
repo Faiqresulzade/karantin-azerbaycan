@@ -273,6 +273,7 @@ namespace BakuQuarantine.Core
             UiMove(); UiSelect(); UiBack();
             Growl(); Ignite(); Flames(); for (int v = 0; v < 3; v++) Charge(v); Catch(); Tick(); TimeWarp();
             for (int v = 0; v < 3; v++) { Caw(v); Squeak(v); } for (int v = 0; v < 2; v++) Thunder(v); Flap(); Smash(1f); Smash(0.35f); CarAlarm(); RadioStatic(); PowerDown();
+            BottlePop(); Gulp(); UpgradeShot();
         }
     }
 }

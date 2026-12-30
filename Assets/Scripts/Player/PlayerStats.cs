@@ -66,13 +66,17 @@ namespace BakuQuarantine.Player
         {
             All.Remove(this);
             if (IsServer && !IsOwner) GameStateManager.Instance?.RememberLeaver(this);
-            if (IsOwner) { CommitJournal(); MatchJournal.Close(); }      // menyuya qayıtma və ya hostun itməsi
+            if (IsOwner) { CommitJournal(); MatchJournal.Close(); Profile.Save(); }      // menyuya qayıtma və ya hostun itməsi
             if (Local == this) Local = null;
         }
 
-        void OnApplicationPause(bool paused) { if (paused && IsSpawned && IsOwner) CommitJournal(); }
+        void OnApplicationPause(bool paused) { if (paused && IsSpawned && IsOwner) { CommitJournal(); Profile.Save(); } }
 
-        public static PlayerStats ForClient(ulong id) => All.FirstOrDefault(s => s.OwnerClientId == id);
+        public static PlayerStats ForClient(ulong id)
+        {
+            for (int i = 0; i < All.Count; i++) if (All[i].OwnerClientId == id) return All[i];
+            return null;
+        }
         public static int TeamEarned => All.Sum(s => s.Earned.Value);
 
         /// <summary>Server: xal əlavə et (Qoşa Xal aktivdirsə 2×). Nəticə 10-a yuvarlaqlaşdırılır.</summary>

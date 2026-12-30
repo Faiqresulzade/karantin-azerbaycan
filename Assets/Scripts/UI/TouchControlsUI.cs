@@ -273,19 +273,21 @@ namespace BakuQuarantine.UI
             UiKit.Image(left, new Color(0, 0, 0, 0), null, true);
             _stick = left.gameObject.AddComponent<Joystick>();
             _stick.Owner = this;
-            _stick.Base = UiKit.Rect(left, "Base", Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124, 124));
+            // çubuğun şəkilləri öz Canvas-ında: barmaq tərpəndikcə bütün düymələr yenidən yığılmır (toxunuşu MoveArea özü alır)
+            var fx = UiKit.Stretch(left, "Stick"); fx.gameObject.AddComponent<Canvas>();
+            _stick.Base = UiKit.Rect(fx, "Base", Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124, 124));
             _stick.BaseImg = UiKit.Image(_stick.Base, new Color(1, 1, 1, 0.28f), UiKit.RingThin);
             UiKit.Image(UiKit.Stretch(_stick.Base, "Fill"), new Color(0, 0, 0, 0.18f), UiKit.Circle);
-            _stick.Knob = UiKit.Rect(left, "Knob", Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52, 52));
+            _stick.Knob = UiKit.Rect(fx, "Knob", Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52, 52));
             _stick.KnobImg = UiKit.Image(_stick.Knob, new Color(1, 1, 1, 0.42f), UiKit.Circle);
             UiKit.Image(UiKit.Stretch(_stick.Knob, "Ring"), new Color(1, 1, 1, 0.6f), UiKit.RingThin);
-            _stick.Lock = UiKit.Rect(left, "SprintLock", Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46, 46));
+            _stick.Lock = UiKit.Rect(fx, "SprintLock", Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46, 46));
             _stick.LockImg = UiKit.Image(_stick.Lock, new Color(0, 0, 0, 0.3f), UiKit.Circle);
             UiKit.Image(UiKit.Stretch(_stick.Lock, "Ring"), new Color(1, 1, 1, 0.45f), UiKit.RingThin);
             var li = UiKit.Rect(_stick.Lock, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(25, 25));
             UiKit.Image(li, Color.white, UiKit.Icon("lock"));
             _stick.Lock.gameObject.SetActive(false);
-            _autorun = UiKit.Label(left, "AutoRun", Vector2.zero, Vector2.zero, new Vector2(200, 16), "", 11, UiKit.Brass, TextAnchor.MiddleCenter, false, UiKit.Mono);
+            _autorun = UiKit.Label(fx, "AutoRun", Vector2.zero, Vector2.zero, new Vector2(200, 16), "", 11, UiKit.Brass, TextAnchor.MiddleCenter, false, UiKit.Mono);
             ApplyStick();
 
             // sağ: baxış sahəsi (düymələrin altında)
@@ -426,8 +428,9 @@ namespace BakuQuarantine.UI
             _stick.Base.sizeDelta = Vector2.one * 124f * s; _stick.Knob.sizeDelta = Vector2.one * 52f * s;
             _stick.Rest = new Vector2(_sl + 100f, 100f);
             _stick.Place(_stick.Rest);
-            var g = _stick.GetComponent<CanvasGroup>();
-            if (g == null) g = _stick.gameObject.AddComponent<CanvasGroup>();
+            var fx = _stick.Base.parent.gameObject;
+            var g = fx.GetComponent<CanvasGroup>();
+            if (g == null) g = fx.AddComponent<CanvasGroup>();
             g.alpha = _layout.stickAlpha;
             ((RectTransform)_autorun.transform).anchoredPosition = _stick.Rest + new Vector2(0, 80f * s);
         }

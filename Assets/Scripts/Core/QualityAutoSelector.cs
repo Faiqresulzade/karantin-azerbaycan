@@ -167,7 +167,6 @@ namespace BakuQuarantine.Core
             d[Layers.Props] = t.PropsCull;
             d[Layers.Foliage] = t.FoliageCull;
             cam.layerCullDistances = d;
-            cam.layerCullSpherical = true;
             cam.farClipPlane = t.FarClip;
             var acd = cam.GetUniversalAdditionalCameraData();
             if (acd != null)

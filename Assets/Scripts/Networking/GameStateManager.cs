@@ -144,8 +144,9 @@ namespace BakuQuarantine.Networking
             TickCheckpoint();
 
             var players = PlayerHealth.All;
-            if (players.Count > 0 && State.Value != GameState.WaitingForPlayers &&
-                players.All(p => !p.IsAlive && !p.SelfReviving.Value))
+            bool anyUp = false;
+            for (int i = 0; i < players.Count && !anyUp; i++) anyUp = players[i].IsAlive || players[i].SelfReviving.Value;
+            if (players.Count > 0 && State.Value != GameState.WaitingForPlayers && !anyUp)
             {
                 EndMatch(MatchResult.Defeat);
                 return;

@@ -27,7 +27,7 @@ namespace BakuQuarantine.Core
             return r;
         }
 
-        public static void ClearCache() { _cache.Clear(); _clipSets.Clear(); _prefabSets.Clear(); }
+        public static void ClearCache() { _cache.Clear(); _clipSets.Clear(); _prefabSets.Clear(); _weaponSets.Clear(); _views = null; }
 
         static string ClassModel(WeaponClass c) => c switch
         {
@@ -44,7 +44,28 @@ namespace BakuQuarantine.Core
         }
 
         /// <summary>Asset Store/Mixamo modelidirsə (əllər daxil) - true; ehtiyat Blender modelidirsə - false.</summary>
-        public static bool HasImportedView(WeaponDef d) => Load<GameObject>($"Weapons/{d.Key}/View") != null;
+        public static bool HasImportedView(WeaponDef d)
+        {
+            // siyahını GameSetup yazır (Resources/weapon_views.txt): sandıq silah seçəndə 8 modeli bir kadrda yükləyib oyunu dondururdu
+            if (_views == null)
+            {
+                var t = Resources.Load<TextAsset>("weapon_views");
+                _hasViewList = t != null;
+                _views = new HashSet<string>(t != null ? t.text.Split('\n') : new string[0]);
+            }
+            if (!_hasViewList) return Load<GameObject>($"Weapons/{d.Key}/View") != null;
+            bool has = _views.Contains(d.Key);
+#if UNITY_EDITOR
+            if (!has && Load<GameObject>($"Weapons/{d.Key}/View") != null)
+            {
+                Debug.LogError("[BQ] weapon_views.txt köhnədir (GameSetup-u işə sal): " + d.Key);
+                return true;
+            }
+#endif
+            return has;
+        }
+        static HashSet<string> _views; static bool _hasViewList;
+
         /// <summary>Qumbara/bıçaq/aldadıcı modeli (frag, knife, decoy) - Resources/Weapons/Equip/&lt;açar&gt;; yoxdursa null.</summary>
         public static GameObject Equipment(string key) => Load<GameObject>($"Weapons/Equip/{key}");
 
@@ -53,6 +74,19 @@ namespace BakuQuarantine.Core
             var p = Load<GameObject>($"Weapons/{d.Key}/World");
             return p != null ? p : Load<GameObject>("Weapons/WM_" + ClassModel(d.Class));
         }
+
+        /// <summary>WeaponWorld kimi, amma kadrı saxlamır: model yaddaşda deyilsə arxa fonda yükləyir və hələlik false qaytarır.</summary>
+        public static bool TryWeaponWorld(WeaponDef d, out GameObject model)
+        {
+            string path = $"Weapons/{d.Key}/World", k = nameof(GameObject) + ":" + path;
+            if (_cache.ContainsKey(k)) { model = WeaponWorld(d); return true; }
+            model = null;
+            if (!_loading.Add(k)) return false;
+            var r = Resources.LoadAsync<GameObject>(path);
+            r.completed += _ => { _cache[k] = r.asset; _loading.Remove(k); };
+            return false;
+        }
+        static readonly HashSet<string> _loading = new HashSet<string>();
 
         public static Sprite WeaponIcon(WeaponDef d) => Load<Sprite>($"UI/Weapons/{d.Key}");
         public static Sprite PerkIcon(int perk) => perk >= 0 && perk < Perks.Count ? Load<Sprite>($"UI/Perks/{Perks.Keys[perk]}") : null;
@@ -78,6 +112,25 @@ namespace BakuQuarantine.Core
 
         public static GameObject BossModel(string bossKey) => Load<GameObject>($"Characters/Bosses/{bossKey}");
 
+        /// <summary>Matçın ilk dəqiqələrində mütləq lazım olanlar yükləmə pərdəsi altında oxunur. İlk zombi, ilk inilti, ilk partlayış
+        /// və ilk boss modeli/səsi diskdən əsas axında açırdı - oyun o anda donurdu.</summary>
+        public static void WarmMatch(MapDef map)
+        {
+            ZombieModels();
+            if (map == null) return;
+            BossModel(map.BossKey);
+            foreach (var s in WarmSounds) Sounds(s);
+            var d = Weapons.Get(map.StartWeapon);
+            foreach (var kind in new[] { "Fire", "Fire3p", "MagOut", "MagIn", "Bolt" })
+                if (WeaponSound(d, kind) == null) Sounds("Weapons/_Common/" + kind);
+        }
+
+        static readonly string[] WarmSounds =
+        {
+            "Zombies/Groan", "Zombies/Sprint", "Zombies/Attack", "Zombies/Hurt", "Zombies/Death", "Zombies/BodyFall", "Zombies/Flesh", "Zombies/Gore",
+            "Zombies/Footstep", "Zombies/Crawl", "FX/Impact", "FX/Ricochet", "FX/Shell", "FX/Explosion", "FX/Electric", "World/WoodBreak", "World/WoodHammer",
+        };
+
         // ---------------------------------------------------------------- səslər
         public static AudioClip Sound(string path) => Load<AudioClip>("Audio/" + path);
 
@@ -93,10 +146,21 @@ namespace BakuQuarantine.Core
         /// <summary>Silah səsi: Audio/Weapons/&lt;açar&gt;/&lt;növ&gt; -> Audio/Weapons/_&lt;Sinif&gt;/&lt;növ&gt;; Fire3p yoxdursa Fire. Tapılmasa null (prosedur səs).</summary>
         public static AudioClip WeaponSound(WeaponDef d, string kind)
         {
-            if (d == null) return null;
-            var c = RandomSound($"Weapons/{d.Key}/{kind}") ?? RandomSound($"Weapons/_{d.SoundAs}/{kind}");
-            if (c == null && kind == "Fire3p") c = WeaponSound(d, "Fire");
-            return c;
+            var s = WeaponSet(d, kind);
+            return s.Length == 0 ? null : s[Random.Range(0, s.Length)];
+        }
+
+        // tapılmış dəst yadda qalır: hər atəşdə 4 yol sətri yığılırdı
+        static readonly Dictionary<(int id, string kind), AudioClip[]> _weaponSets = new Dictionary<(int id, string kind), AudioClip[]>();
+        static AudioClip[] WeaponSet(WeaponDef d, string kind)
+        {
+            if (d == null) return System.Array.Empty<AudioClip>();
+            if (_weaponSets.TryGetValue((d.Id, kind), out var s)) return s;
+            s = Sounds($"Weapons/{d.Key}/{kind}");
+            if (s.Length == 0) s = Sounds($"Weapons/_{d.SoundAs}/{kind}");
+            if (s.Length == 0 && kind == "Fire3p") s = WeaponSet(d, "Fire");
+            _weaponSets[(d.Id, kind)] = s;
+            return s;
         }
 
         public static AudioClip RandomSound(string folder)

@@ -102,7 +102,11 @@ namespace BakuQuarantine.Player
             if (cc != null) cc.enabled = Life.Value != LifeState.Dead;
         }
 
-        public static PlayerHealth ForClient(ulong id) => All.FirstOrDefault(p => p.OwnerClientId == id);
+        public static PlayerHealth ForClient(ulong id)
+        {
+            for (int i = 0; i < All.Count; i++) if (All[i].OwnerClientId == id) return All[i];
+            return null;
+        }
         public static int AliveCount => All.Count(p => p.IsAlive);
         static bool Solo => All.Count == 1;
 

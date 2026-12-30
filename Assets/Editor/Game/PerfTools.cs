@@ -74,6 +74,9 @@ namespace BakuQuarantine.EditorGame
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
 
+        /// <summary>StaticOcclusionCulling.umbraDataSize batchmode-da həmişə 0 qaytarırdı - faylın öz ölçüsü yazılır.</summary>
+        static long OcclusionKb(string scene) { var f = new FileInfo(Path.ChangeExtension(scene, null) + "/OcclusionCullingData.asset"); return f.Exists ? f.Length / 1024 : 0; }
+
         static readonly Dictionary<Mesh, int> _triCache = new Dictionary<Mesh, int>();
         static int Tris(Mesh m)
         {
@@ -117,19 +120,19 @@ namespace BakuQuarantine.EditorGame
                 if (lodOf.TryGetValue(r, out var gl)) { e.G = gl.Item1; e.Lod = gl.Item2; }
                 infos.Add(e);
             }
-            var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(l => l.enabled).ToArray();
+            var lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(l => l.enabled && !(l.bakingOutput.isBaked && l.bakingOutput.lightmapBakeType == LightmapBakeType.Baked)).ToArray();
+            L($"  bişirilmiş işıq: lightmap {LightmapSettings.lightmaps.Length}, zond {(LightmapSettings.lightProbes ? LightmapSettings.lightProbes.count : 0)}");
             var psys = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             var mats = new HashSet<Material>();
             foreach (var e in infos) foreach (var m in e.R.sharedMaterials) if (m) mats.Add(m);
             long lod0 = infos.Where(e => e.Lod <= 0 && !e.ShadowOnly).Sum(e => (long)e.Tris);
             L($"cəmi: renderer {infos.Count}, LODGroup {groups.Length}, LOD0/LOD-suz üçbucaq {lod0 / 1000}k, material {mats.Count}, " +
               $"işıq {lights.Count(l => l.type != LightType.Directional)} (kölgəli {lights.Count(l => l.type != LightType.Directional && l.shadows != LightShadows.None)}), " +
-              $"hissəcik sistemi {psys.Length}, kölgə proksisi {infos.Count(e => e.ShadowOnly)}, occlusion data {(StaticOcclusionCulling.umbraDataSize / 1024)} KB");
+              $"hissəcik sistemi {psys.Length}, kölgə proksisi {infos.Count(e => e.ShadowOnly)}, occlusion data {OcclusionKb(path)} KB");
             foreach (var big in infos.Where(e => e.G == null && !e.ShadowOnly).OrderByDescending(e => e.Tris).Take(6))
                 L($"  LOD-suz ağır: {big.Name} {big.Tris / 1000}k üçbucaq, {big.Subs} material, ölçü {big.B.size.x:0}x{big.B.size.z:0} m, kölgə {(big.Casts ? "bəli" : "yox")}");
             var mcs = UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             L($"  MeshCollider {mcs.Length}, üçbucaq {mcs.Sum(c => (long)Tris(c.sharedMesh)) / 1000}k");
-            L($"  occlusion data: {(StaticOcclusionCulling.isRunning ? "bake gedir" : "")} {StaticOcclusionCulling.umbraDataSize} bayt");
 
             // ---- baxış nöqtələri: marşrut boyu ~25 m-dən bir, 4 istiqamət
             var route = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
@@ -196,7 +199,9 @@ namespace BakuQuarantine.EditorGame
                         if (lc > 0f && Vector3.Distance(v.P, e.B.center) > lc) continue;
                         bool inFrustum = GeometryUtility.TestPlanesAABB(planes, e.B);
                         if (!e.ShadowOnly && inFrustum) { t += e.Tris; d += e.Subs; }
-                        if (shadows && e.Casts && dist < shDist) { s += e.Tris; sd += e.Subs; }
+                        // Shadowmask rejimində lightmap-dəki obyektin kölgəsi bişirilib, kölgə xəritəsinə çəkilmir (Ultra: Distance - hamısı çəkilir)
+                        bool baked = QualitySettings.shadowmaskMode == ShadowmaskMode.Shadowmask && e.R.lightmapIndex >= 0 && e.R.lightmapIndex < 65534;
+                        if (shadows && e.Casts && !baked && dist < shDist) { s += e.Tris; sd += e.Subs; }
                     }
                     int lit = 0;
                     foreach (var l in lights)
