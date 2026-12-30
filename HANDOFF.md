@@ -133,7 +133,7 @@
 - **Google Play (25 dekabr):** 1.0.49 (50) qapalı test - Alpha-dadır; mağaza səhifəsi (yeni şəkillər, ad, mətnlər, AI etiketi) təsdiqlənib və yayımlanıb. Play Games dərc olunub: iki cədvəl, üç Android credential (yükləmə açarı, indiki və əvvəlki Play imzası), OAuth ekranı "In production".
 - Növbəti buraxılışın qeydləri: `docs/store/whatsnew.txt` (üç dil, hər biri 500 işarədən az).
 - **1.0.64 (64), commit 13c94c7, CI 51744293262: YÜKLƏMƏ, işıqsız yığılıb (aşağıda 2026-12-30).** Mağaza faylı private `aab` budağında idi. Testlər: İçərişəhər 259, 28 May 261, co-op 24+24, internet otağı 8+7, uğursuz 0. AAB yoxlanıb: yükləmə açarı ilə imza, targetSdk 36, 16 KB səhifə, icazələr 1.0.49 ilə eyni, ikon yerində; ondan alınan universal APK emulatorda açılır. Play-ə yükləməni Faig özü edir (Alpha). Protocol 5: 1.0.49 ilə birlikdə oynamaq olmur.
-- Emulatorda ilk açılışda (1.0.60) oyun menyuda bir dəfə sistem tərəfindən bağlandı (PAUSE, SAVE_STATE, DESTROY, səhv jurnalı yoxdur); sonrakı üç cəhddə təkrarlanmadı. Səbəb dəqiq bilinmir; proses öləndə `events.txt` saxlanır.
+- Emulatorda ilk açılışda oyun menyuda bağlanırdı (1.0.60 və 1.0.68; PAUSE, SAVE_STATE, DESTROY). Səbəb 2026-12-30-da tapıldı: yeni emulator mövzunu hələ qurur, `CONFIG_ASSETS_PATHS` (0x80000000) dəyişəndə Android ekranı yenidən yaradır, Unity isə bu halda prosesi bağlayır. Oyunun səhvi deyil; telefonda yalnız sistem mövzusu/divar kağızı rəngi dəyişəndə ola bilər (saxlanmış oyun qalır). `emu_lib.sh` indi sistemin tam açılmasını gözləyir.
 - Hələ real telefonda yoxlanmayıb: reklam, liderlər cədvəli, Firebase, sürət.
 
 ## 2026-12-30: performans və ölçü (`performans` budağı)
@@ -148,6 +148,8 @@
 - Real telefonda FPS, yüklənmə vaxtı və yaddaş HƏLƏ ÖLÇÜLMƏYİB.
 
 **Pəncərədəki zombi ölmürdü (Faig, 2026-12-30):** `COL_World` divarı bütöv qutudur, güllə görünməz divara dəyirdi (62 pəncərənin hamısında). `Editor/Setup/WindowCut.cs` kolliziyada açıqlığı kəsir, oyunçu üçün `WinBlock` qutusu qoyur (IgnoreRaycast qatı). Test: `SmokeTest.Rules` addım 68.
+
+**1.0.68 (68), commit 45c1901, CI 52733683213: yüklənə bilən mağaza faylı.** Private `aab` budağındadır (329 MB; 1.0.64 357 MB idi). Testlər: İçərişəhər, 28 May, co-op, internet otağı, uğursuz 0; pəncərə testi 23/23 və 39/39 divar. Yükləmə açarı ilə imza, targetSdk 36, sıxılmamış məlumat 423 MB. Fayldan alınan universal APK (`bundletool`, private `apk-store` budağı, `ci/emulator.trigger`: `branch=apk-store`) emulatorda işləyir: menyu, 28 May, arxa fon, saxlanmış oyundan davam. Lampanın üçbucaq işığı bu versiyada hələ var, düzəlişi `keyfiyyet` budağındadır.
 
 **Sonraya saxlanıb:** R8 (3-4 MB, reklam/liderlər səssiz itə bilər), IL2CPP OptimizeSize (8-10 MB, CPU riski), managed stripping Medium + link.xml, avtomat hissələrini birləşdirmək (~260-344 çəkiliş az), props/maşın LOD-ları, oyunçu teksturaları 1024 (26 MB).
 
