@@ -568,7 +568,7 @@ def cars_preview():
 
 
 def build():
-    plaza(); street(); square(); metro(); gameplay(); ground(); backdrop(); COL.build(merge=False); COLP.build(merge=False)
+    plaza(); street(); square(); metro(); gameplay(); ground(); backdrop(); import dress2; dress2.may28(asset); COL.build(merge=False); COLP.build(merge=False)
 
 
 if __name__ == "__main__":
