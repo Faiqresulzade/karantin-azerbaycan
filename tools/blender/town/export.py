@@ -16,6 +16,7 @@ def load(d, k, size):
 big = {"white_sandstone_blocks_02", "medieval_blocks_05", "rough_plaster_broken", "rock_tile_floor"}; used = set()
 for n, m in preview.M.items(): used.add(m[0]); used |= {m[3]} if len(m) > 3 else set()
 for d in sorted(used):
+    if os.path.exists(f"{TD}/T_{d}_AH.png"): continue                      # artıq var (mənbəni dəyişəndə köhnə faylı sil)
     s = 1024 if d in big or d in ("worn_mossy_plasterwall", "white_rough_plaster", "rocky_trail", "carpet") else 512
     a = load(d, "Diffuse", s).convert("RGB"); h = load(d, "Displacement", s)
     if h is None: hh = np.full((s, s), 128, np.uint8)
@@ -27,7 +28,7 @@ json.dump({"materials": [dict(name=n, a=m[0], sa=m[1], ca=list(m[2]), b=m[3] if 
 # ---- props: gltf materialından əsas, normal, ARM
 props = []
 for m in list(bpy.data.materials):
-    if not m.use_nodes or m.name in preview.M or m.name in preview.PLAIN or m.name in ("Fog", "M_Col") or m.name.startswith("M_A_") or not m.users: continue
+    if not m.use_nodes or m.name in preview.M or m.name in preview.PLAIN or m.name in ("Fog", "M_Col") or m.name.startswith(("M_A_", "TP_")) or not m.users: continue
     bs = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
     if not bs: continue
     def find(sock, depth=6):

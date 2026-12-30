@@ -25,5 +25,13 @@ python3 export.py m.blend <Assets> Icheri
 python3 may28.py y.blend && python3 export.py y.blend <Assets> May28
 python3 interact.py i.blend --export <Assets>/Models/Town/Interact.fbx
 ```
+Poly Haven faylları əlçatan deyilsə (props hazır xəritə FBX-lərindən, teksturalar `Assets/Art/Town`-dan götürülür; nəticə eynidir):
+```
+python3 proplib.py <private Assets> <out>
+export TOWN_LIB=<out>/proplib.blend TOWN_TEX=<out>/tex TOWN_CARS=<private Assets>
+python3 icheri.py i.blend && python3 export.py i.blend <Assets surəti> Icheri
+```
+`TOWN_CARS` 28 May üçün vacibdir: avtomobil işarələri (`Asset_*`) kataloqdan oxunur, yoxdursa JSON-a düşmür.
+
 Unity tərəfi: `Assets/Editor/Setup/ProjectSetup.Town.cs`, `TownKit.cs`; avtomatlar `Place_<ad>` markerindən yerini götürür (`GameSetup.Exact`).
 Sürətli yoxlama (yalnız bu xəritə): `ci/unity.trigger` -> `town=1`, `townmap=icherisheher` və ya `may28`.

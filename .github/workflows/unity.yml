@@ -57,10 +57,17 @@ jobs:
       - uses: actions/checkout@v4
 
       # Lisenziyalı assetlər private repodadır (Asset Store EULA) - ASSETS_TOKEN (fine-grained PAT, Contents R/W) ilə çəkilir
+      # private_ref=<budaq> (ci/unity.trigger): yeni model və teksturalar main-ə keçməzdən əvvəl ayrıca private budaqdan yoxlanır
+      - name: Private budaq
+        id: pref
+        run: |
+          R=$(grep -oP '^private_ref=\K[A-Za-z0-9._-]+' ci/unity.trigger | tail -1); [ "$GITHUB_REF_NAME" = "main" ] && R=main
+          echo "ref=${R:-main}" | tee -a $GITHUB_OUTPUT
       - name: Private assetlər (Baku-quarantine)
         uses: actions/checkout@v4
         with:
           repository: Faiqresulzade/Baku-quarantine
+          ref: ${{ steps.pref.outputs.ref }}
           token: ${{ secrets.ASSETS_TOKEN }}
           path: _private
           lfs: false

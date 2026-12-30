@@ -5,6 +5,7 @@ from kit import *
 
 R = random.Random(7)
 MOD = os.environ.get("TOWN_MOD", "/home/claude/town/mod")
+LIB = os.environ.get("TOWN_LIB", "")                                        # proplib.blend: Poly Haven faylları yoxdursa hazır xəritənin öz props-ları (proplib.py)
 FIRES, LAMPS, FLICK, PLACES, POOL, MARK, ZONES, RUBS, PROPS = [], [], [], {}, {1: [], 2: [], 3: [], 4: []}, [], [], [], {}
 COLP = Buf("COL_Props"); COL = Buf("COL_World"); W = [0]                                             # W: zombi pəncərəsinin nömrəsi
 
@@ -66,7 +67,15 @@ def pool(zone, fr, u0, u1):
 def prop(name, loc, rot=0.0, scale=1.0, keep=None, tris=1500, tilt=(0, 0), drop=(), col=None):
     """Poly Haven modeli (CC0) + üçbucaq azaltma; eyni model bir dəfə yüklənir. col: None = özü seçir (yerdədirsə və hündürdürsə qutu)."""
     key = f"{name}|{keep}|{tris}|{drop}"; src = PROPS.get(key)
-    if src is None:
+    if src is None and LIB and not os.path.exists(f"{MOD}/{name}/{name}.gltf"):
+        nm = "Prop_" + name + (("_" + keep) if keep else "")
+        with bpy.data.libraries.load(LIB, link=False) as (a, b): b.objects = [nm] if nm in a.objects else []
+        assert b.objects and b.objects[0], f"prop kitabxanada yoxdur: {nm}"
+        o = src = b.objects[0]; bpy.context.scene.collection.objects.link(o); PROPS[key] = src
+        for i, sl in enumerate(o.data.materials):                           # eyni material hər modeldə yenidən yüklənməsin
+            q = bpy.data.materials.get(sl.name.split(".")[0])
+            if q and q != sl: o.data.materials[i] = q
+    elif src is None:
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f"{MOD}/{name}/{name}.gltf"); new = [o for o in bpy.data.objects if o not in before]
         ms = [o for o in new if o.type == 'MESH' and (keep is None or keep in o.name) and not any(d in o.name for d in drop)]
         for o in new:
