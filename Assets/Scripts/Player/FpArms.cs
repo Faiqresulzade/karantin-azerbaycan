@@ -17,6 +17,8 @@ namespace BakuQuarantine.Player
     {
         public Transform GripR, GripL;
         public GripStyle StyleR = GripStyle.Grip, StyleL = GripStyle.Under;
+        /// <summary>Duruşun dəyişmə tezliyi (1/s): doldurmada yumşaq, bıçaqda cəld.</summary>
+        [System.NonSerialized] public float Rate = 18f;
 
         // ================================================================ duruşlar (silahın öz oxlarında: x sağ, y yuxarı, z lülə)
         sealed class Style
@@ -68,7 +70,7 @@ namespace BakuQuarantine.Player
 
         public void Solve()
         {
-            float k = Application.isPlaying ? 1f - Mathf.Exp(-Time.deltaTime * 18f) : 1f;
+            float k = Application.isPlaying ? 1f - Mathf.Exp(-Time.deltaTime * Rate) : 1f;
             if (Application.isPlaying) { if (_frame == Time.frameCount) return; _frame = Time.frameCount; }
             Miss = 0f; Reach(_r, GripR, StyleR, k); Reach(_l, GripL, StyleL, k);
         }

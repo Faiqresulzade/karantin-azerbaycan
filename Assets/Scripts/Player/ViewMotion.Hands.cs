@@ -158,7 +158,7 @@ namespace BakuQuarantine.Player
                 _arms.GripR = rr ? _rig.HandRight : _gripR; _arms.StyleR = rr ? _rig.RightStyle : GripStyle.Grip;
                 _arms.GripL = rl ? _rig.Hand : _gripL; _arms.StyleL = rl ? _rig.HandStyle : _styleL;
             }
-            var gl = _gripL; Vector3 p; Quaternion q; float t = _at;
+            var gl = _gripL; Vector3 p; Quaternion q; float t = _at; if (_arms != null) _arms.Rate = Act == ViewAct.None ? 13f : 26f;
             if (Act == ViewAct.None && _arms != null) { Carry(true, i.Dt); Carry(false, i.Dt); }
             else _was[0] = _was[1] = null;
             if (Act == ViewAct.None)
@@ -218,6 +218,25 @@ namespace BakuQuarantine.Player
             BalanceL.Eval(_rel, out p, out q); SetFrame(_fl, p, q, wl, gl); if (wl > 0.02f) Use(false, _rel > 0.38f ? _styleL : GripStyle.Open);
         }
         Vector3 _ringAt;
+
+        /// <summary>Hərəkətin yolu görünüşsüz (yoldaşın üçüncü şəxsdəki əlləri üçün). Atış: qol dərhal arxaya gedir. false - bitdi.</summary>
+        public static bool Path(ViewAct act, float t, out Vector3 rp, out Quaternion rq, out float rw, out Vector3 lp, out Quaternion lq, out float lw, out bool shown)
+        {
+            rp = lp = Vector3.zero; rq = lq = Quaternion.identity; rw = lw = 0f; shown = false;
+            if (act == ViewAct.None) return false;
+            if (act <= ViewAct.Punch)
+            {
+                (act == ViewAct.Slash ? SlashL : act == ViewAct.Chop ? ChopL : act == ViewAct.Stab ? StabL : PunchL).Eval(t, out lp, out lq); lw = Bump(t, 0f, 0.045f, 0.34f, KnifeTime - 0.02f); shown = t > 0.025f && t < 0.36f;
+                return t < KnifeTime;
+            }
+            if (act == ViewAct.Place)
+            {
+                PlaceProp.Eval(t, out var p, out var q); rp = p + q * new Vector3(0.11f, 0f, 0f); lp = p - q * new Vector3(0.11f, 0f, 0f); rq = lq = q; rw = lw = Bump(t, 0.02f, 0.10f, PlaceEnd - 0.22f, PlaceEnd - 0.05f); shown = t < PlaceOut;
+                return t < PlaceEnd;
+            }
+            (act == ViewAct.Axe ? ChopR : ThrowR).Eval(t, out rp, out rq); BalanceL.Eval(t, out lp, out lq); rw = Bump(t, 0f, 0.06f, 0.30f, 0.44f); lw = Bump(t, 0f, 0.08f, 0.31f, 0.46f); shown = t < ThrowOut;
+            return t < ThrowEnd;
+        }
 
         // doldurma yarımçıq kəsiləndə əlin hədəfi bir anda başqa yerə keçir: qalan məsafə 0.15 s-də sönür, əl tullanmır
         readonly Transform[] _was = new Transform[2]; readonly Vector3[] _wasAt = new Vector3[2], _gap = new Vector3[2];

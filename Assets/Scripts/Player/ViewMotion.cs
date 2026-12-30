@@ -81,7 +81,7 @@ namespace BakuQuarantine.Player
         WeaponDef _d; Transform _view, _viewL, _gripR, _gripL; FpArms _arms; WeaponRig _rig; GripStyle _styleL; bool _pistol;
         Vector3 _hip, _ads, _adsC, _gripLocal; Quaternion _adsRot;
         Spring _p, _r, _pl, _rl, _sway, _lean, _leanR;            // geri təpmə və zərbələr (sağ, sol silah), baxış ətaləti, bədən ətaləti
-        float _time, _sprint, _lower, _adsWas, _adsArc; bool _adsIn, _wasReload;
+        float _time, _sprint, _reloading, _lower, _adsWas, _adsArc; bool _adsIn, _wasReload;
         Vector3 _rigP, _gapP; Quaternion _rigQ = Quaternion.identity, _gapQ = Quaternion.identity;
         // sərbəst əllər: çərçivə (dönmə) və içində hədəf nöqtə
         readonly Transform _fr, _fl, _hr, _hl;
@@ -98,6 +98,7 @@ namespace BakuQuarantine.Player
         public void Bind(WeaponDef d, Transform view, Transform viewL, FpArms arms, WeaponRig rig, Transform gripR, Transform gripL, GripStyle styleL)
         {
             _d = d; _view = view; _viewL = viewL; _arms = arms; _rig = rig; _gripR = gripR; _gripL = gripL; _styleL = styleL;
+            if (rig != null) rig.RestStyle = styleL;
             _rigP = _gapP = Vector3.zero; _rigQ = _gapQ = Quaternion.identity; _wasReload = false;
             _pistol = WeaponRig.Short(d); _gripLocal = gripR != null ? gripR.localPosition : new Vector3(0f, -0.02f, -0.05f);
             if (viewL != null) { _hip = new Vector3(0.14f, -0.128f, 0.44f); _ads = new Vector3(0.10f, -0.105f, 0.40f); _adsRot = Quaternion.identity; _adsC = _ads; }      // qoşa tapança mərkəzə gəlmir
@@ -145,7 +146,7 @@ namespace BakuQuarantine.Player
             _sprint = Mathf.MoveTowards(_sprint, i.Sprint && Act == ViewAct.None ? 1f : 0f, dt * (i.Sprint ? 4.2f : 6f));
             _lower = Mathf.MoveTowards(_lower, i.Lower ? 1f : 0f, dt * 5.5f);
             float ab = Smooth(i.Ads), sb = Smooth(_sprint), calm = 1f - 0.88f * ab, move = i.Move * (1f - sb);
-            if (i.Reload >= 0f) sb *= 0.3f;                                                       // qaçarkən doldurma: silah görünən yerdə qalır
+            _reloading = Mathf.MoveTowards(_reloading, i.Reload >= 0f ? 1f : 0f, dt * 5f); sb *= 1f - 0.7f * Smooth(_reloading);      // qaçarkən doldurma: silah görünən yerdə qalır
 
             // 1) nişana keçid: düz xətt yox, silah azca enib çiyinə oturur; çatanda yüngül təkan
             if (i.Ads > _adsWas) _adsIn = true; else if (i.Ads < _adsWas) _adsIn = false;

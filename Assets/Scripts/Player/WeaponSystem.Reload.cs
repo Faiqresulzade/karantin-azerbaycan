@@ -51,7 +51,7 @@ namespace BakuQuarantine.Player
                 ReloadSound(_rig != null && _rig.Kind == ReloadKind.Break ? "Break" : d.IsWonder ? "Reload" : "MagOut", 0.75f);
             }
             _reloadEnd = Time.time + _reloadDur;
-            _burstLeft = 0;
+            _burstLeft = 0; ReloadFxRpc(_reloadDur);
             if (Perks.Has(perks, Perks.Cherry) && Time.time >= _cherryReady)
             {
                 _cherryReady = Time.time + GameConfig.CherryCooldown;

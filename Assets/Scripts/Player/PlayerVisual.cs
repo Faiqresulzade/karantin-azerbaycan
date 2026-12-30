@@ -18,6 +18,7 @@ namespace BakuQuarantine.Player
         GameObject _model, _ghostBody;
         Animator _anim;
         HeldWeapon _held;                         // yoldaşın əlindəki silah
+        RemoteHands _hands;                       // yoldaşın bıçağı, qumbarası, doldurması
         int _charShown = -1;
         Vector3 _lastPos;
 
@@ -74,7 +75,7 @@ namespace BakuQuarantine.Player
             var c = _health.Character;
             var prefab = ArtLibrary.PlayerCharacter(c);
             if (_model) Destroy(_model);
-            _anim = null; _held = null;
+            _anim = null; _held = null; _hands = null; if (_weapons != null) { _weapons.RemoteAct = null; _weapons.RemoteReload = null; }
             if (prefab != null)
             {
                 _model = Instantiate(prefab, _body, false);
@@ -82,6 +83,7 @@ namespace BakuQuarantine.Player
                 foreach (var col in _model.GetComponentsInChildren<Collider>()) Destroy(col);
                 _anim = _model.GetComponentInChildren<Animator>();
                 if (_anim != null && _anim.isHuman) _held = new HeldWeapon(_anim, _model.transform);
+                if (_held != null && !owner && _weapons != null) { _hands = new RemoteHands(_anim, _model.transform); _weapons.RemoteAct = _hands.Begin; _weapons.RemoteReload = _hands.Reload; }
                 foreach (Transform ch in _body) if (ch.gameObject != _model) ch.gameObject.SetActive(false);
             }
             else
@@ -118,7 +120,10 @@ namespace BakuQuarantine.Player
                     foreach (var r in _held.Gun.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = mode;
                 }
             }
-            _held.Tick();
+            bool loose = false, hideGun = false;
+            if (_hands != null && _health.Life.Value == LifeState.Alive) loose = _hands.Tick(transform.position + Vector3.up * (_motor != null && _motor.NetStance.Value == Stance.Crouch ? 1.15f : 1.62f), transform.rotation, out hideGun);
+            _held.Tick(loose);
+            if (_held.Gun != null && _held.Gun.gameObject.activeSelf == hideGun) _held.Gun.gameObject.SetActive(!hideGun);
         }
         int _heldId = int.MinValue; bool _heldUpg;
 

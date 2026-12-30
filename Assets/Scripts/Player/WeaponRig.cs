@@ -72,6 +72,8 @@ namespace BakuQuarantine.Player
         public bool RightBusy { get; private set; }
         public Transform HandRight => _handR;
         public GripStyle RightStyle { get; private set; } = GripStyle.Pinch;
+        /// <summary>Sol əlin silahdakı adi duruşu: doldurmanın sonunda əl tutacağa çatanda ona keçir.</summary>
+        public GripStyle RestStyle = GripStyle.Under;
         Vector3 _joltP, _joltR; bool _jolt;
         /// <summary>Bu kadrda toxunma olubsa (daraq oturdu, sürgü çırpıldı) silaha təkan.</summary>
         public bool TakeJolt(out Vector3 pos, out Vector3 euler) { pos = _joltP; euler = _joltR; bool r = _jolt; _jolt = false; return r; }
@@ -142,7 +144,7 @@ namespace BakuQuarantine.Player
         /// <param name="shells">patron-patron doldurmada: cari patronun gedişi 0..1 (mənfi - yox)</param>
         public void Tick(float dt, float p, float add, bool empty, int clip, float shells = -1f)
         {
-            _cycle = Mathf.MoveTowards(_cycle, 1f, dt / (Kind == ReloadKind.Tube && Has("Pump") ? 0.62f : 0.11f));
+            _dt = dt; _cycle = Mathf.MoveTowards(_cycle, 1f, dt / (Kind == ReloadKind.Tube && Has("Pump") ? 0.62f : 0.11f));
             float back = Mathf.Sin(Mathf.Clamp01(_cycle) * Mathf.PI);
             bool open = clip == 0 && !(p >= 0f && !empty);
             PosOffset = Vector3.zero; RotOffset = Quaternion.identity; HandBusy = false; HandStyle = GripStyle.Under;
@@ -173,7 +175,8 @@ namespace BakuQuarantine.Player
                 }
                 if (Kind != ReloadKind.Dip) HandBusy = true;
                 // patron və sürgü barmaq ucunda, daraq ovucda, raket altdan tutulur; əl silaha qayıdanda öz duruşu (HandBusy sönür)
-                HandStyle = Kind == ReloadKind.Mag ? (GripStyle.Mag) : Kind == ReloadKind.Rocket ? GripStyle.Under : (hand - _gripL).sqrMagnitude < 0.0016f && Has("Pump") ? GripStyle.Under : GripStyle.Pinch;
+                bool home = p > add + (1f - add) * (Kind == ReloadKind.Mag ? 0.25f : 0.5f) && (hand - _gripL).sqrMagnitude < 0.0036f;
+                HandStyle = home ? RestStyle : Kind == ReloadKind.Mag ? GripStyle.Mag : Kind == ReloadKind.Rocket ? GripStyle.Under : (hand - _gripL).sqrMagnitude < 0.0016f && Has("Pump") ? GripStyle.Under : GripStyle.Pinch;
             }
             else
             {
@@ -206,7 +209,7 @@ namespace BakuQuarantine.Player
         }
 
         // ---------------------------------------------------------------- toxunma anları: silah yayla tərpənir (ViewMotion), burada yalnız işarə
-        float _lastP = -1f, _lastShell = -1f;
+        float _lastP = -1f, _lastShell = -1f, _dt, _after = 1f; Vector3 _shellHand;
         bool Cross(float p, float at) => _lastP < at && p >= at;
         void Hit(Vector3 pos, Vector3 euler) { if (_jolt) { _joltP += pos; _joltR += euler; } else { _joltP = pos; _joltR = euler; } _jolt = true; }
 
@@ -309,7 +312,7 @@ namespace BakuQuarantine.Player
             // əl aşağıdan patron gətirir, barabana salır
             var port = c.Pos + swing + new Vector3(-0.008f, 0.012f, -0.05f);
             float t = shells >= 0f ? shells : Seg(p, 0.2f, add);
-            var low = port + new Vector3(-0.10f, -0.26f, -0.10f);
+            var low = port + (gl ? new Vector3(-0.10f, -0.26f, -0.10f) : new Vector3(-0.075f, -0.150f, -0.045f));      // əl kadrın kənarına qədər enir, itmir
             float k = shells >= 0f ? (t < 0.55f ? Ease(t / 0.55f) : 1f - Ease((t - 0.55f) / 0.45f)) : Ease(t);
             var at = Vector3.Lerp(low, port, k);
             hand = Vector3.Lerp(hand, at + new Vector3(-0.01f, -0.015f, -0.02f), Mathf.Min(E(p, 0.02f, 0.14f), 1f - E(p, 0.90f, 1f)));
@@ -330,7 +333,7 @@ namespace BakuQuarantine.Player
             var port = hinge + new Vector3(0f, 0.045f, -0.045f);
             float a = Seg(p, 0.26f, add), t = Mathf.Repeat(a * 2f, 1f); if (a >= 1f) t = 1f;
             float k = t < 0.6f ? Ease(t / 0.6f) : 1f - Ease((t - 0.6f) / 0.4f);
-            var at = Vector3.Lerp(port + new Vector3(-0.08f, -0.30f, -0.12f), port, k);
+            var at = Vector3.Lerp(port + new Vector3(-0.085f, -0.20f, -0.08f), port, k);
             hand = Vector3.Lerp(hand, at + new Vector3(-0.01f, -0.02f, -0.02f), Mathf.Min(E(p, 0.12f, 0.26f), 1f - E(p, add, add + 0.10f)));
             ShowShell(a > 0f && a < 1f && t < 0.6f, at, Quaternion.identity);
         }
@@ -346,19 +349,21 @@ namespace BakuQuarantine.Player
             if (shells >= 0f)
             {
                 float k = shells < 0.55f ? Ease(shells / 0.55f) : 1f - Ease((shells - 0.55f) / 0.45f);
-                var at = Vector3.Lerp(port + new Vector3(-0.08f, -0.26f, -0.10f), port, k);
+                var at = Vector3.Lerp(port + new Vector3(-0.085f, -0.165f, -0.055f), port, k);
                 hand = Vector3.Lerp(hand, at + new Vector3(-0.01f, -0.02f, -0.015f), w);
-                ShowShell(shells < 0.6f, at, Quaternion.identity);
+                ShowShell(shells < 0.6f, at, Quaternion.identity); _after = 0f; _shellHand = hand;
                 return;
             }
             ShowShell(false, Vector3.zero, Quaternion.identity);
-            if (p > 0.5f && empty && Has("Pump"))
+            if (_after < 1f && p > 0.2f)
             {
-                // boş idisə sonda sürgü çəkilir
-                float k = Mathf.Sin(Ease(Seg(p, 0.90f, 0.985f)) * Mathf.PI);
-                Move("Pump", new Vector3(0f, 0f, -0.085f * k)); hand = _gripL - new Vector3(0f, 0f, 0.085f * k);
+                // son patrondan sonra əl sürgüyə qayıdır (0.25 s), boş idisə sonda onu çəkir
+                _after = Mathf.Min(1f, _after + _dt / 0.25f); float k = empty && Has("Pump") ? Mathf.Sin(Ease(Seg(p, 0.90f, 0.985f)) * Mathf.PI) : 0f; var pull = new Vector3(0f, 0f, -0.085f * k);
+                if (Has("Pump")) Move("Pump", pull); if (empty && Has("Pump") && (Cross(p, 0.925f) || Cross(p, 0.965f))) Hit(new Vector3(0f, 0f, p < 0.95f ? -0.008f : 0.006f), new Vector3(p < 0.95f ? -1.5f : 1.5f, 0f, 2f));
+                hand = Vector3.Lerp(_shellHand, _gripL, Ease(_after)) + pull;
+                if (_after >= 1f && p < 0.995f) _after = 0.9999f;
             }
-            else hand = Vector3.Lerp(hand, port + new Vector3(-0.08f, -0.26f, -0.10f), p < 0.5f ? w : 0f);
+            else hand = Vector3.Lerp(hand, port + new Vector3(-0.085f, -0.165f, -0.055f), p < 0.5f ? w : 0f);
         }
 
         // ---------------------------------------------------------------- qumbaraatan: yeni raket lüləyə

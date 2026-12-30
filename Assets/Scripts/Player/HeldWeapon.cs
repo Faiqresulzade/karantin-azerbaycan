@@ -51,15 +51,17 @@ namespace BakuQuarantine.Player
             if (_muzzle == null) { var b = FpArms.LocalBounds(_gun); _muzzle = new GameObject("Muzzle").transform; _muzzle.SetParent(_gun, false); _muzzle.localPosition = new Vector3(b.center.x, b.max.y - 0.03f, b.max.z); }
         }
 
-        /// <summary>Animasiyadan sonra (LateUpdate).</summary>
-        public void Tick()
+        /// <summary>Animasiyadan sonra (LateUpdate). loose - sol əl başqa işdədir: silah sağ əldə əvvəlki istiqamətini saxlayır.</summary>
+        public void Tick(bool loose = false)
         {
             if (_gun == null || !Valid) return;
+            if (loose) { var keep = _parent.rotation * _lastRot; _gun.SetPositionAndRotation(_palmR.TransformPoint(_offR) - keep * _gripR, keep); return; }
             Vector3 r = _palmR.TransformPoint(_offR), l = _palmL.TransformPoint(_offL), dir = l - r;
             if (dir.sqrMagnitude < 1e-4f) dir = _parent.forward;
             var rot = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(_axis, Vector3.up));
-            _gun.SetPositionAndRotation(r - rot * _gripR, rot);
+            _gun.SetPositionAndRotation(r - rot * _gripR, rot); _lastRot = Quaternion.Inverse(_parent.rotation) * rot;
         }
+        Quaternion _lastRot = Quaternion.identity;
 
         public void Clear() { if (_gun) Object.Destroy(_gun.gameObject); _gun = null; _id = int.MinValue; }
     }

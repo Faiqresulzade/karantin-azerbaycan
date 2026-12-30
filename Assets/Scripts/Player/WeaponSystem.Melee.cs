@@ -46,7 +46,7 @@ namespace BakuQuarantine.Player
             }
             // boşa: kəsmələr növbələşir; hədəfdə hər üçüncüsü sancma
             var act = HasKastet.Value ? ViewAct.Punch : target != null && _knifeN % 3 == 1 ? ViewAct.Stab : _knifeN % 2 == 0 ? ViewAct.Slash : ViewAct.Chop; _knifeN++;
-            _mo?.Begin(act, _knifeModel);
+            _mo?.Begin(act, _knifeModel); HandsRpc((byte)act, 0);
             _knifeTarget = target; _knifeZone = zone; _knifeHitAt = Time.time + ViewMotion.KnifeHit;
             _ctrl.ViewPunch(act == ViewAct.Slash ? new Vector3(0.2f, 1.1f, -0.9f) : act == ViewAct.Chop ? new Vector3(0.5f, -1.1f, 0.9f) : new Vector3(-0.6f, 0.4f, 0.4f));
             if (target == null) return;

@@ -4,6 +4,7 @@
 // Sprint (bool), Ads (float), Knife (trigger), Throw (trigger), Draw (trigger), Move (float). Bax docs/ASSETS.md.
 using BakuQuarantine.Core;
 using BakuQuarantine.Gameplay;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace BakuQuarantine.Player
@@ -350,6 +351,11 @@ namespace BakuQuarantine.Player
         void EjectLate() { if (CurrentDef != null && CurrentDef.Key == "abseron12") EjectShell(CurrentDef); }
         void OnKnifeAnim() => AnimTrigger(P_Knife);
         void OnThrowAnim() => AnimTrigger(P_Throw);
+
+        // ---------------------------------------------------------------- yoldaşlar üçün: hansı əl işi başladı (üçüncü şəxs - RemoteHands)
+        public System.Action<ViewAct, ThrowableKind> RemoteAct; public System.Action<float> RemoteReload;
+        [Rpc(SendTo.NotOwner)] void HandsRpc(byte act, byte kind) => RemoteAct?.Invoke((ViewAct)act, (ThrowableKind)kind);
+        [Rpc(SendTo.NotOwner)] void ReloadFxRpc(float dur) => RemoteReload?.Invoke(dur);
 
         // ---------------------------------------------------------------- gilizlər (AMMO Types, ChamferZone): yalnız yerli oyunçu, hovuz
         const int ShellPool = 18;

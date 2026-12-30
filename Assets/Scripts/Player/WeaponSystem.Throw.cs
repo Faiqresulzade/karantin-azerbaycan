@@ -31,7 +31,7 @@ namespace BakuQuarantine.Player
         {
             if (_knifeHitAt > 0f && Time.time >= _knifeHitAt) KnifeLand();
             if (!_pend.On) return;
-            if (!_pend.Swung && Time.time >= _pend.RelAt) { _pend.Swung = true; _mo?.Release(); if (_pend.Kind != ThrowableKind.Claymore && _pend.Kind != ThrowableKind.TimeBomb) { OnThrowAnim(); ProcAudio.PlayUi(ProcAudio.Swipe(), 0.7f); } }
+            if (!_pend.Swung && Time.time >= _pend.RelAt) { _pend.Swung = true; _mo?.Release(); HandsRpc((byte)(_pend.Kind == ThrowableKind.Axe ? ViewAct.Axe : _pend.Kind == ThrowableKind.Claymore || _pend.Kind == ThrowableKind.TimeBomb ? ViewAct.Place : ViewAct.Toss), (byte)_pend.Kind); if (_pend.Kind != ThrowableKind.Claymore && _pend.Kind != ThrowableKind.TimeBomb) { OnThrowAnim(); ProcAudio.PlayUi(ProcAudio.Swipe(), 0.7f); } }
             if (Time.time < _pend.At) return;
             var p = _pend; _pend.On = false; float until = _throwUntil;
             switch (p.Kind)
