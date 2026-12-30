@@ -105,6 +105,7 @@ Tullanma, çömelmə, uzanma, qaçarkən uzanmaya dalış, stamina ilə qaçış
 - Easter egg: generatorlar → 3 obyekti oyat → hər birinin yanında 12 zombi öldür (ruh/enerji axır) → götür → ritual/pult (60 s müdafiə) → evakuasiya (60 s) → zonada olan varsa qələbə.
 
 ## Asset-lər və lisenziya
+- **Zombilər insandır (Faig, 2026-12-30):** görünüş və hərəkət ölmüş şəhər sakininə oxşayır, yad məxluqa yox; gözlər sarı parlayır, səslər qalır. Modellər layihədəki oyunçu personajlarından düzəldilir (`tools/zombies`, bax ASSETS.md §6), yeriş tərzi hər zombidə başqadır (`ZombieVisual.Body.cs`), büdrəyir və yıxılıb qalxır (`ZombieAI.Moves.cs`).
 - Mənbələr: Unity Asset Store, Mixamo və oxşar saytlar. Silah, personaj və zombi modelləri ilə yanaşı silah və zombi səsləri və musiqi də axtarılır.
 - Büdcə: yalnız pulsuz asset-lər.
 - Oyun kommersiyadır. Ona görə "yalnız qeyri-kommersiya" (NC) lisenziyalı asset-lər istifadə olunmur. Başqa oyunlardan çıxarılmış asset-lər də istifadə olunmur.

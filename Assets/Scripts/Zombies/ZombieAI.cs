@@ -2,6 +2,7 @@
 //  - doğulma: yerdən qalxma (riser) və ya binanın içindən pəncərəyə gəlib taxtaları qoparıb içəri dırmaşma
 //  - sürət: yeriyən / qaçan / sprint (klassik düsturu), partlayış ayaqları qopararsa sürünən
 //  - hədəf: ən yaxın canlı oyunçu, yaxında sirena varsa ona; uzaqda qalarsa oyunçulara yaxın yerdə yenidən doğulur
+//  - büdrəmə, yıxılıb qalxma, baxınma: ZombieAI.Moves.cs
 //  - parçalanma: qol qopması, başın partlaması (ayarlarda azaldıla bilər), ayaqlar (sürünən)
 //  - görünüş: import olunan model (Resources/Characters/Zombies, Animator) və ya primitiv model prosedur animasiya ilə
 using System.Collections.Generic;
@@ -48,6 +49,7 @@ namespace BakuQuarantine.Zombies
         public void ServerMakeSpecial(byte kind)
         {
             if (!IsServer || IsBoss) return;
+            CancelMove();                                   // yarımçıq büdrəmə Act-ı tuturdu, qonaq düşmən onu özü işlədir
             Special.Value = kind;
             switch (kind)
             {
@@ -90,7 +92,7 @@ namespace BakuQuarantine.Zombies
         public bool IsCrawler => Gait.Value == ZombieGait.Crawl;
         public float Health => _hp;
         public float MaxHealth => _maxHp;
-        public Vector3 AimPoint => transform.position + Vector3.up * (IsCrawler ? 0.35f : IsBoss ? 1.45f : 1.08f);
+        public Vector3 AimPoint => IsDown && _vis != null && _vis.TryChestPoint(out var c) ? c : transform.position + Vector3.up * (IsCrawler ? 0.35f : IsBoss ? 1.45f : 1.08f);
         public BarricadeWindow Window => _window;
         /// <summary>Baş nöqtəsi (Qartal Gözü): aktiv modelin baş zonası, tapılmasa hündürlüyə görə.</summary>
         public Vector3 HeadPoint
@@ -170,7 +172,7 @@ namespace BakuQuarantine.Zombies
                 Special.Value = 0; ResetGuest();
                 Variant.Value = (byte)(Skin + 1);           // eyni bədən = eyni model: doğulanda Instantiate yoxdur
             }
-            _fuseAt = -1f; _leaping = false; _hasDest = false;
+            _fuseAt = -1f; _leaping = false; _hasDest = false; CancelMove();
             Gait.Value = IsBoss ? ZombieGait.Run : gait;
             if (IsBoss && !keepHealth)
             {
@@ -237,7 +239,7 @@ namespace BakuQuarantine.Zombies
 
         void ApplySpeed()
         {
-            float s = IsBoss ? GameConfig.BossSpeed : IsGuest ? GuestSpeed : GameConfig.GaitSpeed(Gait.Value) * _speedMul;
+            float s = IsBoss ? GameConfig.BossSpeed : IsGuest ? GuestSpeed : GameConfig.GaitSpeed(Gait.Value) * _speedMul * (Time.time < _catchUntil && (Gait.Value == ZombieGait.Walk || Gait.Value == ZombieGait.Run) ? CatchUp : 1f);
             if (_agent) _agent.speed = s;
             if (_agent) _agent.height = IsCrawler ? 0.7f : IsBoss ? 2.6f : 1.8f;
         }
@@ -266,11 +268,12 @@ namespace BakuQuarantine.Zombies
                 // qol qopması (yalnız görünüş; ayar client-də yoxlanır)
                 if (zone == HitZone.Arm && dmg >= _maxHp * 0.25f && (Lost.Value & (LostArmL | LostArmR)) != (LostArmL | LostArmR))
                     Lost.Value |= (Lost.Value & LostArmL) == 0 && Random.value < 0.5f ? LostArmL : (Lost.Value & LostArmR) == 0 ? LostArmR : LostArmL;
+                React(dmg, zone, kind);
                 return false;
             }
             Dead.Value = true;
             Phase.Value = ZombiePhase.Dead;
-            if (IsGuest) GuestDied(attacker);
+            if (IsGuest) GuestDied(attacker); else EndMoveDead();
             if (!IsGuest && zone == HitZone.Head && (kind == DamageKind.Bullet || kind == DamageKind.Melee) && Random.value < 0.75f) Lost.Value |= LostHead;
             _deadAt = Time.time;
             if (_agent.enabled && _agent.isOnNavMesh) _agent.isStopped = true;
@@ -311,6 +314,7 @@ namespace BakuQuarantine.Zombies
         {
             if (!IsServer || Dead.Value || IsBoss || IsGuest || IsCrawler) return;
             if (dmg < (_hp + dmg) * GameConfig.CrawlerDamageFrac || Random.value > GameConfig.CrawlerChance) return;
+            CancelMove();
             Gait.Value = ZombieGait.Crawl;
             Lost.Value |= LostLegs;
             ApplySpeed();
@@ -349,6 +353,7 @@ namespace BakuQuarantine.Zombies
                     {
                         Phase.Value = ZombiePhase.Chasing;
                         if (_agent.isOnNavMesh) _agent.isStopped = false;
+                        MaybeLook();
                     }
                     return;
 
@@ -434,6 +439,7 @@ namespace BakuQuarantine.Zombies
             // ---- təqib
             if (!_agent.enabled || !_agent.isOnNavMesh) { EnableAgentAt(transform.position); return; }
             if (IsBoss) { BossTick(); return; }
+            if (MoveTick(stunned)) return;
             if (stunned) { _agent.isStopped = true; _hasDest = false; return; }
             if (IsGuest) { GuestTick(); return; }
             _agent.isStopped = false;
@@ -458,6 +464,7 @@ namespace BakuQuarantine.Zombies
             var dir = tp - transform.position; dir.y = 0;
             float dist = dir.magnitude;
             if (dist < 3f) FaceTowards(tp);
+            if (Time.time >= _stumbleAt && Clumsy) { MaybeStumble(dist); if (Act.Value != GuestAct.None) return; }
             // partlayan: oyunçuya çatanda fitil (0.9 s), sonra partlayır
             if (Special.Value == SpecialExploder)
             {
@@ -579,6 +586,7 @@ namespace BakuQuarantine.Zombies
             Phase.Value = ZombiePhase.Chasing;
             EnableAgentAt(at);
             _window = null;
+            MaybeLook();
         }
 
         PlayerHealth NearestPlayer()
