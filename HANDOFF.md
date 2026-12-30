@@ -156,6 +156,13 @@
 ## 2026-12-30: keyfiyyət işi (`keyfiyyet` budağı)
 Faig: zombilər insana oxşasın (görünüş və hərəkət; göz parıltısı və səs qalsın; mövcud insan modellərindən düzəlt), binalar, divar/yer teksturası, küçə əşyaları və fon binaları daha keyfiyyətli, effektlər "kino kimi, bol" (zəif telefonda az).
 - Poly Haven bu mühitdən açılmır, CI ilə gətirmək də icazə verilməyib. Xəritə mövcud fayllardan qurulur: `tools/blender/town/proplib.py` (README-yə bax).
+- **Zombilər:** 8 növ; 6-sı oyunçu modellərindən `tools/zombies/make_zombies.py` ilə (fəhlə, müəllimə, məmur, həkim, idmançı, satıcı): dəri, yara, paltar teksturası və üz forması (`Z_*_Face.bytes`). Parazit, Yaku, Romero, Məhbus çıxarılıb. Hərəkət: `ZombieAI.Moves.cs` (büdrəmə, yıxılma, qalxma; server qərar verir, `Act` ilə ötürülür, Protocol dəyişmir), `ZombieVisual.Body.cs` (axsamaq, baxış, qol - yalnız yaxında). Batch rejimində təsadüfi yıxılma söndürülüb (`ZombieAI.Quirks`), test addım 69.
+- **Binalar:** `tools/blender/town/bina.py` (pəncərə, qapı, dam, boru, kabel; fonda Alov Qüllələri, teleqüllə, liman). `Bg_Far*` statik deyil.
+- **Küçə əşyaları:** `tools/blender/town/dress2.py` (`--check` oyun yerlərini yoxlayır, `--palette` `TP_d2pal` teksturasını yazır). `Dress2_*` Props qatındadır, uzaqdan kəsilir. Xəritə dəyişəndə `life_place.py` təkrar işlədilməlidir.
+- **Səth:** `TownWall.shader` + `World/TownSurface.cs`: High/Ultra-da hörgü və dənə xəritələri, gölməçə; Low/Medium-da yalnız yaxında bir əlavə oxunuş (`_BQNear`). `T_*_AH` hörgü teksturası dəyişsə `tools/textures/town_surface.py` təkrar.
+- **Effektlər:** `HitFx`, `HitFx.Kit`, `QuadFx`, `SurfaceMap` (səth obyektin adından tapılır), `StreetFx`, `FxParticle.shader`; teksturalar `tools/fx`. Say əmsalı Low/Medium/High/Ultra: 0.5 / 0.8 / 1.25 / 1.8. Low və Medium-da lülənin real işığı yoxdur, əvəzinə parıltı.
+- Köhnə FBX-də hər props-un ilk nüsxəsi döndərilməmişdi (qapı divara perpendikulyar), yeni ixracda düzəlib.
+- LFS yükləməsi bu mühitdən bağlıdır: yeni fayllar private `keyfiyyet` budağına adi git obyekti kimi yazılır, `main`-də CI onları LFS-ə çevirir.
 - `ci/unity.trigger`-də `private_ref=<budaq>`: yeni model və teksturalar private reponun ayrıca budağından yoxlanır, `main`-ə toxunmur.
 
 **Yarımçıq (digər):** real telefonda reklam/liderlər/Firebase/sürət yoxlaması; ElevenLabs səsləri (Faig-in girişi və planı lazımdır, ya da ləğv); "Bakını geri al" TikTok sınağı ("video" deyəndən sonra, əvvəl ssenari); emulatorda menyu bağlanması səbəbi; ödəniş hesabı problemi, 2027 fevral tacir statusu, AdMob PIN/bank/vergi (Faig-in özü); yeni AAB-ı Play Console Alpha-ya yükləmək (Faig-in özü, ≥12 tester ≥14 gün; Alpha yalnız yeni versionCode qəbul edir).
