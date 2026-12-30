@@ -13,7 +13,9 @@ Xəritə kodla qurulur, əl ilə Blender faylı saxlanmır.
 | `rail.py` | vaqon, elektrovoz, metro vaqonu, rels, perron dirəyi, kontakt şəbəkəsi, saat |
 | `interact.py` | oyun əşyaları: qazlı su avtomatı, cehiz sandığı, ustaxana, dəzgah... |
 | `chalk.py` | divardakı təbaşir silah cizgiləri |
-| `gen_tex.py` | xalça, kaşı, köhnə boya teksturaları |
+| `gen_tex.py` | xalça, kaşı, ablaq, köhnə boya teksturaları (`--town <Art/Town>` Unity fayllarını birbaşa yazır) |
+| `../../textures/town_surface.py` | High/Ultra yaxın planı: dənə (8 növ) və hörgü xəritəsi -> `Resources/Town`. `T_*_AH` dəyişəndə yenidən işlət |
+| `../../textures/surface_preview.py` | Unity-siz önizləmə: `TownWall.shader`-in öz mətni ilə divar/yer, əvvəl və sonra |
 | `fetch.py` | Poly Haven (CC0) tekstura və modellərini yükləyir |
 | `export.py` | Unity üçün FBX, tekstura və JSON |
 | `plan.py`, `backface.py` | yoxlama: yuxarıdan plan, tərs üzlər |

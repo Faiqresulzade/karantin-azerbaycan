@@ -57,7 +57,7 @@ namespace BakuQuarantine.EditorGame
         {
             Directory.CreateDirectory(KeyArtDir);
             int prevQ = QualitySettings.GetQualityLevel();
-            QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, true);         // Ultra
+            QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, true); BakuQuarantine.World.TownSurface.Apply();         // Ultra
             var views = new List<(string kind, Vector3 pos, Vector3 look, float fov)>();
             // "menu": xəritənin simvolu (İçərişəhər - Qız Qalası, 28 May - tarixi vağzal), "load": başlanğıc küçə
             Vector3 target; float height;
@@ -102,7 +102,7 @@ namespace BakuQuarantine.EditorGame
             }
             cam.ResetAspect();
             cam.fieldOfView = BakuQuarantine.Core.GameConfig.VFov(65f);
-            QualitySettings.SetQualityLevel(prevQ, true);
+            QualitySettings.SetQualityLevel(prevQ, true); BakuQuarantine.World.TownSurface.Apply();
             AssetDatabase.Refresh();
         }
 
@@ -379,7 +379,7 @@ namespace BakuQuarantine.EditorGame
                 var shots = new List<(string name, Vector3 pos, Vector3 look)>(); AddTownViews(shots, may);
                 foreach (var q in new[] { "High", "Low" })
                 {
-                    QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); int n = 0;
+                    QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, q), true); BakuQuarantine.World.TownSurface.Apply(); int n = 0;
                     foreach (var s in shots) { if (q == "Low" && n++ % 4 != 0) continue; go.transform.position = s.pos; go.transform.rotation = Quaternion.LookRotation(s.look - s.pos); Save(cam, $"Shots/{s.name}_{q}.jpg"); }
                 }
                 CaptureViewmodels();
@@ -537,7 +537,7 @@ namespace BakuQuarantine.EditorGame
             {
                 string qn = QualitySettings.names[q];
                 if (qn != "High" && qn != "Low") continue;
-                QualitySettings.SetQualityLevel(q, true);
+                QualitySettings.SetQualityLevel(q, true); BakuQuarantine.World.TownSurface.Apply();
                 foreach (var s in shots)
                 {
                     if (qn == "Low" && !s.name.StartsWith("01") && !s.name.StartsWith("05")) continue;

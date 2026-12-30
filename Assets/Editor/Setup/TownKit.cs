@@ -26,6 +26,45 @@ namespace BakuQuarantine.EditorTools
         static Color C(float[] c) => new Color(c[0], c[1], c[2], 1f);
         internal static Texture2D Tex(string n) => string.IsNullOrEmpty(n) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"{Art}/{n}.png");
 
+        // ================================================================ yaxın plan (TownWall.shader, High/Ultra)
+        // Sıralar tools/textures/town_surface.py-dəki DETAIL və STONE siyahıları ilə eynidir (Resources/Town/T_TownDetail, T_TownStone kvadratları)
+        static readonly string[] Grain = { "stone", "plaster", "grit", "concrete", "metal", "wood", "weave", "glaze" };
+        static readonly string[] Masonry = { "white_sandstone_blocks_02", "medieval_blocks_05", "rock_tile_floor", "pavement_03", "stone_tile_wall", "ablaq", "marble_01", "granite_tile_03" };
+
+        /// <summary>Teksturanın yaxın planı: grain - dənə növü, k - gücü; vary - daşların bir-birindən fərqi; rows - təkrardakı hörgü sırası (say, ilk dərzin yeri, sürüşmə addımı:
+        /// 5 = 1/5 təkrar, kərpic bağlaması pozulmasın); split - hörgüsü yoxdur, sahələrə bölünür.</summary>
+        class Fine { public string grain; public float k = 1, vary; public Vector4 rows; public bool split; }
+        static readonly Dictionary<string, Fine> Fines = new Dictionary<string, Fine>
+        {
+            ["white_sandstone_blocks_02"] = new Fine { grain = "stone", vary = 1f, rows = new Vector4(1, 0.926f, 0) },
+            ["medieval_blocks_05"] = new Fine { grain = "stone", vary = 0.8f, rows = new Vector4(1, 0.662f, 0) },
+            ["rock_tile_floor"] = new Fine { grain = "grit", k = 0.6f, vary = 1f, rows = new Vector4(5, 0.03f, 0) },
+            ["pavement_03"] = new Fine { grain = "concrete", vary = 0.8f, rows = new Vector4(20, 0.684f, 10) },
+            ["stone_tile_wall"] = new Fine { grain = "stone", k = 0.7f, vary = 0.8f, rows = new Vector4(10, 0.01f, 5) },
+            ["ablaq"] = new Fine { grain = "stone", k = 0.7f, vary = 0.5f, rows = new Vector4(4, 0, 0) },
+            ["marble_01"] = new Fine { grain = "glaze", vary = 0.5f, rows = new Vector4(1, 0.682f, 0) },
+            ["granite_tile_03"] = new Fine { grain = "glaze", vary = 0.5f },
+            ["rough_plaster_broken"] = new Fine { grain = "plaster", split = true }, ["white_rough_plaster"] = new Fine { grain = "plaster", split = true }, ["worn_mossy_plasterwall"] = new Fine { grain = "plaster", split = true },
+            ["rocky_trail"] = new Fine { grain = "concrete", split = true }, ["gravel_stones"] = new Fine { grain = "grit", k = 0.8f, split = true }, ["asphalt_02"] = new Fine { grain = "grit", k = 1.3f, split = true }, ["bitumen"] = new Fine { grain = "grit", k = 0.6f },
+            ["concrete_wall_006"] = new Fine { grain = "concrete", split = true }, ["concrete_floor_worn_001"] = new Fine { grain = "concrete", split = true }, ["damaged_concrete_floor"] = new Fine { grain = "concrete", split = true },
+            ["grey_plaster_02"] = new Fine { grain = "stone" }, ["roof_09"] = new Fine { grain = "concrete" }, ["weathered_planks"] = new Fine { grain = "wood", k = 0.8f }, ["carpet"] = new Fine { grain = "weave", k = 0.5f },
+            ["hamam_tile"] = new Fine { grain = "glaze" }, ["long_white_tiles"] = new Fine { grain = "glaze" }, ["floor_tiles_06"] = new Fine { grain = "glaze" },
+            ["worn_corrugated_iron"] = new Fine { grain = "metal" }, ["rusty_metal_04"] = new Fine { grain = "metal" }, ["painted_metal_shutter"] = new Fine { grain = "metal" }, ["green_metal_rust"] = new Fine { grain = "metal" },
+        };
+        static readonly Fine Plain = new Fine { grain = "concrete" };                       // cədvəldə olmayan yeni tekstura: yalnız dənə
+        static Fine FineOf(string tex) => !string.IsNullOrEmpty(tex) && Fines.TryGetValue(tex, out var f) ? f : Plain;
+
+        static void SetFine(Material m, string a, string b)
+        {
+            var f = FineOf(a); m.SetFloat("_ScaleD", 2f); m.SetFloat("_DetA", Array.IndexOf(Grain, f.grain)); m.SetFloat("_DetB", Array.IndexOf(Grain, FineOf(b).grain)); m.SetFloat("_DetK", f.k);
+            m.SetFloat("_Stone", Array.IndexOf(Masonry, a)); m.SetFloat("_StoneK", f.vary); m.SetVector("_Rows", f.rows); m.SetFloat("_Patch", f.split ? 1f : 0f);
+            // eyni şəkil başqa şey üçün işlənib: kisə və parça toxunmadır, vaqon boyalı dəmirdir
+            string own = m.name == "M_TownSack" || m.name == "M_TownCloth" ? "weave" : m.name == "M_TownTrainC" || m.name == "M_TownTrainV" ? "metal" : null;
+            if (own != null) { m.SetFloat("_DetA", Array.IndexOf(Grain, own)); m.SetFloat("_DetK", 1f); m.SetFloat("_Patch", 0f); }
+            // köhnə yağışın gölməçəsi: yalnız açıq havadakı yer (damaltıda nöqtə rənginin B kanalı onu söndürür)
+            m.SetFloat("_Wet", m.name == "M_TownGround" || m.name == "M_TownAsphalt" ? 1f : m.name == "M_TownPave" ? 0.8f : 0f);
+        }
+
         // ================================================================ materiallar
         internal static Dictionary<string, Material> Materials()
         {
@@ -50,6 +89,7 @@ namespace BakuQuarantine.EditorTools
                 var m = New(x.name, town); m.SetTexture("_BaseMap", Tex($"T_{x.a}_AH")); m.SetTexture("_BumpMap", Tex($"T_{x.a}_N")); m.SetColor("_BaseColor", C(x.ca).gamma); m.SetFloat("_ScaleA", 1f / x.sa); m.doubleSidedGI = true;
                 bool two = !string.IsNullOrEmpty(x.b); m.SetFloat("_Two", two ? 1 : 0);
                 if (two) { m.EnableKeyword("_TWO_LAYER"); m.SetTexture("_MapB", Tex($"T_{x.b}_AH")); m.SetTexture("_BumpB", Tex($"T_{x.b}_N")); m.SetColor("_ColorB", C(x.cb).gamma); m.SetFloat("_ScaleB", 1f / x.sb); }
+                SetFine(m, x.a, two ? x.b : null);
                 if (x.name == "M_TownIron" || x.name == "M_TownTin") m.SetFloat("_Smooth", 0.4f);
                 if (x.name == "M_TownTile") m.SetFloat("_Smooth", 0.75f);
                 if (x.name == "M_TownGround") m.SetFloat("_Smooth", 0.5f);                    // yağışdan sonra daş bir az parlayır
