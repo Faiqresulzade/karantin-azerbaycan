@@ -1,7 +1,7 @@
 // Baku Quarantine - zombinin görünüşü və səsi (hər peer-də). Import olunmuş model varsa (Resources/Characters/Zombies,
 // Humanoid + Animator) onu işlədir və parametrləri ötürür: Speed (float), Gait (int 0 yeriş/1 qaçış/2 sprint/3 sürünmə),
 // Crawl, Tear, Rise, Climb, Dead, Stunned (bool), Attack (trigger). Yoxdursa primitiv model prosedur animasiya ilə hərəkət edir.
-// Parçalanma (qol/baş) GameSettings.Gore = Full olanda göstərilir.
+// Parçalanma (qol/baş) GameSettings.Gore = Full olanda göstərilir. Yeriş növü, axsama, başın və qolların dönməsi: ZombieVisual.Body.cs.
 using BakuQuarantine.Core;
 using UnityEngine;
 
@@ -49,7 +49,7 @@ namespace BakuQuarantine.Zombies
             if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
             _ragTried = false;
             RestoreBones();
-            _specialShown = 255;
+            _specialShown = 255; ResetBody();
             _fall = 0f; _attackAnim = 0f; _lostShown = 255; _lastPos = transform.position;
             _groanAt = Time.time + Random.Range(1f, 6f);
             if (_visual) { _visual.localRotation = Quaternion.identity; _visual.localPosition = Vector3.zero; }
@@ -74,7 +74,12 @@ namespace BakuQuarantine.Zombies
                 set = ArtLibrary.ZombieModels();
                 if (set.Length > 0) want = (v > 0 ? v - 1 : z.Skin) % set.Length;      // 0 = server hələ deməyib: bədənin öz modeli
             }
-            if (want == _modelIdx) return;                                             // eyni model artıq qurulub (adətən belədir)
+            bool restyle = PickStyle(z);
+            if (want == _modelIdx)                                                     // eyni model artıq qurulub (adətən belədir)
+            {
+                if (restyle && _model != null && _hasAnimSpeed) { ReadStyle(ModelK); ForgetAnim(); }
+                return;
+            }
             _modelIdx = want;
             if (_rag != null) { RagdollKit.Remove(_rag); _rag = null; }
             ClearGuestParts();
@@ -91,18 +96,18 @@ namespace BakuQuarantine.Zombies
             _modelBaseScale = _model.transform.localScale; _specialScale = 1f;
             foreach (var c in _model.GetComponentsInChildren<Collider>()) if (c.GetComponent<HitBox>() == null) Destroy(c);
             _anim = _model.GetComponentInChildren<Animator>();
-            CacheBones(); AttachEyes(src.name, z.IsBoss); _gibShown = 0; _specialShown = 255;
-            _hasAnimSpeed = false; _hasAct = false; _lenRise = _lenClimb = 0f;
+            CacheBones(); CacheBody(); AttachEyes(src.name, z.IsBoss); _gibShown = 0; _specialShown = 255;
+            _hasAnimSpeed = false; _hasAct = false; _hasStyle = false; _lenRise = _lenClimb = 0f;
             if (_anim != null && _anim.runtimeAnimatorController != null)
             {
                 foreach (var p in _anim.parameters) { if (p.nameHash == P_AnimSpeed) _hasAnimSpeed = true; if (p.nameHash == P_ActSpeed) _hasAct = true; }
                 if (_hasAct) { _lenRise = _anim.GetFloat(P_LenRise); _lenClimb = _anim.GetFloat(P_LenClimb); }
                 if (_hasAnimSpeed)
                 {
-                    // humanoid klip sürəti normallaşdırılıb: modelin ölçüsünə (humanScale × miqyas) vurulur
-                    float k = Mathf.Max(0.1f, _anim.humanScale) * Mathf.Max(0.1f, _anim.transform.lossyScale.y);
+                    float k = ModelK;
                     _nomWalk = _anim.GetFloat(P_NomWalk) * k; _nomRun = _anim.GetFloat(P_NomRun) * k;
                     _nomSprint = _anim.GetFloat(P_NomSprint) * k; _nomCrawl = _anim.GetFloat(P_NomCrawl) * k;
+                    ReadStyle(k);
                 }
             }
             SetHitboxes(!z.IsDead);
@@ -149,7 +154,7 @@ namespace BakuQuarantine.Zombies
                 _model.transform.localScale = _modelBaseScale * s;
                 // klip sürəti modelin ölçüsünə vurulub: miqyas dəyişəndə nominal sürətlər də dəyişir (ayaqlar sürüşməsin)
                 float ratio = s / _specialScale;
-                _nomWalk *= ratio; _nomRun *= ratio; _nomSprint *= ratio; _nomCrawl *= ratio;
+                _nomWalk *= ratio; _nomRun *= ratio; _nomSprint *= ratio; _nomCrawl *= ratio; _cycWalk *= ratio; _cycRun *= ratio;
                 _specialScale = s;
             }
             if (k != 0 || _specialTinted)
@@ -219,11 +224,14 @@ namespace BakuQuarantine.Zombies
 
         // ---- gözlər: baş sümüyünə nisbətən yerləri (m, modelin oxlarında; tools/blender ilə T-pozada ölçülüb). Model yenicə yaradılıb,
         // Animator hələ işləməyib - sümüklər T-pozadadır, ona görə nöqtələr sümüyə düzgün bağlanır.
+        // Sıra bindings.json-dakı "zombies" sırasıdır: fəhlə, müəllimə, məmur, Zombiegirl, Copzombie, tibb bacısı, idmançı, satıcı
+        // (sakinlərin rəqəmlərini tools/zombies/make_zombies.py çap edir).
         static readonly System.Collections.Generic.Dictionary<string, (Vector3 l, Vector3 r)> EyeAt = new System.Collections.Generic.Dictionary<string, (Vector3, Vector3)>
         {
-            { "zombie_0", (new Vector3(-0.033f, 0.106f, 0.119f), new Vector3(0.031f, 0.108f, 0.125f)) }, { "zombie_1", (new Vector3(-0.034f, 0.033f, 0.091f), new Vector3(0.033f, 0.032f, 0.091f)) },
-            { "zombie_2", (new Vector3(-0.036f, 0.107f, 0.088f), new Vector3(0.037f, 0.109f, 0.086f)) }, { "zombie_3", (new Vector3(-0.038f, 0.072f, 0.095f), new Vector3(0.040f, 0.071f, 0.095f)) },
-            { "zombie_4", (new Vector3(-0.045f, 0.054f, 0.105f), new Vector3(0.029f, 0.053f, 0.105f)) }, { "zombie_5", (new Vector3(-0.036f, 0.038f, 0.149f), new Vector3(0.038f, 0.038f, 0.150f)) },
+            { "zombie_0", (new Vector3(-0.034f, 0.100f, 0.114f), new Vector3(0.034f, 0.100f, 0.114f)) }, { "zombie_1", (new Vector3(-0.031f, 0.097f, 0.119f), new Vector3(0.032f, 0.097f, 0.118f)) },
+            { "zombie_2", (new Vector3(-0.032f, 0.104f, 0.117f), new Vector3(0.030f, 0.104f, 0.117f)) }, { "zombie_3", (new Vector3(-0.038f, 0.072f, 0.095f), new Vector3(0.040f, 0.071f, 0.095f)) },
+            { "zombie_4", (new Vector3(-0.045f, 0.054f, 0.105f), new Vector3(0.029f, 0.053f, 0.105f)) }, { "zombie_5", (new Vector3(-0.033f, 0.094f, 0.108f), new Vector3(0.033f, 0.094f, 0.109f)) },
+            { "zombie_6", (new Vector3(-0.031f, 0.091f, 0.123f), new Vector3(0.031f, 0.091f, 0.125f)) }, { "zombie_7", (new Vector3(-0.033f, 0.085f, 0.121f), new Vector3(0.033f, 0.085f, 0.121f)) },
         };
         Transform _eyeL, _eyeR;
         void AttachEyes(string key, bool boss)
@@ -284,6 +292,7 @@ namespace BakuQuarantine.Zombies
                     if ((fresh & ZombieAI.LostLegs) != 0 && _bLegL) Gib(_bLegL.position, false);
                 }
             }
+            BodyLanguage();
             RagdollKit.Tick(_rag);
         }
 
@@ -452,7 +461,7 @@ namespace BakuQuarantine.Zombies
                 if (_visual)
                 {
                     if (z.Phase.Value == ZombiePhase.Rising) TickRise(z);
-                    else _visual.localPosition = Vector3.Lerp(_visual.localPosition, Vector3.zero, Time.deltaTime * 8f);
+                    else { var o = _visual.localPosition; o.z -= _limpZ; o = Vector3.Lerp(o, Vector3.zero, Time.deltaTime * 8f); o.z += _limpZ; _visual.localPosition = o; }
                     // zərbədən səndələmə: model güllə istiqamətində bir az itələnir və arxaya əyilir
                     if (_flinch > 0.001f)
                     {
@@ -467,16 +476,16 @@ namespace BakuQuarantine.Zombies
                 {
                     float nom = z.IsCrawler ? _nomCrawl : z.Gait.Value == ZombieGait.Sprint ? _nomSprint : z.Gait.Value == ZombieGait.Run ? _nomRun : _nomWalk;
                     // yavaş Mixamo klipləri (yeriş ~0.4, sürünmə ~0.12 m/s) daha çox sürətləndirilə bilər, qaçış az
-                    float hi = z.IsCrawler ? 3.2f : z.Gait.Value == ZombieGait.Walk ? 2.4f : z.Gait.Value == ZombieGait.Sprint ? 2.2f : 1.8f;
+                    float hi = z.IsCrawler ? 3.2f : z.Gait.Value == ZombieGait.Walk ? 3f : z.Gait.Value == ZombieGait.Sprint ? 2.2f : 1.8f;
                     float target = nom > 0.05f ? Mathf.Clamp(_smoothSpeed / nom, 0.55f, hi) : 1f;
                     if (_smoothSpeed < 0.15f) target = 1f;        // dayanıb: kontroller Idle-a keçir
                     _animSpeed = Mathf.Lerp(_animSpeed, target, 1f - Mathf.Exp(-Time.deltaTime * 4f));
-                    SetF(P_AnimSpeed, ref _setAnim, _animSpeed);
+                    SetF(P_AnimSpeed, ref _setAnim, _animSpeed * Limp(z));
                 }
                 if (_hasAct) SetF(P_ActSpeed, ref _setAct, z.Phase.Value == ZombiePhase.Rising ? (_lenRise > 0f && !z.IsBoss ? _lenRise / Mathf.Max(0.2f, z.RiseTime) : 1f) : _lenClimb > 0f ? _lenClimb / GameConfig.ClimbTime(z.Gait.Value) : 1f);
                 SetF(P_Speed, ref _setSpeed, _smoothSpeed);
                 // vəziyyət dəyişməyibsə 7 parametr yenidən yazılmır (26 zombi × hər kadr)
-                int st = (int)z.Gait.Value | (int)z.Phase.Value << 4 | (z.IsDead ? 256 : 0) | (z.Stunned.Value ? 512 : 0);
+                int st = (int)z.Gait.Value | (int)z.Phase.Value << 4 | (z.IsDead ? 256 : 0) | (z.Stunned.Value ? 512 : 0) | (z.Special.Value == 0 ? (int)z.Act.Value << 10 : 0);
                 if (st == _animSt) return;
                 _animSt = st;
                 _anim.SetInteger(P_Gait, (int)z.Gait.Value);
@@ -486,6 +495,7 @@ namespace BakuQuarantine.Zombies
                 _anim.SetBool(P_Climb, z.Phase.Value == ZombiePhase.Climbing);
                 _anim.SetBool(P_Dead, z.IsDead);
                 _anim.SetBool(P_Stunned, z.Stunned.Value);
+                if (_hasStyle) { _anim.SetInteger(P_Act, z.Special.Value == 0 ? (int)z.Act.Value : 0); _anim.SetFloat(P_Style, _style); _anim.SetBool(P_Mirror, _mirror); }
                 return;
             }
             if (_rag != null) return;                 // ragdoll fizikası idarə edir
@@ -598,6 +608,7 @@ namespace BakuQuarantine.Zombies
         {
             _riseAt = Time.time; _riseFx = 0;
             if (_visual) _visual.localPosition = new Vector3(0, -1.7f, 0);
+            _limpZ = 0f;
             RiseDirt();
         }
 
@@ -612,7 +623,7 @@ namespace BakuQuarantine.Zombies
                 y = Mathf.Lerp(RiseY[i - 1], RiseY[i], Mathf.InverseLerp(RiseT[i - 1], RiseT[i], p)) * (_model != null ? _model.transform.lossyScale.y : 1f);
             }
             else y = -1.7f * (1f - Mathf.SmoothStep(0f, 1f, p));                 // dik çıxan (boss, primitiv model)
-            _visual.localPosition = new Vector3(0f, y, 0f);
+            _visual.localPosition = new Vector3(0f, y, 0f); _limpZ = 0f;
             if (_riseFx < 2 && p > (_riseFx == 0 ? 0.16f : 0.38f))               // əllə qazanda və gövdə çıxanda torpaq yenə dağılır
             {
                 _riseFx++; var cam = Camera.main;

@@ -28,8 +28,10 @@ namespace BakuQuarantine.EditorImport
 
         [Serializable] public class Vec { public float x, y, z; public Vector3 V => new Vector3(x, y, z); }
         [Serializable] public class WeaponBinding { public string key, view, world, muzzle; public float[] viewPos, viewRot, worldPos, worldRot; public float viewScale = 1f, worldScale = 1f; public float autoLen; }
-        [Serializable] public class AnimSet { public string idle, walk, run, sprint, crawl, attack, death, tear, climb, rise, crouch, prone, downed, pistol; }
-        [Serializable] public class CharBinding { public string key, model; public float scale = 1f; public AnimSet anims = new AnimSet(); }
+        // walk2/walk3/run2: zombinin başqa yerişləri (hər bədən birini seçir, bax ZombieVisual.Body.cs); stumble, fall*, up*: büdrəmə, yıxılma, ayağa qalxma
+        [Serializable] public class AnimSet { public string idle, walk, run, sprint, crawl, attack, death, tear, climb, rise, crouch, prone, downed, pistol, walk2, walk3, run2, stumble, fallFront, fallBack, upFront, upBack; }
+        // skin: insan modelindən düzəldilmiş zombinin teksturaları və üzü (tools/zombies/make_zombies.py); hair: saçın rəng vuruğu; drop: atılan hissələr
+        [Serializable] public class CharBinding { public string key, model, skin; public float scale = 1f; public float[] hair; public string[] drop; public AnimSet anims = new AnimSet(); }
         [Serializable] public class CopyBinding { public string from, to; }
         [Serializable]
         public class Bindings
@@ -61,7 +63,9 @@ namespace BakuQuarantine.EditorImport
                 FixChamferZoneMaterials();
                 foreach (var w in b.weapons) made += BuildWeapon(w);
                 made += BuildEquipment();
+                ZombieTextures();
                 for (int i = 0; i < b.zombies.Count; i++) made += BuildCharacter(b.zombies[i], $"Characters/Zombies/zombie_{i}", CharKind.Zombie);
+                for (int i = b.zombies.Count; AssetDatabase.DeleteAsset($"Assets/Resources/Characters/Zombies/zombie_{i}.prefab"); i++) { }      // siyahı qısalıbsa köhnəsi yığıma düşməsin
                 foreach (var c in b.bosses) made += BuildCharacter(c, $"Characters/Bosses/{c.key}", CharKind.Zombie);
                 foreach (var c in b.players) made += BuildCharacter(c, $"Characters/Players/{c.key}", CharKind.Player);
                 foreach (var c in b.arms) made += BuildCharacter(c, $"Characters/Arms/{c.key}", CharKind.Arms);
@@ -427,6 +431,8 @@ namespace BakuQuarantine.EditorImport
             var ctrl = kind == CharKind.Zombie ? ZombieController(c) : kind == CharKind.Player ? PlayerController(c) : ArmsController(c);
             if (ctrl != null) anim.runtimeAnimatorController = ctrl;
             if (kind == CharKind.Zombie) AddHitBoxes(anim);
+            bool horde = resPath.StartsWith("Characters/Zombies/");
+            if (horde) DressZombie(inst, c);
             if (kind == CharKind.Arms || (kind == CharKind.Player && inst.GetComponentsInChildren<Renderer>().Any(r => r.sharedMaterials.Any(m => m != null && (!m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") == null)))))
             {
                 // qollara qara taktiki əlcək; teksturası bağlanmayan oyunçu modelinə xaki forma rəngi
@@ -443,8 +449,56 @@ namespace BakuQuarantine.EditorImport
                 r.shadowCastingMode = kind == CharKind.Arms ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
             if (kind == CharKind.Zombie) foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Zombie;
             if (kind == CharKind.Arms) MeshTrim.Arms(anim, c.key);
-            else if (resPath.StartsWith("Characters/Zombies/")) MeshTrim.Limit(inst, c.key, ZombieMaxTris);
+            else if (horde) MeshTrim.Zombie(inst, anim.GetBoneTransform(HumanBodyBones.Head), c.key, ZombieMaxTris, SkinFile(c, "Face.bytes"));
             return SavePrefab(root, resPath);
+        }
+
+        // ================================================================ şəhər sakinlərindən zombilər (tools/zombies)
+        const string ZombieSkins = ImportRoot + "/Mixamo/Zombies";
+        static string SkinFile(CharBinding c, string what) => string.IsNullOrEmpty(c.skin) ? null : $"{ZombieSkins}/{c.skin}/Z_{char.ToUpperInvariant(c.skin[0])}{c.skin.Substring(1)}_{what}";
+
+        /// <summary>Normal xəritələrin növü (.meta olmasa da düzgün import olunsun).</summary>
+        static void ZombieTextures()
+        {
+            if (!AssetDatabase.IsValidFolder(ZombieSkins)) return;
+            foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { ZombieSkins }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g);
+                if (p.EndsWith("_Normal.png") && AssetImporter.GetAtPath(p) is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
+            }
+        }
+
+        /// <summary>Oyunçu modelindən zombi: kirpiklər və artıq hissələr atılır, dəri-geyim və saç öz materialını alır. FBX ortaqdır - yığıma
+        /// yalnız iki tekstura (rəng + hamarlıq alfada, normal) və yüngül mesh əlavə olunur.</summary>
+        static void DressZombie(GameObject inst, CharBinding c)
+        {
+            PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            foreach (var r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true).ToArray())
+            {
+                string n = r.name.ToLowerInvariant();
+                if (n.Contains("eyelash") || n.Contains("eyeleash") || (c.drop != null && c.drop.Any(d => n.EndsWith("_" + d.ToLowerInvariant())))) UnityEngine.Object.DestroyImmediate(r.gameObject);
+            }
+            if (string.IsNullOrEmpty(c.skin)) return;
+            var baseMap = AssetDatabase.LoadAssetAtPath<Texture2D>(SkinFile(c, "Diffuse.png")); var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(SkinFile(c, "Normal.png"));
+            if (baseMap == null || normal == null) { Debug.LogError($"[BQ-IMPORT] zombi {c.key}: tekstura yoxdur ({SkinFile(c, "Diffuse.png")}) - oyunçu kimi görünəcək"); return; }
+            var skin = TintMaterial("Z_" + c.key, Color.white, 1f);
+            skin.SetTexture("_BaseMap", baseMap); skin.SetTexture("_BumpMap", normal); skin.EnableKeyword("_NORMALMAP");
+            skin.SetFloat("_SmoothnessTextureChannel", 1f); skin.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");      // hamarlıq rəngin alfasındadır: üçüncü tekstura yoxdur
+            EditorUtility.SetDirty(skin);
+            foreach (var r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                r.sharedMaterials = r.sharedMaterials.Select(m => m != null && m.name.ToLowerInvariant().Contains("hair") ? HairMaterial(m, c) : skin).ToArray();
+        }
+
+        static Material HairMaterial(Material src, CharBinding c)
+        {
+            Directory.CreateDirectory(GenDir + "/Materials");
+            string p = $"{GenDir}/Materials/Z_{c.key}_Hair.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null) { m = new Material(src); AssetDatabase.CreateAsset(m, p); } else m.CopyPropertiesFromMaterial(src);
+            var h = V3(c.hair, Vector3.one); m.SetColor("_BaseColor", new Color(h.x, h.y, h.z, 1f)); m.SetFloat("_Smoothness", 0.45f);      // yağlı saç
+            m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP");                       // uzaqdan görünmür, yaddaşda 0.6 MB qalmasın
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         // ================================================================ Mixamo teksturaları
@@ -529,13 +583,12 @@ namespace BakuQuarantine.EditorImport
             }
         }
 
-        /// <summary>Dörd zombinin gövdə və saç teksturası eyni şəkildir, fərq yalnız saçın şəffaflığındadır (1.0.64-də ölçülüb: gövdənin
+        /// <summary>İki hazır zombinin gövdə və saç teksturası eyni şəkildir, fərq yalnız saçın şəffaflığındadır (1.0.64-də ölçülüb: gövdənin
         /// üstündə fərq yoxdur). Gövdə də şəffaflığı olanı işlədir, ikinci nüsxə yığıma düşmür.</summary>
         static void ShareBodyTextures()
         {
             const string chars = ImportRoot + "/Mixamo/Characters";
-            foreach (var (model, mat, tex) in new[] { ("Zombie_Parasite", "parasitezombie_Material1", "parasiteZombie_diffuse"), ("Zombie_Copzombie", "body_M", "FuzZombie_diffuse"),
-                     ("Zombie_Yaku", "yaku_zombie_material", "Yakuzombie_diffuse"), ("Zombie_Zombiegirl", "ZombieGirl_body_Material", "zombie_diffuse") })
+            foreach (var (model, mat, tex) in new[] { ("Zombie_Copzombie", "body_M", "FuzZombie_diffuse"), ("Zombie_Zombiegirl", "ZombieGirl_body_Material", "zombie_diffuse") })
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>($"{chars}/Materials/{model}/{mat}.mat");
                 var t = AssetDatabase.LoadAssetAtPath<Texture2D>($"{chars}/Textures/{model}/{tex}.png");
@@ -574,13 +627,16 @@ namespace BakuQuarantine.EditorImport
             return AnimatorController.CreateAnimatorControllerAtPath(p);
         }
 
-        /// <summary>ZombieVisual parametrləri: Speed, Gait (0 yeriş, 1 qaçış, 2 sprint, 3 sürünmə), Crawl, Tear, Rise, Climb, Dead, Stunned, Attack.</summary>
+        /// <summary>ZombieVisual parametrləri: Speed, Gait (0 yeriş, 1 qaçış, 2 sprint, 3 sürünmə), Crawl, Tear, Rise, Climb, Dead, Stunned, Attack;
+        /// Style (yeriş növü 0..2), Mirror (sağ-sol çevrilmiş), Act (GuestAct: büdrəmə, yıxılma, qalxma). Ayrıca qat yoxdur - hər qat 26 zombidə CPU-dur.</summary>
         static AnimatorController ZombieController(CharBinding c)
         {
-            var ctl = NewController("Zombie_" + Path.GetFileNameWithoutExtension(c.model));
+            var ctl = NewController("Zombie_" + c.key);          // açarla: eyni model həm zombi, həm boss ola bilər
+            AssetDatabase.DeleteAsset($"{GenDir}/Animators/Zombie_{Path.GetFileNameWithoutExtension(c.model)}.controller");      // köhnə ad
             foreach (var (n, t) in new[] { ("Speed", AnimatorControllerParameterType.Float), ("Gait", AnimatorControllerParameterType.Int), ("Crawl", AnimatorControllerParameterType.Bool),
                      ("Tear", AnimatorControllerParameterType.Bool), ("Rise", AnimatorControllerParameterType.Bool), ("Climb", AnimatorControllerParameterType.Bool),
-                     ("Dead", AnimatorControllerParameterType.Bool), ("Stunned", AnimatorControllerParameterType.Bool), ("Attack", AnimatorControllerParameterType.Trigger) })
+                     ("Dead", AnimatorControllerParameterType.Bool), ("Stunned", AnimatorControllerParameterType.Bool), ("Attack", AnimatorControllerParameterType.Trigger),
+                     ("Style", AnimatorControllerParameterType.Float), ("Mirror", AnimatorControllerParameterType.Bool), ("Act", AnimatorControllerParameterType.Int) })
                 ctl.AddParameter(n, t);
             var sm = ctl.layers[0].stateMachine;
             var a = c.anims;
@@ -589,9 +645,19 @@ namespace BakuQuarantine.EditorImport
             // sprint klipi qaçışdan yavaşdırsa (Mutant@Run 2.0 < Run 2.65) sprint üçün qaçış klipi (sürətləndirilmiş) daha düz görünür
             if (cRun != null && Spd(cSprint) < Spd(cRun)) cSprint = cRun;
             var cIdle = Clip(a.idle);
-            var walk = State(sm, "Walk", cWalk);
+            // yerişin növləri bir vəziyyətdədir (blend tree, Style tam ədəddir): keçidlər çoxalmır, eyni anda yalnız bir klip hesablanır
+            Motion Styles(string name, params AnimationClip[] cs)
+            {
+                var on = cs.Where(x => x != null).ToArray(); if (on.Length < 2) return on.FirstOrDefault();
+                var bt = new BlendTree { name = name, blendType = BlendTreeType.Simple1D, blendParameter = "Style", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy };
+                AssetDatabase.AddObjectToAsset(bt, ctl);
+                for (int i = 0; i < on.Length; i++) bt.AddChild(on[i], i);
+                return bt;
+            }
+            AnimationClip cWalk2 = Clip(a.walk2), cWalk3 = Clip(a.walk3), cRun2 = Clip(a.run2);
+            var walk = State(sm, "Walk", Styles("WalkStyles", cWalk, cWalk2, cWalk3));
             var idle = State(sm, "Idle", cIdle ?? cWalk);
-            var run = State(sm, "Run", cRun);
+            var run = State(sm, "Run", Styles("RunStyles", cRun, cRun2));
             var sprint = State(sm, "Sprint", cSprint);
             var crawl = State(sm, "Crawl", cCrawl);
             var tear = State(sm, "Tear", Clip(a.tear) ?? Clip(a.attack));
@@ -621,8 +687,35 @@ namespace BakuQuarantine.EditorImport
                 st.speedParameterActive = true; st.speedParameter = "AnimSpeed";
                 Debug.Log($"[BQ-IMPORT] Zombi klip {pname}: {(clip ? clip.name : "-")} {nom:0.00} m/s");
             }
+            // hər yerişin öz sürəti (Nom*) və bir dövrdə getdiyi yol (Cyc*, axsama üçün) - normallaşdırılmış metr
+            foreach (var (clip, suf, fallback) in new[] { (cWalk, "Walk0", 0.9f), (cWalk2, "Walk1", 0.9f), (cWalk3, "Walk2", 0.9f), (cRun, "Run0", 3.0f), (cRun2, "Run1", 3.0f) })
+            {
+                if (clip == null) continue;
+                float nom = Spd(clip); if (nom < 0.1f || nom > 12f) nom = fallback;
+                ctl.AddParameter(new AnimatorControllerParameter { name = "Nom" + suf, type = AnimatorControllerParameterType.Float, defaultFloat = nom });
+                ctl.AddParameter(new AnimatorControllerParameter { name = "Cyc" + suf, type = AnimatorControllerParameterType.Float, defaultFloat = nom * clip.length });
+                Debug.Log($"[BQ-IMPORT] Zombi {c.key} yerişi {suf}: {clip.name} {nom:0.00} m/s, dövr {clip.length:0.0} s");
+            }
+            foreach (var st in new[] { walk, idle, run, sprint }) { st.mirrorParameterActive = true; st.mirrorParameter = "Mirror"; }
 
-            Any(sm, death, "Dead", true, 0.1f);
+            // büdrəmə, yıxılma, ayağa qalxma: klipin lazım olan hissəsi (t0..t1, saniyə) serverin müddətinə sığır (ZombieAI.Moves.cs)
+            foreach (var (n, path, act, t0, t1, time, blend) in new[]
+            {
+                ("Stumble", a.stumble, GuestAct.Stumble, 0.45f, 1.90f, ZombieAI.StumbleTime, 0.15f),
+                ("FallFront", a.fallFront, GuestAct.FallFront, 0.85f, 2.45f, ZombieAI.FallTime, 0.15f), ("FallBack", a.fallBack, GuestAct.FallBack, 1.00f, 2.05f, ZombieAI.FallTime, 0.12f),
+                ("UpFront", a.upFront, GuestAct.UpFront, 0.90f, 3.30f, ZombieAI.GetUpTime, 0.20f), ("UpBack", a.upBack, GuestAct.UpBack, 0.40f, 2.50f, ZombieAI.GetUpTime, 0.20f),
+                ("LieFront", a.fallFront, GuestAct.LieFront, 2.70f, 3.20f, 1f, 0.25f), ("LieBack", a.fallBack, GuestAct.LieBack, 2.30f, 2.75f, 1f, 0.25f),
+            })
+            {
+                var cl = Clip(path); if (cl == null) continue;
+                var st = State(sm, n, cl); st.speed = (t1 - t0) / time;
+                if (act == GuestAct.Stumble) { st.mirrorParameterActive = true; st.mirrorParameter = "Mirror"; }
+                var tr = sm.AddAnyStateTransition(st); tr.AddCondition(AnimatorConditionMode.Equals, (int)act, "Act"); tr.canTransitionToSelf = false; tr.hasFixedDuration = true; tr.duration = blend; tr.offset = t0 / Mathf.Max(0.5f, cl.length);
+                if (act == GuestAct.LieFront || act == GuestAct.LieBack) continue;                 // yerdə ölən ayağa qalxmır
+                var bk = st.AddTransition(walk); bk.AddCondition(AnimatorConditionMode.Equals, 0, "Act"); bk.AddCondition(AnimatorConditionMode.IfNot, 0, "Dead"); bk.hasExitTime = false; bk.duration = 0.25f;
+            }
+
+            Any(sm, death, "Dead", true, 0.1f); sm.anyStateTransitions.Last().AddCondition(AnimatorConditionMode.Less, (int)GuestAct.LieFront, "Act");
             Any(sm, rise, "Rise", true, 0f); if (cRise != null) sm.anyStateTransitions.Last().offset = RiseFrom / Mathf.Max(0.5f, cRise.length);
             Any(sm, climb, "Climb", true, 0.1f);
             Any(sm, tear, "Tear", true, 0.15f);
@@ -712,7 +805,7 @@ namespace BakuQuarantine.EditorImport
             return ctl;
         }
 
-        static AnimatorState State(AnimatorStateMachine sm, string name, AnimationClip clip)
+        static AnimatorState State(AnimatorStateMachine sm, string name, Motion clip)
         {
             var s = sm.AddState(name);
             s.motion = clip;

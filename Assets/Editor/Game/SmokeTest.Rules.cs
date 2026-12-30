@@ -32,7 +32,7 @@ namespace BakuQuarantine.EditorGame
         static ZombieAI _guest; static bool _hooked; static Vector3 _r1From;
         /// <summary>CI testləri zombinin yerdən tam çıxmasını (3.6 s) hər dəfə gözləməsin; həqiqi müddəti addım 64 ölçür.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void QuickRise() { if (Application.isBatchMode) ZombieAI.RiseScale = 0.39f; }
+        static void QuickRise() { if (Application.isBatchMode) { ZombieAI.RiseScale = 0.39f; ZombieAI.Quirks = false; } }      // təsadüfi büdrəmə vaxt ölçən addımları pozmasın; addım 69 onları özü çağırır
         static GameObject _wall; static Vector3 _from; static int _pts; static int _sub;
 
         static void Next(int s) { _step = s; _mark = T; _sub = 0; }
@@ -188,7 +188,7 @@ namespace BakuQuarantine.EditorGame
                     {
                         float v = Vector3.Distance(_guest.transform.position, _r1From) / (float)dt; var an = _guest.GetComponentInChildren<Animator>();
                         float asp = an != null ? an.GetFloat("AnimSpeed") : 0f;
-                        Check(v > 0.4f && v < 1.05f && asp < 2.0f, $"Raund 1 zombisi yeriyir: {v:0.00} m/s, animasiya x{asp:0.00}");
+                        Check(v > 0.4f && v < 1.05f && asp < 3.05f, $"Raund 1 zombisi yeriyir: {v:0.00} m/s, animasiya x{asp:0.00}, yeriş {(an != null ? an.GetFloat("Style") : -1f):0}");      // ləng klip (ayağını çəkən) x2.6-dır
                         var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var ko = Weapons.Get(Weapons.Ko9); var cam = ph.GetComponent<MobileFPSController>()?.Cam;
                         weap.GrantWeaponRpc(Weapons.Ko9, false); weap.UpgradeMask.Value &= ~(1 << Weapons.Ko9);      // əvvəlki addım gücləndirmişdi: bir güllə öldürürdü
                         gs.InstaKillUntil.Value = 0; _guest.ServerScaleHealth(1f); int n = 0; float mul = Perks.DamageMul(ph.PerkMask.Value);
@@ -196,8 +196,50 @@ namespace BakuQuarantine.EditorGame
                         while (n < 20 && !_guest.IsDead) { blend?.SetValue(weap, 1f); cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); n++; }
                         int want = Mathf.CeilToInt(GameConfig.ZombieHealth(1) / (25.3f * mul));
                         Check(_guest.IsDead && n <= want + 1 && n >= want - 2, $"Ko-9 ilə gövdəyə {n} güllə (cədvəl {want}, zərər çarpanı {mul:0.0})");
-                        Next(65);
+                        Next(69);
                     }
+                    break;
+                }
+
+                // ================================================= insan kimi səhvlər: büdrəyib davam edir, yıxılır, yerdə vurulur, qalxır, yerdə ölür
+                case 69:
+                {
+                    if (_sub == 0)
+                    {
+                        var z = AnyZombie(); if (z == null) { if (dt > 20) { Check(false, "Büdrəmə testi: zombi gəlmədi"); Next(65); } break; }
+                        var dir = StandOnRoute(ph, 0.12f); z.ServerRelocate(ph.transform.position + dir * 7f, null); z.ServerScaleHealth(40f); _guest = z;
+                        foreach (var a in z.GetComponentsInChildren<Animator>()) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;       // CI-da ekran yoxdur: sümüklər yenə yazılsın
+                        _sub = 1; _mark = T; break;
+                    }
+                    if (_guest == null || !_guest.IsSpawned || (_guest.IsDead && _sub < 6)) { Check(false, "Büdrəmə testi: zombi itdi, alt addım " + _sub); Next(65); break; }
+                    var act = _guest.Act.Value; var gan = _guest.GetComponentInChildren<Animator>(); float headY = _guest.HeadPoint.y - _guest.transform.position.y;
+                    bool In(string s) => gan != null && (gan.GetCurrentAnimatorStateInfo(0).IsName(s) || gan.GetNextAnimatorStateInfo(0).IsName(s));
+                    if (dt > 12) { Check(false, $"Büdrəmə testi ilişdi: alt addım {_sub}, {act}"); Next(65); break; }
+                    if (_sub == 1 && _guest.Phase.Value == ZombiePhase.Chasing && dt > 1.5)
+                    { bool ok = _guest.ServerStumble(); Check(ok && _guest.Act.Value == GuestAct.Stumble, $"Zombi büdrədi ({_guest.Gait.Value})"); _r1From = _guest.transform.position; _sub = 2; _mark = T; break; }
+                    if (_sub == 2 && dt > 0.5 && _hp0 != -1f) { Check(act == GuestAct.Stumble && In("Stumble"), $"Büdrəmə animasiyası ({act})"); _hp0 = -1f; break; }
+                    if (_sub == 2 && dt > ZombieAI.StumbleTime + 0.5f)
+                    {
+                        Check(act == GuestAct.None, $"Büdrəyən zombi özünə gəldi ({Vector3.Distance(_guest.transform.position, _r1From):0.0} m getdi)");
+                        Check(_guest.ServerKnockDown(true) && _guest.IsDown, "Zombi yıxıldı (üzüüstə)"); _sub = 3; _mark = T; break;
+                    }
+                    if (_sub == 3 && dt > ZombieAI.FallTime + 0.1f)
+                    {
+                        Check(_guest.IsDown && headY < 0.95f && (In("FallFront") || In("UpFront")), $"Zombi yerdədir: baş {headY:0.00} m, {act}");
+                        var shoot = typeof(WeaponSystem).GetMethod("Shoot", Priv); var ko = Weapons.Get(Weapons.Ko9); var cam = ph.GetComponent<MobileFPSController>()?.Cam; var blend = typeof(WeaponSystem).GetField("_adsBlend", Priv);
+                        Physics.SyncTransforms(); float hp = _guest.Health;
+                        for (int i = 0; i < 6; i++) { blend?.SetValue(weap, 1f); cam.transform.rotation = Quaternion.LookRotation(_guest.AimPoint - cam.transform.position); shoot.Invoke(weap, new object[] { ko, false, 0 }); }
+                        Check(_guest.Health < hp, $"Yıxılan zombi vurulur ({hp:0} -> {_guest.Health:0})"); _sub = 4; _mark = T; break;
+                    }
+                    if (_sub == 4 && act == GuestAct.None && dt > 0.6)
+                    {
+                        if (_hp0 != -2f) { _hp0 = -2f; _r1From = _guest.transform.position; _mark = T; break; }
+                        if (dt < 1.6) break;
+                        Check(headY > 1.0f && !_guest.IsDown, $"Yıxılan zombi qalxdı: baş {headY:0.00} m, {Vector3.Distance(_guest.transform.position, _r1From):0.0} m yeridi");
+                        Check(_guest.ServerKnockDown(false), "Zombi arxası üstə yıxıldı"); _sub = 5; _mark = T; break;
+                    }
+                    if (_sub == 5 && dt > ZombieAI.FallTime + 0.1f) { Combat.DamageZombie(_guest, 1e8f, ph.OwnerClientId, HitZone.Torso, DamageKind.Bullet); _sub = 6; _mark = T; break; }
+                    if (_sub == 6 && dt > 0.7) { Check(_guest.IsDead && act == GuestAct.LieBack && headY < 0.6f && !In("Death"), $"Yerdə ölən zombi yerdə qalır: {act}, baş {headY:0.00} m"); Next(65); }
                     break;
                 }
 

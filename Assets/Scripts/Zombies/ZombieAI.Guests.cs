@@ -11,7 +11,8 @@ using UnityEngine.AI;
 
 namespace BakuQuarantine.Zombies
 {
-    public enum GuestAct : byte { None, Windup, Hook, Flame }
+    /// <summary>1-3 qonaq düşmənlər; 4-dən sonrakılar adi zombinin hərəkətləridir (ZombieAI.Moves.cs, Animator-un Act parametri).</summary>
+    public enum GuestAct : byte { None, Windup, Hook, Flame, Stumble, FallFront, FallBack, UpFront, UpBack, Look, LieFront, LieBack }
 
     public partial class ZombieAI
     {

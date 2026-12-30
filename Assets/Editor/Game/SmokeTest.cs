@@ -258,6 +258,17 @@ namespace BakuQuarantine.EditorGame
                                       $"AnimSpeed {an.GetFloat("AnimSpeed"):0.00}, NomWalk {an.GetFloat("NomWalk"):0.00}, humanScale {an.humanScale:0.00}, model y {(vis ? vis.localPosition.y : 0f):0.00}");
                         }
                         else Debug.Log("[BQ-TEST] Zombi animator: YOXDUR (primitiv model)");
+                        // görünüş: 8 növ, hər biri bir renderer, yüngül mesh, gözlərin yeri məlum, altısı şəhər sakini
+                        var models = ArtLibrary.ZombieModels(); var eyeAt = typeof(ZombieVisual).GetField("EyeAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) as System.Collections.IDictionary;
+                        string bad = string.Join("; ", models.Select(m =>
+                        {
+                            var sk = m.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMesh != null).ToArray(); long tri = sk.Sum(r => Enumerable.Range(0, r.sharedMesh.subMeshCount).Sum(s => (long)r.sharedMesh.GetIndexCount(s))) / 3;
+                            return sk.Length == 1 && tri > 3000 && tri < 15500 && eyeAt != null && eyeAt.Contains(m.name) && sk[0].sharedMaterials.All(x => x != null && x.GetTexture("_BaseMap") != null) ? "" : $"{m.name}: {sk.Length} renderer, {tri} üçbucaq";
+                        }).Where(t => t != ""));
+                        int townsfolk = models.Count(m => m.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => r.sharedMaterials.Any(x => x != null && x.name.StartsWith("Z_") && x.GetTexture("_BaseMap") != null && x.GetTexture("_BaseMap").name.StartsWith("Z_"))));
+                        Check(models.Length == 8 && townsfolk == 6 && bad == "", $"Zombi növləri {models.Length}, sakin {townsfolk} {bad}");
+                        var pool = Object.FindObjectsByType<ZombieAI>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(z => !z.IsBoss).ToArray();
+                        Check(pool.Select(z => (z.StyleSeed >> 1) % 3).Distinct().Count() == 3 && pool.Any(z => z.Mirrored) && pool.Any(z => !z.Mirrored), $"Yeriş növləri: {string.Join("/", Enumerable.Range(0, 3).Select(k => pool.Count(z => (z.StyleSeed >> 1) % 3 == k)))}, çevrilmiş {pool.Count(z => z.Mirrored)}/{pool.Length}");
                         // zombilər ağ/solğun görünür: bütün zombi modellərinin materiallarını yaz (diaqnoz)
                         foreach (var zm in ArtLibrary.ZombieModels())
                             foreach (var r in zm.GetComponentsInChildren<Renderer>(true))
