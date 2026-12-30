@@ -57,12 +57,12 @@ def splat(kind, seed):
     A = np.maximum(A, thin * (.35 + .55 * fine)); A *= step(1.0, .93, np.hypot(X, Y) if kind != "drag" else np.maximum(np.abs(X), np.abs(Y)))
     depth = np.clip(P * 2.4, 0, 1); rim = np.exp(-((P - .035) / .035) ** 2) * (P > 0)                      # quruyan kənar daha tünddür
     big = noise(9, 4, seed + 12); dens = np.clip(.35 + .6 * depth + .35 * rim + .25 * (big - .5) - .5 * (thin > 0) * (P < 0), 0, 1)
-    lo, hi = np.array([118, 16, 11.]), np.array([44, 5, 5.]); C = lo + (hi - lo) * dens[..., None]; C *= (.9 + .2 * fine)[..., None]
+    lo, hi = np.array([150, 15, 8.]), np.array([78, 6, 4.]); C = lo + (hi - lo) * dens[..., None]; C *= (.9 + .2 * fine)[..., None]
     a8 = A * (.72 + .26 * np.clip(dens, 0, 1))
     return np.dstack([np.clip(C, 0, 255), np.clip(a8, 0, 1) * 255]).astype(np.uint8)
 
 
 out = np.zeros((2 * N, 2 * N, 4), np.uint8)
 for i, k in enumerate(("pool", "splash", "drag", "drops")): out[(i // 2) * N:(i // 2 + 1) * N, (i % 2) * N:(i % 2 + 1) * N] = splat(k, 41 + 7 * i)
-m = out[..., 3] == 0; bg = np.array([70, 8, 7], np.uint8); out[..., :3][m] = bg                                    # şəffaf yerin rəngi mip-lərdə ağarmasın
+m = out[..., 3] == 0; bg = np.array([100, 9, 6], np.uint8); out[..., :3][m] = bg                                    # şəffaf yerin rəngi mip-lərdə ağarmasın
 Image.fromarray(out).save(sys.argv[1], optimize=True); print(sys.argv[1], out.shape)
