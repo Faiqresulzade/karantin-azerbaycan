@@ -56,6 +56,15 @@ class Buf:
         return ob
 
 
+def backs(b, n0):
+    """n0-cı üzdən sonrakıların arxa üzünü də əlavə edir: hər iki tərəfindən baxılan pəncərə üçün (çayxana, dağılmış ev)."""
+    k = 0; S = []
+    for q in b.f: S.append(k); k += len(q)
+    for i in range(n0, len(b.f)):
+        if "Glass" in b.mats[b.m[i]]: continue
+        q, s = b.f[i], S[i]; b.f.append(q[::-1]); b.m.append(b.m[i]); b.uv += b.uv[s:s + len(q)][::-1]; b.c += b.c[s:s + len(q)][::-1]
+
+
 # ================================================================ daş blok
 def block(b, c, size, rot=0.0, mat="M_TownTrim", ch=0.02, jit=0.012, rnd=random, col=(0, 0.25, 1, 0), tilt=(0, 0), skip=()):
     """Küncləri yonulmuş, bir az əyri daş. c = mərkəz, size = (x, y, z). skip: '-x','+x','-y','+y','-z','+z' (görünməyən üz)."""
@@ -115,9 +124,9 @@ def beam(b, p, q, w=0.1, h=0.12, mat="M_TownWood", col=(0, 0.3, 1, 0), rnd=rando
 
 
 def tube(b, pts, r=0.02, mat="M_TownIron", n=5, col=(0, 0.2, 1, 0)):
-    pts = [V(p) for p in pts]; rings = []
-    for i, p in enumerate(pts):
-        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); s = d.cross(V((0, 0, 1))); s = s.normalized() if s.length > 0.05 else V((1, 0, 0)); u = s.cross(d)
+    pts = [V(p) for p in pts]; rings = []; o = None
+    for i, p in enumerate(pts):                                              # kəsik əvvəlki halqadan daşınır: dirsəkdə boru burulub sıxılmır
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); s = o - d * o.dot(d) if o else d.cross(V((0, 0, 1))); s = s.normalized() if s.length > 0.05 else d.orthogonal().normalized(); o = s; u = s.cross(d)
         rings.append([p + (s * math.cos(a) + u * math.sin(a)) * r for a in (2 * math.pi * k / n for k in range(n))])
     for i in range(len(rings) - 1):
         for k in range(n): b.poly([rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % n], rings[i][(k + 1) % n]], mat, col)
@@ -221,16 +230,46 @@ def arch_fill(b, fr, o, t, mat, back, sh, plaster, dirt, n=12):
 
 
 # ================================================================ daş detallar
-def surround(b, fr, o, t=0.5, rnd=random, out=0.05, w=0.2, mat="M_TownTrim", sill=True, col=(0, 0.3, 1, 0)):
-    """Pəncərə / qapı haşiyəsi: növbəli yan daşlar, düz tir və ya tağ daşları, açar daşı, çıxıntılı altlıq."""
-    u0, u1, v0, v1 = o['u'], o['u'] + o['w'], o['v'], o['v'] + o['h']; sp = v1 - o.get('arch', 0); d = 0.24
+def bar(b, f, u0, v0, u1, v1, y0, y1, mat="M_TownPaint", col=(0, 0.4, 1, 0), sides="lrbt"):
+    """Divara paralel tir: ön üz və yalnız görünən yanlar (l, r, b, t; k - arxa). y0 arxa, y1 ön dərinlik. Lif uzununa gedir."""
+    s = (u0 * 3.1 + v0 * 1.7 + f.o.x) % 5; w, h, D = u1 - u0, v1 - v0, y1 - y0; A = f.at; up = h >= w; E = (col[0], clamp(col[1] + 0.12), col[2], col[3])
+    b.poly([A(u0, v0, y1), A(u1, v0, y1), A(u1, v1, y1), A(u0, v1, y1)], mat, col, uv=[(s, s), (s + w, s), (s + w, s + h), (s, s + h)] if up else [(s, s), (s, s + w), (s + h, s + w), (s + h, s)])
+    V4, H4 = [(s, s), (s + D, s), (s + D, s + h), (s, s + h)], [(s, s), (s, s + w), (s + D, s + w), (s + D, s)]
+    if "l" in sides: b.poly([A(u0, v0, y0), A(u0, v0, y1), A(u0, v1, y1), A(u0, v1, y0)], mat, E, uv=V4)
+    if "r" in sides: b.poly([A(u1, v0, y1), A(u1, v0, y0), A(u1, v1, y0), A(u1, v1, y1)], mat, E, uv=V4)
+    if "b" in sides: b.poly([A(u0, v0, y0), A(u1, v0, y0), A(u1, v0, y1), A(u0, v0, y1)], mat, E, uv=H4)
+    if "t" in sides: b.poly([A(u0, v1, y1), A(u1, v1, y1), A(u1, v1, y0), A(u0, v1, y0)], mat, col, uv=H4)
+    if "k" in sides: b.poly([A(u1, v0, y0), A(u0, v0, y0), A(u0, v1, y0), A(u1, v1, y0)], mat, col)
+
+
+def fstone(b, f, P, y0, y1, ch=0.016, mat="M_TownTrim", col=(0, 0.3, 1, 0), rnd=random, sides=None):
+    """Divara yapışıq yonulmuş daş (ixtiyari dördbucaq, u-v nöqtələri saat əqrəbinin əksinə): ön üz, dörd haşiyə, yanlar. Tam `block`-dan 2-3 dəfə yüngüldür - yuxarı mərtəbələr üçün."""
+    sh = (rnd.uniform(0, 3), rnd.uniform(0, 3)); k = rnd.uniform(-0.12, 0.12); co = (col[0], clamp(col[1] + k), col[2], col[3]); e = (co[0], clamp(co[1] - 0.12), 1, co[3]); n = len(P); y1 += rnd.uniform(-0.006, 0.006)
+    cx, cy = sum(p[0] for p in P) / n, sum(p[1] for p in P) / n; I = []
+    for u, v in P: l = math.hypot(cx - u, cy - v) or 1; I.append((u + (cx - u) / l * ch * 1.3, v + (cy - v) / l * ch * 1.3))
+    A = [f.at(u, v, y1 - ch) for u, v in P]; C = [f.at(u, v, y1) for u, v in I]; uv = lambda q: [(u + sh[0], v + sh[1]) for u, v in q]; b.poly(C, mat, co, uv=uv(I))
+    for i in range(n):
+        j = (i + 1) % n; b.poly([A[i], A[j], C[j], C[i]], mat, e, uv=uv([P[i], P[j], I[j], I[i]]))
+        if sides is None or i in sides: l = math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); b.poly([f.at(*P[i], y0), f.at(*P[j], y0), A[j], A[i]], mat, co, uv=[(sh[0], sh[1]), (sh[0] + l, sh[1]), (sh[0] + l, sh[1] + y1 - y0), (sh[0], sh[1] + y1 - y0)])
+
+
+def rstone(b, f, u0, v0, u1, v1, y0, y1, **k): fstone(b, f, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], y0, y1, **k)
+
+
+def surround(b, fr, o, t=0.5, rnd=random, out=0.05, w=0.2, mat="M_TownTrim", sill=True, col=(0, 0.3, 1, 0), light=None):
+    """Pəncərə / qapı haşiyəsi: növbəli yan daşlar, düz tir və ya tağ daşları, açar daşı, çıxıntılı altlıq. light: yuxarı mərtəbədə yüngül daşlar (None: hündürlüyə görə)."""
+    u0, u1, v0, v1 = o['u'], o['u'] + o['w'], o['v'], o['v'] + o['h']; sp = v1 - o.get('arch', 0); d = 0.24; light = v0 > 3.3 if light is None else light
     v = v0; k = 0
     while v < sp - 0.05:
         h = min(rnd.uniform(0.26, 0.34), sp - v); h = sp - v if sp - v - h < 0.12 else h; ww = w * (1.55 if k % 2 else 1.0)
         for s, u in ((-1, u0), (1, u1)):
+            if light: a, c = (u - ww, u + 0.03) if s < 0 else (u - 0.03, u + ww); rstone(b, fr, a, v + 0.004, c, v + h - 0.004, out - 0.12, out, mat=mat, col=col, rnd=rnd, sides=(1, 3)); continue
             c = fr.at(u + s * (ww / 2 - 0.03), v + h / 2, out - d / 2); block(b, c, (ww + 0.03, d, h - 0.008), fr.rot, mat, 0.014, 0.006, rnd, col, skip=('+y',))
         v += h; k += 1
-    if o.get('arch'):
+    if o.get('arch') and light:
+        n = max(7, int(o['w'] * 5) | 1); c, r = o['w'] / 2, o['arch']; um = u0 + c; E = lambda a, q: (um - (c + q) * math.cos(a), sp + (r + q) * math.sin(a))
+        for i in range(n): key = i == n // 2; a0, a1 = math.pi * (i + 0.02) / n, math.pi * (i + 0.98) / n; q = w * (1.6 if key else 1.2); fstone(b, fr, [E(a1, -0.03), E(a0, -0.03), E(a0, q), E(a1, q)][::-1], out - 0.12, out + (0.035 if key else 0), mat=mat, col=col, rnd=rnd)
+    elif o.get('arch'):
         n = max(7, int(o['w'] * 5) | 1)
         for i in range(n):
             a = (i + 0.5) / n; x = o['w'] * a; z = arch_z(o, x); e = 0.01
@@ -241,8 +280,10 @@ def surround(b, fr, o, t=0.5, rnd=random, out=0.05, w=0.2, mat="M_TownTrim", sil
         n = max(3, int((o['w'] + 0.4) / 0.42) | 1); ww = (o['w'] + 2 * w) / n
         for i in range(n):
             key = i == n // 2; hh = 0.34 if key else 0.28
+            if light: a = u0 - w + ww * i; rstone(b, fr, a + 0.003, v1 - 0.02, a + ww - 0.003, v1 + hh - 0.02, out - 0.12, out + (0.03 if key else 0), mat=mat, col=col, rnd=rnd); continue
             block(b, fr.at(u0 - w + ww * (i + 0.5), v1 + hh / 2 - 0.02, out + (0.03 if key else 0) - d / 2), (ww - 0.006, d, hh), fr.rot, mat, 0.014, 0.006, rnd, col, skip=('+y',))
-    if sill: block(b, fr.at((u0 + u1) / 2, v0 - 0.06, 0.09 - 0.2), (o['w'] + 2 * w + 0.12, 0.42, 0.13), fr.rot, mat, 0.025, 0.01, rnd, (0, 0.45, 1, 0))
+    if sill and light: rstone(b, fr, u0 - w - 0.06, v0 - 0.125, u1 + w + 0.06, v0 + 0.005, -0.3, 0.115, ch=0.025, mat=mat, col=(0, 0.45, 1, 0), rnd=rnd)
+    elif sill: block(b, fr.at((u0 + u1) / 2, v0 - 0.06, 0.09 - 0.2), (o['w'] + 2 * w + 0.12, 0.42, 0.13), fr.rot, mat, 0.025, 0.01, rnd, (0, 0.45, 1, 0))
 
 
 def quoins(b, x, y, H, rot=0.0, rnd=random, mat="M_TownTrim", z0=0.0, big=0.62, small=0.36, out=0.035, top=None):
@@ -274,38 +315,94 @@ PLINTH = [(0.09, -0.1), (0.09, 0.42), (0.05, 0.5), (0, 0.52)]
 
 
 # ================================================================ taxta, şüşə, dəmir
-def window(b, fr, o, t=0.5, rnd=random, kind="frame", mat="M_TownPaint", inset=0.26, glass=True, broken=0.5, lit=False):
-    """kind: frame (çərçivə + şüşə), boards (taxtalanmış), shutters (taxta qapaqlı), grille (dəmir barmaqlıq), hole (çərçivəsiz)."""
-    u0, w, v0, h = o['u'], o['w'], o['v'], o['h'] - o.get('arch', 0) * 0.9; y = -inset; f = 0.07; col = (0, 0.45, 1, 0)
-    B = lambda ua, va, uc, vc, a=f, c=0.06: beam(b, fr.at(ua, va, y), fr.at(uc, vc, y), a, c, mat, col, rnd)
-    if kind != "hole":
-        B(u0 + f / 2, v0, u0 + f / 2, v0 + h); B(u0 + w - f / 2, v0, u0 + w - f / 2, v0 + h); B(u0, v0 + f / 2, u0 + w, v0 + f / 2, 0.06, f); B(u0, v0 + h - f / 2, u0 + w, v0 + h - f / 2, 0.06, f)
-        n = 2 if w < 1.5 else 3
-        for i in range(1, n): B(u0 + w * i / n, v0, u0 + w * i / n, v0 + h, 0.055, 0.05)
-        B(u0, v0 + h * 0.66, u0 + w, v0 + h * 0.66, 0.05, 0.05)
-        if glass:
-            for i in range(n):
-                for (a, c) in ((0, 0.66), (0.66, 1)):
-                    pu, pw, pv, ph = u0 + w * i / n, w / n, v0 + h * a, h * (c - a); m = "M_TownGlassLit" if lit else "M_TownGlass"; k = (0, 0.3, 1, 0)
-                    if rnd.random() < broken:                             # sınıq: kənarda qalan qəlpələr
-                        for _ in range(3):
-                            e = rnd.choice("lrbt"); q = rnd.uniform(0.15, 0.8); s = rnd.uniform(0.15, 0.4)
-                            P = {'l': ((0, q - s / 2), (s * .6, q), (0, q + s / 2)), 'r': ((1, q + s / 2), (1 - s * .6, q), (1, q - s / 2)), 'b': ((q + s / 2, 0), (q, s * .7), (q - s / 2, 0)), 't': ((q - s / 2, 1), (q, 1 - s * .7), (q + s / 2, 1))}[e]
-                            b.poly([fr.at(pu + pw * clamp(x), pv + ph * clamp(z), y) for x, z in P], m, k)
-                    else: b.poly([fr.at(pu, pv, y), fr.at(pu + pw, pv, y), fr.at(pu + pw, pv + ph, y), fr.at(pu, pv + ph, y)], m, k, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+def strip(b, f, p, q, w, y, mat, col=(0, 0.3, 1, 0)):
+    """Divara paralel nazik lent (yapışqan lent, naxış): bir üz."""
+    d = V((q[0] - p[0], q[1] - p[1], 0)).normalized() * w / 2; b.poly([f.at(p[0] + d.y, p[1] - d.x, y), f.at(q[0] + d.y, q[1] - d.x, y), f.at(q[0] - d.y, q[1] + d.x, y), f.at(p[0] - d.y, p[1] + d.x, y)], mat, col)
+
+
+def drape(b, f, u0, u1, v0, v1, y, rnd=random, mat="M_TownSack", n=4, tie=0.0, col=(0, 0.35, 1, 0)):
+    """Pərdə: qırışıqlı parça; tie: aşağısının yana yığılması."""
+    ph = rnd.uniform(0, 6); P = lambda i, s: f.at(u0 + (u1 - u0) * (i / n) * (1 - tie * s) if tie >= 0 else u1 - (u1 - u0) * (1 - i / n) * (1 + tie * s), v1 + (v0 - v1) * s, y + 0.035 * (1 if i % 2 else -1) * (0.4 + 0.6 * s) + 0.01 * math.sin(ph + i))
+    for i in range(n):
+        g = (0, clamp(col[1] + (0.25 if i % 2 else 0)), 1, 0); b.poly([P(i, 1), P(i + 1, 1), P(i + 1, 0), P(i, 0)], mat, g)
+
+
+def shards(b, fr, pu, pv, pw, ph, y, rnd):
+    """Sınıq şüşə: çərçivədə qalan qəlpələr."""
+    for _ in range(3):
+        e = rnd.choice("lrbt"); q = rnd.uniform(0.15, 0.8); s = rnd.uniform(0.15, 0.4)
+        P = {'l': ((0, q - s / 2), (s * .6, q), (0, q + s / 2)), 'r': ((1, q + s / 2), (1 - s * .6, q), (1, q - s / 2)), 'b': ((q + s / 2, 0), (q, s * .7), (q - s / 2, 0)), 't': ((q - s / 2, 1), (q, 1 - s * .7), (q + s / 2, 1))}[e]
+        b.poly([fr.at(pu + pw * clamp(x), pv + ph * clamp(z), y) for x, z in P], "M_TownGlass", (0, 0.3, 1, 0))
+
+
+def window(b, fr, o, t=0.5, rnd=random, kind="frame", mat="M_TownPaint", inset=0.26, glass=True, broken=0.5, lit=False, look=None):
+    """kind: frame (çərçivə + şüşə), boards (taxtalanmış), shutters (taxta qapaqlı), grille (dəmir barmaqlıq), hole (çərçivəsiz).
+       Qurbağı çərçivə, ayrıca laylar, tağın altında yelpik şüşə. look: curtain (pərdə), tape (şüşəyə çarpaz lent), paper (qəzetlə örtülüb), man (arxada kölgə), "" (boş); None - özü seçir."""
+    u0, w, v0, ar = o['u'], o['w'], o['v'], o.get('arch', 0); h = o['h'] - ar; y = -inset; f = 0.065; C = (0, 0.45, 1, 0); u1, v1 = u0 + w, v0 + h; n = 2 if w < 1.5 else 3
+    look = rnd.choice(("curtain", "curtain", "tape", "paper", "", "")) if look is None else look; look = "curtain" if lit and look in ("", "paper") else look
+    if kind == "hole":                                                    # yanmış pəncərədən qalan: bir yan taxta və sallanan parça
+        bar(b, fr, u0, v0, u0 + f, v0 + h * rnd.uniform(0.5, 1), y - 0.04, y + 0.03, mat, (0, 0.5, 1, 0.8), "rt"); beam(b, fr.at(u0, v1 - 0.03, y), fr.at(u1 - rnd.uniform(0, 0.3), v1 - rnd.uniform(0.03, 0.3), y), 0.05, 0.06, mat, (0, 0.5, 1, 0.8), rnd)
+    else:
+        for a, c, q in ((u0, u0 + f, "r"), (u1 - f, u1, "l")): bar(b, fr, a, v0, c, v1, y - 0.05, y + 0.035, mat, C, q)
+        bar(b, fr, u0 + f, v0, u1 - f, v0 + f, y - 0.05, y + 0.05, mat, C, "t"); bar(b, fr, u0 + f, v1 - f, u1 - f, v1, y - 0.05, y + 0.045, mat, C, "bt" if ar else "b")
+        tr = v0 + h * 0.7 if not ar and h > 1.2 else None; top = tr if tr else v1 - f; panes = []
+        if tr: bar(b, fr, u0 + f, tr - 0.03, u1 - f, tr + 0.03, y - 0.05, y + 0.045, mat, C, "bt")
+        a0, W = u0 + f, (w - 2 * f) / n
+        for i in range(n):                                                # laylar: öz çərçivəsi, ortada nazik tir
+            a, c, z0, z1 = a0 + W * i, a0 + W * (i + 1), v0 + f, top - (0.03 if tr else 0); s = 0.045
+            if rnd.random() < 0.07 and not lit: continue                  # lay qopub düşüb
+            bar(b, fr, a, z0, a + s, z1, y - 0.03, y + 0.02, mat, C, "r"); bar(b, fr, c - s, z0, c, z1, y - 0.03, y + 0.02, mat, C, "l"); bar(b, fr, a + s, z0, c - s, z0 + s * 1.3, y - 0.03, y + 0.02, mat, C, "t"); bar(b, fr, a + s, z1 - s, c - s, z1, y - 0.03, y + 0.02, mat, C, "b"); m = (z0 + z1) / 2
+            if z1 - z0 > 0.85: bar(b, fr, a + s, m - 0.014, c - s, m + 0.014, y - 0.02, y + 0.01, mat, C, "bt"); panes += [(a + s, z0 + s, c - s, m), (a + s, m, c - s, z1 - s)]
+            else: panes.append((a + s, z0 + s, c - s, z1 - s))
+            if tr:
+                if i: bar(b, fr, a - 0.02, tr, a + 0.02, v1 - f, y - 0.03, y + 0.02, mat, C, "lr")
+                panes.append((a, tr + 0.03, c, v1 - f))
+        if ar:                                                            # tağ: əyri çərçivə və yelpik tirləri
+            m = 8; c = w / 2; E = lambda i, q: (u0 + c - (c - q) * math.cos(math.pi * i / m), v1 + (ar - q) * math.sin(math.pi * i / m))
+            for i in range(m):
+                p, q, g, e = E(i, 0), E(i + 1, 0), E(i + 1, f), E(i, f); b.poly([fr.at(*x, y + 0.035) for x in (e, g, q, p)], mat, C); b.poly([fr.at(*g, y + 0.035), fr.at(*e, y + 0.035), fr.at(*e, y - 0.05), fr.at(*g, y - 0.05)], mat, C)
+            for i in (2, 4, 6) if w > 0.95 else (4,): beam(b, fr.at(u0 + c, v1, y - 0.005), fr.at(*E(i, f * 0.5), y - 0.005), 0.03, 0.035, mat, C, rnd)
+            if glass and not lit:
+                if rnd.random() < broken * 0.7: shards(b, fr, u0 + w * 0.2, v1, w * 0.6, ar * 0.8, y, rnd)
+                else: b.poly([fr.at(*E(i, 0.02), y) for i in range(m + 1)][::-1], "M_TownGlass", (0, 0.3, 1, 0))
+        if lit:                                                           # işıqlı otaq: arxada közərən divar, qabağında pərdə - baxış dəyişəndə dərinlik hiss olunur
+            z = y - 0.34; b.poly([fr.at(u0 - 0.3, v0 - 0.02, z), fr.at(u1 + 0.3, v0 - 0.02, z), fr.at(u1 + 0.3, v1 + ar, z), fr.at(u0 - 0.3, v1 + ar, z)], "M_TownGlassLit", (0, 0.3, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        elif glass:
+            for a, z0, c, z1 in panes:
+                if rnd.random() < broken: shards(b, fr, a, z0, c - a, z1 - z0, y, rnd)
+                else: b.poly([fr.at(a, z0, y), fr.at(c, z0, y), fr.at(c, z1, y), fr.at(a, z1, y)], "M_TownGlass", (0, 0.3, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        if kind != "boards":
+            if look == "curtain": z = y - 0.12; k = rnd.uniform(0.26, 0.42); drape(b, fr, u0, u0 + w * k, v0, v1 + ar * 0.7, z, rnd, tie=0.35 if rnd.random() < 0.5 else 0); drape(b, fr, u1 - w * rnd.uniform(0.24, 0.42), u1, v0, v1 + ar * 0.7, z, rnd, tie=-0.35 if rnd.random() < 0.5 else 0)
+            if look == "tape":
+                for a, z0, c, z1 in panes:
+                    if z1 - z0 > 0.25: strip(b, fr, (a, z0), (c, z1), 0.035, y + 0.006, "M_TownSack"); strip(b, fr, (a, z1), (c, z0), 0.035, y + 0.007, "M_TownSack")
+            if look == "paper":
+                for a, z0, c, z1 in panes:
+                    if rnd.random() < 0.7: k = rnd.uniform(-0.03, 0.03); j = rnd.uniform(0.0, 0.25) * (z1 - z0); b.poly([fr.at(a - 0.02, z0 + j + k, y - 0.012), fr.at(c + 0.02, z0 + j - k, y - 0.012), fr.at(c + 0.02, z1 - k, y - 0.012), fr.at(a - 0.02, z1 + k, y - 0.012)], "M_TownSack", (0, rnd.uniform(0.3, 0.8), 1, 0))
+            if look == "man":                                             # pəncərədə kimsə dayanıb: baş və çiyin silueti
+                c = u0 + w * 0.56; z = y - 0.2; S = [(-.3, 0), (.3, 0), (.29, .38), (.2, .5), (.07, .56), (.07, .62), (.115, .7), (.1, .83), (0, .89), (-.1, .84), (-.12, .72), (-.07, .62), (-.07, .56), (-.22, .49), (-.31, .36)]; b.poly([fr.at(c + a, v0 + e * 1.25, z) for a, e in S], "M_TownIron", (0, 1, 0.2, 1))
     if kind == "boards":
-        n = max(3, int(h / 0.32))
-        for i in range(n):
+        hh = h + ar * 0.8; k = max(3, int(hh / 0.32))
+        for i in range(k):
             if rnd.random() < 0.15: continue
-            z = v0 + h * (i + 0.5) / n; a = rnd.uniform(-0.09, 0.09); beam(b, fr.at(u0 - 0.12, z - a, 0.075), fr.at(u0 + w + rnd.uniform(0.02, 0.16), z + a, 0.075), 0.03, rnd.uniform(0.14, 0.2), "M_TownWood", (0, 0.35, 1, 0), rnd)
+            z = v0 + hh * (i + 0.5) / k; a = rnd.uniform(-0.09, 0.09); beam(b, fr.at(u0 - 0.12, z - a, 0.075), fr.at(u1 + rnd.uniform(0.02, 0.16), z + a, 0.075), 0.03, rnd.uniform(0.14, 0.2), "M_TownWood", (0, 0.35, 1, 0), rnd)
+        if rnd.random() < 0.6: beam(b, fr.at(u0 + w * 0.3, v0 - 0.05, 0.1), fr.at(u0 + w * rnd.uniform(0.5, 0.8), v0 + hh, 0.1), 0.03, 0.15, "M_TownWood", (0, 0.45, 1, 0), rnd)
     if kind == "grille":
-        n = max(4, int(w / 0.14))
-        for i in range(n + 1): tube(b, [fr.at(u0 + w * i / n, v0 + 0.02, -0.08), fr.at(u0 + w * i / n, v0 + h, -0.08)], 0.011, n=4)
-        for z in (0.12, 0.5, 0.88): beam(b, fr.at(u0, v0 + h * z, -0.08), fr.at(u0 + w, v0 + h * z, -0.08), 0.012, 0.035, "M_TownIron", (0, 0.3, 1, 0), rnd)
+        z = -0.08; I = "M_TownIron"; k = (0, 0.3, 1, 0)
+        if rnd.random() < 0.5:                                            # şüalı barmaqlıq (günəş): Bakı həyətlərinin adi naxışı
+            c = (u0 + w / 2, v0 + 0.02)
+            for i in range(9):
+                an = math.pi * (i + 0.5) / 9; dx, dz = math.cos(an), math.sin(an); l = min((w / 2) / max(1e-3, abs(dx)), h / max(1e-3, dz)); tube(b, [fr.at(c[0] + dx * 0.2, c[1] + dz * 0.2, z), fr.at(c[0] + dx * l, c[1] + dz * l, z)], 0.01, n=3)
+            for q in (0.2, 0.42): tube(b, [fr.at(c[0] + q * math.cos(math.pi * i / 7), c[1] + q * math.sin(math.pi * i / 7), z) for i in range(8)], 0.01, n=3)
+            for a, e in (((u0, v0 + 0.02), (u1, v0 + 0.02)), ((u0, v1), (u1, v1)), ((u0 + 0.02, v0), (u0 + 0.02, v1)), ((u1 - 0.02, v0), (u1 - 0.02, v1))): beam(b, fr.at(*a, z), fr.at(*e, z), 0.014, 0.035, I, k, rnd)
+        else:
+            m = max(4, int(w / 0.14))
+            for i in range(m + 1): tube(b, [fr.at(u0 + w * i / m, v0 + 0.02, z), fr.at(u0 + w * i / m, v0 + h, z)], 0.011, n=4)
+            for q in (0.12, 0.5, 0.88): beam(b, fr.at(u0, v0 + h * q, z), fr.at(u1, v0 + h * q, z), 0.012, 0.035, I, k, rnd)
     if kind == "shutters":
         for s in (-1, 1):
             op = rnd.uniform(0.15, 0.6) if rnd.random() < 0.7 else 1.5; drop = rnd.uniform(-0.06, 0.06) if rnd.random() < 0.4 else 0
-            shutter(b, fr, (u0 if s < 0 else u0 + w), v0 + 0.02, w / 2, h - 0.04, s, op, drop, rnd, mat)
+            shutter(b, fr, (u0 if s < 0 else u1), v0 + 0.02, w / 2, h - 0.04, s, op, drop, rnd, mat)
 
 
 def shutter(b, fr, u, v, w, h, side, open_, drop, rnd, mat):
@@ -321,10 +418,10 @@ def shutter(b, fr, u, v, w, h, side, open_, drop, rnd, mat):
         b.poly([P(0.05, z - 0.035, 0.02), P(w - 0.05, z - 0.035, 0.02), P(w - 0.05, z + 0.03, -0.015), P(0.05, z + 0.03, -0.015)], mat, col); b.poly([P(0.05, z - 0.035, 0.02), P(w - 0.05, z - 0.035, 0.02), P(w - 0.05, z + 0.03, -0.015), P(0.05, z + 0.03, -0.015)][::-1], mat, col)
 
 
-def sushebend(b, fr, u, v, w, h, depth, rnd, mat="M_TownPaint", broken=0.35, lit=False):
+def sushebend(b, fr, u, v, w, h, depth, rnd, mat="M_TownPaint", broken=0.35, lit=False, struts=True):
     """Şüşəbənd: İçərişəhərin taxta örtülü balkonu - dəstək tirləri, taxta panel, şüşəli çərçivə, tənəkə dam."""
     col = (0, 0.4, 1, 0); n = max(3, round(w / 0.85)); D = depth
-    for i in range(n + 1):                                                # çıxan tirlər və çəpəki dayaqlar
+    for i in range(n + 1) if struts else ():                              # çıxan tirlər və çəpəki dayaqlar (daş plitə üstündəki qapalı balkonda yoxdur)
         x = u + w * i / n; beam(b, fr.at(x, v - 0.1, -0.1), fr.at(x, v - 0.1, D + 0.06), 0.12, 0.16, "M_TownWood", col, rnd)
         if i % 2 == 0: beam(b, fr.at(x, v - 0.95, 0.02), fr.at(x, v - 0.16, D * 0.82), 0.09, 0.1, "M_TownWood", col, rnd)
     b.poly([fr.at(u, v - 0.02, 0), fr.at(u, v - 0.02, D), fr.at(u + w, v - 0.02, D), fr.at(u + w, v - 0.02, 0)][::-1], "M_TownWood", col); b.poly([fr.at(u, v, 0), fr.at(u + w, v, 0), fr.at(u + w, v, D), fr.at(u, v, D)][::-1], "M_TownWood", col)
@@ -368,7 +465,7 @@ def balcony(b, fr, u, v, w, depth, rnd, rail=True):
         beam(b, at(0, 0.98), at(1, 0.98), 0.05, 0.035, "M_TownIron", (0, 0.3, 1, 0), rnd); beam(b, at(0, 0.1), at(1, 0.1), 0.02, 0.03, "M_TownIron", (0, 0.3, 1, 0), rnd)
         for i in range(n + 1):
             if rnd.random() < 0.07: continue
-            be = rnd.uniform(-0.05, 0.05) if rnd.random() < 0.12 else 0; tube(b, [at(i / n, 0.02), at(clamp(i / n + be), 0.5), at(i / n, 0.98)], 0.009, n=4)
+            be = rnd.uniform(-0.05, 0.05) if rnd.random() < 0.12 else 0; ou = (fr.d * (-(c[1] - a[1]) / L) + fr.n * ((c[0] - a[0]) / L)) * 0.07; tube(b, [at(i / n, 0.02), at(clamp(i / n + be), 0.3) + ou, at(i / n, 0.62) + ou * 0.3, at(i / n, 0.98)], 0.009, n=3)      # qarınlı məhəccər
 
 
 def awning(b, fr, u, v, w, depth, rnd, mat="M_TownCloth"):
