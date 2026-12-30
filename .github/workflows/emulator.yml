@@ -1,5 +1,5 @@
 name: Android emulator (APK yoxlaması)
-# Private reponun "apk" budağındakı APK-nı emulatorda açır (tools/ci/emulator.sh). Kadrlar və log private reponun "emu" budağına yazılır.
+# Private reponun "apk" budağındakı (və ya trigger-də branch= ilə verilən budaqdakı) APK-nı emulatorda açır (tools/ci/emulator.sh). Kadrlar və log private reponun "emu" budağına yazılır.
 on:
   workflow_dispatch:
   push:
@@ -24,7 +24,8 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm; nproc; free -g | head -2; df -h / | tail -1
       - name: APK (private repo, apk budağı)
         run: |
-          git clone -q --depth 1 --branch apk "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" /tmp/apkb
+          BR=$(sed -n 's/^branch=//p' ci/emulator.trigger | tr -d '\r '); BR=${BR:-apk}      # branch=apk-store: mağaza faylından (AAB) yığılmış APK
+          git clone -q --depth 1 --branch "$BR" "https://x-access-token:${ASSETS_TOKEN}@github.com/Faiqresulzade/Baku-quarantine" /tmp/apkb
           cat /tmp/apkb/*.part* > /tmp/game.apk; cat /tmp/apkb/COMMIT /tmp/apkb/SHA256 2>/dev/null; sha256sum /tmp/game.apk; ls -la /tmp/game.apk; rm -rf /tmp/apkb
       - name: Emulatorda aç
         run: |
