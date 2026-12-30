@@ -83,7 +83,8 @@ namespace BakuQuarantine.Zombies
             if (kind == DamageKind.Explosive || kind == DamageKind.Wonder) { if (Random.value < Mathf.Clamp(part * 2f, 0.2f, 0.6f)) ServerKnockDown(false); return; }
             if (kind != DamageKind.Bullet && kind != DamageKind.Melee) return;
             if (zone == HitZone.Leg) { if (Random.value < Mathf.Clamp(part * 0.9f, 0.03f, 0.25f)) ServerKnockDown(true); }
-            else if (zone == HitZone.Torso && part > 0.2f && Time.time >= _stumbleAt - 8f && Random.value < 0.2f) ServerStumble();
+            else if (zone == HitZone.Torso && part > 0.2f && Time.time >= _stumbleAt - 8f && Random.value < 0.2f
+                     && (_target == null || (_target.transform.position - transform.position).sqrMagnitude > 9f)) ServerStumble();       // burnunun ucunda zərbəsi gecikməsin
         }
 
         /// <summary>Yerdən çıxan və ya pəncərədən keçən zombi bəzən bir anlıq durub ətrafa baxır, sonra oyunçunu görüb yeriyir.</summary>
