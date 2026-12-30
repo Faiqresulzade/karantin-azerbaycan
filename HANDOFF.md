@@ -132,31 +132,30 @@
 - Co-op testi yoldaşın əlindəki silahı yoxlayır (`HeldCheck`).
 - **Google Play (25 dekabr):** 1.0.49 (50) qapalı test - Alpha-dadır; mağaza səhifəsi (yeni şəkillər, ad, mətnlər, AI etiketi) təsdiqlənib və yayımlanıb. Play Games dərc olunub: iki cədvəl, üç Android credential (yükləmə açarı, indiki və əvvəlki Play imzası), OAuth ekranı "In production".
 - Növbəti buraxılışın qeydləri: `docs/store/whatsnew.txt` (üç dil, hər biri 500 işarədən az).
-- **Növbəti versiya 1.0.64 (64), commit 13c94c7, CI 51744293262:** mağaza faylı hazırdır (private `aab` budağı). Testlər: İçərişəhər 259, 28 May 261, co-op 24+24, internet otağı 8+7, uğursuz 0. AAB yoxlanıb: yükləmə açarı ilə imza, targetSdk 36, 16 KB səhifə, icazələr 1.0.49 ilə eyni, ikon yerində; ondan alınan universal APK emulatorda açılır. Play-ə yükləməni Faig özü edir (Alpha). Protocol 5: 1.0.49 ilə birlikdə oynamaq olmur.
+- **1.0.64 (64), commit 13c94c7, CI 51744293262: YÜKLƏMƏ, işıqsız yığılıb (aşağıda 2026-12-30).** Mağaza faylı private `aab` budağında idi. Testlər: İçərişəhər 259, 28 May 261, co-op 24+24, internet otağı 8+7, uğursuz 0. AAB yoxlanıb: yükləmə açarı ilə imza, targetSdk 36, 16 KB səhifə, icazələr 1.0.49 ilə eyni, ikon yerində; ondan alınan universal APK emulatorda açılır. Play-ə yükləməni Faig özü edir (Alpha). Protocol 5: 1.0.49 ilə birlikdə oynamaq olmur.
 - Emulatorda ilk açılışda (1.0.60) oyun menyuda bir dəfə sistem tərəfindən bağlandı (PAUSE, SAVE_STATE, DESTROY, səhv jurnalı yoxdur); sonrakı üç cəhddə təkrarlanmadı. Səbəb dəqiq bilinmir; proses öləndə `events.txt` saxlanır.
 - Hələ real telefonda yoxlanmayıb: reklam, liderlər cədvəli, Firebase, sürət.
 
-## 2026-12-30: performans və ölçü işi (ölçmə mərhələsi, kod dəyişməyib)
-Faig-in istəyi: "oyunda performans ve ölçü üzərində dərindən işlə". Hələ heç bir oyun faylı dəyişməyib; yalnız ölçmə aparılıb. Növbəti sessiya buradan davam edir.
+## 2026-12-30: performans və ölçü (`performans` budağı)
+**1.0.64 mağaza faylı YARARSIZDIR, yükləmə.** `bake=0` ilə yığılıb: lightmap və zond yoxdur, `ShaderStripper` işıqlandırma variantlarının hamısını atıb (Lit 1956 -> 30), silah, əllər, zombilər və maşınlar telefonda görünmür. İndi `build=1` bişirməni məcburi açır, `CiEntry.BuildAndroid` işıqsız səhnədə və variantsız Lit-də yığımı uğursuz sayır.
 
-**Ölçmə aləti:** `tools/ci/inv_datapack.py <datapack.unity3d> <çıxış.csv>` (UnityPy 1.25.x; `pip install UnityPy`). AAB-dan `UnityDataAssetPack/.../datapack.unity3d` çıxarılır (`unzip`), skript hər obyektin növ, ad, ölçü, format və ölçülərini CSV-yə yazır. AAB-ı açmaq üçün bundletool `java -jar` ilə yox, `java -cp` ilə (gradle keşindəki jar-lardan classpath), `unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS`.
+**Ölçü (1.0.64 -> 1.0.66, sıxılmamış məlumat):** 537 -> 450 MB, üstəlik 1.0.66-da işıq xəritələri də var (39 MB). Personaj teksturaları 162 -> 59 MB, silah 178 -> 151 MB (görünüş dəyişmir: ASTC 6x6 və ekranın göstərə bilmədiyi artıq piksellər). Kölgə maskası RGBA4444 idi (11 MB), ASTC oldu (2.5 MB).
+- `TextureBudget.cs` (yaradan: `tools/ci/tex_budget.py`), `AssetImportRules.ImportedTexture`, `ProjectSetup.PackLightmaps`.
+- `MeshTrim`: birinci şəxs əllərində yalnız qol üçbucaqları qalır (50k -> 10k), Romero 49.6k -> 13.4k üçbucaq.
 
-**1.0.64 (64) ölçüləri:** AAB 357 MB (datapack 320 MB, libil2cpp.so 95 MB, libunity.so 22 MB, global-metadata 12 MB, dex ~20 MB). Datapack açılmış ~537 MB:
-- Teksturalar 411 MB (731 ədəd). ASTC 6x6 1024² (274 ədəd) 172 MB; 2048² teksturalar (~170 MB) personaj/zombi (`Ch##_100x_Diffuse/Normal/Emissive`, `parasiteZombie`, `Yakuzombie`, `FuzZombie`, `zombie`, `prisoner`) və `WPNT_AKM_*`; bunlar 1024-ə salınmayıb. Normal xəritələr (format 34, 2048², 2.8 MB) sıxılmamış olmalıdır. HDRI kubxəritələri 3.1 MB, KeyArt 1.3 MB, VFX flipbook 1.4 MB, `T_Blood_Albedo` 2.5 MB, silah `_MetallicSmoothness` 0.63 MB (çox sayda).
-- Modellər 107 MB (633). Personaj `Ch15/Ch10` 2.4-2.7 MB (28-31k təpə, 76 bayt/təpə); silah `SM_W_*_LOD0` 0.4-1.5 MB (22-41k təpə, mesh sıxışdırması söndürülüb); maşınlar `SM_A_BTR80`, `VAZ2107` ~2 MB; bina modelləri 0.4-1.1 MB.
-- Səs 10 MB (musiqi axındır), animasiya 2.5 MB, hissəciklər 1.2 MB, şeyder 0.4 MB.
-- Kod: dex ~20 MB (Firebase, AdMob, Play Games), managed stripping "Minimal".
+**Sürət:** hər atəşdə yaddaş ayırma yoxdur (`WeaponSystem.RayAll`), zombi bədənləri və sandıq silahları əvvəlcədən hazırlanır, qan/toz/ruh/parça hovuzları, animator parametrləri yalnız dəyişəndə yazılır, Low-da 3 ragdoll, yer dumanı və anizotropiya yox. Kölgə xəritəsinin ölçüsü və dəri çəkilərinin sayı indiyə qədər səviyyəyə görə qoyulmurdu (`ProjectSetup.Assign` enum yazmırdı) - düzəldi. Xəritə dəyişəndə və yaddaş azalanda `ArtLibrary.ClearCache`.
+- `PerfTools` auditi indi bişirilmiş işıqları və kölgəsi maskada olan statik obyektləri saymır: köhnə "kölgə" sətirləri ilə müqayisə etmə.
+- Real telefonda FPS, yüklənmə vaxtı və yaddaş HƏLƏ ÖLÇÜLMƏYİB.
 
-**Sürət ölçüləri (`PerfTools.AuditBatch`, High səviyyə):** İçərişəhər orta 193k görünən üçbucaq (maks 528k), 302 çəkiliş; 28 May orta 253k (maks 621k), 443 çəkiliş. İşıq: 71 və 114; hissəcik sistemi: 42 və 46; kölgəli işıq 44-82. Emulatorda yaddaş zirvəsi ~700 MB. Real telefonda CPU/GPU ms hələ ölçülməyib.
+**Pəncərədəki zombi ölmürdü (Faig, 2026-12-30):** `COL_World` divarı bütöv qutudur, güllə görünməz divara dəyirdi (62 pəncərənin hamısında). `Editor/Setup/WindowCut.cs` kolliziyada açıqlığı kəsir, oyunçu üçün `WinBlock` qutusu qoyur (IgnoreRaycast qatı). Test: `SmokeTest.Rules` addım 68.
 
-**Plan (tapşırıqlar #47-#53), təhlükəsizdən başlayaraq:**
-1. Teksturalar: `Assets/Editor/Bootstrap/AssetImportRules.cs`-də personaj/zombi/AKM 2048 → 1024, normal xəritələri sıxılmış formata, HDRI/KeyArt/flipbook 1024 → 512; `AssetImportRules.GetVersion` artırılsın ki, CI yenidən import etsin.
-2. Modellər: silah və personaj üçün mesh sıxışdırması və lazımsız təpə kanalları; Unity 6.3 Mesh LOD (`MeshLodUtility.GenerateMeshLods`, ModelImporter "Generate mesh LODs", Quality "Mesh LOD Threshold"). Məhdudiyyətlər: statik batching və LOD Group ilə birlikdə yox, skinned mesh LOD0-ı deformasiya edir. Yerli kompilyasiya istinadı (UnityEditor 2021) bu API-ləri bilmir, ona görə yalnız CI-da yoxlanır.
-3. Çəkiliş/işıq/kölgə/effekt: bina LOD-ları (12-24k üçbucaqlı evlər), kölgə proksiləri, hissəcik overdraw.
-4. Kod: zombi animator culling və yeniləmə tezliyi, 73 skriptdə `Update`/`LateUpdate`, yaddaş zirvəsi.
-5. Kitabxanalar: R8/minify, managed stripping Minimal → Low/Medium, lazımsız paketlər (video, UIElements, unitywebrequest).
-6. Yoxlama: tam testlər, əvvəl/sonra rəqəmlər və şəkillər, emulator, yeni AAB (versionCode 64-dən böyük), Faig-ə göndər. Keyfiyyət güzəştləri Faig-dən kliklə soruşulsun.
-- Real kadr xərcini ölçmək üçün CI-da smoke-test tipli ölçmə rejimi lazımdır (həqiqi kamera ilə zombi dəstəsi, CPU kadr vaxtı və say).
-- Əlaqəli köhnə məhdudiyyətlər: `main`-ə birbaşa push; `magaza` budağında yeni funksiya yoxdur; lisenziyalı asset-lər ictimai repoya düşmür; `services_test=1` ilə yığım heç vaxt verilmir.
+**Sonraya saxlanıb:** R8 (3-4 MB, reklam/liderlər səssiz itə bilər), IL2CPP OptimizeSize (8-10 MB, CPU riski), managed stripping Medium + link.xml, avtomat hissələrini birləşdirmək (~260-344 çəkiliş az), props/maşın LOD-ları, oyunçu teksturaları 1024 (26 MB).
 
-**Yarımçıq (digər):** real telefonda reklam/liderlər/Firebase/sürət yoxlaması; ElevenLabs səsləri (Faig-in girişi və planı lazımdır, ya da ləğv); "Bakını geri al" TikTok sınağı ("video" deyəndən sonra, əvvəl ssenari); emulatorda menyu bağlanması səbəbi; ödəniş hesabı problemi, 2027 fevral tacir statusu, AdMob PIN/bank/vergi (Faig-in özü); 1.0.64-ü Play Console Alpha-ya yükləmək (Faig-in özü, ≥12 tester ≥14 gün; Alpha yalnız yeni versionCode qəbul edir).
+**Ölçmə aləti:** `tools/ci/inv_datapack.py <data.unity3d> <çıxış.csv>` (UnityPy).
+
+## 2026-12-30: keyfiyyət işi (`keyfiyyet` budağı)
+Faig: zombilər insana oxşasın (görünüş və hərəkət; göz parıltısı və səs qalsın; mövcud insan modellərindən düzəlt), binalar, divar/yer teksturası, küçə əşyaları və fon binaları daha keyfiyyətli, effektlər "kino kimi, bol" (zəif telefonda az).
+- Poly Haven bu mühitdən açılmır, CI ilə gətirmək də icazə verilməyib. Xəritə mövcud fayllardan qurulur: `tools/blender/town/proplib.py` (README-yə bax).
+- `ci/unity.trigger`-də `private_ref=<budaq>`: yeni model və teksturalar private reponun ayrıca budağından yoxlanır, `main`-ə toxunmur.
+
+**Yarımçıq (digər):** real telefonda reklam/liderlər/Firebase/sürət yoxlaması; ElevenLabs səsləri (Faig-in girişi və planı lazımdır, ya da ləğv); "Bakını geri al" TikTok sınağı ("video" deyəndən sonra, əvvəl ssenari); emulatorda menyu bağlanması səbəbi; ödəniş hesabı problemi, 2027 fevral tacir statusu, AdMob PIN/bank/vergi (Faig-in özü); yeni AAB-ı Play Console Alpha-ya yükləmək (Faig-in özü, ≥12 tester ≥14 gün; Alpha yalnız yeni versionCode qəbul edir).
