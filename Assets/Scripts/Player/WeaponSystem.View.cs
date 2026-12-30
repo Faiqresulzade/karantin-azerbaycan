@@ -12,12 +12,11 @@ namespace BakuQuarantine.Player
         int _viewWeapon = -99; bool _viewUpg;
         Transform _view, _viewPivot, _muzzle, _knifeModel, _grenadeModel, _flashMesh;
         // qoşa tapança (gücləndirilmiş Ko-9): sol əldə ikinci nüsxə, öz lüləsi, alovu və geri təpməsi
-        Transform _viewL, _muzzleL, _flashMeshL; Light _flashL;
-        float _kickL, _flashUntilL; bool _fireLeft, _viewKastet;
+        Transform _viewL, _muzzleL;
+        float _kickL; bool _fireLeft, _viewKastet;
         Animator _viewAnim;
         FpArms _arms; GripStyle _styleL;
         WeaponRig _rig; Transform _gripLRest;
-        Light _flash;
         float _flashUntil, _bobPhase, _sprintBlend;
         Vector2 _sway;
         bool _animReloading;
@@ -35,7 +34,7 @@ namespace BakuQuarantine.Player
             if (_view != null && _viewWeapon == id && _viewUpg == upg && _viewKastet == HasKastet.Value) return;
             if (_viewPivot != null) Destroy(_viewPivot.gameObject);
             _viewWeapon = id; _viewUpg = upg; _viewKastet = HasKastet.Value;
-            _viewL = null; _muzzleL = null; _flashMeshL = null; _flashL = null; _kickL = 0f;
+            _viewL = null; _muzzleL = null; _kickL = 0f;
             _arms = null; _rig = null; _gripLRest = null;
             var d = Weapons.Get(id);
 
@@ -118,32 +117,12 @@ namespace BakuQuarantine.Player
                 _muzzle.SetParent(_view, false);
                 _muzzle.localPosition = new Vector3(0, 0.01f, len + 0.14f);
             }
-            var flashQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(flashQuad.GetComponent<Collider>());
-            flashQuad.name = "Flash";
-            flashQuad.transform.SetParent(_muzzle, false);
-            flashQuad.transform.localScale = Vector3.one * FlashSize;
-            var fr = flashQuad.GetComponent<Renderer>();
-            fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var fm = BakuQuarantine.Gameplay.HitFx.MuzzleMat(d.IsWonder ? Color.Lerp(d.Tint, Color.white, 0.25f) : Color.white); if (fm != null) fr.sharedMaterial = fm;
-            _flash = _muzzle.gameObject.GetComponent<Light>();
-            if (_flash == null) _flash = _muzzle.gameObject.AddComponent<Light>();
-            _flash.type = LightType.Point; _flash.range = 6f; _flash.intensity = 3f; _flash.color = d.IsWonder ? d.Tint : new Color(1f, 0.75f, 0.4f);
-            _flash.shadows = LightShadows.None; _flash.enabled = false;
-            flashQuad.SetActive(false);
-            _flashMesh = flashQuad.transform;
-            if (_viewL != null)
+            // alovun özü HitFx.Fire / QuadFx-dədir (lüləyə bağlı kvadratlar); bu boş obyekt yalnız "alov yanır" işarəsidir (kadr çəkən test baxır)
+            _flashMesh = new GameObject("Flash").transform; _flashMesh.SetParent(_muzzle, false); _flashMesh.gameObject.SetActive(false);
+            if (_viewL != null && _muzzleL == null)
             {
-                if (_muzzleL == null)
-                {
-                    _muzzleL = new GameObject("MuzzleL").transform; _muzzleL.SetParent(_viewL, false);
-                    _muzzleL.localPosition = _view.InverseTransformPoint(_muzzle.position);
-                }
-                _flashMeshL = Instantiate(flashQuad, _muzzleL, false).transform;
-                var lfl = new GameObject("FlashL"); lfl.transform.SetParent(_muzzleL, false);
-                _flashL = lfl.AddComponent<Light>();
-                _flashL.type = LightType.Point; _flashL.range = 6f; _flashL.intensity = 3f; _flashL.color = _flash.color;
-                _flashL.shadows = LightShadows.None; _flashL.enabled = false;
+                _muzzleL = new GameObject("MuzzleL").transform; _muzzleL.SetParent(_viewL, false);
+                _muzzleL.localPosition = _view.InverseTransformPoint(_muzzle.position);
             }
 
             // bıçaq və qumbara (görünüşdə ayrıca, animasiya ilə çıxır)
@@ -313,11 +292,7 @@ namespace BakuQuarantine.Player
                 if (hot && _muzzle != null && Time.time >= _wispAt) { _wispAt = Time.time + 0.055f; BakuQuarantine.Gameplay.HitFx.BarrelWisp(_muzzle.position); }
             }
             bool flashOn = Time.time < _flashUntil;
-            if (_flash && _flash.enabled != flashOn) _flash.enabled = flashOn;
-            ShowFlash(_flashMesh, flashOn);
-            bool flashOnL = Time.time < _flashUntilL;
-            if (_flashL && _flashL.enabled != flashOnL) _flashL.enabled = flashOnL;
-            ShowFlash(_flashMeshL, flashOnL);
+            if (_flashMesh && _flashMesh.gameObject.activeSelf != flashOn) _flashMesh.gameObject.SetActive(flashOn);
 
             if (_viewAnim)
             {
@@ -430,9 +405,9 @@ namespace BakuQuarantine.Player
         void OnThrowAnim() => AnimTrigger(P_Throw);
 
         // ---------------------------------------------------------------- gilizlər (AMMO Types, ChamferZone): yalnız yerli oyunçu, hovuz
-        const int ShellPool = 14;
+        const int ShellPool = 18;
         Bounds _viewB;
-        static Transform[] _shells; static Vector3[] _shellVel, _shellSpin; static float[] _shellUntil; static int _shellNext;
+        static Transform[] _shells; static Vector3[] _shellVel, _shellSpin; static float[] _shellUntil, _shellFloor, _shellWisp; static int _shellNext;
         static readonly System.Collections.Generic.Dictionary<string, Mesh> _shellMesh = new System.Collections.Generic.Dictionary<string, Mesh>();
         static Material _shellMat;
 
@@ -479,7 +454,7 @@ namespace BakuQuarantine.Player
         static void EnsureShells()
         {
             if (_shells != null && _shells[0] != null) return;
-            _shells = new Transform[ShellPool]; _shellVel = new Vector3[ShellPool]; _shellSpin = new Vector3[ShellPool]; _shellUntil = new float[ShellPool];
+            _shells = new Transform[ShellPool]; _shellVel = new Vector3[ShellPool]; _shellSpin = new Vector3[ShellPool]; _shellUntil = new float[ShellPool]; _shellFloor = new float[ShellPool]; _shellWisp = new float[ShellPool];
             var root = new GameObject("Shells"); DontDestroyOnLoad(root); root.AddComponent<ShellTicker>();
             for (int i = 0; i < ShellPool; i++)
             {
@@ -509,7 +484,7 @@ namespace BakuQuarantine.Player
             var right = _view.right; var up = _view.up;
             _shellVel[k] = right * Random.Range(1.6f, 2.4f) + up * Random.Range(1.2f, 1.8f) - _view.forward * Random.Range(0f, 0.4f);
             _shellSpin[k] = new Vector3(Random.Range(-900f, 900f), Random.Range(-300f, 300f), Random.Range(400f, 1200f));
-            _shellUntil[k] = Time.time + 0.9f;
+            _shellUntil[k] = Time.time + 2.2f; _shellFloor[k] = transform.position.y + 0.012f; _shellWisp[k] = Time.time;
             t.gameObject.SetActive(true);
         }
 
@@ -524,36 +499,25 @@ namespace BakuQuarantine.Player
                     var t = _shells[i];
                     if (t == null || !t.gameObject.activeSelf) continue;
                     if (now >= _shellUntil[i]) { t.gameObject.SetActive(false); continue; }
+                    if (_shellVel[i] == Vector3.zero) continue;              // yerdə yatır
                     _shellVel[i] += Physics.gravity * dt;
-                    t.position += _shellVel[i] * dt;
+                    var at = t.position + _shellVel[i] * dt;
+                    if (at.y < _shellFloor[i] && _shellVel[i].y < 0f)
+                    {
+                        at.y = _shellFloor[i]; var v = _shellVel[i]; _shellVel[i] = v.y > -1.1f ? Vector3.zero : new Vector3(v.x * 0.5f, -v.y * 0.34f, v.z * 0.5f); _shellSpin[i] *= 0.55f;
+                        if (_shellVel[i] == Vector3.zero) t.rotation = Quaternion.Euler(0f, t.eulerAngles.y, 0f);
+                    }
+                    t.position = at;
                     t.rotation *= Quaternion.Euler(_shellSpin[i] * dt);
+                    if (now >= _shellWisp[i] && _shellUntil[i] - now > 1.85f) { _shellWisp[i] = now + 0.045f; BakuQuarantine.Gameplay.HitFx.ShellWisp(at); }      // isti giliz tüstülənir
                 }
             }
         }
-
-        const float FlashSize = 0.3f;
-        /// <summary>Lülə alovu kameraya baxır; hər atəşdə bucağı və ölçüsü başqadır.</summary>
-        void ShowFlash(Transform f, bool on)
-        {
-            if (!f) return;
-            if (f.gameObject.activeSelf != on)
-            {
-                f.gameObject.SetActive(on);
-                if (on)
-                {
-                    float k = FlashSize * Random.Range(0.75f, 1.2f) * (1f - _adsBlend * 0.35f); var ls = f.parent.lossyScale;     // nişanda görüntünü tutmasın
-                    f.localScale = new Vector3(k / Mathf.Max(0.01f, Mathf.Abs(ls.x)), k / Mathf.Max(0.01f, Mathf.Abs(ls.y)), 1f);
-                    _flashRoll = Random.Range(0f, 360f);
-                }
-            }
-            if (on && _ctrl != null && _ctrl.Cam != null) f.rotation = _ctrl.Cam.transform.rotation * Quaternion.Euler(0f, 0f, _flashRoll);
-        }
-        float _flashRoll;
 
         // ---------------------------------------------------------------- iz və zərbə effektləri (hovuz)
         // Əvvəl hər güllə üçün yeni GameObject + LineRenderer + Material yaradılıb silinirdi, zərbə izi isə hər dəfə yeni
         // Quad primitivi idi (8 s yaşayırdı) - avtomatda saniyədə onlarla ayrılma və GC ilişmələri. İndi sabit hovuzlar.
-        const int TracerPool = 16, ImpactPool = 48;
+        const int TracerPool = 8, ImpactPool = 48;
         static LineRenderer[] _tracers;
         static float[] _tracerUntil;
         static int _tracerNext;
@@ -607,46 +571,56 @@ namespace BakuQuarantine.Player
         public static void WarmupFx(Vector3 a, Vector3 b)
         {
             EnsureFxPools(); EnsureShells();
-            Tracer(a, b, false, Color.white);
+            Tracer(a, b, true, Color.white); Tracer(a, b, false, Color.white, false, 0.05f);
             var n = (a - b).normalized;
-            ImpactFx(a + (b - a).normalized * 1.2f, n);
+            ImpactFx(a + (b - a).normalized * 1.2f, n, 0.085f);
             BakuQuarantine.Gameplay.HitFx.Warm(a + (b - a).normalized * 1.5f);
             _warmHole = _impacts[(_impactNext + ImpactPool - 1) % ImpactPool];
             _warmHoleUntil = Time.time + 0.5f;
         }
 
-        static void Tracer(Vector3 a, Vector3 b, bool wonder, Color wonderTint)
+        static readonly Color TraceCol = new Color(1f, 0.72f, 0.38f), TraceUpg = new Color(0.78f, 0.50f, 1f);
+        /// <summary>Güllə izi: uçan qısa parlaq zolaq (QuadFx, bir çəkiliş). Möcüzə silahda lülədən hədəfə qədər rəngli şüa (xətt hovuzu).</summary>
+        static void Tracer(Vector3 a, Vector3 b, bool wonder, Color wonderTint, bool upg = false, float vis = 1f)
         {
+            if (!wonder)
+            {
+                var d = b - a; float dist = d.magnitude; if (dist < 1.6f) return; d /= dist;
+                BakuQuarantine.Gameplay.QuadFx.Fire.Trace(a + d * 0.9f, b, 0.034f, Mathf.Clamp(dist * 0.35f, 1.2f, 5.5f), 240f, upg ? TraceUpg : TraceCol, 0.85f * vis);
+                return;
+            }
             EnsureFxPools();
             int i = _tracerNext; _tracerNext = (_tracerNext + 1) % TracerPool;
             var lr = _tracers[i];
             if (lr == null) return;
             lr.SetPosition(0, a); lr.SetPosition(1, b);
-            lr.startWidth = wonder ? 0.02f : 0.012f; lr.endWidth = wonder ? 0.12f : 0.03f;       // iz lülədə nazikdir: möcüzə silahda 8 sm enli başlanğıc kameraya yaxın ağ konus kimi görünürdü
-            lr.startColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0f); lr.endColor = wonder ? Color.white : new Color(1f, 0.82f, 0.5f, 0.7f);
-            if (wonder)
+            lr.startWidth = 0.02f; lr.endWidth = 0.12f;       // lülədə nazikdir: 8 sm enli başlanğıc kameraya yaxın ağ konus kimi görünürdü
+            lr.startColor = lr.endColor = Color.white;
+            int key = ((int)(wonderTint.r * 255) << 16) | ((int)(wonderTint.g * 255) << 8) | (int)(wonderTint.b * 255);
+            if (!_wonderMats.TryGetValue(key, out var m) || m == null)
             {
-                int key = ((int)(wonderTint.r * 255) << 16) | ((int)(wonderTint.g * 255) << 8) | (int)(wonderTint.b * 255);
-                if (!_wonderMats.TryGetValue(key, out var m) || m == null)
-                {
-                    m = BakuQuarantine.Gameplay.Fx.BeamMat(wonderTint); if (m == null) m = _tracerMat;
-                    _wonderMats[key] = m;
-                }
-                lr.sharedMaterial = m;
+                m = BakuQuarantine.Gameplay.Fx.BeamMat(wonderTint); if (m == null) m = _tracerMat;
+                _wonderMats[key] = m;
             }
-            else lr.sharedMaterial = _tracerMat;
+            lr.sharedMaterial = m;
             lr.enabled = true;
-            _tracerUntil[i] = Time.time + (wonder ? 0.12f : 0.05f);
+            _tracerUntil[i] = Time.time + 0.12f;
         }
 
-        static void ImpactFx(Vector3 p, Vector3 n)
+        /// <summary>Güllə yeri. size 0 - iz qalmır (şüşə, parça).</summary>
+        static void ImpactFx(Vector3 p, Vector3 n, float size)
         {
+            if (size <= 0f) return;
             EnsureFxPools();
             var t = _impacts[_impactNext]; _impactNext = (_impactNext + 1) % ImpactPool;
             if (t == null) return;
-            t.SetPositionAndRotation(p + n * 0.01f, Quaternion.LookRotation(-n));
+            t.SetPositionAndRotation(p + n * 0.01f, Quaternion.LookRotation(-n)); t.localScale = Vector3.one * (size * Random.Range(0.8f, 1.2f));
             if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
         }
+        static float HoleSize(BakuQuarantine.World.Surface s) => s switch
+        {
+            BakuQuarantine.World.Surface.Metal => 0.05f, BakuQuarantine.World.Surface.Wood => 0.065f, BakuQuarantine.World.Surface.Glass => 0f, BakuQuarantine.World.Surface.Soft => 0f, _ => 0.09f,
+        };
 
         /// <summary>İzlərin vaxtı bitəndə söndürür (hovuz kökündə bir komponent).</summary>
         sealed class FxPoolTicker : MonoBehaviour

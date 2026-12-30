@@ -20,6 +20,7 @@ namespace BakuQuarantine.Gameplay
 
         public static void Shock(Vector3 pos, float radius)
         {
+            HitFx.Wave(pos, radius, new Color(0.38f, 0.72f, 1f));                    // yerdə yayılan halqa və qığılcımlar
             var prefab = ArtLibrary.Load<GameObject>("FX/Shock");
             if (prefab != null) Vfx.Spawn("Shock", pos, Quaternion.identity, 2.5f);
             else Flash(pos, radius, new Color(0.35f, 0.75f, 1f), 0.25f);

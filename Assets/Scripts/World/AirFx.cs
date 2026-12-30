@@ -1,5 +1,6 @@
 // Karantin Azərbaycan - havanın özü: uçan qor, yağan kül, yer boyu sürünən duman, odlardan qalxan qığılcım.
 // Kameranı izləyən üç hissəcik sistemi, teksturalar koddan (HitFx.Puff). Zəif telefonda say azalır, duman seyrəlir.
+// Səthə yaxın duman və kameraya yaxın lövhə yumşaq əriyir (FxParticle şeyderi). Quyu buxarı, lampa qığılcımı, ayaq tozu - StreetFx.
 // Damaltında və metroda qor və duman söndürülür (RainFx.Dry), kül qalır. MapRuntime xəritə açılanda əlavə edir.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
@@ -14,7 +15,7 @@ namespace BakuQuarantine.World
         static readonly float[] EmberRate = { 14f, 26f, 42f, 52f }, AshRate = { 20f, 38f, 64f, 80f };
         static readonly int[] MistCount = { 8, 14, 22, 28 };
         ParticleSystem _ember, _ash, _mist;
-        Transform _cam; RainFx _rain; int _tier = -1; float _mistAt, _fireAt;
+        Transform _cam; RainFx _rain; int _tier = -1; float _mistAt, _fireAt, _gale = 1f;
         readonly List<Vector3> _fires = new List<Vector3>();
 
         void Start()
@@ -36,9 +37,13 @@ namespace BakuQuarantine.World
 
             _rain = FindFirstObjectByType<RainFx>();
             foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
-                if (ps.name == "Fire") _fires.Add(ps.transform.position);
+                if (ps.name == "Fire" || ps.name.StartsWith("Flame_", System.StringComparison.Ordinal)) AddFire(ps.transform.position);
+            gameObject.AddComponent<StreetFx>();
             Apply();
         }
+
+        /// <summary>Bir ocaqda bir neçə alov lövhəsi ola bilər: 0.8 m-dən yaxınlar bir sayılır.</summary>
+        void AddFire(Vector3 p) { for (int i = 0; i < _fires.Count; i++) if ((_fires[i] - p).sqrMagnitude < 0.64f) return; _fires.Add(p); }
 
         ParticleSystem Make(string name, Material src, Texture tex, int max, Vector3 box, Vector2 life, Vector2 size, Color c, float glow)
         {
@@ -54,21 +59,22 @@ namespace BakuQuarantine.World
             col.color = g;
             var r = go.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Billboard; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            var mat = new Material(src) { name = "AirFx_" + name }; mat.SetColor("_BaseColor", new Color(glow, glow, glow, 1f)); if (tex != null) mat.SetTexture("_BaseMap", tex);
+            // dumanda kəsişmə və kameraya yaxın lövhə yumşalır; ötürülən src yalnız ehtiyatdır (şeyder yoxdursa)
+            var mat = HitFx.FxMat("Air" + name, tex != null ? tex : src.GetTexture("_BaseMap"), false, glow > 1f ? 1f : 0f, Color.white, glow, name == "Mist" ? 1.2f : 0f, name == "Mist" ? 0.8f : 0.1f, name == "Mist" ? 2.4f : 0.2f, 3001); if (mat == null) mat = new Material(src);
             r.sharedMaterial = mat; ps.Play();
             return ps;
         }
 
         void Apply()
         {
-            _tier = PerfTiers.Level;
-            var e = _ember.emission; e.rateOverTime = EmberRate[_tier]; e = _ash.emission; e.rateOverTime = AshRate[_tier];
+            _tier = PerfTiers.Level; _gale = StreetFx.Gale;
+            var e = _ember.emission; e.rateOverTime = EmberRate[_tier] * _gale; e = _ash.emission; e.rateOverTime = AshRate[_tier] * _gale;
         }
 
         void LateUpdate()
         {
             if (_cam == null) { var c = Camera.main; if (c == null) return; _cam = c.transform; }
-            if (PerfTiers.Level != _tier) Apply();
+            if (PerfTiers.Level != _tier || Mathf.Abs(StreetFx.Gale - _gale) > 0.15f || _gale > 1f && StreetFx.Gale <= 1f) Apply();       // raund dəyişəndə qor və kül güclənir
             var p = _cam.position; var f = _cam.forward; f.y = 0f; f.Normalize();
             _ember.transform.position = p + f * 7f + Vector3.up * 0.5f; _ash.transform.position = p + f * 5f + Vector3.up * 2.5f;
             bool dry = p.y < -0.8f;
@@ -90,8 +96,8 @@ namespace BakuQuarantine.World
             if (t >= _fireAt)
             {
                 _fireAt = t + (_tier == 0 ? 0.16f : 0.07f);
-                for (int i = 0; i < _fires.Count; i++)
-                    if ((_fires[i] - p).sqrMagnitude < 26f * 26f && Random.value < 0.5f) HitFx.Ember(_fires[i] + Vector3.up * 0.4f);
+                int left = _tier == 0 ? 2 : 5, n = _fires.Count, from = n > 0 ? Random.Range(0, n) : 0;                       // çox ocaq olsa da say sabitdir
+                for (int i = 0; i < n && left > 0; i++) { var q = _fires[(from + i) % n]; if ((q - p).sqrMagnitude < 26f * 26f && Random.value < 0.5f) { left--; HitFx.Ember(q + Vector3.up * 0.4f); } }
             }
         }
     }

@@ -1,6 +1,7 @@
 // Baku Quarantine - içki maşını: generator gücü lazımdır, limit 4,
 // solo Dirilmə İçkisi 500 xal və 3 dəfədən sonra maşın yox olur.
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using BakuQuarantine.Networking;
 using BakuQuarantine.Player;
 using UnityEngine;
@@ -51,6 +52,17 @@ namespace BakuQuarantine.World
             bool on = Powered(w) && !gone;
             if (IndicatorLight) IndicatorLight.enabled = on;
             if (Visual && Visual.activeSelf == gone) Visual.SetActive(!gone);
+            // cərəyan gələndə qığılcım; işləyən maşının önündə tək-tük rəngli zərrə
+            if (_seen && on && !_on && HitFx.Near(Front, 30f)) { HitFx.Shower(Front + Vector3.up * 0.7f, transform.forward * 0.5f, 18f, 4f, Tint); HitFx.Reward(Front, Tint, 0.9f); }
+            _seen = w != null; _on = on;
+            if (on && Time.time >= _moteAt) { _moteAt = Time.time + 0.45f; if (HitFx.Near(Front, 11f)) HitFx.Motes(Front + Vector3.down * 0.4f, Tint, 0.8f, 0.4f, 0.5f); }
         }
+
+        bool _seen, _on; float _moteAt;
+        Vector3 Front => transform.position + Vector3.up * 1.35f + transform.forward * 0.45f;
+        Color Tint => Perk >= 0 && Perk < Perks.Colors.Length ? Perks.Colors[Perk] : Color.white;
+        void OnEnable() => GameEvents.OnLocalPerk += OnBought;
+        void OnDisable() => GameEvents.OnLocalPerk -= OnBought;
+        void OnBought(int perk) { if (perk == Perk && HitFx.Near(Front, 10f)) HitFx.Reward(Front, Tint, 1.2f); }
     }
 }

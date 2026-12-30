@@ -1,6 +1,7 @@
 // Baku Quarantine - silah gücləndirici: bütün generatorlar yananda işləyir, 5000 xal,
 // 3.6 san gözləmə, 15 san ərzində götürülməsə silah itir.
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using BakuQuarantine.Networking;
 using UnityEngine;
 
@@ -79,6 +80,21 @@ namespace BakuQuarantine.World
                 }
             }
             if (_item) _item.Rotate(0, 60f * Time.deltaTime, 0, Space.Self);
+            Effects(w.Pap.Value);
+        }
+
+        // iş gedəndə qaynaq kimi qığılcım və şimşək, hazır olanda parıltı, gözləyəndə bənövşəyi zərrələr
+        static readonly Color Violet = new Color(0.72f, 0.40f, 1f);
+        PapPhase _was; float _fxAt, _arcAt;
+        void Effects(PapPhase ph)
+        {
+            var at = ItemAnchor ? ItemAnchor.position : transform.TransformPoint(new Vector3(0f, 1.3f, 0.6f)); float t = Time.time;
+            if (ph != _was) { if (HitFx.Near(at, 40f) && ph != PapPhase.Idle) HitFx.Reward(at, Violet, ph == PapPhase.Ready ? 1.5f : 1f); _was = ph; }
+            if (ph == PapPhase.Idle || t < _fxAt) return;
+            _fxAt = t + (ph == PapPhase.Working ? 0.09f : 0.2f); if (!HitFx.Near(at, 24f)) return;
+            if (ph == PapPhase.Ready) { HitFx.Motes(at, Violet, 1.4f, 0.4f, 0.8f); return; }
+            HitFx.Shower(at + Random.insideUnitSphere * 0.15f, Vector3.up * 0.7f + Random.insideUnitSphere * 0.7f, 6f, 4.2f, Random.value < 0.4f ? Violet : new Color(1f, 0.78f, 0.45f));
+            if (t >= _arcAt) { _arcAt = t + Random.Range(0.3f, 0.7f); QuadFx.Fire.Face(QuadFx.Arc + Random.Range(0, 2), at, Vector3.zero, 0.4f, 0.8f, 0.12f, Violet, 0.9f, Random.Range(0f, 360f)); HitFx.Trail(at, 0.35f, 0.22f); }
         }
     }
 }

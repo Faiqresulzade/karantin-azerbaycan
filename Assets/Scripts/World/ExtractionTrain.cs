@@ -1,6 +1,7 @@
 // Baku Quarantine - "Son Qatar" (28 May xəritəsi): evakuasiya başlayanda qatar uzaqdan gəlib perronda dayanır.
 // Hər peer eyni server vaxtından hesablayır (şəbəkə obyekti lazım deyil). Qələbədən sonra perronda qalır.
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using BakuQuarantine.Networking;
 using UnityEngine;
 
@@ -59,6 +60,22 @@ namespace BakuQuarantine.World
             float e = 1f - (1f - t) * (1f - t);                 // sonda əyləc
             transform.position = Vector3.Lerp(StartPoint.position, StopPoint.position, e);
             if (_audio != null) _audio.pitch = (_fallbackSound ? 0.45f : 1f) * Mathf.Lerp(1.15f, 0.7f, e);
+            if (extraction && t > 0.45f) Brake(t);
+        }
+
+        // əyləc: təkərlərin altından qığılcım, dayananda buxar
+        float _fxAt; bool _stopped;
+        void Brake(float t)
+        {
+            var way = (StopPoint.position - StartPoint.position).normalized; var side = Vector3.Cross(Vector3.up, way);
+            if (t >= 1f)
+            {
+                if (_stopped) return; _stopped = true;
+                for (int i = 0; i < 8; i++) { var s = transform.position + way * Random.Range(-8f, 8f) + side * (i % 2 == 0 ? 1.4f : -1.4f) + Vector3.up * 0.3f; if (HitFx.Near(s, 40f)) HitFx.Steam(s, 1.1f, 0.6f, 0.34f); }
+                return;
+            }
+            _stopped = false; if (Time.time < _fxAt) return; _fxAt = Time.time + (PerfTiers.Level == 0 ? 0.14f : 0.06f);
+            var p = transform.position + way * Random.Range(-8f, 8f) + side * (Random.value < 0.5f ? 1.2f : -1.2f) + Vector3.up * 0.15f; if (HitFx.Near(p, 45f)) HitFx.Shower(p, -way * 0.4f + Vector3.up * 0.5f + side * Random.Range(-0.4f, 0.4f), 10f, 7f, new Color(1f, 0.74f, 0.4f));
         }
     }
 }

@@ -2,6 +2,7 @@
 // oyuncaq ayı (xal qaytarılır, sandıq başqa yerə uçur), Ucuz Bazar zamanı bütün yerlər açıq və qiymət 10.
 using System.Collections.Generic;
 using BakuQuarantine.Core;
+using BakuQuarantine.Gameplay;
 using UnityEngine;
 
 namespace BakuQuarantine.World
@@ -73,6 +74,29 @@ namespace BakuQuarantine.World
                 BoxVisual.transform.localRotation = Quaternion.Euler(0, rise * 540f, 0);
             }
             UpdateFloating(w, phase);
+            Effects(phase);
+        }
+
+        // açılanda parıltı, fırlananda qalxan işıqlı zərrələr, ayı çıxanda his, uçub gedəndə altından toz və iz
+        static readonly Color Gold = new Color(1f, 0.80f, 0.36f), Blue = new Color(0.42f, 0.72f, 1f);
+        BoxPhase _was; float _fxAt;
+        void Effects(BoxPhase ph)
+        {
+            var at = transform.position + Vector3.up * 0.85f;
+            if (ph != _was)
+            {
+                if (HitFx.Near(at, 40f))
+                {
+                    if (ph == BoxPhase.Spinning) HitFx.Reward(at, Blue, 1.2f); else if (ph == BoxPhase.Result) HitFx.Reward(at + Vector3.up * 0.4f, Gold, 1.3f);
+                    else if (ph == BoxPhase.Teddy) for (int i = 0; i < 4; i++) HitFx.Exhaust(at + Random.insideUnitSphere * 0.3f, Vector3.up, 0.6f, 0.5f);
+                    else if (ph == BoxPhase.Moving) { HitFx.Step(transform.position, 1.2f); HitFx.Reward(at, Blue, 1.4f); }
+                }
+                _was = ph;
+            }
+            if (ph == BoxPhase.Idle || Time.time < _fxAt) return;
+            _fxAt = Time.time + 0.08f; if (!HitFx.Near(at, 24f)) return;
+            if (ph == BoxPhase.Moving) { var p = BoxVisual ? BoxVisual.transform.position : at; HitFx.Motes(p, Blue, 2.4f, 0.5f, -0.8f); HitFx.Trail(p, 0.4f, 0.16f); return; }
+            HitFx.Motes(at, ph == BoxPhase.Spinning ? (Random.value < 0.5f ? Blue : Gold) : Gold, ph == BoxPhase.Result ? 0.8f : 2f, 0.42f, 1.5f);
         }
 
         GameObject _boxFx;

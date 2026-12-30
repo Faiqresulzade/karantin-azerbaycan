@@ -120,7 +120,7 @@ namespace BakuQuarantine.Gameplay
         [Rpc(SendTo.ClientsAndHost)]
         void AxeClangRpc(Vector3 at)
         {
-            HitFx.Impact(at, Vector3.up);
+            HitFx.Impact(at, Vector3.up); HitFx.Shower(at, Vector3.up * 0.6f, 14f, 6f, new Color(0.6f, 0.8f, 1f));
             var s = ArtLibrary.RandomSound("World/MetalHit");
             ProcAudio.PlayAt(s != null ? s : ProcAudio.BoardSlam(), at, 0.7f, 26f);
         }
@@ -142,6 +142,7 @@ namespace BakuQuarantine.Gameplay
         void AxeAnimate()
         {
             if (_axeSpin) _axeSpin.Rotate(0f, 0f, -1080f * Time.deltaTime, Space.Self);
+            if (Time.time >= _trailAt) { _trailAt = Time.time + 0.035f; HitFx.Motes(transform.position, new Color(0.45f, 0.72f, 1f), 1.2f, 0.18f, 0.3f); }
             if (Time.time >= _axeWhoosh) { _axeWhoosh = Time.time + 0.32f; ProcAudio.PlayAt(ProcAudio.Swipe(), transform.position, 0.45f, 22f); }
         }
 

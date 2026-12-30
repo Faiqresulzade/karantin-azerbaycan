@@ -64,11 +64,15 @@ namespace BakuQuarantine.World
         void Update()
         {
             var w = WorldState.Instance;
-            bool open = w != null && w.DoorOpen(Index);
-            if (Blocker && Blocker.activeSelf == open) Blocker.SetActive(!open);
+            bool open = w != null && w.DoorOpen(Index); if (w != null && _since == 0f) _since = Time.time;
+            if (Blocker && Blocker.activeSelf == open)
+            {
+                Blocker.SetActive(!open);
+                if (open && _since > 0f && Time.time - _since > 2f) for (int i = 0; i < _parts.Count && i < 3; i++) BakuQuarantine.Gameplay.HitFx.Collapse(_parts[i]);      // matça sonradan qoşulanda köhnə qapılar tozlanmasın
+            }
             for (int i = 0; i < _visuals.Count; i++)
                 if (_visuals[i] && _visuals[i].activeSelf == open) _visuals[i].SetActive(!open);
         }
-        readonly List<GameObject> _visuals = new List<GameObject>();
+        readonly List<GameObject> _visuals = new List<GameObject>(); float _since;
     }
 }

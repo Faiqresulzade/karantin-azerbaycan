@@ -32,7 +32,7 @@ namespace BakuQuarantine.Gameplay
 
         ulong _owner;
         Vector3 _initVel;
-        float _fuse, _explodeAt, _beep;
+        float _fuse, _explodeAt, _beep, _trailAt; Vector3 _trailP;
         Rigidbody _rb;
         Light _light;
         AudioSource _audio;
@@ -165,6 +165,12 @@ namespace BakuQuarantine.Gameplay
             if (IsAxe) { AxeAnimate(); if (IsSpawned && IsServer) AxeTick(); return; }
             if (IsTimeBomb) { TimeBombAnimate(); return; }
             if (_light) _light.enabled = Mathf.Repeat(Time.time * (IsMine ? 1.2f : 3f), 1f) < (IsMine ? 0.15f : 0.5f);
+            if (!IsMine && Time.time >= _trailAt)
+            {
+                // uçuşda nazik tüstü izi, yerdə fitilin qığılcımı
+                _trailAt = Time.time + (PerfTiers.Level == 0 ? 0.11f : 0.05f); var at = transform.position; float v = (at - _trailP).sqrMagnitude; _trailP = at;
+                if (v > 0.03f) HitFx.Trail(at, 0.09f, 0.26f); else if (Kind.Value == ThrowableKind.Emp) HitFx.Motes(at, new Color(0.3f, 0.65f, 1f), 0.7f, 0.08f, 0.8f); else if (Random.value < 0.35f) HitFx.Motes(at, new Color(1f, 0.55f, 0.2f), 0.8f, 0.05f, 0.7f);
+            }
             if (!IsSpawned || !IsServer) return;
             if (_stuck && _stuckTo != null)
             {
