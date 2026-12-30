@@ -225,13 +225,25 @@ namespace BakuQuarantine.EditorTools
             EditorUtility.SetDirty(prof); AssetDatabase.SaveAssets(); var vol = new GameObject("PostProcess").AddComponent<Volume>(); vol.isGlobal = true; vol.sharedProfile = prof;
         }
 
+        /// <summary>Unity kölgə maskasını Android-də RGBA4444 (2048² = 11 MB, 16 pillə) saxlayırdı, istiqamət xəritəsini 8 bit/piksel. Maskanın bir kanalı
+        /// işlənir (ay): ASTC-də həm 4 dəfə yüngül, həm də daha hamardır.</summary>
+        static void PackLightmaps()
+        {
+            foreach (var lm in LightmapSettings.lightmaps)
+                foreach (var (t, f) in new[] { (lm.shadowMask, TextureImporterFormat.ASTC_6x6), (lm.lightmapDir, TextureImporterFormat.ASTC_5x5) })
+                {
+                    if (t == null || !(AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) is TextureImporter ti)) continue;
+                    var ps = ti.GetPlatformTextureSettings("Android"); ps.overridden = true; ps.maxTextureSize = 2048; ps.format = f; ti.SetPlatformTextureSettings(ps); ti.SaveAndReimport();
+                }
+        }
+
         /// <summary>BakeBatch-dən: səhnə açıqdır, köhnə bake silinib.</summary>
         static void BakeTown(MapSpec m)
         {
             // realtime oyun işıqları (avtomat, sandıq) lightmap-ə düşməsin - onlar onsuz da Realtime-dır; avtomatların özü zondla işıqlanır
             var ls = Lightmapping.lightingSettings;
             if (ls != null) { ls.lightmapResolution = TownTexels; ls.indirectSampleCount = 112; ls.environmentSampleCount = 80; ls.ao = true; ls.aoMaxDistance = 0.8f; EditorUtility.SetDirty(ls); }     // BakeBatch 28 May üçün kobud ölçü qoyur
-            var t0 = DateTime.Now; bool ok = Lightmapping.Bake(); ClampProbes(); FixReflections(Path.ChangeExtension(m.Scene, null)); EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene()); EditorSceneManager.SaveOpenScenes(); var lms = LightmapSettings.lightmaps;
+            var t0 = DateTime.Now; bool ok = Lightmapping.Bake(); ClampProbes(); FixReflections(Path.ChangeExtension(m.Scene, null)); PackLightmaps(); EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene()); EditorSceneManager.SaveOpenScenes(); var lms = LightmapSettings.lightmaps;
             Debug.Log($"[BQ] Bake {m.Key}: ok={ok}, {(DateTime.Now - t0).TotalMinutes:0.0} dəq, lightmap {lms.Length} ({string.Join(", ", lms.Select(x => x.lightmapColor ? x.lightmapColor.width + "px" : "yox"))})");
         }
     }

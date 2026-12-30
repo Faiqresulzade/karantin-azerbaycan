@@ -146,7 +146,7 @@ namespace BakuQuarantine.EditorGame
                     if (_sub == 5 && dt > 2.6 && dt < 3.4) { Check(weap.Clip > 0 && weap.Clip < mag && weap.IsReloading, $"Qırma patron-patron dolur ({weap.Clip}/{mag})"); _sub = 6; break; }
                     if (_sub == 6 && dt > d.SegStart + d.SegStep * mag + d.SegEnd + 0.9)
                     {
-                        Check(d.Id == Weapons.Abseron && weap.Clip == mag && weap.Reserve == 20 - mag && !weap.IsReloading, $"Qırma tam doldu ({d.Key}: {weap.Clip}/{weap.Reserve})");
+                        Check(d.Id == Weapons.Abseron && weap.Clip == mag && (weap.Reserve == 20 - mag || weap.Reserve >= 40 /* Tam Patron düşüb götürülüb */) && !weap.IsReloading, $"Qırma tam doldu ({d.Key}: {weap.Clip}/{weap.Reserve})");
                         int eyes = 0, all = 0; foreach (var q in ZombieAI.Active) if (q != null && !q.IsDead && !q.IsBoss) { all++; if (q.Visual != null && q.Visual.TryEyes(out var l, out var r, out _) && (l - r).magnitude > 0.03f && (l - r).magnitude < 0.12f && Mathf.Abs(l.y - q.HeadPoint.y) < 0.4f) eyes++; }
                         Check(all == 0 || eyes == all, $"Yanan gözlər: {eyes}/{all} zombi");
                         var fa = ph.GetComponentInChildren<FpArms>(); Check(fa != null && fa.Ready && fa.Miss < 0.02f, $"Əllər silahın tutacağındadır ({(fa != null ? fa.Miss * 100f : -1f):0.0} sm)");
