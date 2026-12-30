@@ -315,12 +315,13 @@ def reg(nm, f, H, d, occ=(), ups=(), belt=3.4, seed=0, base=0.0, pipes=1, run=Tr
     FAC.append(dict(nm=nm, f=f, H=H, d=d, occ=list(occ), ups=list(ups), belt=belt, r=random.Random(seed * 13 + 5), base=base, pipes=pipes, run=run, yellow=yellow, u0=u0, u1=f.L if u1 is None else u1))
 
 
-def near_places(f, m=.62):
-    """Fasadın üstündəki oyun nöqtələri (u aralıqları)."""
+def near_places(f):
+    """Fasadın üstündəki oyun nöqtələri (u aralıqları): enli əşyanın ətrafı daha geniş boş qalır."""
     q = []
     for n, p in play.PLACES.items():
         if n.startswith("Trap_"): continue
         e = V((p[0], p[1], 0)) - V((f.o.x, f.o.y, 0)); u, y = e.dot(f.d), e.dot(f.n)
+        m = 1.0 if n.startswith(("I_Box", "I_Bench")) else .85 if n.startswith(("I_Wall", "I_Win", "I_Pap", "I_Reward", "LionHead")) else .66
         if -.5 < u < f.L + .5 and -.4 < y < .9: q.append((u - m, u + m))
     return q
 
