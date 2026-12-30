@@ -54,6 +54,7 @@ namespace BakuQuarantine.EditorTools
                 return;
             }
             if (assetPath.StartsWith("Assets/Imported/")) { ImportedTexture(); return; }
+            if (assetPath.StartsWith("Assets/Resources/Town/")) { SurfaceArray(); return; }
             if (!assetPath.StartsWith("Assets/Art/Textures/"))
                 return;
             var ti = (TextureImporter)assetImporter;
@@ -98,6 +99,18 @@ namespace BakuQuarantine.EditorTools
                 format = TextureImporterFormat.ASTC_6x6,
                 compressionQuality = 50,
             });
+        }
+
+        /// <summary>Şəhər səthinin yaxın planı (tools/textures/town_surface.py): yan-yana 8 kvadrat -> 512 px-lik Texture2DArray, xətti rəng.
+        /// Yalnız High/Ultra yükləyir (World/TownSurface.cs). ASTC 5x5: dənə 1.8 MB, hörgü xəritəsi 1.8 MB.</summary>
+        void SurfaceArray()
+        {
+            var ti = (TextureImporter)assetImporter; var s = new TextureImporterSettings(); ti.ReadTextureSettings(s);
+            s.textureType = TextureImporterType.Default; s.textureShape = TextureImporterShape.Texture2DArray; s.flipbookColumns = 8; s.flipbookRows = 1;
+            s.sRGBTexture = false; s.alphaSource = TextureImporterAlphaSource.FromInput; s.alphaIsTransparency = false; s.npotScale = TextureImporterNPOTScale.None;
+            s.readable = false; s.mipmapEnabled = true; s.filterMode = FilterMode.Bilinear; s.aniso = 4; s.wrapMode = TextureWrapMode.Repeat;
+            ti.SetTextureSettings(s); ti.maxTextureSize = 4096;                       // 4096 = 8 x 512: mənbənin eni, hər kvadrat 512 qalır
+            ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 4096, format = TextureImporterFormat.ASTC_5x5, compressionQuality = 80 });
         }
 
         /// <summary>Hazır paketlər (Mixamo, Asset Store): Unity-nin standart ayarı Android-də ETC2 idi - şəffaflığı olan tekstura piksel

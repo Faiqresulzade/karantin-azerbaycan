@@ -1,4 +1,4 @@
-"""Önizləmə materialları və işıq (Cycles). Unity-dəki BQ/TownWall şeyderinin eyni düsturu."""
+"""Önizləmə materialları və işıq (Cycles). Unity-dəki BQ/TownWall şeyderinin Low/Medium düsturu; High/Ultra-nın yaxın planı üçün tools/textures/surface_preview.py."""
 import os, bpy
 TEX = os.environ.get("TOWN_TEX", "/home/claude/town/tex")
 #  ad: (əsas tekstura, ölçü m, rəng, suvaq teksturası, ölçü, suvaq rəngi)
@@ -84,7 +84,7 @@ def build(m, t0, s0, c0, t1=None, s1=1, c1=None):
             if i: x = nd("ShaderNodeTexImage", image=i); L.new(mp.outputs[0], x.inputs[0]); o[k] = x.outputs[0]
         mul = nd("ShaderNodeMix", data_type='RGBA', blend_type='MULTIPLY'); mul.inputs[0].default_value = 1; L.new(o["Diffuse"], mul.inputs[6]); mul.inputs[7].default_value = (*c, 1); o["Diffuse"] = mul.outputs[2]
         return o
-    A = layer(t0, s0, c0); d, n, r = A["Diffuse"], A["nor_gl"], A["Rough"]
+    A = layer(t0, s0, c0); d, n, r, hh = A["Diffuse"], A["nor_gl"], A["Rough"], A["Displacement"]
     def mix(f, a, b, t='RGBA'):
         x = nd("ShaderNodeMix", data_type=t); L.new(f, x.inputs[0]); ia, ib = (6, 7) if t == 'RGBA' else (2, 3)
         for i, q in ((ia, a), (ib, b)):
@@ -94,9 +94,10 @@ def build(m, t0, s0, c0, t1=None, s1=1, c1=None):
     if t1:
         B = layer(t1, s1, c1)                                             # suvaq daşın çıxıntısından əvvəl qopur
         f = math_('SUBTRACT', sep.outputs[0], math_('MULTIPLY', math_('SUBTRACT', A["Displacement"], 0.5), 0.55)); f = math_('ADD', f, math_('MULTIPLY', math_('SUBTRACT', B["Displacement"], 0.5), 0.4))
-        k = math_('MULTIPLY', math_('SUBTRACT', f, 0.46), 14.0, cl=True); ed = math_('MULTIPLY', math_('SUBTRACT', 1.0, math_('ABSOLUTE', math_('SUBTRACT', math_('MULTIPLY', k, 2.0), 1.0))), 0.55)
-        d = mix(ed, mix(k, d, B["Diffuse"]), (0.03, 0.025, 0.02, 1)); n = mix(k, n, B["nor_gl"]); r = mix(k, r, B["Rough"])
-    g = math_('MULTIPLY', sep.outputs[1], 0.8, cl=True); dd = nd("ShaderNodeMix", data_type='RGBA', blend_type='MULTIPLY'); L.new(g, dd.inputs[0]); L.new(d, dd.inputs[6]); dd.inputs[7].default_value = (0.34, 0.28, 0.23, 1); d = dd.outputs[2]
+        k = math_('MULTIPLY', math_('SUBTRACT', f, 0.47), 18.0, cl=True); ed = math_('MULTIPLY', math_('SUBTRACT', 1.0, math_('ABSOLUTE', math_('SUBTRACT', math_('MULTIPLY', k, 2.0), 1.0))), 0.55)
+        hh = mix(k, A["Displacement"], B["Displacement"]); d = mix(ed, mix(k, d, B["Diffuse"]), (0.03, 0.025, 0.02, 1)); n = mix(k, n, B["nor_gl"]); r = mix(k, r, B["Rough"])
+    g = math_('MULTIPLY', sep.outputs[1], math_('SUBTRACT', 1.18, math_('MULTIPLY', hh, 0.72)), cl=True);      # çirk çuxurda yığılır
+    dd = nd("ShaderNodeMix", data_type='RGBA', blend_type='MULTIPLY'); L.new(g, dd.inputs[0]); L.new(d, dd.inputs[6]); dd.inputs[7].default_value = (0.34, 0.28, 0.23, 1); d = dd.outputs[2]
     d = mix(math_('MULTIPLY', col.outputs[1], 0.93, cl=True), d, (0.012, 0.01, 0.009, 1))
     nm = nd("ShaderNodeNormalMap", uv_map="UVMap"); nm.inputs[0].default_value = 1.3; L.new(n, nm.inputs[1])
     L.new(d, bs.inputs["Base Color"]); L.new(nm.outputs[0], bs.inputs["Normal"]); L.new(r, bs.inputs["Roughness"])

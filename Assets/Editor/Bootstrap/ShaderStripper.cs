@@ -39,6 +39,17 @@ namespace BakuQuarantine.EditorTools
                 }
                 if (forward) { _litSeen += before; _litKept += data.Count; }
             }
+            else if (shader.name == "BakuQuarantine/TownWall" && snippet.passName == "ForwardLit")
+            {
+                // yaxın plan (_BQ_SURF_HQ) High və Ultra-da həmişə açıqdır, yumşaq kölgə də yalnız oradadır: birincisiz ikincisi heç vaxt istənmir
+                var space = shader.keywordSpace;
+                for (int i = data.Count - 1; i >= 0; i--)
+                {
+                    var set = data[i].shaderKeywordSet;
+                    bool On(string k) { var w = space.FindKeyword(k); return w.isValid && set.IsEnabled(w); }
+                    if (On("_SHADOWS_SOFT") && !On("_BQ_SURF_HQ")) data.RemoveAt(i);
+                }
+            }
             if (!Count.TryGetValue(shader.name, out var c)) Count[shader.name] = c = new int[2];
             c[0] += before; c[1] += data.Count;
         }
