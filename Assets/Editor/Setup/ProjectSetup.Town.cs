@@ -110,7 +110,7 @@ namespace BakuQuarantine.EditorTools
                 r.receiveGI = probe ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps; r.scaleInLightmap = scale;
             }
 
-            MeshLods.Report("küçə əşyaları");
+            MeshLods.Report("küçə əşyaları"); MeshLods.Prepare("Assets/Models/Town/Interact.fbx", "Interact");
 
             // ---- generatorlar
             var genPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Town/Interact.fbx")?.transform.Find("TI_Generator")?.gameObject;

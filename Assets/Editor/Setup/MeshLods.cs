@@ -29,10 +29,18 @@ namespace BakuQuarantine.EditorTools
             if (n.lodCount < 2) { UnityEngine.Object.DestroyImmediate(n); return m; }
             int last = n.lodCount - 1; long low = Enumerable.Range(0, n.subMeshCount).Sum(s => (long)n.GetIndices(s, last, true).Length) / 3;
             Directory.CreateDirectory("Assets/Generated/Meshes");
-            string p = $"Assets/Generated/Meshes/ML_{set}_{string.Concat(m.name.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'))}.asset";
+            string p = $"Assets/Generated/Meshes/ML_{set}_{string.Concat(m.name.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'))}.asset";      // GameSetup.FbxPart eyni adla axtarır
             AssetDatabase.DeleteAsset(p); AssetDatabase.CreateAsset(n, p);
             var so = new SerializedObject(n); var rd = so.FindProperty("m_IsReadable"); if (rd != null) { rd.boolValue = false; so.ApplyModifiedPropertiesWithoutUndo(); }
             _n++; _t0 += tris; _t1 += low; Cache[m] = n; return n;
+        }
+
+        /// <summary>FBX-dəki bütün meshlər üçün nüsxələr (avtomatlar: onları səhnəyə GameSetup qoyur, bu modulu görmür - faylı adına görə tapır).</summary>
+        public static void Prepare(string fbx, string set)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(fbx); if (go == null) return;
+            foreach (var f in go.GetComponentsInChildren<MeshFilter>(true)) Of(f.sharedMesh, set);
+            Report(set);
         }
 
         public static void Report(string what) { Debug.Log($"[BQ] Mesh LOD ({what}): {_n} mesh, ən uzaqda üçbucaq {_t0} -> {_t1}"); _n = 0; _t0 = _t1 = 0; }

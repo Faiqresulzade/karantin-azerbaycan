@@ -274,7 +274,8 @@ namespace BakuQuarantine.EditorGame
             {
                 r.sharedMaterials = r.sharedMaterials.Select(m => { string n = m != null ? m.name.Replace(" (Instance)", "") : ""; return map?.Invoke(n) ?? (n.StartsWith("M_") && M.TryGetValue(n.Substring(2), out var g) ? g : null) ?? AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Town/Materials/{n}.mat") ?? m; }).ToArray();
                 r.shadowCastingMode = ShadowCastingMode.On;
-                if (r.TryGetComponent<MeshFilter>(out var lf)) lf.sharedMesh = BakuQuarantine.EditorTools.MeshLods.Of(lf.sharedMesh, fbx);      // avtomatlar uzaqda yüngülləşir
+                // avtomatlar uzaqda yüngülləşir: LOD-lu nüsxəni ProjectSetup hazırlayır (Editor/Setup/MeshLods.cs)
+                if (r.TryGetComponent<MeshFilter>(out var lf) && lf.sharedMesh != null && AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/Generated/Meshes/ML_{fbx}_{string.Concat(lf.sharedMesh.name.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'))}.asset") is Mesh lod) lf.sharedMesh = lod;
             }
             foreach (var h in hide)
                 foreach (Transform c in t) if (c.name.StartsWith(h) && c.TryGetComponent<MeshRenderer>(out var mr)) mr.enabled = false;
