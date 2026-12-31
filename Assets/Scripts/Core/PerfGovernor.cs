@@ -78,11 +78,27 @@ namespace BakuQuarantine.Core
                 CpuMs = Mathf.Lerp(CpuMs, (float)_ft[0].cpuFrameTime, 0.1f);
                 if (_ft[0].gpuFrameTime > 0) GpuMs = Mathf.Lerp(GpuMs, (float)_ft[0].gpuFrameTime, 0.1f);
             }
+            if (Time.unscaledTime >= _heatAt)
+            {
+                _heatAt = Time.unscaledTime + 10f;                       // sistem başlığı 10 saniyədən tez-tez soruşmağa icazə vermir
+                if (HeatGuard.Sample()) { QualityAutoSelector.HeatChanged(); LastAction = "istilik " + HeatGuard.Step; Debug.Log($"[BQ] İstilik {HeatGuard.Heat:0.00}, batareya {HeatGuard.Battery:0.0} °C: pillə {HeatGuard.Step}"); }
+            }
+            Idle();
             if (_acc < 1f) return;
             Fps = _frames / _acc;
             WorstMs = _worst * 1000f;
             _acc = 0f; _frames = 0; _worst = 0f;
             Evaluate();
+        }
+
+        // Menyu, fasilə, nəticə ekranı: səhnə saniyədə 30 dəfə çəkilir (toxunma və oyun məntiqi 60-da qalır). Barmaq ekrandadırsa tam sürət - sürüşmə axıcı olsun.
+        float _heatAt = 4f, _touchAt; bool _idle; float _idleAt;
+        void Idle()
+        {
+            if (Input.touchCount > 0) _touchAt = Time.unscaledTime;
+            if (Time.unscaledTime >= _idleAt) { _idleAt = Time.unscaledTime + 0.25f; var c = Camera.main; _idle = c == null || Time.timeScale < 0.01f || !c.name.StartsWith("PlayerCamera"); }
+            int n = _idle && Application.targetFrameRate > 30 && Time.unscaledTime - _touchAt > 0.6f ? 2 : 1;
+            if (UnityEngine.Rendering.OnDemandRendering.renderFrameInterval != n) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = n;
         }
 
         void Evaluate()
@@ -120,7 +136,7 @@ namespace BakuQuarantine.Core
                     }
                     else if (target > 30)
                     {
-                        Application.targetFrameRate = 30;            // sabit 30 FPS
+                        QualityAutoSelector.FpsCap = Application.targetFrameRate = 30;            // sabit 30 FPS
                         LastAction = "30 FPS";
                     }
                 }

@@ -25,6 +25,7 @@ private_ref=keyfiyyet
 # əl hərəkətləri: kompilyasiya düzəldi
 # əl hərəkətləri sürətli yoxlamadan keçdi (1 yeni tapıntı: qumbara başıaşağı idi - düzəldi); tam yığım
 town=1
-cost=1
+cost=0
 townbake=0
 townmap=icherisheher
+flow=1

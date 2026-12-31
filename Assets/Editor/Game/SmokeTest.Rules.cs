@@ -722,6 +722,7 @@ namespace BakuQuarantine.EditorGame
                     var bad = Interactable.All.Where(i => !(i is DoorBuy) && !(i is BarricadeWindow) && i.isActiveAndEnabled && !Reach(sp, i.transform.position + i.transform.forward * 0.9f)).Select(i => i.name).ToArray();
                     foreach (var i in Interactable.All.Where(i => bad.Contains(i.name))) Debug.Log($"[BQ-TEST] {i.name}: {i.transform.position}, ön {i.transform.forward}, yaxın: " + string.Join(", ", Interactable.All.Where(o => o != i).OrderBy(o => (o.transform.position - i.transform.position).sqrMagnitude).Take(3).Select(o => $"{o.name} {Vector3.Distance(o.transform.position, i.transform.position):0.0} m")));
                     Check(bad.Length == 0, "Qapılar açıq: bütün obyektlərə çatmaq olur" + (bad.Length > 0 ? " - çatılmır: " + string.Join(", ", bad) : ""));
+                    OpenPassages(); HeatRules();
                     for (int k = 0; k < MapMarkers.Loops.Count; k++)
                     {
                         var pts = MapMarkers.Loops[k].pts; float straight = 0f, walk = 0f; int broken = 0;

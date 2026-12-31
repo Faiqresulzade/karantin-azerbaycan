@@ -587,6 +587,8 @@ namespace BakuQuarantine.UI
             sb.Append("  ").Append(QualitySettings.names[PerfTiers.Level]).Append(QualityAutoSelector.IsAuto ? "*" : "")
               .Append(' ').Append(Mathf.RoundToInt(QualityAutoSelector.RenderScale * Mathf.Min(Screen.width, Screen.height))).Append('p');
             if (PerfGovernor.MemoryMb > 0) sb.Append("  RAM ").Append(PerfGovernor.MemoryMb);
+            if (HeatGuard.Battery > 0f) sb.Append("  ").Append(HeatGuard.Battery.ToString("0")).Append("°C");
+            if (HeatGuard.Heat >= 0f) sb.Append(" isti ").Append(HeatGuard.Heat.ToString("0.00")).Append('/').Append(HeatGuard.Step);
             if (LightBudget.Count > 0) sb.Append("  işıq ").Append(LightBudget.Lit).Append('/').Append(LightBudget.Count);
             return sb.ToString();
         }

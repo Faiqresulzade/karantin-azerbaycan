@@ -65,7 +65,7 @@ namespace BakuQuarantine.World
             if (c == null) return;
             _cam = c.transform;
             var t = PerfTiers.Current;
-            int n = Mathf.Clamp(t.Lights, 0, _best.Length);
+            int n = Mathf.Clamp(Mathf.Min(t.Lights, HeatGuard.MaxLights), 0, _best.Length);
             var cp = _cam.position; var cf = _cam.forward;
             int have = 0;
             for (int i = 0; i < _e.Length; i++)

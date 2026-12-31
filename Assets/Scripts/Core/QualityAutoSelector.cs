@@ -29,7 +29,7 @@ namespace BakuQuarantine.Core
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             QualitySettings.vSyncCount = 0;
             int max = QualitySettings.names.Length - 1;
-            DetectedLevel = Detect();
+            DetectedLevel = Mathf.Min(Detect(), 2);                          // Ultra yalnız əl ilə: iki kaskad, SSAO və MSAA ən güclü telefonu da bir neçə dəqiqəyə qızdırır
             int level;
             if (IsAuto)
             {
@@ -125,8 +125,12 @@ namespace BakuQuarantine.Core
             SetLevel(level);
         }
 
+        /// <summary>PerfGovernor zəif telefonda sabit 30 qoyub: istilik pilləsi dəyişəndə itməsin (0 - hədd yoxdur).</summary>
+        public static int FpsCap;
+
         static void SetLevel(int level)
         {
+            FpsCap = 0;
             level = Mathf.Clamp(level, 0, QualitySettings.names.Length - 1);
             QualitySettings.SetQualityLevel(level, true);
             Apply();
@@ -138,12 +142,25 @@ namespace BakuQuarantine.Core
         public static void Apply()
         {
             var t = PerfTiers.Current;
-            Application.targetFrameRate = t.Fps;
+            Application.targetFrameRate = FpsCap > 0 ? Mathf.Min(FpsCap, HeatGuard.Fps(t.Fps)) : HeatGuard.Fps(t.Fps);
             int h = Mathf.Min(Screen.width, Screen.height);                  // landşaft: hündürlük qısa tərəfdir
-            BaseScale = h > 0 ? Mathf.Clamp(t.TargetHeight / (float)h, 0.45f, 1f) : 1f;
+            BaseScale = h > 0 ? Mathf.Clamp(t.TargetHeight * HeatGuard.Scale / h, 0.4f, 1f) : 1f;
             SetRenderScale(BaseScale);
             Shader.SetGlobalFloat("_BQSoftParticles", t.SoftParticles ? 1f : 0f);
+#if !UNITY_EDITOR
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a)
+            {
+                if (!_shadow.TryGetValue(a, out float d)) _shadow[a] = d = a.shadowDistance;      // asset-in öz qiyməti (yaddaşda dəyişir, diskdə yox)
+                a.shadowDistance = d * HeatGuard.ShadowScale;
+            }
+#endif
         }
+#if !UNITY_EDITOR
+        static readonly System.Collections.Generic.Dictionary<UniversalRenderPipelineAsset, float> _shadow = new System.Collections.Generic.Dictionary<UniversalRenderPipelineAsset, float>();
+#endif
+
+        /// <summary>Telefonun istiliyi dəyişəndə: səviyyə qalır, yük HeatGuard pilləsinə görə qurulur.</summary>
+        public static void HeatChanged() { Apply(); OnTierChanged?.Invoke(); }
 
         public static void SetRenderScale(float s)
         {

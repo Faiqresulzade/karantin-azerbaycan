@@ -21,7 +21,7 @@ namespace BakuQuarantine.World
         /// <summary>Cari keyfiyyət səviyyəsinə görə qoyur. Redaktorda (ekran şəkilləri) səviyyə dəyişəndən sonra əl ilə çağırılır.</summary>
         public static void Apply()
         {
-            int lv = PerfTiers.Level; bool hq = lv >= Near.Length;
+            int lv = PerfTiers.Level; bool best = lv >= Near.Length, hq = best && HeatGuard.FineSurface;      // telefon isinibsə səth Medium yolu ilə çəkilir
             if (_detail == null) _detail = Resources.Load<Texture2DArray>("Town/T_TownDetail");
             if (hq && _stone == null) _stone = Resources.Load<Texture2DArray>("Town/T_TownStone");
             if (_detail == null || (hq && _stone == null)) { Debug.LogWarning("[BQ] Səthin yaxın plan teksturaları tapılmadı (Resources/Town)"); hq = false; }
@@ -30,7 +30,7 @@ namespace BakuQuarantine.World
             // Low-da mip həddi üst mipi yükləmir (512 -> 256 px, 0.45 MB): şeyder LOD-u özü hesablayır, ona görə GPU-dakı real ölçünü bilməlidir
             var n = Near[Mathf.Min(lv, Near.Length - 1)];
             Shader.SetGlobalVector(NearId, _detail != null && !hq ? new Vector4(n.x, 1f / n.y, _detail.width >> _detail.activeMipmapLimit, n.z) : Vector4.zero);
-            if (!hq && _stone != null) { Resources.UnloadAsset(_stone); _stone = null; }
+            if (!best && _stone != null) { Resources.UnloadAsset(_stone); _stone = null; }
             // CI-nın proqram renderi anizotrop süzgəcdə verilən yamacı saymır, hörgü sıralarının sərhədində boz cizgi qalır. Yalnız orada söndürülür.
             if (SystemInfo.graphicsDeviceName != null && SystemInfo.graphicsDeviceName.Contains("llvmpipe")) Texture.SetGlobalAnisotropicFilteringLimits(1, 1);
         }
