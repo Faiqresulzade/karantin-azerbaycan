@@ -94,7 +94,7 @@ namespace BakuQuarantine.Core
         /// <summary>İki zərbənin arası: yüngül raundlarda 1.4 s, 14-dən 1 s.</summary>
         public static float ZombieHitPause(int round) => ZombieAttackCooldown + Mathf.Clamp(0.1f * (EasyRounds + 4 - round), 0f, 0.4f);
         public const float WalkerSpeed = 0.75f, RunnerSpeed = 3.0f, SprinterSpeed = 4.7f, CrawlerSpeed = 0.45f;   // m/san; klip sürətlərinə yaxın. Sprinter oyunçunun yerişindən (4.9) bir az yavaşdır
-        public const float ZombieRelocateDistance = 48f, ZombieRelocateTime = 14f;
+        public const float ZombieRelocateDistance = 48f, ZombieRelocateTime = 14f, WalkerRelocateDistance = 30f, WalkerRelocateTime = 8f;
         public const float CrawlerDamageFrac = 0.1f, CrawlerChance = 0.5f;   // partlayış ayaqları qopara bilər
         public const int BoardsPerWindow = 6;
         public const float BoardTearTime = 1.15f, BoardRepairTime = 0.65f;
@@ -232,7 +232,7 @@ namespace BakuQuarantine.Core
         // ================================================================ generatorlar
         public const int GeneratorCostPerPlayer = 200;
         public const float GeneratorCaptureTime = 30f, GeneratorRadius = 9f;
-        public const int GeneratorRecaptureFirstRound = 6;
+        public const int GeneratorRecaptureFirstRound = EasyRounds + 1;      // yüngül raundlarda hücum yoxdur
         public const float GeneratorRecaptureTime = 60f;
 
         // ================================================================ silah/avadanlıq

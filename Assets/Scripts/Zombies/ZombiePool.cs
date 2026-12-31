@@ -73,6 +73,15 @@ namespace BakuQuarantine.Zombies
             if (!_free.Contains(no)) _free.Enqueue(no);
         }
 
+        /// <summary>Növbə boşdursa: heç yerdə işlənməyən bədənlər qaytarılır, silinmişlərin yerinə yenisi qurulur (raund bədənsiz qalmasın).</summary>
+        public void Reclaim()
+        {
+            int gone = _all.RemoveAll(n => n == null);
+            foreach (var no in _all) if (!no.IsSpawned && !_free.Contains(no)) { no.gameObject.SetActive(false); _free.Enqueue(no); }
+            if (gone > 0) Warm(Mathf.Min(gone, GameConfig.PoolSize - _all.Count));
+            if (gone > 0) Debug.LogWarning($"[BQ] Zombi hovuzu: {gone} bədən itmişdi, yenisi quruldu");
+        }
+
         /// <summary>Server: hovuzdan zombi götür və şəbəkədə spawn et.</summary>
         public ZombieAI SpawnAt(Vector3 pos, Quaternion rot)
         {

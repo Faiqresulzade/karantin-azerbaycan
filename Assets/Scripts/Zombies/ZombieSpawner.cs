@@ -79,6 +79,7 @@ namespace BakuQuarantine.Zombies
             TickGuests();
             if (_toSpawn <= 0) { LastRunner(); return; }
             if (Time.time < _nextSpawn) return;
+            if (_pool.FreeCount == 0) _pool.Reclaim();
             if (Alive >= (_special ? MaxActive : Mathf.Min(MaxActive, GameConfig.AliveCap(_round, PlayerHealth.All.Count))) || _pool.FreeCount == 0) { _nextSpawn = Time.time + 0.4f; return; }
             _nextSpawn = Time.time + (_special ? 0.45f : GameConfig.SpawnDelay(_round));
             if (SpawnOne()) _toSpawn--;
@@ -114,9 +115,9 @@ namespace BakuQuarantine.Zombies
 
         public ZombieAI SpawnGuest(byte kind)
         {
-            if (!PickLocation(out var pos, out _)) return null;
-            if (!NavMesh.SamplePosition(pos, out var hit, 6f, NavMesh.AllAreas)) return null;       // pəncərədən yox, yerdən
-            var z = _pool.SpawnAt(hit.position, Quaternion.LookRotation(Flat(NearestPlayerPos(hit.position) - hit.position)));
+            if (!PickLocation(out _, out _, 40f)) return null;
+            var at = _ground;                                             // pəncərədən yox, yerdən
+            var z = _pool.SpawnAt(at, Quaternion.LookRotation(Flat(NearestPlayerPos(at) - at)));
             if (z == null) return null;
             z.ServerInit(this, Mathf.Max(1, _round), ZombieGait.Run, null);
             z.ServerMakeSpecial(kind);
@@ -169,7 +170,39 @@ namespace BakuQuarantine.Zombies
             }
         }
 
-        bool PickLocation(out Vector3 pos, out BarricadeWindow window)
+        // ---- yol yoxlaması: zombi yalnız oyunçuya gedə bildiyi yerdə doğulur. 2026-12-31: 28 May-da təsadüfi nöqtə NavMesh-in kəsik parçasına
+        // (3.9 m hündürdə çıxıntı, metroda ayrı platforma) düşürdü, zombi orada qalırdı və raund bitmirdi.
+        NavMeshPath _path; static readonly Vector3[] _corners = new Vector3[96];
+        /// <summary>Son seçilmiş yerdən içəri düşəcəyi NavMesh nöqtəsi (pəncərədə - küçə tərəfi).</summary>
+        Vector3 _ground;
+
+        /// <summary>Ən yaxın çata bildiyi oyunçuya qədər yolun uzunluğu; heç birinə tam yol yoxdursa -1.</summary>
+        float PathToPlayer(Vector3 from)
+        {
+            _path ??= new NavMeshPath();
+            float best = -1f;
+            for (int i = 0; i < _alivePos.Count; i++)
+            {
+                if (!NavMesh.SamplePosition(_alivePos[i], out var h, 2.5f, NavMesh.AllAreas)) continue;
+                if (!NavMesh.CalculatePath(from, h.position, NavMesh.AllAreas, _path) || _path.status != NavMeshPathStatus.PathComplete) continue;
+                int n = _path.GetCornersNonAlloc(_corners); float len = 0f;
+                for (int k = 1; k < n; k++) len += Vector3.Distance(_corners[k - 1], _corners[k]);
+                if (best < 0f || len < best) best = len;
+            }
+            return best;
+        }
+
+        /// <summary>Nöqtənin NavMesh-dəki yeri: eyni mərtəbədə qalmalıdır (yuxarıdakı çıxıntıya tullanmasın).</summary>
+        static bool Snap(Vector3 c, float r, out Vector3 at)
+        {
+            at = c; if (!NavMesh.SamplePosition(c, out var hit, r, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - c.y) > 1.6f) return false;
+            at = hit.position; return true;
+        }
+
+        /// <summary>Doğulma yeri: aktiv zonanın pəncərəsi və ya yer nöqtəsi, oyunçuya tam yolu olan. Bir neçə təsadüfi yerdən yolu near-dən qısa olan birinci,
+        /// yoxdursa ən qısası götürülür (yeriyən zombi 0.75 m/s gedir: 60 m uzaqdan 80 saniyəyə gəlirdi).</summary>
+        /// <param name="strict">yalnız oyunçuya tam yolu olan yer (köçürmə); əks halda oyunçu özü çatılmaz yerdə dursa da zombi doğulur və onun altına yığılır.</param>
+        bool PickLocation(out Vector3 pos, out BarricadeWindow window, float near, bool strict = false)
         {
             pos = default; window = null;
             _alivePos.Clear();
@@ -179,27 +212,71 @@ namespace BakuQuarantine.Zombies
 
             var windows = _windows; windows.Clear();
             foreach (var w in BarricadeWindow.All)
-                if (w.Outside != null && (zones & WorldState.ZoneBit(w.Zone)) != 0 && MinDist(w.transform.position) < 70f) windows.Add(w);
+                if (w.Outside != null && w.Inside != null && (zones & WorldState.ZoneBit(w.Zone)) != 0 && MinDist(w.transform.position) < 70f) windows.Add(w);
             var risers = _riserPos;
             CollectRisers(zones, 10f, 65f);
             if (risers.Count == 0) CollectRisers(zones, 7f, float.MaxValue);
 
-            if (windows.Count > 0 && (risers.Count == 0 || Random.value < 0.6f))
+            float best = float.MaxValue; int spare = 0; Vector3 sparePos = default, spareAt = default; BarricadeWindow spareW = null;
+            for (int k = 0; k < 9 && windows.Count + risers.Count > 0; k++)
             {
-                window = windows[Random.Range(0, windows.Count)];
-                pos = window.Outside.position;
-                return true;
+                BarricadeWindow w = null; Vector3 at, start;
+                if (windows.Count > 0 && (risers.Count == 0 || Random.value < 0.6f))
+                {
+                    w = windows[Random.Range(0, windows.Count)]; start = w.Outside.position;
+                    if (!Snap(w.Inside.position, 4f, out at)) continue;
+                }
+                else
+                {
+                    var c = risers[Random.Range(0, risers.Count)];
+                    if (!Snap(c + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f)), 2.5f, out at) && !Snap(c, 2.5f, out at)) continue;
+                    start = at;
+                }
+                float len = PathToPlayer(at);
+                if (len < 0f && best == float.MaxValue && !strict && spare < 2)
+                {
+                    int rank = OnMainGround(at) ? 2 : 1;                   // 2: küçə ilə bağlıdır (oyunçu özü kənardadır), 1: heç nə yoxdursa
+                    if (rank > spare) { spare = rank; sparePos = start; spareAt = at; spareW = w; }
+                }
+                if (len < 0f || len >= best) continue;
+                best = len; pos = start; window = w; _ground = at;
+                if (len <= near) break;
             }
-            if (risers.Count == 0) return false;
-            var c = risers[Random.Range(0, risers.Count)] + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
-            if (!NavMesh.SamplePosition(c, out var hit, 4f, NavMesh.AllAreas)) return false;
-            pos = hit.position;
+            if (best < float.MaxValue) return true;
+            if (NearbyPoint(out pos)) return true;
+            if (spare == 0) return false;
+            pos = sparePos; window = spareW; _ground = spareAt;
             return true;
         }
 
+        /// <summary>Nöqtə xəritənin əsas yeri ilə (oyunçu başlanğıcı) bağlıdır.</summary>
+        bool OnMainGround(Vector3 at)
+        {
+            var sp = MapMarkers.First("PlayerSpawn_1");
+            return sp != null && NavMesh.SamplePosition(sp.position, out var h, 3f, NavMesh.AllAreas) && NavMesh.CalculatePath(at, h.position, NavMesh.AllAreas, _path) && _path.status == NavMeshPathStatus.PathComplete;
+        }
+
+        /// <summary>Ehtiyat: markerlərin heç birindən yol yoxdursa oyunçunun ətrafında, yolu olan yer (12-24 m).</summary>
+        bool NearbyPoint(out Vector3 pos)
+        {
+            pos = default;
+            for (int k = 0; k < 24; k++)
+            {
+                var o = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(12f - k * 0.3f, 24f);
+                if (!Snap(_alivePos[Random.Range(0, _alivePos.Count)] + o, 3f, out var at)) continue;
+                float len = PathToPlayer(at);
+                if (len < 5f || len > 60f) continue;
+                pos = _ground = at; return true;
+            }
+            return false;
+        }
+
+        /// <summary>Yolun arzu olunan uzunluğu: yeriyən raundlarda yaxın yer (təxminən 30 saniyəyə gəlsin), sonra əvvəlki kimi geniş.</summary>
+        float NearFor() => _special ? 45f : _round <= GameConfig.EasyRounds ? 24f : 40f;
+
         bool SpawnOne()
         {
-            if (!PickLocation(out var pos, out var window)) return false;
+            if (!PickLocation(out var pos, out var window, NearFor())) return false;
             var look = Quaternion.LookRotation(Flat(NearestPlayerPos(pos) - pos));
             var z = _pool.SpawnAt(pos, look);
             if (z == null) return false;
@@ -220,11 +297,13 @@ namespace BakuQuarantine.Zombies
             return true;
         }
 
-        /// <summary>Uzaqda qalmış zombini oyunçulara yaxın yerə köçürür (sayı dəyişmir).</summary>
-        public void Relocate(ZombieAI z)
+        /// <summary>Uzaqda və ya yolsuz yerdə qalmış zombini oyunçulara yaxın yerə köçürür (sayı dəyişmir). Heç yerdən yol yoxdursa (oyunçu özü
+        /// NavMesh-dən kənardadır) yerində qalır.</summary>
+        public bool Relocate(ZombieAI z)
         {
-            if (z == null || z.IsDead || !PickLocation(out var pos, out var window)) return;
+            if (z == null || z.IsDead || !PickLocation(out var pos, out var window, NearFor(), true)) return false;
             z.ServerRelocate(pos, window);
+            return true;
         }
 
         public ZombieAI SpawnBoss(int round)
@@ -232,8 +311,8 @@ namespace BakuQuarantine.Zombies
             if (BossPrefab == null) { Debug.LogWarning("[BQ] BossPrefab yoxdur"); return null; }
             Vector3 pos;
             var t = MapMarkers.First("BossSpawn");
-            if (!PickLocation(out pos, out _)) pos = t != null ? t.position : MapMarkers.RoutePoint(0.95f);
-            if (NavMesh.SamplePosition(pos, out var hit, 6f, NavMesh.AllAreas)) pos = hit.position;
+            if (PickLocation(out _, out _, 40f)) pos = _ground;
+            else { pos = t != null ? t.position : MapMarkers.RoutePoint(0.95f); if (NavMesh.SamplePosition(pos, out var hit, 6f, NavMesh.AllAreas)) pos = hit.position; }
             var go = Instantiate(BossPrefab, pos, Quaternion.identity);
             go.GetComponent<NetworkObject>().Spawn(true);
             var z = go.GetComponent<ZombieAI>();

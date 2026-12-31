@@ -16,10 +16,10 @@ namespace BakuQuarantine.EditorGame
 {
     public static partial class SmokeTest
     {
-        class FlowCase { public string Name; public int Round; public ulong Doors; public Vector3 At; public bool Contest; }
+        class FlowCase { public string Name; public int Round; public ulong Doors; public Vector3 At; public int Gen = -1; public bool Capture, Resume, High; }
 
         const float FlowFirst = 40f, FlowGap = 45f, FlowLimit = 330f, FlowScale = 5f;       // oyun saniyəsi
-        static bool _flow, _fSeen; static List<FlowCase> _fc; static int _fi, _fHit; static float _fT0, _fFirst, _fLast, _fGap;
+        static bool _flow, _fSeen; static List<FlowCase> _fc; static int _fi, _fHit; static float _fT0, _fFirst, _fLast, _fGap; static GameStateManager _fOld;
 
         public static void RunFlow() { _batch = true; _quick = false; _flow = true; _fc = null; Begin(System.Environment.GetEnvironmentVariable("BQ_TOWNMAP") == "may28" ? May28Scene : IcheriScene); }
 
@@ -36,7 +36,9 @@ namespace BakuQuarantine.EditorGame
             _fc = new List<FlowCase>();
             var spawn = MapMarkers.First("PlayerSpawn_1").position;
             for (int r = 1; r <= 7; r++) _fc.Add(new FlowCase { Name = "başlanğıc, qapılar bağlı", Round = r, Doors = 0, At = spawn });
-            _fc.Add(new FlowCase { Name = "başlanğıc, generatora hücum", Round = 6, Doors = 0, At = spawn, Contest = true });
+            // zombilərin yarısı generatora gedir, qalanı oyunçuya: heç bir generator axını kəsməməlidir
+            for (int g = 0; g < GeneratorPoint.All.Count; g++) _fc.Add(new FlowCase { Name = $"generatora hücum {g}", Round = 11, Doors = ulong.MaxValue, At = spawn, Gen = g });
+            _fc.Add(new FlowCase { Name = "yarımçıq generator", Round = 6, Doors = ulong.MaxValue, At = spawn, Gen = GeneratorPoint.All.Count - 1, Capture = true });
             var spots = Interactable.All.Where(i => !(i is BarricadeWindow) && !(i is DoorBuy) && i.isActiveAndEnabled)
                 .Select(i => (i.name, at: i.transform.position + i.transform.forward * 1.2f)).Where(s => NavMesh.SamplePosition(s.at, out _, 1.2f, NavMesh.AllAreas)).ToList();
             // qapılar sıra ilə açılır, oyunçu təzə açılan zonadadır
@@ -54,6 +56,10 @@ namespace BakuQuarantine.EditorGame
                 while (pick.Count < 3 && pick.Count < g.Count()) pick.Add(g.OrderByDescending(s => pick.Min(p => (p.at - s.at).sqrMagnitude)).First());
                 foreach (var s in pick) _fc.Add(new FlowCase { Name = $"hamısı açıq, zona {g.Key}, {s.name}", Round = 6, Doors = ulong.MaxValue, At = s.at });
             }
+            // oyunçu NavMesh-dən kənarda, 6 m hündürdə durub: zombi yenə doğulmalıdır (gəlib altında dayanır)
+            _fc.Add(new FlowCase { Name = "oyunçu çatılmaz yerdə", Round = 6, Doors = ulong.MaxValue, At = spawn, High = true });
+            // saxlanmış oyundan davam: xəritə yenidən yüklənir, hovuz və axın işləməlidir
+            for (int r = 6; r <= 8; r++) _fc.Add(new FlowCase { Name = "davam", Round = r, Doors = ulong.MaxValue, At = spawn, Resume = true });
         }
 
         /// <summary>Hər doğulma yerindən oyunçuya tam yol varmı (açıq qapılarla).</summary>
@@ -70,7 +76,7 @@ namespace BakuQuarantine.EditorGame
                 if ((reach & WorldState.ZoneBit(w.Zone)) == 0 || w.Outside == null) continue;
                 n++; if (w.Inside == null || WalkLen(w.Inside.position, sp) < 0f) bad.Add($"pəncərə {w.Index} zona {w.Zone} {(w.Inside != null ? w.Inside.position : w.transform.position)}");
             }
-            Check(bad.Count == 0, $"Axın: {what} - {n} doğulma yerinin hamısından yol var" + (bad.Count > 0 ? $"; yolsuz {bad.Count}: " + string.Join("; ", bad) : ""));
+            Check(bad.Count <= n / 20, $"Axın: {what} - {n} doğulma yeri, yolsuz {bad.Count} (belə yer seçilmir)" + (bad.Count > 0 ? ": " + string.Join("; ", bad) : ""));
         }
 
         static void TickFlow(PlayerHealth ph, GameStateManager gs, WorldState ws)
@@ -88,7 +94,13 @@ namespace BakuQuarantine.EditorGame
             {
                 case 1:                                                                       // növbəti hal
                     if (++_fi >= _fc.Count) { Time.timeScale = 1f; Finish("axın testi tamamlandı"); return; }
-                    Time.timeScale = 1f; gs.Spawner.ServerClear(); gs.State.Value = GameState.RoundBreak; gs.StateEnd.Value = gs.NetworkManager.ServerTime.Time + 600;
+                    Time.timeScale = 1f;
+                    if (_fc[_fi].Resume)
+                    {
+                        if (!_fc[_fi - 1].Resume) { gs.Spawner.ServerClear(); gs.Round.Value = _fc[_fi].Round - 1; gs.State.Value = GameState.RoundBreak; gs.StateEnd.Value = 0; _step = 5; } else { _fc[_fi].At = ph.transform.position; _step = 3; }
+                        _mark = T; break;
+                    }
+                    gs.Spawner.ServerClear(); gs.State.Value = GameState.RoundBreak; gs.StateEnd.Value = gs.NetworkManager.ServerTime.Time + 600;
                     ws.DoorMask.Value = _fc[_fi].Doors; ws.ContestedGen.Value = -1;
                     for (int i = 0; i < ws.GenState.Count; i++) ws.GenState[i] = (byte)GenPhase.Off;
                     for (int i = 0; i < BarricadeWindow.All.Count; i++) while (ws.BoardsAt(i) < GameConfig.BoardsPerWindow && ws.ServerRepairBoard(i, null)) { }
@@ -96,22 +108,18 @@ namespace BakuQuarantine.EditorGame
                 case 2 when T - _mark > 1.5:                                                  // qapıların NavMesh kəsikləri yeniləndi
                 {
                     var c = _fc[_fi];
-                    if (c.Doors == ulong.MaxValue && _fc[_fi - 1].Doors != ulong.MaxValue) FlowReach(ws, "qapılar açıq");
+                    if (c.Doors == ulong.MaxValue && _fc[_fi - 1].Doors != ulong.MaxValue && c.Gen == 0) FlowReach(ws, "qapılar açıq");
                     var at = c.At; if (NavMesh.SamplePosition(at, out var h, 2f, NavMesh.AllAreas)) at = h.position;
                     c.At = at; TeleportLocal(ph, at + Vector3.up * 0.1f); Physics.SyncTransforms();
-                    if (c.Contest && ws.GenState.Count > 0)
-                    {
-                        // ən uzaq generator yanır və hücum olur: zombilərin yalnız bir hissəsi ora getməlidir
-                        int g = Enumerable.Range(0, Mathf.Min(ws.GenState.Count, GeneratorPoint.All.Count)).OrderByDescending(i => (GeneratorPoint.All[i].transform.position - at).sqrMagnitude).First();
-                        ws.GenState[g] = (byte)GenPhase.On; ws.GenProgress[g] = 1f;
-                    }
+                    if (c.Gen >= 0 && !c.Capture) { ws.GenState[c.Gen] = (byte)GenPhase.On; ws.GenProgress[c.Gen] = 1f; }
                     gs.Round.Value = c.Round - 1; gs.StateEnd.Value = 0; _fT0 = -1f; _step = 3; _mark = T; break;
                 }
                 case 3 when gs.State.Value == GameState.RoundActive:
                 {
                     var c = _fc[_fi];
-                    if (c.Contest) { for (int k = 0; k < 200 && ws.ContestedGen.Value < 0; k++) ws.ServerMaybeStartContest(c.Round); Debug.Log($"[BQ-TEST] Axın: hücum {ws.ContestedGen.Value}, hədəf {gs.Spawner.FocusTarget}"); }
-                    Time.timeScale = c.Contest ? 1f : FlowScale;                              // hücumun vaxtı şəbəkə saatı ilə gedir (sürətlənmir)
+                    if (c.Capture) { ws.GenState[c.Gen] = (byte)GenPhase.Capturing; ws.GenProgress[c.Gen] = 0.3f; gs.Spawner.FocusTarget = GeneratorPoint.All[c.Gen].transform; }      // oyunçu işə salıb gedib
+                    else if (c.Gen >= 0) for (int k = 0; k < 200 && ws.ContestedGen.Value < 0; k++) ws.ServerMaybeStartContest(c.Round);
+                    Time.timeScale = c.Gen >= 0 ? 2f : FlowScale;                             // hücumun vaxtı şəbəkə saatı ilə gedir
                     _fT0 = _fLast = Time.time; _fFirst = -1f; _fGap = 0f; _fHit = 0; _fSeen = false; _step = 4; break;
                 }
                 case 3 when T - _mark > 20: Check(false, $"Axın: raund {_fc[_fi].Round} başlamadı ({gs.State.Value})"); _step = 1; break;
@@ -124,7 +132,16 @@ namespace BakuQuarantine.EditorGame
                         if (z == null || z.IsDead || z.Phase.Value != ZombiePhase.Chasing || Vector3.Distance(z.transform.position, ph.transform.position) > 2f) continue;
                         if (_fFirst < 0f) _fFirst = t; else _fGap = Mathf.Max(_fGap, Time.time - _fLast);
                         _fLast = Time.time; _fHit++;
-                        Combat.DamageZombie(z, 1e7f, ph.OwnerClientId, HitZone.Torso, DamageKind.Bullet);
+                        if (_fHit % 3 == 1) z.ServerExplosionDeath(z.transform.position + Vector3.right, 2f);
+                        Combat.DamageZombie(z, 1e7f, ph.OwnerClientId, HitZone.Torso, _fHit % 3 == 1 ? DamageKind.Explosive : _fHit % 3 == 2 ? DamageKind.Melee : DamageKind.Bullet);
+                    }
+                    if (c.High)
+                    {
+                        TeleportLocal(ph, c.At + Vector3.up * 6f);
+                        if (t < 45f) break;
+                        int near = ZombieAI.Active.Count(z => z != null && !z.IsDead && Vector3.Distance(Vector3.Scale(z.transform.position, new Vector3(1, 0, 1)), Vector3.Scale(c.At, new Vector3(1, 0, 1))) < 12f);
+                        Check(gs.Spawner.Alive >= 8 && near >= 2, $"Axın: oyunçu çatılmaz yerdə - {t:0} s-də {gs.Spawner.Alive} zombi doğuldu, {near} yaxınlaşıb");
+                        _step = 1; break;
                     }
                     if (!_fSeen && _fFirst < 0f && t > FlowFirst + 5f)
                     {
@@ -134,11 +151,22 @@ namespace BakuQuarantine.EditorGame
                     }
                     bool done = gs.State.Value != GameState.RoundActive;
                     if (!done && t < FlowLimit) break;
-                    string s = $"Axın: raund {c.Round}, {c.Name}: birinci {(_fFirst < 0 ? "GƏLMƏDİ" : _fFirst.ToString("0") + " s")}, ən uzun boşluq {_fGap:0} s, gələn {_fHit}, {(done ? "bitdi" : "BİTMƏDİ")} {t:0} s";
-                    Check(done && _fFirst >= 0f && _fFirst <= FlowFirst && _fGap <= FlowGap, s);
+                    string s = $"Axın: raund {c.Round}, {c.Name}: birinci {(_fFirst < 0 ? "GƏLMƏDİ" : _fFirst.ToString("0") + " s")}, ən uzun boşluq {_fGap:0} s, gələn {_fHit}, {(done ? "bitdi" : "BİTMƏDİ")} {t:0} s, hovuz {gs.GetComponent<ZombiePool>().FreeCount}+{ZombieAI.Active.Count}";
+                    Check(done && _fFirst >= 0f && _fFirst <= FlowFirst && _fGap <= FlowGap && gs.GetComponent<ZombiePool>().FreeCount + ZombieAI.Active.Count >= GameConfig.PoolSize, s);
                     if (!done) foreach (var z in ZombieAI.Active) if (z != null && !z.IsDead) Debug.Log("[BQ-TEST]    qaldı: " + FlowZombie(z, ph));
                     _step = 1; break;
                 }
+                case 5 when gs.State.Value == GameState.RoundActive && gs.Round.Value == _fc[_fi].Round:       // raundun ortasında yaddaşa yaz, xəritəni yenidən yüklə
+                {
+                    var snap = gs.Capture();
+                    if (snap == null) { Check(false, "Axın: oyun saxlanmadı"); _fi = _fc.Count; _step = 1; break; }
+                    GameStateManager.PendingResume = BakuQuarantine.Core.MatchSnapshot.From(snap.ToBytes()); GameStateManager.ExpectedPlayers = 1;
+                    _fOld = gs; gs.HostRestart(); _step = 6; _mark = T; break;
+                }
+                case 5 when T - _mark > 20: Check(false, "Axın: davam üçün raund başlamadı"); _fi = _fc.Count; _step = 1; break;
+                case 6 when gs != _fOld && gs.IsSpawned && ph.IsAlive:
+                    Check(gs.Round.Value >= _fc[_fi].Round - 1, $"Axın: saxlanmış oyun açıldı (raund {gs.Round.Value + 1})"); _fc[_fi].At = ph.transform.position; _step = 3; _mark = T; break;
+                case 6 when T - _mark > 90: Check(false, "Axın: saxlanmış oyun açılmadı"); _fi = _fc.Count; _step = 1; break;
             }
         }
     }

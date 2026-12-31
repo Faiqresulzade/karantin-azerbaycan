@@ -182,7 +182,7 @@ namespace BakuQuarantine.Zombies
                 _nextLockAt = Time.time + 10f;
             }
             _speedMul = Random.Range(0.92f, 1.08f) * (_round <= GameConfig.EasyRounds && gait == ZombieGait.Run ? 0.85f : 1f);   // 6-10: yüngül qaçış
-            _deadAt = 0; _attackAt = Time.time + 0.6f; _farFor = 0f; _stunUntil = 0f;
+            _deadAt = 0; _attackAt = Time.time + 0.6f; _farFor = 0f; _stunUntil = 0f; _idleFor = _offMesh = _noFocusUntil = 0f; _idleAt = transform.position;
             _window = window;
             if (window != null && window.Outside != null)
             {
@@ -437,7 +437,13 @@ namespace BakuQuarantine.Zombies
                 return;
             }
             // ---- təqib
-            if (!_agent.enabled || !_agent.isOnNavMesh) { EnableAgentAt(transform.position); return; }
+            if (!_agent.enabled || !_agent.isOnNavMesh)
+            {
+                EnableAgentAt(transform.position);
+                if ((_offMesh += Time.deltaTime) > 3f) { _offMesh = 0f; if (!IsBoss && !IsGuest && _spawner != null) _spawner.Relocate(this); }
+                return;
+            }
+            _offMesh = 0f;
             if (IsBoss) { BossTick(); return; }
             if (MoveTick(stunned)) return;
             if (stunned) { _agent.isStopped = true; _hasDest = false; return; }
@@ -448,16 +454,20 @@ namespace BakuQuarantine.Zombies
                 var decoy = Throwable.NearestDecoy(transform.position);
                 var focus = _spawner != null ? _spawner.FocusTarget : null;
                 _target = NearestPlayer();
-                Vector3 dest;
+                Vector3 dest; bool toFocus = false, toPlayer = false;
                 if (decoy != null) dest = decoy.transform.position;
                 else if (WorldState.Instance != null && WorldState.Instance.AlarmLure(transform.position, out var car)) dest = car;      // maşın siqnalı yaxındakıları çəkir
-                else if (focus != null && (GetInstanceID() & 1) == 0 && (_target == null || Vector3.Distance(_target.transform.position, focus.position) > 6f)) dest = focus.position;
-                else dest = _target != null ? _target.transform.position : WanderPoint();
+                else if (focus != null && (Skin & 1) == 0 && Time.time >= _noFocusUntil && (_target == null || Vector3.Distance(_target.transform.position, focus.position) > 6f && Vector3.Distance(_target.transform.position, transform.position) > 8f)) { dest = focus.position; toFocus = true; }      // yarısı: InstanceID həmişə cüt idi və hamısı generatora gedirdi
+                else if (_target != null) { dest = _target.transform.position; toPlayer = true; }
+                else dest = WanderPoint();
                 float every = (dest - transform.position).sqrMagnitude > 22f * 22f ? 0.6f : 0.3f;      // uzaqdakı seyrək düşünür
                 _repathAt = Time.time + every;
                 GoTo(dest);
                 ApplySpeed();
                 UpdateRelocation(every);
+                if (Phase.Value != ZombiePhase.Chasing) return;                                                // köçürüldü: yenidən yerdən çıxır
+                if (toFocus || toPlayer) { WatchStuck(dest, every, toFocus); if (Phase.Value != ZombiePhase.Chasing) return; }
+                else _idleFor = 0f;
             }
             if (_target == null) return;
             var tp = _target.transform.position;
@@ -606,8 +616,34 @@ namespace BakuQuarantine.Zombies
             if (IsBoss || _spawner == null) return;
             float minD = float.MaxValue;
             foreach (var p in PlayerHealth.All) if (p.IsAlive) minD = Mathf.Min(minD, Vector3.Distance(p.transform.position, transform.position));
-            if (minD > GameConfig.ZombieRelocateDistance) _farFor += every; else _farFor = 0f;
-            if (_farFor > GameConfig.ZombieRelocateTime) { _farFor = 0f; _spawner.Relocate(this); }
+            // yeriyən zombi 30 m-i 40 saniyəyə keçir: oyunçu uzaqlaşıbsa (və onu görmürsə) tez köçürülür
+            bool slow = Gait.Value == ZombieGait.Walk || Gait.Value == ZombieGait.Crawl;
+            if (minD > (slow ? GameConfig.WalkerRelocateDistance : GameConfig.ZombieRelocateDistance)) _farFor += every; else _farFor = 0f;
+            if (_farFor > (slow ? GameConfig.WalkerRelocateTime : GameConfig.ZombieRelocateTime) && (minD > GameConfig.ZombieRelocateDistance || !Seen())) { _farFor = 0f; _spawner.Relocate(this); }
+        }
+
+        bool Seen()
+        {
+            var c = transform.position + Vector3.up * 1.2f;
+            foreach (var p in PlayerHealth.All)
+                if (p.IsAlive && !Physics.Linecast(p.transform.position + Vector3.up * 1.6f, c, Layers.EnvMask, QueryTriggerInteraction.Ignore)) return true;
+            return false;
+        }
+
+        // İlişmə nəzarəti: hədəfinə çatmamış yerindən tərpənməyən zombi (yolsuz çıxıntı, bağlı qapının arxası) başqa yerdən gəlir - raund heç vaxt ilişib qalmır.
+        Vector3 _idleAt; float _idleFor, _offMesh, _noFocusUntil;
+        void WatchStuck(Vector3 dest, float every, bool toFocus)
+        {
+            var p = transform.position;
+            if ((p - _idleAt).sqrMagnitude > 1f) { _idleAt = p; _idleFor = 0f; return; }
+            var d = dest - p; float dy = Mathf.Abs(d.y); d.y = 0f; float dist = d.magnitude;
+            if (dy < 1.8f && dist < (toFocus ? 4f : GameConfig.ZombieAttackRange * 1.3f)) { _idleFor = 0f; return; }        // çatıb
+            _idleFor += every;
+            bool whole = _agent.pathPending || _agent.pathStatus == NavMeshPathStatus.PathComplete;
+            if (_idleFor < (whole ? 20f : dist < 4f && dy < 1.8f ? 12f : 6f)) return;
+            _idleFor = 0f;
+            if (toFocus) { _noFocusUntil = Time.time + 25f; _repathAt = 0f; return; }                                       // generatora yol yoxdur: oyunçuya getsin
+            if (_spawner != null && !_spawner.Relocate(this)) _idleFor = -10f;                                                // oyunçu özü çatılmaz yerdədir: gözləyir
         }
 
         void FaceTowards(Vector3 p)
