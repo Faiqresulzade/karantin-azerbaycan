@@ -24,7 +24,3 @@ private_ref=keyfiyyet
 # kompilyasiya təkrar
 # əl hərəkətləri: kompilyasiya düzəldi
 # əl hərəkətləri sürətli yoxlamadan keçdi (1 yeni tapıntı: qumbara başıaşağı idi - düzəldi); tam yığım
-town=1
-flow=1
-townbake=0
-townmap=icherisheher
