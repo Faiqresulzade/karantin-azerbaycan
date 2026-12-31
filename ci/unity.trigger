@@ -27,4 +27,4 @@ private_ref=keyfiyyet
 town=1
 flow=1
 townbake=0
-townmap=may28
+townmap=icherisheher
