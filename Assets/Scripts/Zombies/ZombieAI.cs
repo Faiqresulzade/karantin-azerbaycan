@@ -182,7 +182,7 @@ namespace BakuQuarantine.Zombies
                 _nextLockAt = Time.time + 10f;
             }
             _speedMul = Random.Range(0.92f, 1.08f) * (_round <= GameConfig.EasyRounds && gait == ZombieGait.Run ? 0.85f : 1f);   // 6-10: yüngül qaçış
-            _deadAt = 0; _attackAt = Time.time + 0.6f; _farFor = 0f; _stunUntil = 0f; _idleFor = _offMesh = _noFocusUntil = 0f; _idleAt = transform.position;
+            _deadAt = 0; _attackAt = Time.time + 0.6f; _farFor = 0f; _stunUntil = 0f; _idleFor = _offMesh = 0f; _idleAt = transform.position; if (!keepHealth) _noFocusUntil = _focusFor = 0f;
             _window = window;
             if (window != null && window.Outside != null)
             {
@@ -464,7 +464,7 @@ namespace BakuQuarantine.Zombies
                 _repathAt = Time.time + every;
                 GoTo(dest);
                 ApplySpeed();
-                UpdateRelocation(every);
+                if (toFocus) _farFor = 0f; else UpdateRelocation(every);                                        // generatora gedəni oyunçunun yanına qaytarma: 2026-12-31 bu, sonsuz dövrə idi
                 if (Phase.Value != ZombiePhase.Chasing) return;                                                // köçürüldü: yenidən yerdən çıxır
                 if (toFocus || toPlayer) { WatchStuck(dest, every, toFocus); if (Phase.Value != ZombiePhase.Chasing) return; }
                 else _idleFor = 0f;
@@ -631,10 +631,11 @@ namespace BakuQuarantine.Zombies
         }
 
         // İlişmə nəzarəti: hədəfinə çatmamış yerindən tərpənməyən zombi (yolsuz çıxıntı, bağlı qapının arxası) başqa yerdən gəlir - raund heç vaxt ilişib qalmır.
-        Vector3 _idleAt; float _idleFor, _offMesh, _noFocusUntil;
+        Vector3 _idleAt; float _idleFor, _offMesh, _noFocusUntil, _focusFor;
         void WatchStuck(Vector3 dest, float every, bool toFocus)
         {
             var p = transform.position;
+            if (toFocus && (_focusFor += every) > 45f) { _noFocusUntil = float.MaxValue; _repathAt = 0f; return; }           // ömründə ən çoxu 45 s generatora sərf edir
             if ((p - _idleAt).sqrMagnitude > 1f) { _idleAt = p; _idleFor = 0f; return; }
             var d = dest - p; float dy = Mathf.Abs(d.y); d.y = 0f; float dist = d.magnitude;
             if (dy < 1.8f && dist < (toFocus ? 4f : GameConfig.ZombieAttackRange * 1.3f)) { _idleFor = 0f; return; }        // çatıb
@@ -642,7 +643,7 @@ namespace BakuQuarantine.Zombies
             bool whole = _agent.pathPending || _agent.pathStatus == NavMeshPathStatus.PathComplete;
             if (_idleFor < (whole ? 20f : dist < 4f && dy < 1.8f ? 12f : 6f)) return;
             _idleFor = 0f;
-            if (toFocus) { _noFocusUntil = Time.time + 25f; _repathAt = 0f; return; }                                       // generatora yol yoxdur: oyunçuya getsin
+            if (toFocus) { _noFocusUntil = float.MaxValue; _repathAt = 0f; return; }                                       // generatora yol yoxdur: oyunçuya getsin
             if (_spawner != null && !_spawner.Relocate(this)) _idleFor = -10f;                                                // oyunçu özü çatılmaz yerdədir: gözləyir
         }
 

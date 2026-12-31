@@ -348,6 +348,7 @@ namespace BakuQuarantine.World
             return true;
         }
 
+        float _genLeft;
         void TickGenerators()
         {
             float dt = Time.deltaTime;
@@ -361,6 +362,7 @@ namespace BakuQuarantine.World
                     int players = PlayersNear(pos, GameConfig.GeneratorRadius);
                     int zombies = ZombiesNear(pos, 3f);
                     float p = GenProgress[i];
+                    if (players > 0) _genLeft = 0f;
                     if (players > 0 && zombies == 0) p += dt / GameConfig.GeneratorCaptureTime;
                     else if (zombies > 0) p -= dt / (GameConfig.GeneratorCaptureTime * 0.75f) * zombies;
                     else p -= dt / (GameConfig.GeneratorCaptureTime * 3f);
@@ -377,9 +379,9 @@ namespace BakuQuarantine.World
                         if (AllGeneratorsOn) GameStateManager.Instance?.AnnounceAll("power_on", 0);
                         if (GameStateManager.Instance != null) GameStateManager.Instance.Spawner.FocusTarget = null;
                     }
-                    else if (p <= 0f && players == 0 && zombies > 0)
+                    else if (p <= 0f && players == 0 && (zombies > 0 || (_genLeft += dt) > 10f))              // yanında heç kim qalmayıb: hücum bitir (zombi çatmasa da)
                     {
-                        GenState[i] = (byte)GenPhase.Off;
+                        GenState[i] = (byte)GenPhase.Off; _genLeft = 0f;
                         GameStateManager.Instance?.AnnounceAll("gen_lost", i + 1);
                         if (GameStateManager.Instance != null) GameStateManager.Instance.Spawner.FocusTarget = null;
                     }

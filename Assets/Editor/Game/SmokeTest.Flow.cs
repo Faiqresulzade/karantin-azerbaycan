@@ -38,7 +38,7 @@ namespace BakuQuarantine.EditorGame
             for (int r = 1; r <= 7; r++) _fc.Add(new FlowCase { Name = "başlanğıc, qapılar bağlı", Round = r, Doors = 0, At = spawn });
             // zombilərin yarısı generatora gedir, qalanı oyunçuya: heç bir generator axını kəsməməlidir
             for (int g = 0; g < GeneratorPoint.All.Count; g++) _fc.Add(new FlowCase { Name = $"generatora hücum {g}", Round = 11, Doors = ulong.MaxValue, At = spawn, Gen = g });
-            _fc.Add(new FlowCase { Name = "yarımçıq generator", Round = 6, Doors = ulong.MaxValue, At = spawn, Gen = GeneratorPoint.All.Count - 1, Capture = true });
+            for (int g = 0; g < GeneratorPoint.All.Count; g++) _fc.Add(new FlowCase { Name = $"yarımçıq generator {g}", Round = 6, Doors = ulong.MaxValue, At = spawn, Gen = g, Capture = true });
             var spots = Interactable.All.Where(i => !(i is BarricadeWindow) && !(i is DoorBuy) && i.isActiveAndEnabled)
                 .Select(i => (i.name, at: i.transform.position + i.transform.forward * 1.2f)).Where(s => NavMesh.SamplePosition(s.at, out _, 1.2f, NavMesh.AllAreas)).ToList();
             // qapılar sıra ilə açılır, oyunçu təzə açılan zonadadır
@@ -161,6 +161,7 @@ namespace BakuQuarantine.EditorGame
                     var snap = gs.Capture();
                     if (snap == null) { Check(false, "Axın: oyun saxlanmadı"); _fi = _fc.Count; _step = 1; break; }
                     GameStateManager.PendingResume = BakuQuarantine.Core.MatchSnapshot.From(snap.ToBytes()); GameStateManager.ExpectedPlayers = 1;
+                    RelayManager.SelectedMap = Maps.ByKey(snap.Map).Id;                        // UseSecondChance kimi
                     _fOld = gs; gs.HostRestart(); _step = 6; _mark = T; break;
                 }
                 case 5 when T - _mark > 20: Check(false, "Axın: davam üçün raund başlamadı"); _fi = _fc.Count; _step = 1; break;
