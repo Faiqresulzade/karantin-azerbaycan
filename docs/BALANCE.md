@@ -40,7 +40,7 @@ Hər silahın baş, boyun, gövdə və qol-ayaq çarpanı var. Məsafə artdıqc
 - Can: 100, hər raundda +45 (10-da 505), sonra x1.15; 24-cü raunddan 980 × 1.09^(n-9). Raund 20-də 2043, raund 30-da 5987.
 - Zərbə 21-dən 26-ya (raund 1-10), sonra hər raundda +4.1, 17-dən 55. Oyunçunun canı 100, Zireh İçkisi ilə 240: 1-7-də beş, 8-11-də dörd, 12-15-də üç, 16-dan iki zərbəyə (Zireh ilə 17-dən beş) yıxılır. İki zərbənin arası 1.4 s, 14-dən 1 s.
 - Sürət: yeriş 0.75, qaçış 3.0 (6-10-da 2.55), sprint 4.7 m/s. 1-5 hamı yeriyir, 6-10 hər 5-10 zombidən biri qaçır, 11-dən qaçan, 13-dən sprint edən payı artır (`GameConfig.GaitShare`).
-  "Asan" çətinlikdə 10-a qədər hamı yeriyir, sprint yoxdur. Raundun sonuncu zombisi 6-dan qaçır, 11-dən sprint edir. Boss, sürü, qonaq və xüsusi düşmənlər 10-cu raunddan sonra.
+  "Asan" çətinlikdə 10-a qədər hamı yeriyir, sprint yoxdur. Raundun sonuncu zombisi 6-dan qaçır, 11-dən sprint edir. Boss, sürü, qonaq və xüsusi düşmənlər, generatora hücum 10-cu raunddan sonra.
 - Say (tək): 6, 8, 10, 12, 15, 17, 19, 21, 23, 25, sonra 26, 29, 33, 37, 41, 46 (16-dan əvvəlki düstur). Eyni anda 5-dən 14-ə, 13-dən tam sürü. İki zombinin arası 3.2 s-dən 2.0 s-ə (raund 10), 15-dən əvvəlki əyri.
 - Yerdən çıxma 3.6 / 2.6 / 1.8 s, pəncərədən aşma 2.3 / 1.6 / 0.9 s (yeriş / qaçış / sprint).
 - İnsan kimi səhvlər (`ZombieAI.Moves.cs`; yalnız adi yeriyən/qaçan, pəncərədə və zərbə vaxtı yoxdur): təqibdən əvvəl 0.5-1.2 s ətrafa baxma (yeriyən 45%, qaçan 20%),
