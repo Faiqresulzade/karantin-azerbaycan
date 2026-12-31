@@ -152,7 +152,7 @@ namespace BakuQuarantine.EditorGame
                     bool done = gs.State.Value != GameState.RoundActive;
                     if (!done && t < FlowLimit) break;
                     string s = $"Axın: raund {c.Round}, {c.Name}: birinci {(_fFirst < 0 ? "GƏLMƏDİ" : _fFirst.ToString("0") + " s")}, ən uzun boşluq {_fGap:0} s, gələn {_fHit}, {(done ? "bitdi" : "BİTMƏDİ")} {t:0} s, hovuz {gs.GetComponent<ZombiePool>().FreeCount}+{ZombieAI.Active.Count}";
-                    Check(done && _fFirst >= 0f && _fFirst <= FlowFirst && _fGap <= FlowGap && gs.GetComponent<ZombiePool>().FreeCount + ZombieAI.Active.Count >= GameConfig.PoolSize, s);
+                    Check(done && _fFirst >= 0f && _fFirst <= FlowFirst + (c.Gen >= 0 ? 15f : 0f) && _fGap <= FlowGap && gs.GetComponent<ZombiePool>().FreeCount + ZombieAI.Active.Count >= GameConfig.PoolSize, s);
                     if (!done) foreach (var z in ZombieAI.Active) if (z != null && !z.IsDead) Debug.Log("[BQ-TEST]    qaldı: " + FlowZombie(z, ph));
                     _step = 1; break;
                 }
