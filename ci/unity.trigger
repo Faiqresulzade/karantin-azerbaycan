@@ -27,5 +27,5 @@ private_ref=keyfiyyet
 town=1
 cost=2
 townbake=1
-townmap=may28
+townmap=icherisheher
 flow=0
