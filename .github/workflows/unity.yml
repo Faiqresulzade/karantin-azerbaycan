@@ -107,6 +107,7 @@ jobs:
           AB=$(get aab); echo "BQ_AAB=${AB:-0}" >> $GITHUB_ENV
           CP=$(get coop); echo "BQ_COOP=${CP:-0}" >> $GITHUB_ENV          # iki prosesli co-op testi
           M2=$(get may28); echo "BQ_MAY28=${M2:-1}" >> $GITHUB_ENV        # 28 May tam testi
+          FL=$(get flow); echo "BQ_FLOW=${FL:-0}" >> $GITHUB_ENV          # town=1 ilə: yalnız "zombi axını" testi (SmokeTest.Flow.cs)
           ST=$(get services_test); echo "BQ_SERVICES_TEST=${ST:-0}" >> $GITHUB_ENV   # xidmətlər Google-un sınaq ID-ləri ilə yığılsın (APK yayılmır)
           SO=$(get store); echo "BQ_STORE=${SO:-0}" >> $GITHUB_ENV                    # Google Play ekran şəkilləri (Shots/store)
           OR=$(get online_runs); echo "BQ_ONLINE_RUNS=${OR:-1}" >> $GITHUB_ENV
@@ -265,6 +266,7 @@ jobs:
             G='\[BQ-TOWN|\[BQ\]|error CS|Exception|Shader error|NullRef'
             xu 40m t1_scene -executeMethod BakuQuarantine.EditorTools.ProjectSetup.TownBatch; TC=$?; grep -E "$G" /project/ci-logs/t1_scene.log | head -60; [ $TC -eq 0 ] || exit $TC
             tu 15m t2_game -executeMethod BakuQuarantine.EditorGame.GameSetup.TownBatch; TC=$?; grep -E "$G" /project/ci-logs/t2_game.log | head -80; [ $TC -eq 0 ] || exit $TC
+            if [ "${BQ_FLOW:-0}" = "1" ]; then tu 30m 2l_flow -executeMethod BakuQuarantine.EditorGame.SmokeTest.RunFlow; FC=$?; echo "axın kod: $FC"; grep -E "\[BQ-TEST\]" /project/ci-logs/2l_flow.log | tail -150; exit $FC; fi
             if [ "${BQ_SMOKE:-1}" = "1" ]; then ST=RunBatch; [ "$BQ_TOWNMAP" = may28 ] && ST=RunBatchMay28; tu 30m 2c_smoke -executeMethod BakuQuarantine.EditorGame.SmokeTest.$ST; echo "test kod: $?"; grep -E "\[BQ-TEST\]" /project/ci-logs/2c_smoke.log | tail -80; fi
             if [ "${BQ_TOWNBAKE:-1}" = "1" ]; then export BQ_BAKE_MAP=$BQ_TOWNMAP; xu 90m t3_bake -executeMethod BakuQuarantine.EditorTools.ProjectSetup.BakeBatch -quit; BKC=$?; echo "bake kod: $BKC"; grep -E "\[BQ\] (Bake|Zond)|Exception" /project/ci-logs/t3_bake.log | head; [ $BKC -eq 0 ] || { echo "!!! işıq bişmədi: kadrlar yararsız olardı"; exit 1; }; fi
             # store=2: yalnız mağaza üçün qurulmuş səhnələr (ci/store_scenes.json), adi kadrlar və audit yoxdur
@@ -392,7 +394,7 @@ jobs:
           # sınaq açarı (private repo): hər APK eyni imza ilə çıxsın ki, telefonda köhnəni silmədən üstünə qurulsun. Play Store açarı deyil.
           [ -f _private/ci/debug.keystore ] && cp _private/ci/debug.keystore .ci-debug.keystore
           export BQ_RUN=${{ github.run_number }}
-          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP -e BQ_ONLINE_CHECK -e BQ_ONLINE_RUNS \
+          docker run --rm -e BQ_RUN -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD -e BQ_BAKE -e BQ_BUILD -e BQ_BACKEND -e BQ_SHOTS -e BQ_COMPILE -e BQ_VIDEO -e BQ_COOP -e BQ_MAY28 -e BQ_SERVICES_TEST -e BQ_STORE -e BQ_SMOKE -e BQ_TOWN -e BQ_TOWNBAKE -e BQ_TOWNMAP -e BQ_FLOW -e BQ_ONLINE_CHECK -e BQ_ONLINE_RUNS \
             -e BQ_AAB -e BQ_KEYSTORE -e BQ_KEYSTORE_PASS -e BQ_KEY_ALIAS -e BQ_KEY_PASS -v "$PWD":/project -v /tmp/run.sh:/run.sh "$IMG" bash /run.sh
           rm -f .ci-keystore.jks .ci-debug.keystore
 
