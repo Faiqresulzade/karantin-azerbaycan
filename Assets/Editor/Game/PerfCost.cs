@@ -105,6 +105,8 @@ namespace BakuQuarantine.EditorGame
                 on(); float t = Measure(); off();
                 Debug.Log($"[BQ-COST] {key} | {name}: {t:0} ms, kadrın {(full - t) / full * 100f:0}%-i qənaət");
             }
+            Split(key, cam, Measure);
+            if (Environment.GetEnvironmentVariable("BQ_COST") == "2") return;                 // cost=2: yalnız hissələrə bölmə
             foreach (int q in new[] { 2, 3 })
             {
                 Level(cam, q); float full = Measure(), again = Measure(); full = Mathf.Min(full, again);
@@ -128,5 +130,35 @@ namespace BakuQuarantine.EditorGame
             Level(cam, 0); Debug.Log($"[BQ-COST] {key} | ===== Low bütöv: {Measure():0} ms (eyni çözünürlük)");
             cam.targetTexture = null; rt.Release(); UnityEngine.Object.DestroyImmediate(cam.gameObject);
         }
+
+        /// <summary>Kadr hansı şeyderə, materiala və sistemə gedir: hamısı növbə ilə ən sadə materialla əvəz olunur (Low səviyyəsində, əlavə effektlər qarışmasın).</summary>
+        static void Split(string key, Camera cam, Func<float> measure)
+        {
+            void L(string x) => Debug.Log($"[BQ-COST] {key} | bölgü | {x}");
+            Level(cam, 0); float full = Mathf.Min(measure(), measure()); L($"Low bütöv {full:0} ms");
+            void With(string name, Action on, Action off) { on(); float t = measure(); off(); L($"{name}: {full - t:0} ms ({(full - t) / full * 100f:0}%)"); }
+            var rs = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy).ToList();
+            var plain = new Material(Shader.Find("Universal Render Pipeline/Unlit")); plain.SetColor("_BaseColor", new Color(0.1f, 0.1f, 0.1f));
+            With("səma", () => cam.clearFlags = CameraClearFlags.SolidColor, () => cam.clearFlags = CameraClearFlags.Skybox);
+            With("lightmap", () => { foreach (var r in rs) { _lm[r] = r.lightmapIndex; r.lightmapIndex = 65535; } }, () => { foreach (var r in rs) r.lightmapIndex = _lm[r]; });
+            With("əks olunma zondu", () => { foreach (var r in rs) { _rp[r] = r.reflectionProbeUsage; r.reflectionProbeUsage = ReflectionProbeUsage.Off; } }, () => { foreach (var r in rs) r.reflectionProbeUsage = _rp[r]; });
+            With("işıq zondu", () => { foreach (var r in rs) { _lp[r] = r.lightProbeUsage; r.lightProbeUsage = LightProbeUsage.Off; } }, () => { foreach (var r in rs) r.lightProbeUsage = _lp[r]; });
+            With("duman", () => RenderSettings.fog = false, () => RenderSettings.fog = true);
+            With("occlusion culling (mənfi - qənaət verir)", () => cam.useOcclusionCulling = false, () => cam.useOcclusionCulling = true);
+            int mask = cam.cullingMask; With("bütün obyektlər", () => cam.cullingMask = 0, () => cam.cullingMask = mask);
+            var mats = rs.ToDictionary(r => r, r => r.sharedMaterials);
+            void Swap(Func<Material, bool> which) { foreach (var kv in mats) if (kv.Value.Any(m => m != null && which(m))) kv.Key.sharedMaterials = kv.Value.Select(m => m != null && which(m) ? plain : m).ToArray(); }
+            void Back() { foreach (var kv in mats) kv.Key.sharedMaterials = kv.Value; }
+            With("bütün materiallar sadə (qalan: üçbucaq və çəkiliş)", () => Swap(m => true), Back);
+            var top = new List<(float ms, string n)>();
+            foreach (var sh in mats.Values.SelectMany(m => m).Where(m => m != null).Select(m => m.shader).Distinct().ToList())
+            { Swap(m => m.shader == sh); float t = measure(); Back(); top.Add((full - t, sh.name)); }
+            foreach (var (ms, n) in top.OrderByDescending(x => x.ms).Take(8)) L($"şeyder {n}: {ms:0} ms ({ms / full * 100f:0}%)");
+            var heavy = top.OrderByDescending(x => x.ms).First().n; var all = mats.Values.SelectMany(m => m).Where(m => m != null && m.shader.name == heavy).Distinct().ToList(); top.Clear();
+            foreach (var m0 in all) { Swap(m => m == m0); float t = measure(); Back(); top.Add((full - t, m0.name)); }
+            foreach (var (ms, n) in top.OrderByDescending(x => x.ms).Take(12)) L($"material {n} [{heavy}]: {ms:0} ms ({ms / full * 100f:0}%)");
+            foreach (var r in rs) r.sharedMaterials = mats[r];
+        }
+        static readonly Dictionary<Renderer, int> _lm = new Dictionary<Renderer, int>(); static readonly Dictionary<Renderer, ReflectionProbeUsage> _rp = new Dictionary<Renderer, ReflectionProbeUsage>(); static readonly Dictionary<Renderer, LightProbeUsage> _lp = new Dictionary<Renderer, LightProbeUsage>();
     }
 }
