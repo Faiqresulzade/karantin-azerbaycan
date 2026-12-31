@@ -635,10 +635,10 @@ namespace BakuQuarantine.Zombies
         void WatchStuck(Vector3 dest, float every, bool toFocus)
         {
             var p = transform.position;
-            if (toFocus && (_focusFor += every) > 45f) { _noFocusUntil = float.MaxValue; _repathAt = 0f; return; }           // ömründə ən çoxu 45 s generatora sərf edir
-            if ((p - _idleAt).sqrMagnitude > 1f) { _idleAt = p; _idleFor = 0f; return; }
             var d = dest - p; float dy = Mathf.Abs(d.y); d.y = 0f; float dist = d.magnitude;
             if (dy < 1.8f && dist < (toFocus ? 4f : GameConfig.ZombieAttackRange * 1.3f)) { _idleFor = 0f; return; }        // çatıb
+            if (toFocus && (_focusFor += every) > 45f) { _noFocusUntil = float.MaxValue; _repathAt = 0f; return; }           // generatora ən çoxu 45 s yol gedir, sonra oyunçuya
+            if ((p - _idleAt).sqrMagnitude > 1f) { _idleAt = p; _idleFor = 0f; return; }
             _idleFor += every;
             bool whole = _agent.pathPending || _agent.pathStatus == NavMeshPathStatus.PathComplete;
             if (_idleFor < (whole ? 20f : dist < 4f && dy < 1.8f ? 12f : 6f)) return;
