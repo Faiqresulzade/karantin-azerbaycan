@@ -105,7 +105,7 @@ namespace BakuQuarantine.EditorGame
                 on(); float t = Measure(); off();
                 Debug.Log($"[BQ-COST] {key} | {name}: {t:0} ms, kadrın {(full - t) / full * 100f:0}%-i qənaət");
             }
-            Split(key, cam, Measure);
+            Split(key, cam, Measure, 0); if (LightmapSettings.lightmaps.Length > 0) Split(key, cam, Measure, 2);
             if (Environment.GetEnvironmentVariable("BQ_COST") == "2") return;                 // cost=2: yalnız hissələrə bölmə
             foreach (int q in new[] { 2, 3 })
             {
@@ -132,15 +132,26 @@ namespace BakuQuarantine.EditorGame
         }
 
         /// <summary>Kadr hansı şeyderə, materiala və sistemə gedir: hamısı növbə ilə ən sadə materialla əvəz olunur (Low səviyyəsində, əlavə effektlər qarışmasın).</summary>
-        static void Split(string key, Camera cam, Func<float> measure)
+        static void Split(string key, Camera cam, Func<float> measure, int level)
         {
-            void L(string x) => Debug.Log($"[BQ-COST] {key} | bölgü | {x}");
-            Level(cam, 0); float full = Mathf.Min(measure(), measure()); L($"Low bütöv {full:0} ms");
+            void L(string x) => Debug.Log($"[BQ-COST] {key} | bölgü {QualitySettings.names[level]} | {x}");
+            Level(cam, level); float full = Mathf.Min(measure(), measure()); L($"bütöv {full:0} ms, lightmap {LightmapSettings.lightmaps.Length}, zond {UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None).Length}");
+            foreach (var d in LightmapSettings.lightmaps) L($"lightmap {d.lightmapColor?.width} {d.lightmapColor?.graphicsFormat}, istiqamət {d.lightmapDir?.graphicsFormat}, maska {d.shadowMask?.graphicsFormat}");
             void With(string name, Action on, Action off) { on(); float t = measure(); off(); L($"{name}: {full - t:0} ms ({(full - t) / full * 100f:0}%)"); }
             var rs = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy).ToList();
             var plain = new Material(Shader.Find("Universal Render Pipeline/Unlit")); plain.SetColor("_BaseColor", new Color(0.1f, 0.1f, 0.1f));
             With("səma", () => cam.clearFlags = CameraClearFlags.SolidColor, () => cam.clearFlags = CameraClearFlags.Skybox);
             With("lightmap", () => { foreach (var r in rs) { _lm[r] = r.lightmapIndex; r.lightmapIndex = 65535; } }, () => { foreach (var r in rs) r.lightmapIndex = _lm[r]; });
+            var lms = LightmapSettings.lightmaps;
+            if (lms.Length > 0)
+            {
+                With("lightmap istiqaməti", () => LightmapSettings.lightmapsMode = LightmapsMode.NonDirectional, () => LightmapSettings.lightmapsMode = LightmapsMode.CombinedDirectional);
+                With("kölgə maskası", () => LightmapSettings.lightmaps = lms.Select(d => new LightmapData { lightmapColor = d.lightmapColor, lightmapDir = d.lightmapDir }).ToArray(), () => LightmapSettings.lightmaps = lms);
+                With("lightmap 8 bit olsa (proqram renderinin öz qiyməti)", () => LightmapSettings.lightmaps = lms.Select(d => new LightmapData { lightmapColor = Flat8(d.lightmapColor), lightmapDir = d.lightmapDir, shadowMask = d.shadowMask }).ToArray(), () => LightmapSettings.lightmaps = lms);
+            }
+            int bl = Get("m_ReflectionProbeBlending"), bx = Get("m_ReflectionProbeBoxProjection"); L($"zond qarışığı {bl}, qutu proyeksiyası {bx}");
+            With("zond qarışığı", () => Set("m_ReflectionProbeBlending", 0), () => Set("m_ReflectionProbeBlending", bl)); With("zond qutu proyeksiyası", () => Set("m_ReflectionProbeBoxProjection", 0), () => Set("m_ReflectionProbeBoxProjection", bx));
+            With("dərinlik əvvəl (artıq rəngləmə)", () => Rd().depthPrimingMode = DepthPrimingMode.Forced, () => Rd().depthPrimingMode = DepthPrimingMode.Disabled);
             With("əks olunma zondu", () => { foreach (var r in rs) { _rp[r] = r.reflectionProbeUsage; r.reflectionProbeUsage = ReflectionProbeUsage.Off; } }, () => { foreach (var r in rs) r.reflectionProbeUsage = _rp[r]; });
             With("işıq zondu", () => { foreach (var r in rs) { _lp[r] = r.lightProbeUsage; r.lightProbeUsage = LightProbeUsage.Off; } }, () => { foreach (var r in rs) r.lightProbeUsage = _lp[r]; });
             With("duman", () => RenderSettings.fog = false, () => RenderSettings.fog = true);
@@ -159,6 +170,7 @@ namespace BakuQuarantine.EditorGame
             foreach (var (ms, n) in top.OrderByDescending(x => x.ms).Take(12)) L($"material {n} [{heavy}]: {ms:0} ms ({ms / full * 100f:0}%)");
             foreach (var r in rs) r.sharedMaterials = mats[r];
         }
+        static Texture2D Flat8(Texture2D src) { var t = new Texture2D(src.width, src.height, TextureFormat.RGBA32, true, true); var c = new Color32[src.width * src.height]; for (int i = 0; i < c.Length; i++) c[i] = new Color32(60, 50, 40, 255); t.SetPixels32(c); t.Apply(true); return t; }
         static readonly Dictionary<Renderer, int> _lm = new Dictionary<Renderer, int>(); static readonly Dictionary<Renderer, ReflectionProbeUsage> _rp = new Dictionary<Renderer, ReflectionProbeUsage>(); static readonly Dictionary<Renderer, LightProbeUsage> _lp = new Dictionary<Renderer, LightProbeUsage>();
     }
 }

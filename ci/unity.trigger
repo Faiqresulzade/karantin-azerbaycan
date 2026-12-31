@@ -26,6 +26,6 @@ private_ref=keyfiyyet
 # əl hərəkətləri sürətli yoxlamadan keçdi (1 yeni tapıntı: qumbara başıaşağı idi - düzəldi); tam yığım
 town=1
 cost=2
-townbake=0
+townbake=1
 townmap=may28
 flow=0
