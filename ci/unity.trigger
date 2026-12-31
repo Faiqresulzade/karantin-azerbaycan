@@ -26,5 +26,5 @@ private_ref=keyfiyyet
 # əl hərəkətləri sürətli yoxlamadan keçdi (1 yeni tapıntı: qumbara başıaşağı idi - düzəldi); tam yığım
 town=1
 cost=1
-townbake=1
-townmap=may28
+townbake=0
+townmap=icherisheher
