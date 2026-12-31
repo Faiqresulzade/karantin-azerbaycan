@@ -195,8 +195,11 @@ namespace BakuQuarantine.EditorGame
         }
 
         /// <summary>Qapılar açıqdır: keçidin ortasından heç bir görünən divar keçməməlidir (2026-12-31: arxa fon evinin divarı metronun girişini örtürdü, kolliziyası yox idi).</summary>
+        static readonly System.Reflection.MethodInfo _rayMesh = typeof(UnityEditor.HandleUtility).GetMethod("IntersectRayMesh", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);      // MeshCollider yazı meshlərində PhysX xətası verirdi
+
         static void OpenPassages()
         {
+            Check(_rayMesh != null, "Keçid yoxlaması: IntersectRayMesh var"); if (_rayMesh == null) return;
             var all = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.gameObject.activeInHierarchy && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).ToList();
             var bad = new List<string>();
             foreach (var d in DoorBuy.All)
@@ -206,14 +209,12 @@ namespace BakuQuarantine.EditorGame
                 foreach (var r in all)
                 {
                     if (!r.bounds.Intersects(box) || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null || d.Blocker != null && r.transform.IsChildOf(d.Blocker.transform)) continue;
-                    var g = new GameObject("PassageProbe"); g.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); g.transform.localScale = r.transform.lossyScale;
-                    var mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; int n = 0;
+                    int n = 0; bool Hit(Ray ray) { var arg = new object[] { ray, mf.sharedMesh, r.transform.localToWorldMatrix, null }; return (bool)_rayMesh.Invoke(null, arg) && ((RaycastHit)arg[3]).distance < 3f; }
                     for (int k = -2; k <= 2; k++) for (int h = 0; h < 2; h++)
                     {
                         var o = a + side * (k * w * 0.16f) + Vector3.up * (h * 0.5f - 0.2f);
-                        if (mc.Raycast(new Ray(o - f * 1.5f, f), out _, 3f) || mc.Raycast(new Ray(o + f * 1.5f, -f), out _, 3f)) n++;
+                        if (Hit(new Ray(o - f * 1.5f, f)) || Hit(new Ray(o + f * 1.5f, -f))) n++;
                     }
-                    Object.DestroyImmediate(g);
                     if (n >= 5) bad.Add($"qapı {d.Index}: {r.name} ({n}/10 şüa)");
                 }
             }
