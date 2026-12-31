@@ -620,7 +620,7 @@ namespace BakuQuarantine.EditorGame
 
         /// <summary>Kadr telefondakı səviyyəni göstərsin (oyunda bunu QualityAutoSelector və TierVisuals edir). Əvvəl Low kadrlarında lampa halosu görünmürdü:
         /// Low-da dərinlik teksturası yoxdur, şeyder isə onu oxuyub parıltını sıfıra endirirdi.</summary>
-        static void TierLook(Camera cam)
+        internal static void TierLook(Camera cam)
         {
             var t = BakuQuarantine.Core.PerfTiers.Current;
             cam.GetUniversalAdditionalCameraData().requiresDepthTexture = t.SoftParticles; Shader.SetGlobalFloat("_BQSoftParticles", t.SoftParticles ? 1f : 0f);
@@ -636,7 +636,7 @@ namespace BakuQuarantine.EditorGame
         }
 
         /// <summary>Eyni anda yanan titrək lampa sayı səviyyənin büdcəsi qədərdir (oyunda LightBudget).</summary>
-        static void NearLamps(Camera cam)
+        internal static void NearLamps(Camera cam)
         {
             int i = 0, max = BakuQuarantine.Core.PerfTiers.Current.Lights;
             foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("LampFlicker_")).OrderBy(x => (x.transform.position - cam.transform.position).sqrMagnitude).ToList()) l.enabled = i++ < max;

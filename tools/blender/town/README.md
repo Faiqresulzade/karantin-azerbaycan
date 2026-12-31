@@ -19,6 +19,7 @@ Xəritə kodla qurulur, əl ilə Blender faylı saxlanmır.
 | `../../textures/surface_preview.py` | Unity-siz önizləmə: `TownWall.shader`-in öz mətni ilə divar/yer, əvvəl və sonra (`--tier=low`, `medium`) |
 | `fetch.py` | Poly Haven (CC0) tekstura və modellərini yükləyir |
 | `export.py` | Unity üçün FBX, tekstura və JSON |
+| `walk.py` | yoxlama: içindən keçilən görünən divar varmı (hər ixracdan sonra işlət) |
 | `plan.py`, `backface.py` | yoxlama: yuxarıdan plan, tərs üzlər |
 
 ```

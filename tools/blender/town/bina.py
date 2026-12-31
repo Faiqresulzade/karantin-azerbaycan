@@ -404,11 +404,11 @@ def seen(f, z, lim=95.0):
     c = f.at(f.L / 2, 0); return any((V((x, y, 0)) - V((c.x, c.y, 0))).dot(f.n) > .5 and math.hypot(x - c.x, y - c.y) < lim for x, y, z in EYE) if EYE else True
 
 
-def bg_house(x, y, w, d, h, seed, kind=None, lit=.13, mats=("M_TownWall", "M_TownWallB", "M_TownWallC"), lo=3.6):
-    """Arxa fondakı ev (`lo`: bundan aşağısı qabaqdakı evlərin arxasındadır, pəncərə çəkilmir): pəncərə dərinliyi, karniz, müxtəlif dam (yastı + məhəccər, kirəmit çadır, pilləli), bacalar, çən, antena, boşqab."""
+def bg_house(x, y, w, d, h, seed, kind=None, lit=.13, mats=("M_TownWall", "M_TownWallB", "M_TownWallC"), lo=3.6, z0=0.0):
+    """Arxa fondakı ev (`z0`: divarın altı - evin altından keçid gedirsə tavandan yuxarı başlasın, yoxsa divar yolu kəsir; `lo`: bundan aşağısı qabaqdakı evlərin arxasındadır, pəncərə çəkilmir): pəncərə dərinliyi, karniz, müxtəlif dam (yastı + məhəccər, kirəmit çadır, pilləli), bacalar, çən, antena, boşqab."""
     r = random.Random(seed); b = Buf("Bg_House"); m = r.choice(mats); kind = kind or r.choice(("flat", "hip", "step", "flat", "hip")); hx = h - (r.uniform(2.6, 3.3) if kind == "step" and h > 9 else 0); P = [(x, y), (x + w, y), (x + w, y + d), (x, y + d)]; F = []
     for a, c in zip(P, P[1:] + P[:1]):
-        f = Frame(a, c); s = seen(f, h); F.append((f, s)); bg_wall(b, f, 0, hx, r, m, lo, lit=lit, plain=not s); sweep(b, f, hx - .3, CORNICE, step=8, rnd=r) if s else None
+        f = Frame(a, c); s = seen(f, h); F.append((f, s)); bg_wall(b, f, z0, hx, r, m, lo, lit=lit, plain=not s); sweep(b, f, hx - .3, CORNICE, step=8, rnd=r) if s else None
     b.poly([V((*p, hx)) for p in P], "M_TownTar", (0, .4, 1, 0))
     if kind == "hip":
         e = .5; Q = [V((x - e, y - e, hx + .05)), V((x + w + e, y - e, hx + .05)), V((x + w + e, y + d + e, hx + .05)), V((x - e, y + d + e, hx + .05))]; k = min(w, d) / 2 + e; z = hx + k * r.uniform(.42, .55); A, B = (V((x - e + k, y + d / 2, z)), V((x + w + e - k, y + d / 2, z))) if w >= d else (V((x + w / 2, y - e + k, z)), V((x + w / 2, y + d + e - k, z)))

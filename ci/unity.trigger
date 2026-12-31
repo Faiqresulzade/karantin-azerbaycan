@@ -6,7 +6,7 @@ video=0
 compile=0
 coop=1
 may28=1
-smoke=1
+smoke=0
 store=0
 aab=1
 services_test=0
@@ -24,3 +24,7 @@ private_ref=keyfiyyet
 # kompilyasiya təkrar
 # əl hərəkətləri: kompilyasiya düzəldi
 # əl hərəkətləri sürətli yoxlamadan keçdi (1 yeni tapıntı: qumbara başıaşağı idi - düzəldi); tam yığım
+town=1
+cost=1
+townbake=1
+townmap=may28
